@@ -1,18 +1,19 @@
 import { fireEvent, render, screen } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
 import { WORKER_SKILLS } from "@/lib/types";
-import { SKILL_HERO_TONE, tonoOficio } from "@/lib/skill-style";
 import BloqueNegro, { Cifra, Cifras } from "./BloqueNegro";
 import BotonPaso from "./BotonPaso";
 import { CuadroOficio } from "./Cuadro";
 
 describe("piezas compartidas «hechas a mano»", () => {
-  it("cada oficio lleva su tono con letra blanca; el mozo va en negro y no en el gris claro de la marca", () => {
-    for (const oficio of WORKER_SKILLS) {
-      expect(tonoOficio(oficio)).toContain("text-white");
-      expect(tonoOficio(oficio)).not.toContain("bg-brand");
-      if (oficio !== "mozo") expect(tonoOficio(oficio)).toContain(SKILL_HERO_TONE[oficio]);
-    }
+  it("todos los oficios usan el mismo cuadradito: ninguno lleva color propio", () => {
+    const clases = WORKER_SKILLS.map((oficio) => {
+      const { container, unmount } = render(<CuadroOficio position={oficio} />);
+      const dicho = container.querySelector(`[data-oficio="${oficio}"]`)!.className;
+      unmount();
+      return dicho;
+    });
+    expect(new Set(clases).size).toBe(1);
   });
 
   it("el cuadradito es un dibujo: no se lee en voz alta", () => {

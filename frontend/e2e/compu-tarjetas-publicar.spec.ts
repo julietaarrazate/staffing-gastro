@@ -121,7 +121,7 @@ for (const ancho of [1440, 1920]) {
   test(`a ${ancho}: el costado (Resumen del evento) queda pegado al bajar`, async ({ page }) => {
     await abrir(page, "/shifts/new-event", ancho);
     await sumarPuesto(page, /^Mozo/);
-    for (let i = 0; i < 5; i++) await page.getByRole("button", { name: "Otro grupo de Mozo/a" }).first().click();
+    for (let i = 0; i < 5; i++) await sumarPuesto(page, /^Mozo/, String(16000 + i));
     await page.setViewportSize({ width: ancho, height: 700 });
     await page.evaluate(() => window.scrollTo(0, 0));
     await page.waitForTimeout(200);
@@ -154,9 +154,6 @@ for (const ancho of [1440, 1920]) {
     expect(Math.abs(primera.width / costado.width - 2)).toBeLessThan(0.1);
     expect(await tomateVisibles(page)).toBe(0);
     await sumarPuesto(page, /^Mozo/, "30000");
-    await expect(page.getByRole("button", { name: "Seguir" })).toBeEnabled();
-    expect(await tomateVisibles(page)).toBe(1);
-    await seguir(page);
     await ponerHorario(page, "2027-03-05T20:00", "2027-03-06T01:00");
     await expect(page.getByRole("button", { name: "Seguir" })).toBeEnabled();
     expect(await tomateVisibles(page)).toBe(1);

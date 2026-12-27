@@ -1,6 +1,6 @@
 import { test, expect, type Page } from "@playwright/test";
 import { blockExternalHosts, enDias, injectSession, mockEmptyNotifications, setTheme, skipSplash } from "./mocks";
-import { alUltimoPaso, hastaCuando, seguir, sumarPuesto } from "./evento-pasos";
+import { alUltimoPaso, armar, seguir, sumarPuesto } from "./evento-pasos";
 
 /**
  * «Publicar turno» y «Publicar evento» con la dirección suave (ADR-0028,
@@ -153,17 +153,18 @@ for (const theme of ["light", "dark"] as const) {
     const titulo = page.getByRole("heading", { level: 1, name: "¿Qué necesitás?" });
     await expect(titulo).toHaveClass(/titulo-pantalla/);
     await sinScrollHorizontal(page);
-    await hastaCuando(page);
+    await armar(page);
     await expect(page.getByText("Honduras 5200").first()).toBeVisible();
     await sinScrollHorizontal(page);
     await seguir(page);
     const propinas = page.getByRole("switch", { name: /Acepta propinas/ });
-    // Ficha que se toca: apagada sin tilde, puesta con tilde.
+    // Una llave: apagada en gris, puesta en tinta.
+    const llave = propinas.locator("span[aria-hidden]").last();
     await expect(propinas).toHaveAttribute("aria-checked", "false");
-    await expect(propinas.getByTestId("tilde")).toHaveCount(0);
+    await expect(llave).toHaveCSS("background-color", "rgb(138, 136, 136)");
     await propinas.click();
     await expect(propinas).toHaveAttribute("aria-checked", "true");
-    await expect(propinas.getByTestId("tilde")).toBeVisible();
+    await expect(llave).not.toHaveCSS("background-color", "rgb(138, 136, 136)");
     await sinScrollHorizontal(page);
   });
 }
@@ -209,7 +210,7 @@ test("en la compu, publicar evento suma un resumen al costado y el formulario qu
   await page.goto("/shifts/new-event");
   const resumen = page.getByRole("complementary", { name: "Resumen del evento" });
   await expect(resumen).toBeVisible();
-  await hastaCuando(page);
+  await armar(page);
   await alUltimoPaso(page);
   await expect(resumen.getByText("Boda Martínez")).toBeVisible();
   await expect(resumen.getByText("1 × Mozo/a")).toBeVisible();
@@ -300,7 +301,7 @@ test("a 1440×700 el Resumen de Publicar evento sigue a la vista con muchos role
   await preparar(page);
   await page.goto("/shifts/new-event");
   await sumarPuesto(page, /^Mozo/);
-  for (let i = 0; i < 6; i++) await page.getByRole("button", { name: "Otro grupo de Mozo/a" }).first().click();
+  for (let i = 0; i < 6; i++) await sumarPuesto(page, /^Mozo/, String(16000 + i));
   await pegado(page, page.getByTestId("publicar-costado"));
 });
 
@@ -309,7 +310,7 @@ for (const ancho of [768, 900]) {
     await page.setViewportSize({ width: ancho, height: 900 });
     await preparar(page);
     await page.goto("/shifts/new-event");
-    await hastaCuando(page);
+    await armar(page);
     await alUltimoPaso(page);
     const campo = (await page.getByLabel("Nombre del evento").boundingBox())!;
     // Medio píxel de margen: la caja sale en subpíxeles (640,0000076 en CI).

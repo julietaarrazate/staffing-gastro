@@ -156,20 +156,19 @@ test("evento: la fecha también se lee en oscuro y confirma el día", async ({ p
   await page.evaluate(() => document.documentElement.setAttribute("data-theme", "dark"));
 
   await sumarPuesto(page, /^Mozo/, "30000");
-  await seguir(page);
   await ponerHorario(page, "2026-09-19T21:00", "2026-09-20T04:00");
 
-  // La fecha en palabras, la hora grande, la tira de días, las franjas y, fuera
-  // de la hoja blanca, el renglón del puesto: contra el primer fondo pintado.
-  const zona = page.locator("#evento-horario");
-  const puesto = page.getByRole("list", { name: "Horario de cada puesto" });
+  // El día elegido, las horas y el renglón del puesto: contra el primer fondo
+  // pintado.
+  const dia = page.locator("#evento-horario-dia");
+  const horas = page.locator("#evento-horario-entra");
+  const puesto = page.locator('li[id^="rol-"]');
   for (const texto of [
-    zona.getByText("sábado 19 de septiembre", { exact: true }),
-    zona.getByText("21:00", { exact: true }),
-    zona.getByRole("group", { name: "Próximos días" }).getByRole("button").first().locator("span").first(),
-    zona.getByRole("button", { name: "Mediodía" }),
-    puesto.getByText(/Mozo\/a \(1\)/),
-    puesto.getByRole("button", { name: /^Otro horario/ }),
+    dia.getByText("sábado 19 de septiembre", { exact: true }),
+    horas.getByText("21:00 a 04:00", { exact: true }),
+    horas.getByText(/termina el domingo 20/),
+    puesto.getByText(/Mozo\/a/),
+    puesto.getByText("$30.000"),
   ]) {
     const medida = await texto.evaluate((el) => {
       let fondo = "rgba(0, 0, 0, 0)";
@@ -185,5 +184,5 @@ test("evento: la fecha también se lee en oscuro y confirma el día", async ({ p
   }
 
   await expect(page.getByText(/sábado.*19 de septiembre/i).first()).toBeVisible();
-  await expect(page.getByText(/domingo.*20 de septiembre/i).first()).toBeVisible();
+  await expect(page.getByText(/termina el domingo 20/i).first()).toBeVisible();
 });

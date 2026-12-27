@@ -1,17 +1,35 @@
-/* Los renglones de «Próximos» (`almanaque.module.css`), para cualquier lista
-   que se toca: el ícono, qué es, y a la derecha lo que importa. Sin cajas ni
-   sombras: un filete entre uno y otro. */
+/* Los renglones de cualquier lista que se toca: el ícono, qué es, y a la
+   derecha lo que importa. Un filete entre uno y otro. */
+/* La lista va dentro de una tarjeta y su nombre, afuera, en mayúsculas chicas
+   (Julieta, 2026-12-27). */
 .titulo {
-  padding: 12px 4px 5px;
-  font-size: 15px;
-  font-weight: 800;
-  letter-spacing: -0.01em;
-  color: var(--color-ink);
+  padding: 12px 8px 8px;
+  font-size: 0.75rem;
+  font-weight: 700;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  color: var(--color-ink-soft);
+}
+.lista {
+  padding: 4px 12px;
+  border-radius: 22px;
+  background: var(--color-card);
+  box-shadow:
+    0 1px 0 rgb(0 0 0 / 0.06),
+    0 10px 22px -12px rgb(0 0 0 / 0.28);
+}
+/* De noche la sombra no se ve: la tarjeta se despega con un filete. */
+:global(:root[data-theme="dark"]) .lista {
+  box-shadow: 0 0 0 1px var(--color-line);
+}
+/* En la compu el paso ya es una tarjeta blanca: la de la lista se marca con un
+   filete (la sombra sola no la despegaba arriba). */
+@media (min-width: 1024px) {
+  :global(.tarjeta-compu) .lista {
+    box-shadow: 0 0 0 1px var(--color-line);
+  }
 }
 .lista > li + li {
-  border-top: 1px solid var(--color-line);
-}
-.titulo + .lista {
   border-top: 1px solid var(--color-line);
 }
 .renglon {

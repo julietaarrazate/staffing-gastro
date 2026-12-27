@@ -11806,6 +11806,9 @@ button.pase-mosaico-tarjeta {
   --fino-relieve:
     inset 0 0 0 1px #dedbd9, inset 0 2px 0 #ffffff, inset 0 -2px 0 rgb(10 10 10 / 0.055);
   --fino-hundido: inset 0 0 0 1px #d4d0ce, inset 0 2px 3px rgb(10 10 10 / 0.12);
+  /* El cuadradito del ícono de un oficio o un dato (`components/ui/Cuadro`):
+     para aclararlo, cambiar sólo este renglón (fondo y tinta). */
+  --cuadro-fondo: linear-gradient(160deg, #333333, #0a0a0a); --cuadro-tinta: #ffffff;
 }
 :root[data-theme="dark"] {
   --fino-fondo: #2b2b2b;

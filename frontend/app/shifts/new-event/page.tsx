@@ -34,7 +34,7 @@ import {
   Button,
   CuadroMas,
   CuadroOficio,
-  CuadroSuave,
+  CuadroNegro,
   HojaDeCarga,
   Modal,
   PasosTachados,
@@ -739,8 +739,10 @@ function NewEventWizard({
     </span>
   );
   const claseBoton = esCompu ? "boton-compu boton-compu-ambar min-w-[220px]" : undefined;
+  // En el celular y la tablet «Seguir» queda a la vista mientras se arma el
+  // evento, por encima de la barra de abajo.
   const pie = (
-    <div className={esCompu ? "pie-compu" : "pt-3"}>
+    <div className={esCompu ? "pie-compu" : ultimoPaso ? "pt-3" : estilos.pieFijo} data-testid="pie-evento">
       {esCompu ? (
         <p className="pie-compu-texto">
           Paso {step + 1} de {STEPS.length}
@@ -874,7 +876,7 @@ function NewEventWizard({
           )}
 
           {step === PASO_ARMAR && (
-            <div className="grid gap-x-7 gap-y-1 lg:grid-cols-[minmax(0,1.1fr)_minmax(0,1fr)] lg:items-start">
+            <div className={cn(estilos.armar, "grid gap-x-7 gap-y-1 lg:grid-cols-[minmax(0,1.1fr)_minmax(0,1fr)] lg:items-start")}>
               {hoy && hidratado ? (
                 <AlmanaqueEvento
                   id="evento-horario-dia"
@@ -944,9 +946,9 @@ function NewEventWizard({
                     id="evento-horario-entra"
                     aria-haspopup="dialog"
                     icono={
-                      <CuadroSuave>
+                      <CuadroNegro>
                         <ClockIcon size={19} />
-                      </CuadroSuave>
+                      </CuadroNegro>
                     }
                     titulo={cuando.entra && cuando.sale ? `${cuando.entra} a ${cuando.sale}` : "Horario"}
                     detalle={
@@ -978,9 +980,9 @@ function NewEventWizard({
                       id="evento-zona"
                       aria-haspopup="dialog"
                       icono={
-                        <CuadroSuave>
+                        <CuadroNegro>
                           <MapPinIcon size={19} />
-                        </CuadroSuave>
+                        </CuadroNegro>
                       }
                       titulo={lugar ?? "Lugar"}
                       detalle={
@@ -1017,9 +1019,9 @@ function NewEventWizard({
                 <Renglones titulo="Extras">
                   <RenglonLlave
                     icono={
-                      <CuadroSuave>
+                      <CuadroNegro>
                         <CoinsIcon size={19} />
-                      </CuadroSuave>
+                      </CuadroNegro>
                     }
                     titulo="Propinas"
                     nombre="Acepta propinas"
@@ -1028,9 +1030,9 @@ function NewEventWizard({
                   />
                   <RenglonLlave
                     icono={
-                      <CuadroSuave>
+                      <CuadroNegro>
                         <UtensilsIcon size={19} />
-                      </CuadroSuave>
+                      </CuadroNegro>
                     }
                     titulo="Comida del personal"
                     nombre="Incluye comida del personal"
@@ -1039,9 +1041,9 @@ function NewEventWizard({
                   />
                   <RenglonLlave
                     icono={
-                      <CuadroSuave>
+                      <CuadroNegro>
                         <FlameIcon size={19} />
-                      </CuadroSuave>
+                      </CuadroNegro>
                     }
                     titulo="Urgente"
                     nombre="Urgente"
@@ -1050,9 +1052,9 @@ function NewEventWizard({
                   />
                   <RenglonCampo
                     icono={
-                      <CuadroSuave>
+                      <CuadroNegro>
                         <ShirtIcon size={19} />
-                      </CuadroSuave>
+                      </CuadroNegro>
                     }
                     titulo="Vestimenta"
                     nombre="Vestimenta (opcional)"

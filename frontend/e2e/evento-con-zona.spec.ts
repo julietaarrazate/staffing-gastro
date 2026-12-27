@@ -1,6 +1,18 @@
 import { test, expect, type Page } from "@playwright/test";
 import { blockExternalHosts, injectSession, mockEmptyNotifications, skipSplash, enDias } from "./mocks";
-import { alUltimoPaso, hastaCuando, hastaElUltimoPaso, ponerHorario, seguir, sumarPuesto, tituloDePaso } from "./evento-pasos";
+import {
+  abrirLugar,
+  alUltimoPaso,
+  armar,
+  cerrarHoja,
+  elegirBarrio,
+  hastaElUltimoPaso,
+  hoja,
+  ponerHorario,
+  renglonDe,
+  sumarPuesto,
+  tituloDePaso,
+} from "./evento-pasos";
 
 /**
  * Publicar para un evento (`/shifts/new-event`) no sale sin zona.
@@ -12,7 +24,7 @@ import { alUltimoPaso, hastaCuando, hastaElUltimoPaso, ponerHorario, seguir, sum
  *
  * Ahora arranca en el local del comercio (igual que el asistente de turno),
  * deja cambiarlo, y sin zona el botón queda deshabilitado con una línea que
- * dice qué falta. En tres pasos (2026-12-26), la zona se pide en el segundo y
+ * dice qué falta. La zona se pide en el primer paso, con el resto del armado, y
  * sin ella no se sigue.
  */
 
@@ -76,13 +88,13 @@ async function abrirFormulario(page: Page, perfil: Cuerpo | null, ruta = "/shift
 const publicar = (page: Page) => page.getByRole("button", { name: "Publicar evento" });
 
 const seguirBoton = (page: Page) => page.getByRole("button", { name: "Seguir" });
-const PIDE_ZONA = "Elegí la zona del evento para poder publicar.";
+const PIDE_ZONA = "Elegí la zona del evento para seguir.";
 
 test("con local cargado: toma su zona, la muestra y publica con ella", async ({ page }) => {
   const publicados = await abrirFormulario(page, LOCAL);
-  await hastaCuando(page);
+  await armar(page);
   await expect(page.getByText("Honduras 5200, Palermo").first()).toBeVisible();
-  await expect(page.getByText("En tu local. Avisamos a la gente que está cerca.")).toBeVisible();
+  await expect(page.locator("#evento-zona")).toContainText("En tu local");
 
   await alUltimoPaso(page);
   await expect(publicar(page)).toBeEnabled();
@@ -107,12 +119,18 @@ test("más de 25 personas en total (pedido del asistente): no deja publicar y di
   const publicados = await abrirFormulario(page, LOCAL, "/shifts/new-event?ai=1");
   await page.getByLabel("Nombre del evento").fill("Boda Martínez");
   await expect(publicar(page)).toBeDisabled();
-  await page.getByRole("button", { name: "Editar puesto" }).first().click();
+  // (El freno al doble toque puede comerse el primero.)
+  await expect(async () => {
+    await page.getByRole("button", { name: "Editar puesto" }).first().click({ timeout: 1000 });
+    await expect(hoja(page, "Mozo/a")).toBeVisible({ timeout: 1000 });
+  }).toPass();
+  await cerrarHoja(page);
   await expect(tituloDePaso(page)).toHaveText("¿Qué necesitás?");
   await expect(page.getByText("Un evento puede tener hasta 25 personas en total.").first()).toBeVisible();
 
   // Con 25 justos, sí.
-  await page.getByRole("button", { name: "Sacar un runner" }).click();
+  await renglonDe(page, "Runner").click();
+  await hoja(page, "Runner").getByRole("button", { name: "Sacar del evento" }).click();
   await page.getByRole("button", { name: "Volver al chequeo" }).click();
   await page.getByRole("switch", { name: "Está todo bien" }).click();
   await publicar(page).click();
@@ -124,12 +142,14 @@ test("más de 25 personas en total (pedido del asistente): no deja publicar y di
 
 test("el pago de cada puesto con coma se redondea al peso", async ({ page }) => {
   const publicados = await abrirFormulario(page, LOCAL);
-  await sumarPuesto(page, /^Mozo/);
-  const pago = page.getByPlaceholder("15.000");
+  await page.locator("#evento-puestos button").click();
+  const caja = hoja(page, "Sumar un puesto");
+  await caja.getByRole("button", { name: /^Mozo/ }).click();
+  const pago = caja.getByPlaceholder("25.000");
   await pago.pressSequentially("15000,50");
   await pago.blur();
   await expect(pago).toHaveValue("15.001");
-  await seguir(page);
+  await caja.getByRole("button", { name: "Sumar al evento" }).click();
   await ponerHorario(page, enDias(30, "21:00"), enDias(31, "04:00"));
   await alUltimoPaso(page);
   await publicar(page).click();
@@ -140,11 +160,9 @@ test("el pago de cada puesto con coma se redondea al peso", async ({ page }) => 
 
 test("con local cargado: se puede cambiar la zona y se publica la elegida", async ({ page }) => {
   const publicados = await abrirFormulario(page, LOCAL);
-  await hastaCuando(page);
+  await armar(page);
   await expect(page.getByText("Honduras 5200, Palermo").first()).toBeVisible();
-  await page.getByRole("button", { name: "Cambiar" }).click();
-
-  await page.getByLabel("Barrio").selectOption("Almagro");
+  await elegirBarrio(page, "Almagro");
   await alUltimoPaso(page);
   await publicar(page).click();
 
@@ -156,19 +174,18 @@ test("sin local cargado: pide elegir zona, no publica hasta tenerla y ofrece car
   page,
 }) => {
   const publicados = await abrirFormulario(page, null);
-  await hastaCuando(page);
+  await armar(page);
 
   // Todo lo demás está completo y aun así no se puede seguir: falta la zona.
   await expect(page.getByText(PIDE_ZONA)).toBeVisible();
   await expect(seguirBoton(page)).toBeDisabled();
-  await expect(page.getByRole("link", { name: "Cargar mi local" })).toHaveAttribute(
-    "href",
-    "/profile/edit"
-  );
+  const caja = await abrirLugar(page);
+  await expect(caja.getByRole("link", { name: "Cargá tu local" })).toHaveAttribute("href", "/profile/edit");
   // Pedir la zona no es un error: no hay mensaje de falla.
   await expect(page.getByText(/no se pudo|error/i)).toHaveCount(0);
 
-  await page.getByLabel("Barrio").selectOption("Palermo");
+  await caja.getByRole("radio", { name: "Palermo", exact: true }).check();
+  await cerrarHoja(page);
   await expect(seguirBoton(page)).toBeEnabled();
   await expect(page.getByText(PIDE_ZONA)).toHaveCount(0);
   await alUltimoPaso(page);
@@ -182,33 +199,34 @@ test("sin local cargado: pide elegir zona, no publica hasta tenerla y ofrece car
 
 test("local sin coordenadas: se trata como sin zona", async ({ page }) => {
   await abrirFormulario(page, { ...LOCAL, latitude: null, longitude: null });
-  await hastaCuando(page);
+  await armar(page);
   await expect(seguirBoton(page)).toBeDisabled();
   await expect(page.getByText(PIDE_ZONA)).toBeVisible();
 });
 
-test("local con punto en el mapa pero sin ciudad: se trata como sin zona y 'Cambiar' no deja publicar", async ({
+test("local con punto en el mapa pero sin ciudad: se trata como sin zona y no deja seguir", async ({
   page,
 }) => {
   const publicados = await abrirFormulario(page, { ...LOCAL, city: null });
-  await hastaCuando(page);
+  await armar(page);
   // No se publica un evento que el panel mostraría como «Ubicación a confirmar».
   await expect(seguirBoton(page)).toBeDisabled();
   await expect(page.getByText(PIDE_ZONA)).toBeVisible();
 
-  await page.getByLabel("Barrio").selectOption("Palermo");
+  await elegirBarrio(page, "Palermo");
   await alUltimoPaso(page);
   await publicar(page).click();
   await expect(page.getByText("¡Evento publicado!")).toBeVisible();
   expect(publicados[0].city).toBe("Palermo, CABA");
 });
 
-test("con local: tras 'Cambiar' y sin elegir zona, el botón queda deshabilitado", async ({ page }) => {
+test("con local: abrir «Lugar» sin elegir otra zona deja la del local", async ({ page }) => {
   await abrirFormulario(page, LOCAL);
-  await hastaCuando(page);
-  await page.getByRole("button", { name: "Cambiar" }).click();
-  await expect(page.getByText(PIDE_ZONA)).toBeVisible();
-  await expect(seguirBoton(page)).toBeDisabled();
+  await armar(page);
+  await abrirLugar(page);
+  await cerrarHoja(page);
+  await expect(page.locator("#evento-zona")).toContainText("En tu local");
+  await expect(seguirBoton(page)).toBeEnabled();
 });
 
 test("si el servidor rechaza por falta de zona, el cartel dice por qué", async ({ page }) => {
@@ -225,6 +243,6 @@ test("si el servidor rechaza por falta de zona, el cartel dice por qué", async 
   await hastaElUltimoPaso(page);
   await publicar(page).click();
   await expect(page.getByText("Elegí la zona del evento: sin eso no avisamos.")).toBeVisible();
-  await expect(tituloDePaso(page)).toHaveText("¿Cuándo y dónde?");
+  await expect(tituloDePaso(page)).toHaveText("¿Qué necesitás?");
   await expect(page.getByText("Error inesperado")).toHaveCount(0);
 });

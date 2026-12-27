@@ -2,20 +2,25 @@ import { test, expect, type Page } from "@playwright/test";
 import { blockExternalHosts, injectSession, mockEmptyNotifications, skipSplash, enDias } from "./mocks";
 import {
   alUltimoPaso,
+  cerrarHoja,
+  elegirBarrio,
   esperarHorario,
   esperarHorarioPropio,
   hastaElUltimoPaso,
+  hoja,
   horarioPropio,
+  otroHorario,
   ponerHorario,
   ponerHorarioPropio,
+  renglonDe,
+  renglones,
   seguir,
   sumarPuesto,
   tituloDePaso,
 } from "./evento-pasos";
 
 /**
- * «Publicar para un evento» en tres pasos (2026-12-26): qué necesitás, cuándo y
- * dónde, y publicar. Antes, una sola planilla.
+ * «Publicar para un evento» en dos pasos (2026-12-27): armarlo y publicar.
  */
 const json = (body: unknown, status = 200) => ({ status, contentType: "application/json", body: JSON.stringify(body) });
 const EMPLOYER = { id: "user-1", email: "c@oido.test", full_name: "Bar La Esquina", role: "employer", status: "activo", is_active: true, is_verified: true };
@@ -41,7 +46,6 @@ async function abrir(page: Page, respuesta: () => ReturnType<typeof json> = () =
 }
 
 const publicar = (page: Page) => page.getByRole("button", { name: "Publicar evento" });
-const renglones = (page: Page) => page.getByTestId("renglon-puesto");
 
 /** Cuánto hay que desplazar para ver el final, contra el alto a la vista. */
 async function seVeEnDosPantallas(page: Page) {
@@ -53,20 +57,14 @@ async function seVeEnDosPantallas(page: Page) {
 test("aceptación: un evento de tres puestos a 390 × 844, sin desplazar ningún paso más de una vez", async ({ page }) => {
   const pedidos = await abrir(page);
   await expect(tituloDePaso(page)).toHaveText("¿Qué necesitás?");
-  await sumarPuesto(page, /^Mozo/, "15000");
-  for (let i = 0; i < 4; i++) await page.getByRole("button", { name: "Sumar un mozo" }).click();
+  await sumarPuesto(page, /^Mozo/, "15000", 5);
   await sumarPuesto(page, /^Bartender/, "18000");
-  await sumarPuesto(page, /^Bartender/); // otro toque: una persona más
+  await sumarPuesto(page, /^Bartender/, "18000"); // el mismo puesto y pago: una persona más
   await sumarPuesto(page, /^Bachero/, "14000");
   await expect(renglones(page)).toHaveCount(3);
   await expect(page.getByTestId("total-evento")).toContainText("8 personas");
   await expect(page.getByTestId("total-evento")).toContainText("$125.000");
   await expect(page.locator("main select")).toHaveCount(0);
-  await seVeEnDosPantallas(page);
-  await seguir(page);
-
-  await expect(tituloDePaso(page)).toHaveText("¿Cuándo y dónde?");
-  await expect(tituloDePaso(page)).toBeFocused();
   await ponerHorario(page);
   await expect(page.getByText("Honduras 5200, Palermo").first()).toBeVisible();
   await seVeEnDosPantallas(page);
@@ -91,14 +89,13 @@ test("el pedido al servidor tiene la misma forma que antes, con todo cargado", a
   await sumarPuesto(page, /^Mozo/, "30000");
   await sumarPuesto(page, /^Sushiman/, "50000");
   // Dos grupos del mismo puesto con distinto pago y horario.
-  await page.getByRole("button", { name: "Otro grupo de Mozo/a" }).click();
-  await page.getByLabel("Pago por persona, Mozo/a, grupo 2").fill("32000");
-  await seguir(page);
+  await sumarPuesto(page, /^Mozo/, "32000");
   await ponerHorario(page);
-  await page.getByRole("button", { name: "Otro horario para Mozo/a, grupo 2" }).click();
+  await renglonDe(page, "Mozo/a").nth(1).click();
+  await page.getByRole("button", { name: "Entra a otra hora" }).click();
   await ponerHorarioPropio(page, enDias(30, "18:00"), enDias(31, "02:00"));
-  await page.getByRole("button", { name: "Cambiar" }).click();
-  await page.getByLabel("Barrio").selectOption("Almagro");
+  await cerrarHoja(page);
+  await elegirBarrio(page, "Almagro");
   await seguir(page);
   await page.getByLabel("Nombre del evento").fill("Boda Martínez");
   await page.getByLabel("Vestimenta (opcional)").fill("Camisa negra");
@@ -124,52 +121,60 @@ test("el pedido al servidor tiene la misma forma que antes, con todo cargado", a
 
 test("al llegar a 25 personas el + se apaga y lo dice", async ({ page }) => {
   await abrir(page);
-  await sumarPuesto(page, /^Mozo/, "15000");
-  const mas = page.getByRole("button", { name: "Sumar un mozo" });
-  for (let i = 0; i < 23; i++) await mas.click();
-  await expect(mas).toBeEnabled();
+  await sumarPuesto(page, /^Mozo/, "15000", 24);
+  await renglonDe(page, "Mozo/a").click();
+  const caja = hoja(page, "Mozo/a");
+  const mas = caja.getByRole("button", { name: "Una persona más" });
+  await expect(mas).toHaveAttribute("aria-disabled", "false");
   await mas.click();
-  await expect(renglones(page).getByTestId("cantidad")).toHaveText("25");
-  await expect(mas).toBeDisabled();
+  await expect(caja.getByTestId("cuantos")).toHaveText("25");
+  await expect(mas).toHaveAttribute("aria-disabled", "true");
+  // Ni tocándolo igual se pasa.
+  await mas.click({ force: true });
+  await expect(caja.getByTestId("cuantos")).toHaveText("25");
+  await cerrarHoja(page);
   await expect(page.getByTestId("tope-evento")).toContainText("Llegaste a 25 personas, el máximo por evento.");
-  // Ni tocando otro puesto se pasa.
-  await page.getByRole("button", { name: /^Runner/ }).click({ force: true });
   await expect(renglones(page)).toHaveCount(1);
-  await expect(page.getByRole("button", { name: "Otro grupo de Mozo/a" })).toHaveCount(0);
-  await page.getByRole("button", { name: "Sacar un mozo" }).click();
-  await expect(mas).toBeEnabled();
+  await expect(page.getByRole("button", { name: /Sumar otro puesto/ })).toHaveCount(0);
+  await renglonDe(page, "Mozo/a").click();
+  await caja.getByRole("button", { name: "Una persona menos" }).click();
+  await expect(mas).toHaveAttribute("aria-disabled", "false");
 });
 
-test("«−» con una sola persona saca el renglón y el foco vuelve a su puesto; todo con teclado", async ({ page }) => {
+test("sacar un puesto deja el foco en «Sumar un puesto»; todo con teclado", async ({ page }) => {
   await abrir(page);
-  await page.getByRole("button", { name: /^Mozo/ }).focus();
+  await page.locator("#evento-puestos button").focus();
   await page.keyboard.press("Enter");
-  await page.getByRole("button", { name: "Sumar un mozo" }).focus();
+  const nuevo = hoja(page, "Sumar un puesto");
+  await nuevo.getByRole("button", { name: /^Mozo/ }).focus();
+  await page.keyboard.press("Enter");
+  await nuevo.getByPlaceholder("25.000").fill("15000");
+  await page.keyboard.press("Enter");
+  await expect(renglones(page)).toHaveCount(1);
+  await renglonDe(page, "Mozo/a").focus();
+  await page.keyboard.press("Enter");
+  await hoja(page, "Mozo/a").getByRole("button", { name: "Una persona más" }).focus();
   await page.keyboard.press("Space");
-  await expect(renglones(page).getByTestId("cantidad")).toHaveText("2");
-  await page.getByRole("button", { name: "Sacar un mozo" }).focus();
-  await page.keyboard.press("Enter");
+  await expect(hoja(page, "Mozo/a").getByTestId("cuantos")).toHaveText("2");
+  await hoja(page, "Mozo/a").getByRole("button", { name: "Sacar del evento" }).focus();
   await page.keyboard.press("Enter");
   await expect(renglones(page)).toHaveCount(0);
-  await expect(page.getByRole("button", { name: /^Mozo/ })).toBeFocused();
+  await expect(page.locator("#evento-puestos button")).toBeFocused();
   await expect(page.getByRole("button", { name: "Seguir" })).toBeDisabled();
-  await expect(page.getByTestId("motivo-continuar")).toHaveText("Tocá un puesto para seguir.");
+  await expect(page.getByTestId("motivo-continuar")).toHaveText("Elegí el día del evento para seguir.");
 });
 
-test("recargar en el paso 2 conserva todo, y salir y volver también; al publicar se borra", async ({ page }) => {
+test("recargar conserva todo, y salir y volver también; al publicar se borra", async ({ page }) => {
   await abrir(page);
-  await sumarPuesto(page, /^Mozo/, "15000");
-  await page.getByRole("button", { name: "Sumar un mozo" }).click();
+  await sumarPuesto(page, /^Mozo/, "15000", 2);
   await sumarPuesto(page, /^Bachero/, "14000");
-  await seguir(page);
   await ponerHorario(page);
-  await page.getByRole("button", { name: "Cambiar" }).click();
-  await page.getByLabel("Barrio").selectOption("Almagro");
+  await elegirBarrio(page, "Almagro");
 
   await page.reload();
-  await expect(tituloDePaso(page)).toHaveText("¿Cuándo y dónde?");
+  await expect(renglones(page)).toHaveCount(2);
   await esperarHorario(page, enDias(30, "21:00"), enDias(31, "04:00"));
-  await expect(page.getByLabel("Barrio")).toHaveValue("Almagro");
+  await expect(page.locator("#evento-zona")).toContainText("Almagro, CABA");
   await seguir(page);
   await page.getByLabel("Nombre del evento").fill("Boda Martínez");
   await page.getByLabel("Vestimenta (opcional)").fill("Camisa negra");
@@ -179,9 +184,8 @@ test("recargar en el paso 2 conserva todo, y salir y volver también; al publica
   await page.goto("/shifts");
   await page.goto("/shifts/new-event");
   await expect(renglones(page)).toHaveCount(2);
-  await expect(renglones(page).getByTestId("cantidad").first()).toHaveText("2");
-  await expect(page.getByPlaceholder("15.000").nth(1)).toHaveValue("14.000");
-  await seguir(page);
+  await expect(renglones(page).first()).toContainText("2 personas");
+  await expect(renglones(page).nth(1)).toContainText("$14.000");
   await seguir(page);
   await expect(page.getByLabel("Nombre del evento")).toHaveValue("Boda Martínez");
   await expect(page.getByLabel("Vestimenta (opcional)")).toHaveValue("Camisa negra");
@@ -198,29 +202,26 @@ test("«Atrás», el de la pantalla y el del navegador, no pierden datos", async
   await abrir(page);
   await hastaElUltimoPaso(page);
   await page.getByRole("button", { name: "Atrás" }).click();
-  await expect(tituloDePaso(page)).toHaveText("¿Cuándo y dónde?");
+  await expect(tituloDePaso(page)).toHaveText("¿Qué necesitás?");
   await esperarHorario(page, enDias(30, "21:00"), enDias(31, "04:00"));
-  await expect(page).toHaveURL(/paso=1$/);
+  await expect(page).not.toHaveURL(/paso=1$/);
   await page.goBack();
   await expect(tituloDePaso(page)).toHaveText("¿Publicamos?");
   await expect(page.getByLabel("Nombre del evento")).toHaveValue("Boda Martínez");
   await page.getByRole("button", { name: "Atrás" }).click();
-  await page.getByRole("button", { name: "Atrás" }).click();
   await expect(tituloDePaso(page)).toHaveText("¿Qué necesitás?");
-  await expect(page.getByPlaceholder("15.000")).toHaveValue("30.000");
+  await expect(renglones(page)).toContainText("$30.000");
 });
 
 const RECHAZOS = [
   {
     caso: "el tope",
     respuesta: () => json({ detail: [{ type: "evento_demasiado_grande", loc: ["body"], msg: "Un evento puede tener hasta 25 puestos en total. Si necesitás más, publicalo en dos eventos." }] }, 422),
-    paso: "¿Qué necesitás?",
     mensaje: "Un evento puede tener hasta 25 puestos en total.",
   },
   {
     caso: "el horario",
     respuesta: () => json({ detail: "El turno no puede empezar en el pasado. Elegí un inicio desde ahora en adelante." }, 400),
-    paso: "¿Cuándo y dónde?",
     mensaje: "El turno no puede empezar en el pasado.",
   },
 ];
@@ -230,7 +231,7 @@ for (const r of RECHAZOS) {
     await abrir(page, r.respuesta);
     await hastaElUltimoPaso(page);
     await publicar(page).click();
-    await expect(tituloDePaso(page)).toHaveText(r.paso);
+    await expect(tituloDePaso(page)).toHaveText("¿Qué necesitás?");
     await expect(page.getByTestId("error-servidor")).toContainText(r.mensaje);
   });
 }
@@ -246,21 +247,18 @@ test("un puesto con horario propio que quedó en otro día se ve antes de public
   await abrir(page);
   await sumarPuesto(page, /^Mozo/, "30000");
   await sumarPuesto(page, /^Bartender/, "40000");
-  await expect(renglones(page).getByRole("button", { name: /Otro horario/ })).toHaveCount(0);
-  await seguir(page);
-  await expect(page.getByTestId("horario-puesto")).toHaveCount(0);
   await ponerHorario(page, enDias(30, "18:00"), enDias(30, "23:00"));
-  await expect(page.getByTestId("horario-puesto")).toContainText(["Mozo/a (1) · mismo horario", "Bartender (1) · mismo horario"]);
-  await page.getByRole("button", { name: "Otro horario para Bartender" }).click();
+  await otroHorario(page, "Bartender");
   // Las horas arrancan con las del evento.
   await esperarHorarioPropio(page, enDias(30, "18:00"), enDias(30, "23:00"));
   await expect(page.getByTestId("otro-dia")).toHaveCount(0);
   await horarioPropio(page).entra.fill("19:00");
+  await cerrarHoja(page);
 
   // El evento se corre una semana: el puesto se queda en el día viejo.
   await ponerHorario(page, enDias(37, "18:00"), enDias(37, "23:00"));
   const aviso = `Otro día que el evento: ${dia(enDias(30, "19:00"))}`;
-  await expect(page.getByTestId("otro-dia")).toHaveText(aviso);
+  await expect(renglones(page).filter({ hasText: "Bartender" })).toContainText(aviso);
   await alUltimoPaso(page);
   const comanda = page.getByRole("region", { name: "Lo que vas a publicar" });
   await expect(comanda).toContainText(`${dia(enDias(30, "19:00"))} · 19:00 → 23:00`);
@@ -296,7 +294,6 @@ test("el borrador de un intento sin respuesta lo recuerda al volver", async ({ p
   await expect(banner(page)).toBeVisible();
   await page.goto("/shifts");
   await page.goto("/shifts/new-event");
-  await seguir(page);
   await seguir(page);
   await expect(banner(page)).toContainText("No sabemos si se publicó.");
 });
@@ -389,9 +386,9 @@ test("si cambia el pago, sale con otra clave y el aviso sigue", async ({ page })
   await publicar(page).click();
   await expect(banner(page)).toBeVisible();
   await page.getByRole("button", { name: "Atrás" }).click();
-  await page.getByRole("button", { name: "Atrás" }).click();
-  await page.getByPlaceholder("15.000").fill("31000");
-  await seguir(page);
+  await renglonDe(page, "Mozo/a").click();
+  await hoja(page, "Mozo/a").getByPlaceholder("25.000").fill("31000");
+  await cerrarHoja(page);
   await seguir(page);
   await publicar(page).click();
   await page.getByRole("button", { name: "Publicar igual" }).click();
@@ -456,26 +453,27 @@ test("desde el chequeo, un puesto con horario propio lleva a su horario", async 
   const chequeo = page.getByTestId("pre-chequeo");
   await expect(chequeo).toContainText("Otro día que el evento");
   await chequeo.getByRole("button", { name: "Editar horario de Mozo/a" }).click();
-  await expect(tituloDePaso(page)).toHaveText("¿Cuándo y dónde?");
+  await expect(tituloDePaso(page)).toHaveText("¿Qué necesitás?");
   await esperarHorarioPropio(page, enDias(31, "18:00"), enDias(31, "23:00"));
+  await cerrarHoja(page);
   await page.getByRole("button", { name: "Volver al chequeo" }).click();
   // «Editar puesto» sigue yendo al puesto.
   // (El freno al doble toque puede comerse el primero.)
   await expect(async () => {
     await chequeo.getByRole("button", { name: "Editar puesto" }).click({ timeout: 1000 });
-    await expect(tituloDePaso(page)).toHaveText("¿Qué necesitás?", { timeout: 1000 });
+    await expect(hoja(page, "Mozo/a")).toBeVisible({ timeout: 1000 });
   }).toPass();
 });
 
 test("evento que pasa la medianoche: un puesto corrido 24 horas lo dice", async ({ page }) => {
   await abrir(page);
   await sumarPuesto(page, /^Mozo/, "30000");
-  await seguir(page);
   await ponerHorario(page, enDias(30, "21:00"), enDias(31, "04:00"));
-  await page.getByRole("button", { name: "Otro horario para Mozo/a" }).click();
+  await otroHorario(page, "Mozo/a");
   await ponerHorarioPropio(page, enDias(31, "18:00"), enDias(31, "23:00"));
   const aviso = `Fuera del horario del evento: ${dia(enDias(31, "18:00")).split(" ")[0]} 18:00`;
   await expect(page.getByTestId("otro-dia")).toHaveText(aviso);
+  await cerrarHoja(page);
   await alUltimoPaso(page);
   await expect(page.getByRole("region", { name: "Lo que vas a publicar" })).toContainText(aviso);
 });
@@ -484,15 +482,20 @@ test("el horario propio que nadie cambió se mueve con el evento; el editado que
   await abrir(page);
   await sumarPuesto(page, /^Mozo/, "30000");
   await sumarPuesto(page, /^Runner/, "20000");
-  await seguir(page);
   await ponerHorario(page, enDias(30, "18:00"), enDias(30, "23:00"));
-  await page.getByRole("button", { name: "Otro horario para Mozo/a" }).click();
-  await page.getByRole("button", { name: "Otro horario para Runner" }).click();
-  await horarioPropio(page, 1).entra.fill("17:00");
+  await otroHorario(page, "Mozo/a");
+  await cerrarHoja(page);
+  await otroHorario(page, "Runner");
+  await horarioPropio(page).entra.fill("17:00");
+  await cerrarHoja(page);
   await page.reload();
   await ponerHorario(page, enDias(37, "18:00"), enDias(37, "23:00"));
-  await esperarHorarioPropio(page, enDias(37, "18:00"), enDias(37, "23:00"), 0);
-  await esperarHorarioPropio(page, enDias(30, "17:00"), enDias(30, "23:00"), 1);
+  await renglonDe(page, "Mozo/a").click();
+  await esperarHorarioPropio(page, enDias(37, "18:00"), enDias(37, "23:00"));
+  await expect(page.getByTestId("otro-dia")).toHaveCount(0);
+  await cerrarHoja(page);
+  await renglonDe(page, "Runner").click();
+  await esperarHorarioPropio(page, enDias(30, "17:00"), enDias(30, "23:00"));
   await expect(page.getByTestId("otro-dia")).toHaveCount(1);
 });
 

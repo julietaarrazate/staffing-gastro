@@ -137,16 +137,6 @@ export function heroTile(position: WorkerSkill) {
 }
 
 /**
- * El tono del oficio para una pieza que se toca o se elige (la ficha elegida,
- * el cuadradito de `components/ui/Cuadro.tsx`), siempre con letra blanca. El
- * mozo va en negro: su tono de banner es el de marca, un gris claro que
- * elegido se veía apagado (Julieta, 2026-12-27, dibujos de la segunda vuelta).
- */
-export function tonoOficio(position: WorkerSkill) {
-  return position === "mozo" ? "bg-[#0a0a0a] text-white" : `${SKILL_HERO_TONE[position]} text-white`;
-}
-
-/**
  * Color de RIEL (borde izquierdo grueso) por oficio, para filas de lista que
  * siguen siendo blancas — hoy los resultados de `/search`. Es el tercer
  * registro de la misma familia: `SKILL_ACCENT` (tinte pálido para chips

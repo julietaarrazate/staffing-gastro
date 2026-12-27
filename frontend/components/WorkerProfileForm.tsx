@@ -16,7 +16,7 @@ import type { LocationSelection } from "@/components/LocationPicker";
 import CvUpload, { CvValue } from "@/components/CvUpload";
 import { openCv } from "@/lib/cv";
 import { saveProfilePart, toWorkerProfileInput, WorkerProfileInput } from "@/lib/worker-profile";
-import { BotonPaso, Button, CuadroSuave, ErrorBanner, GrillaOficios, HojaDeCarga, Renglones, RenglonLlave, Skeleton, TextField } from "@/components/ui";
+import { BotonPaso, Button, CuadroNegro, ErrorBanner, GrillaOficios, HojaDeCarga, Renglones, RenglonLlave, Skeleton, TextField } from "@/components/ui";
 import { ClockIcon } from "@/components/icons";
 import { BloquePerfil, RenglonParte } from "@/components/profile/FichaPropia";
 import estilos from "@/components/profile/perfil.module.css";
@@ -542,9 +542,9 @@ export default function WorkerProfileForm() {
           <RenglonLlave
             verde
             icono={
-              <CuadroSuave>
+              <CuadroNegro>
                 <ClockIcon size={19} />
-              </CuadroSuave>
+              </CuadroNegro>
             }
             titulo={disponible ? "Disponible" : "No disponible"}
             detalle="para tomar turnos"
