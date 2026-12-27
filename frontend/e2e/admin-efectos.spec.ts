@@ -207,19 +207,32 @@ test.describe("tirar para actualizar", () => {
   });
 
   test("con la página agrandada con dos dedos, arrastrar es mover la vista y no actualiza", async ({ page }) => {
-    const pedidos = await enVivo(page);
+    let pedidos = 0;
+    await prepararGuardian(page, "admin", "light");
+    await page.route("**/api/v1/support/tickets**", (r) => {
+      pedidos++;
+      return r.fulfill(json([consulta(1, "No puedo subir mi CV")]));
+    });
+    await page.goto("/admin/support");
+    await expect(page.getByText("No puedo subir mi CV")).toBeVisible();
     const cdp = await page.context().newCDPSession(page);
     await cdp.send("Emulation.setPageScaleFactor", { pageScaleFactor: 2.5 });
     const corrida = () => page.evaluate(() => window.visualViewport!.offsetTop);
     await dedo(page, { x: 100, y: 280 }, { x: 100, y: 60 });
     await expect.poll(corrida).toBeGreaterThan(100);
-    const abajo = await corrida();
+    // Con el envión todavía andando, el navegador no le pasa el dedo a la página: hay que esperar.
+    let abajo = await corrida();
+    await expect.poll(async () => {
+      const antes = abajo;
+      await page.waitForTimeout(200);
+      return (abajo = await corrida()) - antes;
+    }).toBe(0);
     expect(await page.evaluate(() => window.scrollY)).toBe(0);
-    const antes = pedidos.n;
+    const antes = pedidos;
     await dedo(page, { x: 80, y: 100 }, { x: 80, y: 280 });
     await expect.poll(corrida).toBeLessThan(abajo - 50);
     await expect(indicador(page)).toBeHidden();
-    expect(pedidos.n).toBe(antes);
+    expect(pedidos).toBe(antes);
   });
 });
 
@@ -303,6 +316,36 @@ test.describe("la compu usa toda la pantalla", () => {
         // Hasta el borde derecho de la hoja: sin columna vacía.
         expect(Math.abs(b.x + b.width - (hoja.x + hoja.width)), ruta).toBeLessThan(2);
       }
+    });
+
+  test("una tarjeta sola no se estira de punta a punta", async ({ page }) => {
+    await page.setViewportSize({ width: 1920, height: 900 });
+    await prepararGuardian(page, "admin", "light");
+    await page.route("**/api/v1/support/tickets**", (r) => r.fulfill(json([consulta(1, "No puedo subir mi CV")])));
+    await page.goto("/admin/support");
+    const tarjeta = page.locator(".admin-lista-3 > *");
+    await expect(tarjeta).toHaveCount(1);
+    const hoja = (await page.locator(".admin-hoja").boundingBox())!;
+    expect((await tarjeta.boundingBox())!.width).toBeLessThanOrEqual(hoja.width / 2 + 1);
+  });
+
+  for (const [ancho, letra] of [[1440, 100], [1440, 200], [1920, 100]])
+    test(`Hoy a ${ancho} px: las cifras de la promesa entran en un renglón y llegan al borde, con la letra al ${letra} %`, async ({ page }) => {
+      await page.setViewportSize({ width: ancho, height: 900 });
+      await prepararGuardian(page, "admin", "light");
+      await page.route("**/api/v1/admin/stats", (r) =>
+        r.fulfill(json({ coverage_sample_size: 15, avg_time_to_fill_minutes: 125, pct_filled_under_10_min: 100 })));
+      await page.goto("/admin");
+      if (letra === 200) await page.addStyleTag({ content: "html{font-size:200%!important}" });
+      const cifras = page.locator(".admin-promesa-grilla .rec-compu-n");
+      await expect(cifras).toHaveText(["125 min", "100%"]);
+      for (const c of await cifras.all()) {
+        const m = await c.evaluate((el) => ({ sobra: el.scrollWidth - el.clientWidth, renglones: Math.round(el.getBoundingClientRect().height / parseFloat(getComputedStyle(el).lineHeight)) }));
+        expect(m).toEqual({ sobra: 0, renglones: 1 });
+      }
+      const grilla = (await page.locator(".admin-promesa-grilla").boundingBox())!;
+      const ultima = (await page.locator(".admin-promesa-grilla .rec-compu").last().boundingBox())!;
+      expect(Math.abs(ultima.x + ultima.width - (grilla.x + grilla.width))).toBeLessThan(2);
     });
 
   test("las tarjetas de una misma fila terminan a la misma altura (Métricas y Seguridad)", async ({ page }) => {

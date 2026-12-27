@@ -116,9 +116,9 @@ for (const ancho of [1440, 1920]) {
       expect(actualizar.y + actualizar.height).toBeLessThan(menu.y);
       const tops = await page.locator(".admin-lista-3 > li").evaluateAll((els) => els.map((e) => Math.round(e.getBoundingClientRect().top)));
       const porFila = ancho === 1920 ? 4 : 3;
-      expect(tops.length).toBeGreaterThanOrEqual(4);
+      expect(tops.length).toBeGreaterThan(porFila);
       expect(tops.slice(0, porFila).every((t) => Math.abs(t - tops[0]) < 2)).toBe(true);
-      if (tops.length > porFila) expect(tops[porFila]).toBeGreaterThan(tops[0] + 50);
+      expect(tops[porFila]).toBeGreaterThan(tops[0] + 50);
       await sinScrollLateral(page);
     });
 

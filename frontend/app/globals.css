@@ -9008,8 +9008,9 @@ body:has([data-landing]) main {
     gap: 20px;
   }
   /* Una lista de tarjetas (turnos en vivo, tickets, comercios): entran las columnas
-     que entran (3 a 1440, 4 a 1920) y, si hay menos tarjetas, se reparten todo el
-     ancho: no queda una columna vacía (ADR-0032). */
+     que entran (3 a 1440, 4 a 1920) y, si hay menos, se reparten todo el ancho: no
+     queda una columna vacía (Julieta, 2026-12-27). Una sola no se estira de punta a
+     punta: ocupa la mitad (ADR-0033, 5). */
   :root .admin-lista-3 {
     display: grid;
     grid-column: 1 / -1;
@@ -9018,6 +9019,9 @@ body:has([data-landing]) main {
     margin: 0;
     padding: 0;
     list-style: none;
+  }
+  :root .admin-lista-3 > :only-child {
+    max-width: max(640px, 50%);
   }
   :root .admin-lista-3 > li {
     display: flex;
@@ -12666,8 +12670,9 @@ button.pase-mosaico-tarjeta {
     grid-column: span 4;
     padding: 22px 24px;
   }
+  /* Dos cifras, mitad y mitad; con la letra agrandada (`rem`) se apilan en vez de partirse. */
   :root .admin-suave .admin-promesa-grilla {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, max(8rem, 50% - 7px)), 1fr));
     gap: 14px;
     align-items: stretch;
   }
@@ -12675,6 +12680,10 @@ button.pase-mosaico-tarjeta {
   :root .admin-suave .admin-promesa-titulo { font-size: var(--text-h3); }
   :root .admin-suave .admin-promesa-nota { margin-top: 4px; }
   :root .admin-suave .admin-promesa-grilla .rec-compu { padding: 10px 14px; }
+  :root .admin-suave .admin-promesa-grilla .rec-compu-n {
+    font-size: var(--text-h1);
+    white-space: nowrap;
+  }
 }
 /* En un monitor ancho entra más de lo mismo, sin bajar: una tercera columna de
    personas y los servicios de a dos. */
