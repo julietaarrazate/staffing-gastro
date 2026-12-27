@@ -7127,12 +7127,12 @@ body:has([data-landing]) main {
   box-shadow: var(--suave-sombra-alta);
 }
 /* El secundario de una ventana («Volver», «Ahora no»): quieto, con el relleno
-   del campo y la letra azul hondo, sin filete. El principal sigue siendo el
-   único ámbar (o el rojo de peligro de una confirmación destructiva). */
+   del campo y un filete. Sin el filete, de día quedaba blanco sobre blanco y se
+   leía como un texto suelto (2026-12-27). */
 .ventana-suave .boton-secundario {
   background: var(--suave-campo);
-  color: var(--color-primary-text);
-  box-shadow: none;
+  color: var(--color-ink);
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--color-ink) 26%, transparent);
 }
 .ventana-suave .boton-secundario:hover {
   filter: brightness(0.97);
@@ -12161,6 +12161,38 @@ button.pase-mosaico-tarjeta {
 :root:root .boton:not(:where(.estilo-relieve *)) {
   border-radius: 12px;
 }
+/* El botón contesta (Julieta, 2026-12-27; `docs/design-system/motion.md`): se
+   hunde apenas al tocarlo, sin rebote. En la compu, además, avisa con el
+   cursor que se puede tocar. */
+:root:root .boton:not(:where(.estilo-relieve *)) {
+  cursor: pointer;
+  touch-action: manipulation;
+  transition:
+    scale 0.12s ease,
+    filter 0.15s ease,
+    background-color 0.25s ease,
+    color 0.25s ease;
+}
+:root:root .boton:not(:where(.estilo-relieve *)):active:not(:disabled) {
+  transform: none;
+  scale: 0.97;
+}
+@media (hover: hover) and (pointer: fine) {
+  :root:root .boton:not(:where(.estilo-relieve *)):hover:not(:disabled, :active) {
+    filter: brightness(0.93);
+  }
+  :root:root[data-theme="dark"] .boton:not(:where(.estilo-relieve *)):hover:not(:disabled, :active) {
+    filter: brightness(1.12);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  :root:root .boton:not(:where(.estilo-relieve *)) {
+    transition: none;
+  }
+  :root:root .boton:not(:where(.estilo-relieve *)):active:not(:disabled) {
+    scale: none;
+  }
+}
 /* La acción principal: tomate, plana, letra blanca. */
 :root:root .boton-relieve:not(:where(.estilo-relieve *)),
 :root:root .boton-compu-ambar,
@@ -12177,6 +12209,12 @@ button.pase-mosaico-tarjeta {
 :root:root .boton:not(:where(.estilo-relieve *)):disabled {
   background: var(--pase-apagado);
   color: var(--pase-apagado-tinta);
+}
+/* Salió bien («Copiado», «Guardado»): negro de día, blanco de noche. */
+:root:root:root .boton.boton-listo {
+  background: var(--color-ink);
+  color: var(--color-card);
+  box-shadow: none;
 }
 /* Lo elegido (teclas, chips, casillas, pasos): la letra y el tilde salen de
    un token, porque de noche el relleno es blanco y la letra, negra. */

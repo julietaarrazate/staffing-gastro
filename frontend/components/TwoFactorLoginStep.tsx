@@ -134,7 +134,7 @@ export default function TwoFactorLoginStep({
           error={error ?? undefined}
         />
       )}
-      <Button type="submit" fullWidth loading={submitting}>
+      <Button type="submit" fullWidth loading={submitting} textoCargando="Verificando…">
         Verificar
       </Button>
       <button

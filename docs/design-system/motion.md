@@ -38,6 +38,22 @@ se mueve sin motivo, cansa a la tercera vez.
 | `CountUp` | Número que cuenta de 0 al valor al entrar en pantalla, una vez. Si el valor cambia, sigue desde el anterior. | "Turnos activos" del comercio, "Ganado este mes" |
 | `OidoLoader` | La mano de Oído en su tile ámbar, con ondas y un ladeo de "escuchar". Para esperas **largas**; lo corto sigue con el spinner del botón. | Asistente de IA, "Describí el turno", carga del panel de admin |
 
+## El botón contesta (2026-12-27)
+
+Todo `Button` (`components/ui/Button.tsx`) hace lo mismo, así se aprende una vez:
+
+1. **Al tocarlo se hunde** (0,97, 120 ms, sin rebote). En la compu, el cursor lo aclara u
+   oscurece antes de tocarlo.
+2. **Mientras manda, dice qué hace:** `textoCargando="Guardando…"`. Sin ese texto muestra sólo
+   el giro, del mismo ancho que tenía, y lo de al lado no salta.
+3. **Cuando salió bien, cambia la palabra** y no sólo el dibujo: `listo="Copiado"`, con un tilde
+   y en negro. Se apaga solo con `useListo("Copiado")` (`lib/use-listo.ts`). Un lector de
+   pantalla lo escucha.
+
+`listo` va en lo que **se queda en la misma pantalla** (copiar, guardar). Si la acción cierra una
+hoja o cambia de pantalla, la confirmación es lo que aparece después: no se suman dos.
+Con «reducir movimiento» no se hunde: cambian el color y la palabra.
+
 ## Los momentos (2026-09-23)
 
 - **Postularse** (detalle de turno): el botón sale achicándose y entra el

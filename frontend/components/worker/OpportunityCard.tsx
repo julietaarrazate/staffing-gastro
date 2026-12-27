@@ -603,6 +603,7 @@ export default function OpportunityCard({
                     variant={acento ? "primary" : "surface"}
                     className={acento ? "" : "boton-hondo"}
                     loading={applying}
+                    textoCargando="Enviando…"
                     disabled={applying || locked}
                     onClick={onApply}
                   >

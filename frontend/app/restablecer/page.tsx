@@ -101,6 +101,7 @@ function RestablecerForm() {
             type="submit"
             fullWidth
             loading={submitting}
+            textoCargando="Guardando…"
             disabled={servidorOcupado}
             motivoApagado={servidorOcupado ? "Hay mucha gente entrando a la vez. Se habilita solo en unos segundos." : null}
           >

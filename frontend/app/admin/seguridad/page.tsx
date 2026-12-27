@@ -31,6 +31,7 @@ import { AdminHeading } from "@/components/admin/AdminStats";
 import RecoveryCodesPanel from "@/components/admin/RecoveryCodesPanel";
 import { TarjetaAdmin } from "@/components/admin/CompuAdmin";
 import { useEsCompu } from "@/lib/use-es-compu";
+import { useListo } from "@/lib/use-listo";
 import dynamic from "next/dynamic";
 
 // `uqr` (~27 KB) sólo hace falta en el paso del QR; el hueco reserva los 200 px.
@@ -216,14 +217,13 @@ function ScanStep({
   onCancel?: () => void;
 }) {
   const [code, setCode] = useState("");
-  const [copied, setCopied] = useState(false);
+  const [copiada, avisarCopiada] = useListo("Copiada");
   const [fieldError, setFieldError] = useState<string | null>(null);
 
   async function copySecret() {
     try {
       await navigator.clipboard.writeText(setup.secret);
-      setCopied(true);
-      setTimeout(() => setCopied(false), 2500);
+      avisarCopiada();
     } catch {
       // La clave sigue a la vista para copiarla a mano.
     }
@@ -259,9 +259,10 @@ function ScanStep({
           size="sm"
           onClick={copySecret}
           aria-label="Copiar la clave"
-          leftIcon={copied ? <CheckIcon size={16} /> : <CopyIcon size={16} />}
+          leftIcon={<CopyIcon size={16} />}
+          listo={copiada}
         >
-          {copied ? "Copiada" : "Copiar"}
+          Copiar
         </Button>
       </div>
     </>

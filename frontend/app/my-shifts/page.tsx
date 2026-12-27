@@ -952,6 +952,7 @@ function MatchesContent() {
           className={QUIETO}
           onClick={() => applyToSavedShift(shift)}
           loading={applyingSaved === shift.id}
+          textoCargando="Enviando…"
           disabled={applyingSaved !== null || unsaving !== null}
         >
           {textoPostularse(shift)}

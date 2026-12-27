@@ -155,6 +155,7 @@ function ShiftRow({
           variant={active ? "primary" : "surface"}
           className={`min-h-[44px] ${active ? "" : "boton-quieto"}`}
           loading={applying}
+          textoCargando="Enviando…"
           disabled={disabled}
           onClick={onApply}
         >
@@ -713,6 +714,7 @@ function MapaCelularYTablet() {
                     variant={elegida ? "primary" : "surface"}
                     className={`min-h-[44px] ${elegida ? "" : "boton-quieto"}`}
                     loading={applyingId === shift.id}
+                    textoCargando="Enviando…"
                     disabled={applyingId !== null || justAppliedId !== null}
                     onClick={() => apply(shift)}
                   >
@@ -807,6 +809,7 @@ function MapaCelularYTablet() {
                   fullWidth
                   className="mt-5"
                   loading={applyingId === shift.id}
+                  textoCargando="Enviando…"
                   disabled={applyingId !== null}
                   onClick={() => apply(shift)}
                 >

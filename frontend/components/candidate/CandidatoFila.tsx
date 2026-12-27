@@ -211,6 +211,7 @@ export default function CandidatoFila({
           variant="surface"
           onClick={onElegir}
           loading={eligiendo}
+          textoCargando="Eligiendo…"
           disabled={bloqueado}
           aria-label={textoElegir(puedeIrYa, nombre)}
           className="boton-quieto min-h-[44px] shrink-0"
