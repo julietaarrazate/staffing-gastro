@@ -1,0 +1,152 @@
+/* Las piezas «hechas a mano» que comparten varias pantallas
+   (`docs/design-system/hecha-a-mano.md`, tabla de nombres). Salen del almanaque
+   de «Servicios» (`AlmanaqueVencimientos.module.css`): el mismo negro, la misma
+   tiza y el mismo relieve de papel, para que se lean como una familia. */
+
+/* ── Bloque pleno con la cifra ── */
+.bloque {
+  /* Fijo, también de noche: es un objeto, no una superficie de la app. */
+  background: var(--color-pase-fondo, #0a0a0a);
+  color: #ffffff;
+  border-radius: 24px;
+  padding: 14px 16px;
+  line-height: normal;
+  font-variant-numeric: tabular-nums;
+  --focus-ring: #ffffff;
+  box-shadow:
+    0 0 0 1px rgb(255 255 255 / 0.08),
+    0 16px 24px -16px rgb(0 0 0 / 0.6);
+}
+.cabeza {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+.tiza {
+  font-family: var(--font-pase-tiza), "Comic Sans MS", cursive;
+  font-weight: 400;
+  font-size: 38px;
+  line-height: 1;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.cifras {
+  display: flex;
+  align-items: center;
+  margin-top: 10px;
+}
+.cifra {
+  flex: 1 1 0;
+  min-width: 0;
+  text-align: center;
+}
+.cifra + .cifra {
+  border-left: 1px solid rgb(255 255 255 / 0.22);
+}
+.ancha {
+  flex-grow: 2.3;
+}
+.valor {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  /* La cifra no se corta ni empuja: con la letra agrandada o un total largo
+     baja de tamaño antes que salirse del bloque. */
+  font-size: clamp(24px, var(--cifra, 10vw), 42px);
+  font-weight: 900;
+  letter-spacing: -0.025em;
+  line-height: 1;
+  white-space: nowrap;
+}
+.rotulo {
+  margin-top: 6px;
+  font-size: 10.5px;
+  font-weight: 800;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  color: rgb(255 255 255 / 0.75);
+}
+
+/* ── Cuadradito: el oficio en su tono, o un dato en negro ── */
+.cuadro {
+  display: grid;
+  flex-shrink: 0;
+  place-items: center;
+  border: 1px solid transparent;
+  color: #ffffff;
+  box-shadow:
+    inset 0 1px 0 rgb(255 255 255 / 0.22),
+    0 3px 6px -2px rgb(0 0 0 / 0.4);
+}
+.neutro {
+  background: linear-gradient(160deg, #333333, #0a0a0a);
+}
+/* De noche los tonos hondos casi no se despegan de la tarjeta: llevan un
+   filete claro. Adentro de un papel (`data-theme="light"`) no hace falta. */
+:global(:root[data-theme="dark"]) .cuadro:not(:global([data-theme="light"] *)) {
+  border-color: rgb(255 255 255 / 0.28);
+}
+.xs {
+  width: 28px;
+  height: 28px;
+  border-radius: 8px;
+}
+.sm {
+  width: 34px;
+  height: 34px;
+  border-radius: 9px;
+}
+.md {
+  width: 42px;
+  height: 42px;
+  border-radius: 11px;
+}
+
+/* ── − y + ── El dedo tiene 44 px aunque el círculo mida menos. */
+.paso {
+  display: grid;
+  flex-shrink: 0;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  border-radius: 999px;
+  touch-action: manipulation;
+  -webkit-tap-highlight-color: transparent;
+}
+.circulo {
+  display: grid;
+  place-items: center;
+  width: 36px;
+  height: 36px;
+  border-radius: 999px;
+  background: var(--color-ink);
+  color: var(--color-card);
+  box-shadow: 0 3px 0 var(--canto, #6a6868);
+  transition:
+    transform 0.12s ease,
+    box-shadow 0.12s ease;
+}
+.sobreNegro .circulo {
+  width: 44px;
+  height: 44px;
+  background: #ffffff;
+  color: #0a0a0a;
+  --canto: #8a8888;
+}
+.paso:active:not([aria-disabled="true"], :disabled) .circulo {
+  transform: translateY(3px);
+  box-shadow: 0 0 0 var(--canto, #6a6868);
+}
+.paso:is([aria-disabled="true"], :disabled) .circulo {
+  opacity: 0.38;
+}
+@media (prefers-reduced-motion: reduce) {
+  .circulo {
+    transition: none;
+  }
+  .paso:active:not([aria-disabled="true"], :disabled) .circulo {
+    transform: none;
+  }
+}
