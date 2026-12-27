@@ -1,6 +1,7 @@
 import { test, expect, type Page } from "@playwright/test";
 import { blockExternalHosts, injectSession, mockEmptyNotifications, skipSplash } from "./mocks";
-import { horarioDel, seguir, sumarPuesto, tituloDePaso } from "./evento-pasos";
+import { enDias } from "./mocks";
+import { horarioDel, horarioPropio, seguir, sumarPuesto, tituloDePaso } from "./evento-pasos";
 
 /**
  * «Publicar para un evento» hecho a mano (2026-12-27): el total que manda, el
@@ -160,4 +161,165 @@ test("en la compu el total está en el Resumen y el bloque negro no lo repite", 
   await sumarPuesto(page, /^Mozo/, "15000");
   await expect(page.getByTestId("publicar-costado").getByTestId("comanda-total")).toContainText("$15.000");
   await expect(page.getByTestId("total-evento")).toBeHidden();
+});
+
+test("un año de cinco cifras o un borrador con la fecha rota no tiran la pantalla", async ({ page }) => {
+  await abrir(page);
+  await alCuando(page);
+  await expect(horarioDel(page).dia).toHaveAttribute("max", "9999-12-31");
+  await horarioDel(page).dia.fill("20277-01-09");
+  await expect(zona(page)).toContainText("Elegí el día");
+  await boton(page, "Noche").click();
+  await expect(motivo(page)).toHaveText("Elegí el día del evento para seguir.");
+
+  await page.evaluate(() => {
+    const clave = "staffya:borrador:publicar-evento";
+    const b = JSON.parse(sessionStorage.getItem(clave)!);
+    Object.assign(b, { startAt: "20277-01-09T20:00", endAt: "20277-01-10T02:00", medias: { dia: "roto", entra: "99:99", sale: "02:00" } });
+    // Al recargar, la pantalla no puede pisarlo antes de leerlo.
+    const poner = sessionStorage.setItem.bind(sessionStorage);
+    poner(clave, JSON.stringify(b));
+    sessionStorage.setItem = () => {};
+  });
+  await page.reload();
+  await expect(zona(page)).toContainText("Elegí el día");
+  await expect(horarioDel(page).entra).toHaveValue("");
+  await expect(horarioDel(page).sale).toHaveValue("02:00");
+  await expect(page.getByText("Algo salió mal")).toHaveCount(0);
+});
+
+test("con un pago sin cargar no se muestra ni se anuncia un total parcial", async ({ page }) => {
+  await abrir(page);
+  await sumarPuesto(page, /^Mozo/, "15000");
+  await sumarPuesto(page, /^Runner/);
+  await expect(page.getByTestId("total-evento")).not.toContainText("$15.000");
+  await expect(page.locator('p[aria-live="polite"][aria-atomic="true"]')).toHaveText("2 personas, Falta el pago de Runner");
+});
+
+test("el último paso dice qué pago falta en vez de un total parcial", async ({ page }) => {
+  await page.addInitScript(
+    (draft) => sessionStorage.setItem("staffya_ai_event_draft", draft),
+    JSON.stringify({
+      event_positions: [
+        { position: "mozo", quantity: 4, pay_amount: "30000", missing: [], assumptions: [] },
+        { position: "bartender", quantity: 1, pay_amount: null, missing: [], assumptions: [] },
+      ],
+      start_at: `${enDias(30, "21:00")}:00-03:00`,
+      end_at: null,
+      pay_amount: null,
+      urgent: false,
+      tips: false,
+      meal: false,
+    })
+  );
+  await injectSession(page);
+  await skipSplash(page);
+  await blockExternalHosts(page);
+  await page.route("**/api/v1/**", (r) => r.fulfill(json([])));
+  await mockEmptyNotifications(page);
+  await page.route("**/api/v1/auth/me", (r) => r.fulfill(json(EMPLOYER)));
+  await page.route("**/api/v1/companies/me/profile", (r) => r.fulfill(json(PERFIL)));
+  await page.goto("/shifts/new-event?ai=1");
+  const total = page.getByTestId("total-evento");
+  await expect(total).toContainText("Falta el pago de Bartender");
+  await expect(total).toContainText("5 personas");
+  await expect(total).not.toContainText("$");
+});
+
+test("«−» y «+» de «Entra» cruzan la medianoche llevando el día, también en un puesto", async ({ page }) => {
+  await abrir(page);
+  await alCuando(page);
+  await horarioDel(page).dia.fill("2026-12-31");
+  await horarioDel(page).entra.fill("00:00");
+  await horarioDel(page).sale.fill("06:00");
+  await boton(page, "Entrar media hora antes").click();
+  await expect(horarioDel(page).entra).toHaveValue("23:30");
+  await expect(horarioDel(page).dia).toHaveValue("2026-12-30");
+  await expect(page.getByTestId("horas-evento")).toContainText("6,5");
+  await boton(page, "Entrar media hora después").click();
+  await expect(horarioDel(page).dia).toHaveValue("2026-12-31");
+  await expect(horarioDel(page).entra).toHaveValue("00:00");
+
+  await page.getByRole("button", { name: /^Otro horario para Mozo/ }).click();
+  await page.getByRole("button", { name: "Entrar media hora antes, Mozo/a" }).click();
+  await expect(horarioPropio(page).dia).toHaveValue("2026-12-30");
+  await expect(horarioPropio(page).entra).toHaveValue("23:30");
+  await expect(horarioDel(page).dia).toHaveValue("2026-12-31");
+  await expect(page.getByTestId("otro-dia")).toContainText("miércoles 30");
+
+  // Antes de hoy: el error de siempre.
+  await horarioDel(page).dia.fill("2026-12-27");
+  await horarioDel(page).entra.fill("00:00");
+  await boton(page, "Entrar media hora antes").click();
+  await expect(horarioDel(page).dia).toHaveValue("2026-12-26");
+  await expect(zona(page).getByRole("alert").first()).toContainText("Ese inicio ya pasó");
+});
+
+test("«Sale» cruzando la hora de entrada: la duración nunca salta sin que se vea", async ({ page }) => {
+  await abrir(page);
+  await alCuando(page);
+  await horarioDel(page).dia.fill("2026-12-31");
+  await horarioDel(page).entra.fill("20:00");
+  await horarioDel(page).sale.fill("20:30");
+  const error = zona(page).getByRole("alert");
+  await boton(page, "Salir media hora antes").click();
+  await expect(error).toContainText("distinto");
+  await boton(page, "Salir media hora antes").click();
+  await expect(error).toContainText("16 horas");
+  await expect(page.getByTestId("termina-otro-dia")).toBeVisible();
+  await expect(page.getByRole("button", { name: "Seguir" })).toBeDisabled();
+});
+
+test("al volver a la pantalla después de medianoche, «Hoy» es el día nuevo", async ({ page }) => {
+  await abrir(page);
+  await alCuando(page);
+  const primero = tira(page).getByRole("button").first();
+  await expect(primero).toHaveAccessibleName(/^Hoy 27,/);
+  await page.clock.setFixedTime(new Date("2026-12-28T00:05:00-03:00"));
+  await page.evaluate(() => document.dispatchEvent(new Event("visibilitychange")));
+  await expect(primero).toHaveAccessibleName(/^Hoy 28,/);
+  await expect(horarioDel(page).dia).toHaveAttribute("min", "2026-12-28");
+});
+
+test("a 320 de ancho las tres franjas entran en un renglón", async ({ page }) => {
+  await abrir(page, 320);
+  await alCuando(page);
+  const arribas = await zona(page)
+    .getByRole("group", { name: "Horarios de siempre" })
+    .getByRole("button")
+    .evaluateAll((botones) => botones.map((b) => Math.round(b.getBoundingClientRect().top)));
+  expect(new Set(arribas).size).toBe(1);
+});
+
+test("en oscuro la ficha elegida de Mozo/a es blanca y las demás llevan su tono", async ({ page }) => {
+  await abrir(page);
+  await page.evaluate(() => document.documentElement.setAttribute("data-theme", "dark"));
+  await sumarPuesto(page, /^Mozo/, "15000");
+  await sumarPuesto(page, /^Bartender/, "18000");
+  const colores = (selector: string) =>
+    page.locator(selector).evaluate((el) => [getComputedStyle(el).backgroundColor, getComputedStyle(el).color]);
+  expect(await colores("#chip-mozo")).toEqual(["rgb(255, 255, 255)", "rgb(10, 10, 10)"]);
+  expect((await colores("#chip-bartender"))[1]).toBe("rgb(255, 255, 255)");
+  await expect(page.getByTestId("renglon-puesto").first().locator('[data-oficio="mozo"]')).toHaveCSS(
+    "background-color",
+    "rgb(10, 10, 10)"
+  );
+});
+
+test("en la compu las fichas llenan el ancho y adentro de la tarjeta no hay otra caja con sombra", async ({ page }) => {
+  await abrir(page, 1280);
+  await sumarPuesto(page, /^Mozo/, "15000");
+  const grupo = (await page.getByRole("group", { name: "Tocá un puesto para sumarlo" }).boundingBox())!;
+  const ultima = (await page.locator("#chip-cajero").boundingBox())!;
+  expect(grupo.x + grupo.width - (ultima.x + ultima.width)).toBeLessThanOrEqual(4);
+  const sombra = (selector: string) => page.locator(selector).first().evaluate((el) => getComputedStyle(el).boxShadow);
+  expect(await sombra('[data-testid="renglon-puesto"]')).toBe("none");
+  expect(await sombra("#chip-runner")).toBe("none");
+  // El título del paso queda para el lector de pantalla; a la vista, un solo texto.
+  await expect(page.getByText("Tocá un puesto para sumarlo a tu evento", { exact: false })).toHaveCount(0);
+
+  await seguir(page);
+  await horarioDel(page).dia.fill("2026-12-31");
+  await boton(page, "Noche").click();
+  expect(await sombra('ul[aria-label="Horario de cada puesto"]')).toBe("none");
 });

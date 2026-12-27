@@ -1,5 +1,18 @@
 import { describe, expect, it } from "vitest";
-import { armarCuando, correrHora, cuantoFalta, diaCompleto, franjaDe, hoyEnArgentina, mesCorto, partesDe } from "@/lib/cuando";
+import {
+  armarCuando,
+  correrEntrada,
+  correrHora,
+  cuantoFalta,
+  diaCompleto,
+  esDia,
+  esFechaYHora,
+  franjaDe,
+  hoyEnArgentina,
+  mesCorto,
+  partesDe,
+  sumarDias,
+} from "@/lib/cuando";
 
 describe("cuándo es", () => {
   it("arma los textos que se guardan, y si sale antes de lo que entra es al día siguiente", () => {
@@ -47,5 +60,40 @@ describe("cuándo es", () => {
     expect(cuantoFalta("2026-12-31", "2026-12-27")).toBe("Faltan 4 días");
     expect(cuantoFalta("2026-12-28", "2026-12-27")).toBe("Mañana");
     expect(cuantoFalta("2026-12-26", "2026-12-27")).toBe("Ya pasó");
+  });
+});
+
+describe("cuándo es, con datos rotos y en los bordes", () => {
+  it("un día o una hora rotos quedan sin elegir y no tiran nada", () => {
+    expect(esDia("20277-01-09")).toBe(false);
+    expect(esDia("2027-02-30")).toBe(false);
+    expect(esFechaYHora("2027-01-09T25:00")).toBe(false);
+    expect(diaCompleto("20277-01-09")).toBe("");
+    expect(mesCorto("roto")).toBe("");
+    expect(cuantoFalta("roto", "2026-12-27")).toBe("");
+    expect(correrHora("99:99", 30)).toBe("");
+    expect(partesDe("20277-01-09T20:00", "roto", { dia: "x", entra: "y", sale: "02:00" })).toEqual({
+      dia: "",
+      entra: "",
+      sale: "02:00",
+    });
+    expect(armarCuando({ dia: "20277-01-09", entra: "20:00", sale: "02:00" })).toEqual({ inicio: "", fin: "" });
+    expect(sumarDias("9999-12-31", 1)).toBe("");
+    expect(armarCuando({ dia: "9999-12-31", entra: "20:00", sale: "02:00" }).fin).toBe("");
+  });
+
+  it("«−»/«+» de «Entra» llevan el día al cruzar la medianoche", () => {
+    expect(correrEntrada({ dia: "2026-12-31", entra: "00:00", sale: "02:00" }, -30)).toEqual({
+      dia: "2026-12-30",
+      entra: "23:30",
+      sale: "02:00",
+    });
+    expect(correrEntrada({ dia: "2026-12-31", entra: "23:30", sale: "" }, 30)).toEqual({
+      dia: "2027-01-01",
+      entra: "00:00",
+      sale: "",
+    });
+    expect(correrEntrada({ dia: "2026-12-31", entra: "20:00", sale: "" }, 30).dia).toBe("2026-12-31");
+    expect(correrEntrada({ dia: "", entra: "00:00", sale: "" }, -30)).toEqual({ dia: "", entra: "23:30", sale: "" });
   });
 });

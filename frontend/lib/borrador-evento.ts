@@ -5,7 +5,7 @@
  */
 import { PREFIJO_BORRADOR, borrarSesion, guardarSesion, leerSesion } from "@/lib/almacen-sesion";
 import type { ChequeoAsistente } from "@/lib/borrador-turno";
-import type { Cuando } from "@/lib/cuando";
+import { esDia, esFechaYHora, esHora, type Cuando } from "@/lib/cuando";
 import type { RolEvento } from "@/lib/evento";
 import { WORKER_SKILLS } from "@/lib/types";
 import type { LocationSelection } from "@/components/LocationPicker";
@@ -47,6 +47,9 @@ export function borrarBorradorEvento(): void {
 }
 
 const texto = (v: unknown) => (typeof v === "string" ? v : "");
+/** Una fecha rota no entra a la pantalla: queda sin elegir. */
+const fecha = (v: unknown) => (esFechaYHora(texto(v)) ? texto(v) : "");
+const parte = (es: (v: string) => boolean, v: unknown) => (es(texto(v)) ? texto(v) : "");
 
 function leerRol(r: Partial<RolEvento> | null): RolEvento | null {
   if (!r || typeof r.key !== "string" || !(WORKER_SKILLS as readonly unknown[]).includes(r.position)) return null;
@@ -57,8 +60,8 @@ function leerRol(r: Partial<RolEvento> | null): RolEvento | null {
     count: Math.floor(r.count),
     payAmount: texto(r.payAmount),
     propio: r.propio === true,
-    startAt: texto(r.startAt),
-    endAt: texto(r.endAt),
+    startAt: fecha(r.startAt),
+    endAt: fecha(r.endAt),
     ...(r.sigueAlEvento === true ? { sigueAlEvento: true } : {}),
   };
 }
@@ -76,10 +79,10 @@ export function leerBorradorEvento(owner: string | null): BorradorEvento | null 
   return {
     owner,
     name: texto(b.name),
-    startAt: texto(b.startAt),
-    endAt: texto(b.endAt),
+    startAt: fecha(b.startAt),
+    endAt: fecha(b.endAt),
     ...(b.medias && typeof b.medias === "object"
-      ? { medias: { dia: texto(b.medias.dia), entra: texto(b.medias.entra), sale: texto(b.medias.sale) } }
+      ? { medias: { dia: parte(esDia, b.medias.dia), entra: parte(esHora, b.medias.entra), sale: parte(esHora, b.medias.sale) } }
       : {}),
     roles: b.roles.map(leerRol).filter((r): r is RolEvento => r !== null),
     dressCode: texto(b.dressCode),

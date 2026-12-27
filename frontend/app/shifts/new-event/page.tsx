@@ -26,6 +26,7 @@ import FichaExtra from "@/components/evento/FichaExtra";
 import NombreEvento from "@/components/evento/NombreEvento";
 import CuandoEs from "@/components/turno/CuandoEs";
 import { armarCuando, partesDe, type Cuando } from "@/lib/cuando";
+import { useHoy } from "@/lib/use-hoy";
 import estilos from "@/components/evento/evento.module.css";
 import { alcanceDelEvento } from "@/lib/alcance";
 import { resolverHorario } from "@/lib/turno-horario";
@@ -74,7 +75,8 @@ import {
 const STEPS = ["Puestos", "Cuándo y dónde", "Publicar"];
 const PREGUNTAS = ["¿Qué necesitás?", "¿Cuándo y dónde?", "¿Publicamos?"];
 const BAJADAS = [
-  "Tocá un puesto para sumarlo a tu evento. Otro toque, una persona más.",
+  // En el paso 1 ya lo dice el rótulo de las fichas.
+  null,
   "Día, horario y lugar del evento.",
   "Ponele nombre y revisá antes de publicar.",
 ];
@@ -127,6 +129,8 @@ function NewEventWizard({
   // La compu (ADR-0033): tarjetas, encabezado de una fila y el pie adentro de la tarjeta.
   const esCompu = useEsCompu();
   const reducedMotion = useReducedMotion();
+  // Al cambiar el día con la pantalla abierta, se revisa de nuevo el horario.
+  useHoy();
   const searchParams = useSearchParams();
   // El paso va en la dirección: «Atrás» del navegador vuelve al paso anterior.
   const pasoUrl = pasoDeUrl(searchParams.get("paso"), STEPS.length - 1);
@@ -348,6 +352,9 @@ function NewEventWizard({
   const pagos = totalPagar(roles);
   const lleno = !quedaLugar(roles);
   const todoPago = roles.length > 0 && roles.every((r) => Number(r.payAmount) > 0);
+  // Con un pago sin cargar no se muestra un total: se dice cuál falta.
+  const sinPago = [...new Set(roles.filter((r) => !(Number(r.payAmount) > 0)).map((r) => SKILL_LABELS[r.position]))];
+  const faltaUnPago = sinPago.length > 0 ? `Falta el pago de ${sinPago.join(", ")}` : null;
   // Misma regla que /shifts/new y que el servidor (G14): cada puesto del
   // evento es un turno, así que el inicio no puede haber pasado y la jornada
   // dura de 1 a 16 horas; «de 21:00 a 02:00» termina al día siguiente.
@@ -757,10 +764,10 @@ function NewEventWizard({
       {ultimoPaso && !esCompu && <p className="mt-1.5 text-center text-xs text-ink-soft">{EL_PAGO_SOLO_SUBE}</p>}
     </div>
   );
-  // En los pasos 2 y 3 el título ya está en el bloque negro: acá queda para el
-  // lector de pantalla y el foco.
+  // Lo que se ve ya lo dice (las fichas, el bloque negro): el título queda para
+  // el lector de pantalla y el foco.
   const cabezaPaso = esCompu && (
-    <div className={step === PASO_PUESTOS ? "tarjeta-compu-cabeza" : "sr-only"}>
+    <div className="sr-only">
       <h2 className="tarjeta-compu-titulo outline-none" data-paso-titulo tabIndex={-1}>
         {PREGUNTAS[step]}
       </h2>
@@ -801,7 +808,9 @@ function NewEventWizard({
         >
           {esCompu ? "Publicar para un evento" : PREGUNTAS[step]}
         </h1>
-        <p className="encabezado-compu-bajada mt-1.5 text-sm max-lg:hidden">{BAJADAS[step]}</p>
+        {BAJADAS[step] && (
+          <p className="encabezado-compu-bajada mt-1.5 text-sm max-lg:hidden">{BAJADAS[step]}</p>
+        )}
       </div>
 
       <div className="hoja hoja-grilla hoja-tarjetas grilla-compu max-md:overflow-x-clip -mx-4 -mt-4 flex flex-1 flex-col px-4 pb-4 pt-3 md:-mt-8 md:pt-5 md:mx-0 md:flex-none md:px-6 lg:grid lg:grid-cols-12 lg:items-start lg:gap-x-6 lg:pt-0 2xl:gap-x-8">
@@ -862,15 +871,16 @@ function NewEventWizard({
                   <Cifras>
                     <Cifra
                       ancha
-                      valor={formatArs(pagos)}
-                      rotulo={roles.length === 0 || todoPago ? "en total" : "falta un pago"}
+                      valor={faltaUnPago ? "—" : formatArs(pagos)}
+                      rotulo={faltaUnPago ? "falta un pago" : "en total"}
                     />
                     <Cifra valor={`${personas} `} rotulo={personas === 1 ? "persona" : "personas"} />
                   </Cifras>
                 </div>
               </BloqueNegro>
               <p className="sr-only" aria-live="polite" aria-atomic="true">
-                {roles.length > 0 && `${plural(personas, "persona", "personas")}, ${formatArs(pagos)} en total`}
+                {roles.length > 0 &&
+                  `${plural(personas, "persona", "personas")}, ${todoPago ? `${formatArs(pagos)} en total` : faltaUnPago}`}
               </p>
               <ElegirPuestos roles={roles} onTocar={(position) => setRoles((prev) => tocarPuesto(prev, position))} />
               <div>
@@ -984,12 +994,16 @@ function NewEventWizard({
                   <NombreEvento value={name} onChange={setName}>
                     {/* En la compu el total está en el «Resumen» del costado. */}
                     <div className="mt-2 text-center lg:hidden" data-testid="total-evento">
-                      <p
-                        className="whitespace-nowrap font-black leading-none tracking-tight tabular-nums"
-                        style={{ fontSize: `clamp(24px, ${110 / formatArs(pagos).length}vw, 56px)` }}
-                      >
-                        {formatArs(pagos)}
-                      </p>
+                      {todoPago ? (
+                        <p
+                          className="whitespace-nowrap font-black leading-none tracking-tight tabular-nums"
+                          style={{ fontSize: `clamp(24px, ${110 / formatArs(pagos).length}vw, 56px)` }}
+                        >
+                          {formatArs(pagos)}
+                        </p>
+                      ) : (
+                        <p className="text-xl font-black leading-tight">{faltaUnPago ?? "Faltan los puestos"}</p>
+                      )}
                       <p className="mt-2 text-[10.5px] font-extrabold uppercase tracking-widest text-white/75">
                         {plural(personas, "persona", "personas")}
                         {horario.valido && horario.minutos != null && ` · ${duracion(horario.minutos)}`}

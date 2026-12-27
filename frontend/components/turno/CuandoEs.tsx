@@ -1,21 +1,24 @@
 "use client";
 
-import { useEffect, useState, type MouseEvent } from "react";
+import type { MouseEvent } from "react";
 import { BloqueNegro, BotonPaso } from "@/components/ui";
 import { cn } from "@/lib/cn";
 import { CalendarIcon, MoonIcon, SunIcon, SunsetIcon } from "@/components/icons";
 import {
   FRANJAS,
+  correrEntrada,
   correrHora,
+  esDia,
+  esHora,
   cuantoFalta,
   diaCompleto,
   diaCorto,
   franjaDe,
-  hoyEnArgentina,
   numeroDeDia,
   sumarDias,
   type Cuando,
 } from "@/lib/cuando";
+import { useHoy } from "@/lib/use-hoy";
 import HojitaFecha from "./HojitaFecha";
 import estilos from "./cuando.module.css";
 
@@ -48,9 +51,7 @@ interface Props {
  */
 export default function CuandoEs({ valor, onCambiar, id, minutos, errores = [] }: Props) {
   const { dia, entra, sale } = valor;
-  // «Hoy» sale del reloj de quien mira: recién en el navegador.
-  const [hoy, setHoy] = useState("");
-  useEffect(() => setHoy(hoyEnArgentina()), []);
+  const hoy = useHoy();
   const horas = minutos ? (minutos / 60).toLocaleString("es-AR", { maximumFractionDigits: 2 }) : null;
   const terminaOtroDia = !!entra && !!sale && sale < entra;
 
@@ -86,8 +87,9 @@ export default function CuandoEs({ valor, onCambiar, id, minutos, errores = [] }
                 aria-label="Elegir otro día"
                 value={dia}
                 min={hoy || undefined}
+                max="9999-12-31"
                 // Borrar desde el selector no borra lo elegido.
-                onChange={(e) => e.target.value && onCambiar({ ...valor, dia: e.target.value })}
+                onChange={(e) => esDia(e.target.value) && onCambiar({ ...valor, dia: e.target.value })}
                 onClick={abrirSelector}
                 className={estilos.encima}
               />
@@ -168,7 +170,11 @@ export function Horas({
     // Sin hora todavía, el primer toque parte de la noche (o de cuatro horas
     // después de entrar): queda a la vista y se sigue corrigiendo.
     const base = cual === "entra" ? "20:00" : valor.entra ? correrHora(valor.entra, 240) : "00:00";
-    const correr = (minutos: number) => onCambiar({ ...valor, [cual]: hora ? correrHora(hora, minutos) : base });
+    const correr = (minutos: number) => {
+      if (!hora) onCambiar({ ...valor, [cual]: base });
+      else if (cual === "entra") onCambiar(correrEntrada(valor, minutos));
+      else onCambiar({ ...valor, sale: correrHora(hora, minutos) });
+    };
     return (
       <div id={`${id}-${cual}`} className={estilos.caja}>
         <p className="text-[0.66rem] font-extrabold uppercase tracking-widest">{rotulo}</p>
@@ -178,7 +184,10 @@ export function Horas({
             type="time"
             aria-label={nombre ? `${rotulo} este puesto` : rotulo}
             value={hora}
-            onChange={(e) => e.target.value && onCambiar({ ...valor, [cual]: e.target.value.slice(0, 5) })}
+            onChange={(e) => {
+              const elegida = e.target.value.slice(0, 5);
+              if (esHora(elegida)) onCambiar({ ...valor, [cual]: elegida });
+            }}
             onClick={abrirSelector}
             className={estilos.encima}
           />
@@ -201,8 +210,7 @@ export function Horas({
 /** La versión corta, para el horario propio de un puesto: las horas y, si es
  *  otro, el día. */
 export function CuandoCorto({ valor, onCambiar, id, nombre }: Pick<Props, "valor" | "onCambiar" | "id"> & { nombre: string }) {
-  const [hoy, setHoy] = useState("");
-  useEffect(() => setHoy(hoyEnArgentina()), []);
+  const hoy = useHoy();
   const { dia, entra, sale } = valor;
   return (
     <div data-theme="light" className="rounded-[14px] bg-card p-2 text-ink">
@@ -221,7 +229,8 @@ export function CuandoCorto({ valor, onCambiar, id, nombre }: Pick<Props, "valor
             aria-label="Día de este puesto"
             value={dia}
             min={hoy || undefined}
-            onChange={(e) => e.target.value && onCambiar({ ...valor, dia: e.target.value })}
+            max="9999-12-31"
+            onChange={(e) => esDia(e.target.value) && onCambiar({ ...valor, dia: e.target.value })}
             onClick={abrirSelector}
             className={estilos.encima}
           />
