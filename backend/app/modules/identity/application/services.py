@@ -1362,18 +1362,29 @@ class IdentityService:
     async def verify_email(self, token: str) -> None:
         """Valida el token de verificación y marca al usuario como
         verificado. Mismo no-disclosure que `reset_password`: un error
-        genérico tanto si el token no existe, expiró o ya se usó."""
+        genérico tanto si el token no existe, expiró o ya se usó.
+
+        Una excepción: el enlace vencido o ya usado de una cuenta que ya
+        está confirmada no da error ni hace nada. Es quien tocó el enlace
+        dos veces, o a quien un filtro de correo se lo abrió antes: veía
+        «inválido o venció» y pedía otro mail, que a una cuenta confirmada
+        no se le manda. El enlace sigue siendo de un solo uso (gastado, no
+        confirma una cuenta sin confirmar) y esta ruta no abre sesión."""
         if self._verification_tokens is None:
             raise EmailVerificationTokenInvalidError()
         verification_token = await self._verification_tokens.get_by_token_hash(
             _hash_token(token)
         )
-        now = datetime.now(timezone.utc)
-        if verification_token is None or not verification_token.is_valid(now):
+        if verification_token is None:
             raise EmailVerificationTokenInvalidError()
 
         user = await self._users.get_by_id(verification_token.user_id)
         if user is None:
+            raise EmailVerificationTokenInvalidError()
+
+        if not verification_token.is_valid(datetime.now(timezone.utc)):
+            if user.is_verified:
+                return
             raise EmailVerificationTokenInvalidError()
 
         if not user.is_verified:

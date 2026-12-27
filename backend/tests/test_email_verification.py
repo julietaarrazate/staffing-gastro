@@ -5,14 +5,14 @@ from datetime import datetime, timedelta, timezone
 
 import pytest
 from httpx import AsyncClient
-from sqlalchemy import select
+from sqlalchemy import select, update
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
 from app.core import turnstile
 from app.core.config import settings
 from app.main import app
 from app.modules.identity.application import services as identity_services
-from app.modules.identity.infrastructure.models import EmailVerificationTokenModel
+from app.modules.identity.infrastructure.models import EmailVerificationTokenModel, UserModel
 from app.modules.notification.api.dependencies import get_email_sender
 from app.modules.notification.infrastructure.fake_email_sender import FakeEmailSender
 from tests.conftest import login, register_user
@@ -102,17 +102,76 @@ async def test_verify_email_expired_token_returns_400(
     assert response.status_code == 400
 
 
-async def test_verify_email_used_token_cannot_be_reused(
+async def test_tocar_el_enlace_dos_veces_no_da_error(
     client: AsyncClient, fake_email_sender: FakeEmailSender
 ):
+    """El enlace tocado dos veces (o abierto antes por un filtro de correo)
+    decía «inválido o venció» con el mail ya confirmado, y la persona pedía
+    otro mail que nunca llegaba (a una cuenta confirmada no se le reenvía).
+    La segunda vez contesta bien y no hace nada: ni otra bienvenida."""
     await register_user(client, email="usado@staffya.com")
     token = _extract_token(fake_email_sender.sent[0].html)
 
     first = await client.post("/api/v1/auth/verify-email", json={"token": token})
     assert first.status_code == 204
+    enviados = len(fake_email_sender.sent)
 
     second = await client.post("/api/v1/auth/verify-email", json={"token": token})
-    assert second.status_code == 400
+    assert second.status_code == 204
+    assert len(fake_email_sender.sent) == enviados
+
+
+async def test_un_enlace_vencido_con_la_cuenta_ya_confirmada_tampoco_da_error(
+    client: AsyncClient,
+    fake_email_sender: FakeEmailSender,
+    session_factory: async_sessionmaker[AsyncSession],
+):
+    """El enlace venció sin usarse y la cuenta se confirmó por otro camino
+    (otro enlace, Google, restablecer la contraseña)."""
+    await register_user(client, email="vencido-ok@staffya.com")
+    token = _extract_token(fake_email_sender.sent[0].html)
+    async with session_factory() as session:
+        await session.execute(
+            update(UserModel)
+            .where(UserModel.email == "vencido-ok@staffya.com")
+            .values(is_verified=True)
+        )
+        await session.commit()
+    await _set_token_field(
+        session_factory, expires_at=datetime.now(timezone.utc) - timedelta(minutes=1)
+    )
+    enviados = len(fake_email_sender.sent)
+
+    response = await client.post("/api/v1/auth/verify-email", json={"token": token})
+    assert response.status_code == 204
+    assert len(fake_email_sender.sent) == enviados
+    # No se gasta: sigue sin usar.
+    async with session_factory() as session:
+        fila = (await session.execute(select(EmailVerificationTokenModel))).scalars().one()
+        assert fila.used_at is None
+
+
+async def test_un_enlace_ya_usado_no_confirma_una_cuenta_sin_confirmar(
+    client: AsyncClient,
+    fake_email_sender: FakeEmailSender,
+    session_factory: async_sessionmaker[AsyncSession],
+):
+    """El enlace sigue siendo de un solo uso: gastado, no confirma nada. Sólo
+    deja de dar error cuando la cuenta ya está confirmada."""
+    await register_user(client, email="gastado@staffya.com")
+    token = _extract_token(fake_email_sender.sent[0].html)
+    await _set_token_field(session_factory, used_at=datetime.now(timezone.utc))
+
+    response = await client.post("/api/v1/auth/verify-email", json={"token": token})
+    assert response.status_code == 400
+    assert response.json()["detail"] == "Enlace inválido o vencido"
+
+    tokens = await login(client, "gastado@staffya.com")
+    me = await client.get(
+        "/api/v1/auth/me",
+        headers={"Authorization": f"Bearer {tokens['access_token']}"},
+    )
+    assert me.json()["is_verified"] is False
 
 
 async def test_resend_verification_nonexistent_email_returns_202_and_sends_nothing(

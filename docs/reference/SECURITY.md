@@ -149,7 +149,10 @@ asignado del turno; en notificaciones, el propio usuario. Ver
   `X-Content-Type-Options`, `X-Frame-Options`, `Referrer-Policy`,
   `Permissions-Policy`, y `Strict-Transport-Security` (HSTS) **sólo en
   producción** (no en desarrollo local por HTTP).
-- **Rate limiting por IP** en `login` (10/min) y `register` (5/min), en memoria
+- **Rate limiting por IP** en `login` (10/min), `register` (30 cada 10 min
+  desde el 2026-12-16) y `google` (100 cada 10 min desde el 2026-12-27: un
+  alta con Google son dos pedidos, y con 10/min la sexta persona de un mismo
+  wifi se trababa), en memoria
   (`app/core/rate_limit.py`); superar el límite responde **429**. Configurable
   con `RATE_LIMIT_ENABLED`. Es por proceso: escalar a varios workers requeriría
   un store compartido (Redis) y un **ADR**.
@@ -175,7 +178,10 @@ asignado del turno; en notificaciones, el propio usuario. Ver
   `POST /auth/me/resend-verification`, que sólo manda a su propia dirección.
   Los pedidos de una misma cuenta van en fila, tomando su fila en la base:
   dos a la vez no pasan los dos el tope; los de recuperación de contraseña
-  toman esa misma fila). No
+  toman esa misma fila). Desde el 2026-12-27, el enlace vencido o ya usado
+  de una cuenta que **ya está confirmada** contesta bien sin hacer nada
+  (quien lo tocó dos veces veía «inválido o venció»); gastado, sigue sin
+  confirmar una cuenta sin confirmar, y la ruta no abre sesión. No
   bloquea el login (no hay gating funcional todavía, sólo el flag
   `is_verified` en `User`); las cuentas de Google entran ya verificadas
   (`is_verified=true` desde el alta, ver

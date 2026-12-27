@@ -167,8 +167,15 @@ _verify_email_rate_limit = RateLimiter(
 _reset_password_rate_limit = RateLimiter(
     max_attempts=10, window_seconds=600, name="reset_password"
 )
+# 100 pedidos cada 10 minutos por red (antes 10 por minuto). Un alta con
+# Google son dos pedidos (el primero pregunta el rol), así que desde un mismo
+# wifi entraban 5 cuentas nuevas por minuto y la sexta veía «Demasiados
+# intentos»: lo que ya se había corregido en el alta con mail. Es el mismo
+# total que antes, sin el corte por minuto. Acá no hay contraseña que
+# calcular, y la firma del token se comprueba en este servidor con las claves
+# públicas de Google, que quedan guardadas: la ráfaga no sale a la red.
 _google_auth_rate_limit = RateLimiter(
-    max_attempts=10, window_seconds=60, name="google_auth"
+    max_attempts=100, window_seconds=600, name="google_auth"
 )
 # Acceso de invitado por PIN: límite por IP para frenar la fuerza bruta del PIN.
 _guest_rate_limit = RateLimiter(max_attempts=10, window_seconds=60, name="guest")
