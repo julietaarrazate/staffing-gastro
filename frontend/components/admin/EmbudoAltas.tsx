@@ -21,6 +21,7 @@ import {
 import type { RolEmbudo } from "@/lib/embudo";
 import type { Funnel, FunnelStep } from "@/lib/types";
 import { EmptyState, ErrorBanner, Skeleton } from "@/components/ui";
+import { TARJETA_PAPEL } from "@/components/admin/BloqueAdmin";
 import { SectionLabel } from "@/components/admin/AdminStats";
 import { TarjetaAdmin } from "@/components/admin/CompuAdmin";
 import { useEsCompu } from "@/lib/use-es-compu";
@@ -187,7 +188,7 @@ export default function EmbudoAltas({ token, period }: { token: string | null; p
       )}
       {!error &&
         (["workers", "employers"] as const).map((rol) => (
-          <div key={rol} className="tarjeta-suave mt-2 p-5">
+          <div key={rol} className={`${TARJETA_PAPEL} mt-2 p-5`}>
             <p className="mb-3 text-sm font-bold text-ink">{TITULOS[rol]}</p>
             {cuerpo(rol)}
           </div>

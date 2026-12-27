@@ -21,6 +21,7 @@ import {
 import type { WeekSummary, WeeklyMetrics } from "@/lib/types";
 import { Badge, Button, EmptyState, ErrorBanner, SegmentedControl, Skeleton } from "@/components/ui";
 import { DownloadIcon } from "@/components/icons";
+import { TARJETA_PAPEL } from "@/components/admin/BloqueAdmin";
 import { SectionLabel } from "@/components/admin/AdminStats";
 import { etiquetaOrigen } from "@/components/admin/AltasPorOrigen";
 import { TarjetaAdmin } from "@/components/admin/CompuAdmin";
@@ -46,7 +47,7 @@ function ConPct({ n, p }: { n: number; p: number | null }) {
 
 function TablaSemanas({ semanas, compu = false }: { semanas: WeekSummary[]; compu?: boolean }) {
   return (
-    <div className={compu ? "tabla-compu overflow-x-auto" : "tarjeta-suave mt-2 overflow-x-auto p-0"}>
+    <div className={compu ? "tabla-compu overflow-x-auto" : `${TARJETA_PAPEL} mt-2 overflow-x-auto p-0`}>
       <table className="w-full text-sm">
         <caption className="sr-only">Indicadores de cada semana, la más nueva primero</caption>
         <thead>
@@ -100,13 +101,13 @@ function TablaOrigenes({ semanas, compu = false }: { semanas: WeekSummary[]; com
   const origenes = origenesDeLaSerie(semanas);
   if (origenes.length === 0) {
     return (
-      <div className={compu ? "tabla-compu" : "tarjeta-suave mt-2 p-5"}>
+      <div className={compu ? "tabla-compu" : `${TARJETA_PAPEL} mt-2 p-5`}>
         <EmptyState compacto title="Ninguna cuenta nueva en estas semanas." queHacer="Cada alta nueva se suma a la semana en que se registró." />
       </div>
     );
   }
   return (
-    <div className={compu ? "tabla-compu overflow-x-auto" : "tarjeta-suave mt-2 overflow-x-auto p-0"}>
+    <div className={compu ? "tabla-compu overflow-x-auto" : `${TARJETA_PAPEL} mt-2 overflow-x-auto p-0`}>
       <table className="w-full text-sm">
         <caption className="sr-only">
           Cuentas nuevas de cada semana por origen: trabajadores y comercios

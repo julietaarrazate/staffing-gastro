@@ -1,4 +1,4 @@
-import { fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import IdentityReviewQueue from "./IdentityReviewQueue";
 
@@ -97,10 +97,12 @@ describe("IdentityReviewQueue: la cola aguanta un pico de altas", () => {
     );
     render(<IdentityReviewQueue />);
 
-    expect(await screen.findByText("Se postuló a un turno")).toBeInTheDocument();
-    expect(screen.getAllByText("Se postuló a un turno")).toHaveLength(1);
-    expect(await screen.findByTestId("cola-resumen")).toHaveTextContent(
-      "2 esperando · 1 con postulación"
+    expect(await screen.findByText("Ya se postuló")).toBeInTheDocument();
+    expect(screen.getAllByText("Ya se postuló")).toHaveLength(1);
+    const bloque = screen.getByTestId("bloque-admin");
+    expect(within(bloque).getByText("Esperando").parentElement).toHaveTextContent(/^(2\s*Esperando|Esperando\s*2)$/);
+    expect(within(bloque).getByText("Con postulación").parentElement).toHaveTextContent(
+      /^(1\s*Con postulación|Con postulación\s*1)$/
     );
   });
 
@@ -113,7 +115,10 @@ describe("IdentityReviewQueue: la cola aguanta un pico de altas", () => {
 
     expect(await screen.findByText("Vencida")).toBeInTheDocument();
     expect(screen.getAllByText("Vencida")).toHaveLength(1);
-    expect(await screen.findByTestId("cola-resumen")).toHaveTextContent("3 esperando · 1 vencida");
+    expect(await screen.findByTestId("cola-resumen")).toHaveTextContent(/1 vencida\.$/);
+    expect(within(screen.getByTestId("bloque-admin")).getByText("Esperando").parentElement).toHaveTextContent(
+      /^(3\s*Esperando|Esperando\s*3)$/
+    );
   });
 
   it("con una página llena ofrece «Ver más» y pide la siguiente sin repetir", async () => {

@@ -32,7 +32,7 @@ export default function AvisosApagados() {
   const sinSalida = estado === "sin_conexion" || (estado === "sin_soporte" && plataforma !== "iphone");
   if (!apagados || sinSalida) return null;
   return (
-    <p className="admin-c12 mb-3 px-1 text-sm text-ink-soft" data-testid="avisos-apagados">
+    <p className="mb-3 px-1 text-sm text-ink-soft lg:mb-0" data-testid="avisos-apagados">
       {plataforma === "compu" ? "En esta compu" : "En este teléfono"} los avisos están apagados.{" "}
       <Link href="/profile/settings" className="font-semibold text-ink underline">
         Prenderlos

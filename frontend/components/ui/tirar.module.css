@@ -1,0 +1,42 @@
+/* Tirar para actualizar: el renglón que aparece arriba mientras se tira. Mide
+   cero en reposo; el alto lo pone el dedo (`TirarParaActualizar.tsx`). */
+.indicador {
+  display: flex;
+  height: 0;
+  align-items: center;
+  justify-content: center;
+  gap: 9px;
+  overflow: hidden;
+  font-size: 0.875rem;
+  font-weight: 700;
+  color: var(--color-ink);
+}
+/* Se dibuja sólo mientras se tira o se actualiza. */
+.indicador:not([data-abierto]) {
+  visibility: hidden;
+}
+.indicador[data-suave] {
+  transition:
+    height 0.25s cubic-bezier(0.2, 0, 0, 1),
+    visibility 0.25s;
+}
+.giro {
+  flex: none;
+  transform: rotate(var(--giro, 0deg));
+}
+.indicador[data-estado="actualizando"] .giro {
+  animation: tirar-gira 0.7s linear infinite;
+}
+@keyframes tirar-gira {
+  to {
+    transform: rotate(360deg);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .indicador[data-suave] {
+    transition: none;
+  }
+  .indicador[data-estado="actualizando"] .giro {
+    animation: none;
+  }
+}

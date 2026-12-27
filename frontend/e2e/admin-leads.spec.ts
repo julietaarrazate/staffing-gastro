@@ -133,7 +133,7 @@ test("lista los comercios por prioridad y cambia el estado", async ({ page }) =>
     "href",
     "https://www.instagram.com/donpepe/"
   );
-  await expect(page.getByRole("button", { name: "Todos · 2" })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Todos 2" })).toBeVisible();
   // Ya no hay «Traer comercios del barrio» (2026-12-20): se agregan a mano.
   await expect(page.getByRole("button", { name: "Traer comercios del barrio" })).toHaveCount(0);
   await expect(page.getByLabel("Barrio", { exact: true })).toHaveCount(0);

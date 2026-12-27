@@ -1,0 +1,72 @@
+/* Los renglones de «Próximos» (`AlmanaqueVencimientos.module.css`), para cualquier lista
+   que se toca: el ícono, qué es, y a la derecha lo que importa. Sin cajas ni
+   sombras: un filete entre uno y otro. */
+.renglon {
+  display: flex;
+  width: 100%;
+  min-height: 60px;
+  align-items: center;
+  gap: 12px;
+  padding: 9px 4px;
+  border-radius: 4px;
+  text-align: left;
+  color: var(--color-ink);
+  transition: transform 0.12s ease;
+}
+button.renglon {
+  cursor: pointer;
+}
+a.renglon:active,
+button.renglon:active:not(:disabled) {
+  transform: scale(0.985);
+}
+button.renglon:disabled {
+  opacity: 0.6;
+}
+.que {
+  flex: 1 1 0;
+  min-width: 0;
+}
+.que > b {
+  display: block;
+  font-size: 0.96875rem;
+  font-weight: 700;
+  line-height: 1.25;
+  overflow-wrap: anywhere;
+}
+.linea {
+  display: block;
+  font-size: 0.78125rem;
+  line-height: 1.4;
+  color: var(--color-ink-soft);
+  overflow-wrap: anywhere;
+}
+.derecha {
+  display: flex;
+  max-width: 45%;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 3px;
+  font-size: 0.96875rem;
+  font-weight: 800;
+  text-align: right;
+}
+.pastilla {
+  padding: 2px 7px;
+  border-radius: 6px;
+  background: rgb(128 128 128 / 0.18);
+  color: var(--color-ink-soft);
+  font-size: 0.6875rem;
+  font-weight: 700;
+  white-space: nowrap;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .renglon {
+    transition: none;
+  }
+  a.renglon:active,
+  button.renglon:active:not(:disabled) {
+    transform: none;
+  }
+}

@@ -16,6 +16,7 @@ import { Button, EmptyState, ErrorBanner, Skeleton } from "@/components/ui";
 import { ShieldIcon } from "@/components/icons";
 import { AdminHeading } from "@/components/admin/AdminStats";
 import { TarjetaAdmin } from "@/components/admin/CompuAdmin";
+import BloqueAdmin, { TarjetaPapel } from "@/components/admin/BloqueAdmin";
 import { useEsCompu } from "@/lib/use-es-compu";
 
 type AdminAction = {
@@ -73,7 +74,8 @@ function Fila({ accion }: { accion: AdminAction }) {
             {accion.target_name ? (
               <Link
                 href={`/admin/personas/${accion.target_id}`}
-                className="font-semibold underline underline-offset-2"
+                // En el celular el relleno agranda el blanco del dedo sin mover el renglón.
+                className="py-3 font-semibold underline underline-offset-2 lg:py-0"
               >
                 {accion.target_name}
               </Link>
@@ -140,9 +142,8 @@ export default function AdminRegistroPage() {
   }
 
   const compu = useEsCompu();
-  const encabezado = (
-    <AdminHeading title="Registro" subtitle="Qué hizo cada admin, sobre quién y cuándo." />
-  );
+  const bajada = "Qué hizo cada admin, sobre quién y cuándo.";
+  const encabezado = <AdminHeading title="Registro" subtitle={bajada} />;
   const lista =
     acciones === null && !error ? (
       <Skeleton className="h-40 w-full" />
@@ -161,7 +162,7 @@ export default function AdminRegistroPage() {
         </ul>
         {hayMas && (
           <div className="mt-3">
-            <Button size="sm" variant="surface" loading={cargandoMas} onClick={verMas}>
+            <Button size="sm" variant="surface" className="max-lg:min-h-11!" loading={cargandoMas} onClick={verMas}>
               Ver más
             </Button>
           </div>
@@ -182,15 +183,32 @@ export default function AdminRegistroPage() {
       </div>
     );
   }
+  const cuantas = acciones?.length ?? null;
   return (
     <div>
       {encabezado}
+      <BloqueAdmin
+        titulo="Registro"
+        bajada={bajada}
+        cifras={[
+          {
+            // Con más páginas sin traer no se sabe el total: «50+».
+            valor: cuantas === null ? null : `${cuantas}${hayMas ? "+" : ""}`,
+            rotulo: cuantas === 1 ? "Acción" : "Acciones",
+          },
+        ]}
+      />
       {error && (
-        <div className="mt-4">
+        <div className="mt-3">
           <ErrorBanner message={error} onRetry={() => cargar(0)} />
         </div>
       )}
-      <div className="tarjeta-suave mt-5 px-5 py-2">{lista}</div>
+      {/* Si la primera carga falló no hay lista: sin esto quedaba una tarjeta vacía. */}
+      {acciones === null && error ? null : acciones && acciones.length === 0 ? (
+        <TarjetaPapel className="mt-3 pb-8 [&>[data-estado-vacio]]:mt-0 [&>[data-estado-vacio]]:pt-8">{lista}</TarjetaPapel>
+      ) : (
+        <TarjetaPapel className="mt-3 px-5 py-2">{lista}</TarjetaPapel>
+      )}
     </div>
   );
 }

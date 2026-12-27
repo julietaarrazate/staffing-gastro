@@ -22,12 +22,14 @@ import {
   type Opcion,
 } from "@/lib/encuesta";
 import { formatArs } from "@/lib/format";
+import { TARJETA_PAPEL } from "@/components/admin/BloqueAdmin";
 import { SectionLabel, StatCard, StatCardSkeleton } from "@/components/admin/AdminStats";
 import { Badge, Button, EmptyState, ErrorBanner } from "@/components/ui";
-import { BuildingIcon, CheckIcon, CopyIcon, MessageIcon } from "@/components/icons";
+import { BuildingIcon, CopyIcon, MessageIcon } from "@/components/icons";
 import { ENCUESTA_URL, encuestaWhatsAppHref } from "@/lib/business-invite";
 import { TarjetaAdmin } from "@/components/admin/CompuAdmin";
 import { useEsCompu } from "@/lib/use-es-compu";
+import { useListo } from "@/lib/use-listo";
 
 const PAGINA = 20;
 
@@ -44,12 +46,11 @@ export default function EncuestaPanel() {
  * mensaje listo. La acción principal (tomate) es WhatsApp. */
 function CompartirEncuesta() {
   const compu = useEsCompu();
-  const [copiado, setCopiado] = useState(false);
+  const [copiado, avisarCopiado] = useListo("Link copiado");
   const copiar = async () => {
     try {
       await navigator.clipboard.writeText(ENCUESTA_URL);
-      setCopiado(true);
-      setTimeout(() => setCopiado(false), 2500);
+      avisarCopiado();
     } catch {
       // Sin permiso de portapapeles: el link queda a la vista para copiarlo a mano.
     }
@@ -70,8 +71,8 @@ function CompartirEncuesta() {
         >
           <MessageIcon size={16} /> Mandar por WhatsApp
         </Button>
-        <Button size="sm" variant="surface" onClick={copiar}>
-          {copiado ? <CheckIcon size={16} /> : <CopyIcon size={16} />} {copiado ? "Link copiado" : "Copiar link"}
+        <Button size="sm" variant="surface" onClick={copiar} listo={copiado}>
+          <CopyIcon size={16} /> Copiar link
         </Button>
       </div>
     </>
@@ -81,7 +82,7 @@ function CompartirEncuesta() {
       <TarjetaAdmin className="admin-c12">{cuerpo}</TarjetaAdmin>
     </div>
   ) : (
-    <div className="tarjeta-suave mt-5 p-4">{cuerpo}</div>
+    <div className={`${TARJETA_PAPEL} mt-5 p-4`}>{cuerpo}</div>
   );
 }
 

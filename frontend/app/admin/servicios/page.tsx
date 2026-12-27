@@ -341,7 +341,7 @@ export default function AdminServiciosPage() {
   ) : (
     <>
       {leyenda}
-      <ul className="mt-1 divide-y divide-line">
+      <ul className="servicios-compu mt-1 divide-y divide-line">
         {medidos.map((servicio) => (
           <TarjetaServicio key={servicio.clave} servicio={servicio} />
         ))}

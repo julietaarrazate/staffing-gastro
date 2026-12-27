@@ -375,6 +375,27 @@ for (const [mes, hoy, filas] of [["cinco semanas", HOY, 2], ["seis semanas", "20
   });
 }
 
+test("a 320 px, con dos vencimientos el mismo día, las siete columnas miden igual y entran", async ({ page }) => {
+  await page.setViewportSize({ width: 320, height: 640 });
+  await panel(page, [mensual("v-linear", "Linear", "Equipo", 28, "12.00", 2), mensual("v-neon", "Neon", "Base", 28, "5.00", 2)]);
+  const vencimientos = await abrir(page);
+  await page.evaluate(() => document.fonts.ready);
+  const dias = vencimientos.locator('[class*="dias"]').first();
+  const medidas = await dias.evaluate((d) => {
+    // Sólo los días: adentro vive también el globo que se abre al tocar uno.
+    const cajas = [...d.children].filter((c) => /_dia(\s|$)/.test(c.className)).map((c) => c.getBoundingClientRect());
+    const anchos = cajas.map((c) => c.width);
+    return {
+      sobra: Math.max(...cajas.map((c) => c.right)) - d.getBoundingClientRect().right,
+      diferencia: Math.max(...anchos) - Math.min(...anchos),
+      cuantos: anchos.length,
+    };
+  });
+  expect(medidas.cuantos).toBeGreaterThanOrEqual(28);
+  expect(medidas.sobra).toBeLessThanOrEqual(1);
+  expect(medidas.diferencia).toBeLessThanOrEqual(1);
+});
+
 test("a 320 px dos totales largos no pisan el título", async ({ page }) => {
   await page.setViewportSize({ width: 320, height: 640 });
   await panel(page, [
@@ -1356,13 +1377,14 @@ test("en el teléfono, editar uno de una marca suelta marca su ícono y manda lo
   // En la compu su lista no ofrece las marcas sueltas: sigue en «Otro».
   await page.setViewportSize({ width: 1280, height: 800 });
   await renglon(page, "Google").click();
-  await expect(page.getByRole("dialog").getByLabel("Servicio")).toHaveValue("__otro");
+  await expect(page.getByRole("dialog").getByRole("combobox", { name: "Servicio" })).toHaveValue("__otro");
   await expect(page.getByRole("dialog").getByLabel("¿Cuál?")).toHaveValue("Google");
-  // Y al girar con la ventana abierta, cada ancho lo muestra a su manera.
+  // Y al girar con la ventana abierta, cada ancho lo muestra a su manera. Se pide la lista
+  // (`combobox`) y no el rótulo: por un instante todavía están los íconos del teléfono, con el mismo.
   await page.setViewportSize({ width: 390, height: 844 });
   await expect(radio(hoja, "Servicio", "Google")).toBeChecked();
   await page.setViewportSize({ width: 1280, height: 800 });
-  await expect(page.getByRole("dialog").getByLabel("Servicio")).toHaveValue("__otro");
+  await expect(page.getByRole("dialog").getByRole("combobox", { name: "Servicio" })).toHaveValue("__otro");
 });
 
 /** Deja el pedido esperando hasta que la prueba lo suelte. */

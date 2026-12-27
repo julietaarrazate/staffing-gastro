@@ -16,8 +16,27 @@ import { formatMoney } from "@/lib/pay";
 import { RESULTADOS } from "@/lib/problema";
 import { SKILL_LABELS } from "@/lib/types";
 import type { ResultadoDeProblema, ShiftProblem } from "@/lib/types";
-import { Button, EmptyState, ErrorBanner, Modal, Skeleton, useToast } from "@/components/ui";
-import { CheckCircleIcon } from "@/components/icons";
+import {
+  BOTON_LISO,
+  Button,
+  CuadroPapel,
+  EmptyState,
+  ErrorBanner,
+  Modal,
+  Renglon,
+  Skeleton,
+  useToast,
+} from "@/components/ui";
+import {
+  AlertTriangleIcon,
+  CheckCircleIcon,
+  CheckIcon,
+  ChevronRightIcon,
+  ClockIcon,
+  StoreIcon,
+  UserXIcon,
+} from "@/components/icons";
+import BloqueAdmin, { Etiqueta, TarjetaPapel } from "@/components/admin/BloqueAdmin";
 import { AdminHeading } from "@/components/admin/AdminStats";
 import { TarjetaAdmin } from "@/components/admin/CompuAdmin";
 import { useAdminInbox } from "@/components/admin/AdminInbox";
@@ -27,25 +46,20 @@ function Persona({ nombre, userId, respaldo }: { nombre: string | null; userId: 
   const texto = nombre ?? respaldo;
   if (!userId) return <span className="font-semibold">{texto}</span>;
   return (
-    <Link href={`/admin/personas/${userId}`} className="font-semibold underline underline-offset-2">
+    <Link href={`/admin/personas/${userId}`} className="py-3 font-semibold underline underline-offset-2 lg:py-0">
       {texto}
     </Link>
   );
 }
 
-function Problema({
-  problema,
-  ocupado,
-  compu,
-  onElegir,
-}: {
+type FilaDeProblema = {
   problema: ShiftProblem;
   ocupado: boolean;
-  compu: boolean;
   onElegir: (resultado: ResultadoDeProblema) => void;
-}) {
-  const avisoLaPersona = problema.reported_by === "persona";
-  const salida = problema.check_out_at
+};
+
+function salidaDe(problema: ShiftProblem): string {
+  return problema.check_out_at
     ? `${formatShiftTime(problema.check_out_at)}${
         problema.check_out_by === "comercio"
           ? " (la marcó el comercio)"
@@ -54,6 +68,12 @@ function Problema({
             : ""
       }`
     : "sin marcar";
+}
+
+/** La tarjeta de la compu (ADR-0033). */
+function Problema({ problema, ocupado, onElegir }: FilaDeProblema) {
+  const avisoLaPersona = problema.reported_by === "persona";
+  const salida = salidaDe(problema);
   return (
     <li className="py-4" data-testid="problema-en-turno">
       <p className="text-sm font-semibold text-ink">
@@ -86,14 +106,12 @@ function Problema({
           Ver las demás consultas
         </Link>
       </p>
-      {/* En el celular van una debajo de la otra y «quietas»: el botón liso,
-          blanco sobre la tarjeta blanca, no se leía como botón. Ninguna va en
-          tomate: las cuatro pesan lo mismo hasta confirmar. */}
+      {/* Ninguna va en tomate: las cuatro pesan lo mismo hasta confirmar. */}
       <p className="mt-3 text-xs font-semibold text-ink-soft" id={`cerrar-${problema.shift_id}`}>
         Cómo cerrarlo
       </p>
       <div
-        className={`mt-1.5 flex gap-2 ${compu ? "flex-wrap" : "flex-col"}`}
+        className="mt-1.5 flex flex-wrap gap-2"
         role="group"
         aria-labelledby={`cerrar-${problema.shift_id}`}
       >
@@ -102,7 +120,6 @@ function Problema({
             key={valor}
             size="sm"
             variant="surface"
-            className={compu ? "" : "boton-quieto"}
             disabled={ocupado}
             onClick={() => onElegir(valor)}
           >
@@ -112,6 +129,101 @@ function Problema({
       </div>
     </li>
   );
+}
+
+const ICONO_DE_SALIDA: Record<ResultadoDeProblema, typeof CheckIcon> = {
+  trabajado: CheckIcon,
+  parcial: ClockIcon,
+  persona_se_fue: UserXIcon,
+  comercio_no_dejo: StoreIcon,
+};
+
+/** Celular y tablet: lo que pasó en una tarjeta y, abajo, las cuatro salidas en renglones. */
+function ProblemaPapel({ problema, ocupado, onElegir }: FilaDeProblema) {
+  const avisoLaPersona = problema.reported_by === "persona";
+  const idCerrar = `cerrar-${problema.shift_id}`;
+  return (
+    <li data-testid="problema-en-turno">
+      <TarjetaPapel className="p-4">
+        <div className="flex items-start gap-3">
+          <CuadroPapel>
+            <AlertTriangleIcon size={19} />
+          </CuadroPapel>
+          {/* El pago baja de renglón si no entra al lado. */}
+          <div className="flex min-w-0 flex-1 flex-wrap items-start justify-between gap-x-3 gap-y-1">
+            <p className="min-w-[min(100%,11rem)] flex-1 text-fila font-bold leading-snug text-ink">
+              {problema.title ?? SKILL_LABELS[problema.position]} · {formatShiftWhen(problema.start_at, problema.end_at)}
+            </p>
+            <p className="text-fila font-black tabular-nums text-ink">{formatMoney(problema.pay_amount, "ARS")}</p>
+          </div>
+        </div>
+        <p className="mt-2 text-sm text-ink">
+          <Persona nombre={problema.worker_name} userId={problema.worker_user_id} respaldo="La persona" /> en{" "}
+          <Persona nombre={problema.company_name} userId={problema.company_user_id} respaldo="el comercio" />
+        </p>
+        <p className="mt-2.5 flex flex-wrap gap-1.5">
+          <Etiqueta>Llegada: {problema.check_in_at ? formatShiftTime(problema.check_in_at) : "sin marcar"}</Etiqueta>
+          <Etiqueta>Salida: {salidaDe(problema)}</Etiqueta>
+        </p>
+        <p className="mt-3 rounded-2xl bg-surface px-4 py-3 text-sm text-ink">
+          <span className="font-semibold">Avisó {avisoLaPersona ? "quien lo trabajó" : "el comercio"}</span>{" "}
+          {formatAgo(problema.reported_at)}: {problema.reason_label ?? "sin motivo"}.
+        </p>
+        <p className="mt-3 text-sm text-ink-soft">
+          {avisoLaPersona ? "El comercio" : "La persona"} puede contar su versión por Soporte hasta{" "}
+          {formatShiftStartPhrase(problema.respond_by)}. Si nadie lo resuelve, se cierra solo{" "}
+          {formatShiftStartPhrase(problema.closes_alone_at)}, sin cambios para ninguna de las dos.
+        </p>
+        <div className="mt-3 flex flex-wrap gap-2">
+          {problema.ticket_id && (
+            <Link href={`/support/${problema.ticket_id}`} className={`boton ${BOTON_LISO} active:scale-100! min-h-11! flex-1 basis-36 px-3 py-2 text-center text-sm`}>
+              Leer la consulta de quien avisó
+            </Link>
+          )}
+          <Link href="/admin/support" className={`boton ${BOTON_LISO} active:scale-100! min-h-11! flex-1 basis-36 px-3 py-2 text-center text-sm`}>
+            Ver las demás consultas
+          </Link>
+        </div>
+      </TarjetaPapel>
+      <p className="mt-4 px-1 text-xs font-semibold text-ink-soft" id={idCerrar}>
+        Cómo cerrarlo
+      </p>
+      {/* Ninguna va en tomate: las cuatro pesan lo mismo hasta confirmar. */}
+      <TarjetaPapel className="mt-1.5 px-3">
+        <fieldset disabled={ocupado} className="min-w-0">
+          <div role="group" aria-labelledby={idCerrar}>
+            <ul className="divide-y divide-line">
+              {RESULTADOS.map(({ valor, texto }) => {
+                const Icono = ICONO_DE_SALIDA[valor];
+                return (
+                  <Renglon
+                    key={valor}
+                    aria-haspopup="dialog"
+                    onTocar={() => onElegir(valor)}
+                    icono={
+                      <CuadroPapel>
+                        <Icono size={19} />
+                      </CuadroPapel>
+                    }
+                    titulo={texto}
+                    derecha={<ChevronRightIcon size={18} aria-hidden="true" className="text-ink-soft" />}
+                  />
+                );
+              })}
+            </ul>
+          </div>
+        </fieldset>
+      </TarjetaPapel>
+    </li>
+  );
+}
+
+/** Cuánto falta, en la unidad que se entiende de un vistazo. */
+function cuantoFalta(iso: string): string {
+  const min = Math.max(0, Math.round((new Date(iso).getTime() - Date.now()) / 60_000));
+  if (min < 60) return `${min} min`;
+  if (min < 48 * 60) return `${Math.floor(min / 60)} h`;
+  return `${Math.floor(min / (24 * 60))} días`;
 }
 
 export default function AdminProblemasPage() {
@@ -159,12 +271,10 @@ export default function AdminProblemasPage() {
     }
   }
 
+  const bajada = "Turnos en pausa porque una de las dos partes avisó que salió mal.";
   const encabezado = (
-    <AdminHeading
-      title="Problemas en turnos"
-      subtitle="Turnos en pausa porque una de las dos partes avisó que salió mal."
-      volver={{ href: "/admin", label: "Hoy" }}
-    />
+    // En el celular y la tablet la bajada va en el bloque: con «volver», el cielo la repetía.
+    <AdminHeading title="Problemas en turnos" subtitle={compu ? bajada : undefined} volver={{ href: "/admin", label: "Hoy" }} />
   );
   const lista =
     problemas === null && !error ? (
@@ -182,7 +292,6 @@ export default function AdminProblemasPage() {
             key={problema.shift_id}
             problema={problema}
             ocupado={resolviendo}
-            compu={compu}
             onElegir={(resultado) => setElegido({ problema, resultado })}
           />
         ))}
@@ -201,10 +310,10 @@ export default function AdminProblemasPage() {
         {opcion?.efecto} Les avisamos a las dos partes cómo quedó. No se puede deshacer.
       </p>
       <div className="mt-4 flex justify-end gap-2">
-        <Button variant="surface" size="sm" disabled={resolviendo} onClick={() => setElegido(null)}>
+        <Button variant="surface" size="sm" className="max-lg:min-h-11!" disabled={resolviendo} onClick={() => setElegido(null)}>
           Volver
         </Button>
-        <Button size="sm" loading={resolviendo} disabled={resolviendo} onClick={() => void resolver()}>
+        <Button size="sm" className="max-lg:min-h-11!" loading={resolviendo} disabled={resolviendo} onClick={() => void resolver()}>
           Sí, cerrarlo así
         </Button>
       </div>
@@ -225,15 +334,39 @@ export default function AdminProblemasPage() {
       </div>
     );
   }
+  // El más cercano a cerrarse solo: es el plazo que corre para la administración.
+  const primero = (problemas ?? []).map((p) => p.closes_alone_at).sort((a, b) => Date.parse(a) - Date.parse(b))[0];
+  const cifras = [
+    { valor: problemas?.length ?? null, rotulo: "En pausa" },
+    ...(problemas?.length === 0
+      ? []
+      : [{ valor: primero ? cuantoFalta(primero) : null, rotulo: "Para que se cierre solo" }]),
+  ];
   return (
     <div>
       {encabezado}
+      <BloqueAdmin titulo="Problemas" bajada={bajada} cifras={cifras} />
       {error && (
-        <div className="mt-4">
+        <div className="mt-3">
           <ErrorBanner message={error} onRetry={() => void cargar()} />
         </div>
       )}
-      <div className="tarjeta-suave mt-5 px-5 py-2">{lista}</div>
+      {problemas === null ? (
+        !error && <div className="mt-3">{lista}</div>
+      ) : problemas.length === 0 ? (
+        <TarjetaPapel className="mt-3 pb-8 [&>[data-estado-vacio]]:mt-0 [&>[data-estado-vacio]]:pt-8">{lista}</TarjetaPapel>
+      ) : (
+        <ul className="mt-3 flex flex-col gap-6">
+          {problemas.map((problema) => (
+            <ProblemaPapel
+              key={problema.shift_id}
+              problema={problema}
+              ocupado={resolviendo}
+              onElegir={(resultado) => setElegido({ problema, resultado })}
+            />
+          ))}
+        </ul>
+      )}
       {confirmar}
     </div>
   );
