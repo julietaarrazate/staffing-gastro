@@ -15,11 +15,15 @@ import { blockExternalHosts, injectSession, mockEmptyNotifications, setTheme, sk
  */
 const json = (body: unknown) => ({ status: 200, contentType: "application/json", body: JSON.stringify(body) });
 const TOMATE = /rgb\(184, 50, 28\)/;
-// Lo elegido (`--suave-elegido`): negro con letra blanca de día; de noche, blanco con letra negra.
+// Lo elegido: negro con letra blanca de día; de noche, blanco con letra negra.
 const ELEGIDO = {
   light: "linear-gradient(rgb(10, 10, 10), rgb(10, 10, 10))",
   dark: "linear-gradient(rgb(255, 255, 255), rgb(255, 255, 255))",
 } as const;
+const TINTA = { light: "rgb(10, 10, 10)", dark: "rgb(255, 255, 255)" } as const;
+// El mozo elegido escribe con el color del papel.
+const LETRA_MOZO = { light: "rgb(255, 255, 255)", dark: "rgb(31, 31, 31)" } as const;
+const TONO_BARTENDER = "rgb(23, 63, 76)";
 const LETRA_ELEGIDO = { light: "rgb(255, 255, 255)", dark: "rgb(10, 10, 10)" } as const;
 const tomates = (page: Page) =>
   page.locator("button:visible, a:visible").evaluateAll(
@@ -65,22 +69,24 @@ for (const theme of ["light", "dark"] as const) {
     const elegida = habilidades.getByRole("button", { name: "Bartender" });
     const otra = habilidades.getByRole("button", { name: "Mozo/a" });
     await expect(elegida).toHaveAttribute("aria-pressed", "true");
-    await expect(elegida).toHaveCSS("background-image", ELEGIDO[theme]);
-    await expect(elegida).toHaveCSS("color", LETRA_ELEGIDO[theme]);
+    // La elegida se llena con el tono de su oficio; el mozo, con la tinta.
+    await expect(elegida).toHaveCSS("background-color", TONO_BARTENDER);
+    await expect(elegida).toHaveCSS("color", "rgb(255, 255, 255)");
     await expect(otra).toHaveAttribute("aria-pressed", "false");
-    await expect(otra).toHaveCSS("background-image", "none");
+    await expect(otra).not.toHaveCSS("background-color", TINTA[theme]);
     expect((await otra.boundingBox())?.height).toBeGreaterThanOrEqual(44);
     // Tocar una la elige (y se puede sacar): la lógica es la de siempre.
     await otra.click();
     await expect(otra).toHaveAttribute("aria-pressed", "true");
-    await expect(otra).toHaveCSS("background-image", ELEGIDO[theme]);
+    await expect(otra).toHaveCSS("background-color", TINTA[theme]);
+    await expect(otra).toHaveCSS("color", LETRA_MOZO[theme]);
     // Los campos, con relleno y sin filete; el único tomate es «Guardar».
-    await expect(page.getByLabel("Años de experiencia")).toHaveClass(/campo/);
+    await expect(page.getByRole("textbox", { name: "Años de oficio" })).toHaveValue("2");
     await expect(page.getByRole("button", { name: "Guardar", exact: true })).toHaveCSS("background-image", TOMATE);
     expect(await tomates(page)).toBe(1);
     await page.keyboard.press("Escape");
     await page.getByRole("button", { name: /^Zona/ }).click();
-    await expect(page.getByLabel("Provincia")).toHaveClass(/campo/);
+    await expect(page.getByRole("searchbox", { name: "Buscar barrio" })).toHaveClass(/campo/);
     await page.keyboard.press("Escape");
     await page.getByRole("button", { name: /^Sobre mí/ }).click();
     await expect(page.getByRole("textbox", { name: /Sobre mí/ })).toHaveClass(/campo/);
