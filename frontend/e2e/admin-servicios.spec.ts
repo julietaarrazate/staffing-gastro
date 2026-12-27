@@ -1594,7 +1594,7 @@ test("en el teléfono, con un alta en viaje no se puede crear otra igual aunque 
   // Lo corregido no se pierde, y ya no es un alta: son cambios del que se creó.
   const edicion = page.getByRole("dialog", { name: "Editar vencimiento" });
   await expect(edicion.getByLabel("Qué vence")).toHaveValue("Plan corregido");
-  await expect(edicion.getByText("Tenés cambios sin guardar.")).toBeVisible();
+  await expect(edicion.getByText(PENDIENTE("Plan"))).toBeVisible();
   await expect(page.getByRole("dialog", { name: "Cargar vencimiento" })).toHaveCount(0);
 });
 
@@ -1715,4 +1715,127 @@ test("en el teléfono, si lo visible se corre sin cambiar de tamaño, la hoja lo
     window.visualViewport!.dispatchEvent(new Event("scroll"));
   });
   await expect.poll(piso).toBe("264px");
+});
+
+// ── Tercera revisión de la hoja (2026-12-26) ──
+
+const PENDIENTE = (que: string) => `Se guardó «${que}». Tus últimos cambios todavía no: tocalo para guardarlos.`;
+
+for (const [como, ruta, respuesta, conLaHoja] of [
+  ["un alta con la hoja cerrada", POSTS, json(DOMINIO, 201), false],
+  ["una edición con la hoja cerrada", PUT_NIC, json(DOMINIO), false],
+  ["un alta con la hoja abierta", POSTS, json(DOMINIO, 201), true],
+] as const) {
+  test(`en el teléfono, si quedan cambios sin guardar después de ${como}, el aviso lo dice`, async ({ page }) => {
+    const esAlta = ruta === POSTS;
+    await panel(page, esAlta ? [] : [DOMINIO]);
+    const lento = await demorar(page, ruta, respuesta);
+    await abrir(page);
+    const hoja = page.getByRole("dialog");
+    const volverAAbrir = () =>
+      esAlta ? page.getByRole("button", { name: "Cargar un vencimiento" }).click() : renglon(page, "NIC").click();
+    if (esAlta) await cargarNeon(page);
+    else await renglon(page, "NIC").click();
+    const que = esAlta ? "Plan" : "Dominio oido.com.ar";
+    await enviar(hoja).click();
+    await page.keyboard.press("Escape");
+    await volverAAbrir();
+    await hoja.getByLabel("Fecha de vencimiento").fill("2027-08-08");
+    if (!conLaHoja) await page.keyboard.press("Escape");
+    await soltarYEsperar(page, lento);
+    const mensaje = conLaHoja ? hoja.getByText(PENDIENTE(que)) : page.getByText(PENDIENTE(que));
+    await expect(mensaje).toBeVisible();
+    await expect(page.getByText("Vencimiento guardado")).toHaveCount(0);
+    // Fijo dentro de la hoja: no se va con el aviso flotante.
+    if (conLaHoja) {
+      await page.waitForTimeout(3600);
+      await expect(mensaje).toBeVisible();
+    }
+  });
+}
+
+test("en el teléfono, con el servidor colgado se puede descartar, otra alta espera y a los 90 s se libera", async ({ page }) => {
+  await page.clock.install({ time: new Date("2026-12-26T12:00:00-03:00") });
+  await panel(page, []);
+  await page.route(POSTS, () => {});
+  await abrir(page);
+  const hoja = await cargarNeon(page);
+  await enviar(hoja).click();
+  await expect(enviar(hoja)).toHaveText("Guardando…");
+  const descartar = hoja.getByRole("button", { name: "Descartar" });
+  await expect(descartar).toBeEnabled();
+  await descartar.click();
+  await expect(page.getByRole("dialog")).toHaveCount(0);
+  await cargarNeon(page);
+  await expect(enviar(hoja)).toHaveText("Esperando el anterior…");
+  await expect(enviar(hoja)).toBeDisabled();
+  await page.clock.runFor(91_000);
+  await expect(enviar(hoja)).toHaveText("Guardar");
+  await expect(enviar(hoja)).toBeEnabled();
+});
+
+for (const [como, cuerpo] of [
+  ["con el vencimiento", { ...DOMINIO, concepto: "Recién guardado" }],
+  ["sin cuerpo", {}],
+] as const) {
+  test(`en el teléfono, abrir y cerrar sin escribir mientras se relee no inventa cambios (el PUT responde ${como})`, async ({ page }) => {
+    await panel(page, [DOMINIO]);
+    await abrir(page);
+    const hoja = page.getByRole("dialog", { name: "Editar vencimiento" });
+    await renglon(page, "NIC").click();
+    // La relectura de después del PUT queda esperando.
+    const relectura = await demorar(page, "**/api/v1/admin/servicios", { status: 503 });
+    await page.route(PUT_NIC, (r) => r.fulfill(json(cuerpo)));
+    await hoja.getByLabel("Qué vence").fill("Recién guardado");
+    await enviar(hoja).click();
+    await expect(page.getByRole("dialog")).toHaveCount(0);
+    await renglon(page, "NIC").click();
+    await expect(hoja.getByLabel("Qué vence")).toBeVisible();
+    await page.keyboard.press("Escape");
+    await expect(page.getByRole("dialog")).toHaveCount(0);
+    relectura.soltar();
+    await renglon(page, "NIC").click();
+    await expect(hoja.getByLabel("Qué vence")).toBeVisible();
+    await expect(hoja.getByText("Tenés cambios sin guardar.")).toHaveCount(0);
+  });
+}
+
+test("en el teléfono, si la sesión vence con la hoja cerrada no tapa el ingreso con un aviso", async ({ page }) => {
+  await panel(page, []);
+  let soltar!: () => void;
+  const freno = new Promise<void>((listo) => (soltar = listo));
+  await page.route(POSTS, async (r) => {
+    await freno;
+    await r.fulfill(json({ detail: "Vencida" }, 401));
+  });
+  await page.route("**/api/v1/auth/refresh", (r) => r.fulfill(json({ detail: "Vencida" }, 401)));
+  await abrir(page);
+  const hoja = await cargarNeon(page);
+  await enviar(hoja).click();
+  await page.keyboard.press("Escape");
+  soltar();
+  await page.waitForURL(/\/login/);
+  await page.waitForTimeout(800);
+  await expect(page.getByText("No se pudo guardar")).toHaveCount(0);
+});
+
+test("en el teléfono, corregir después de un alta y volver a guardar es un PUT al creado", async ({ page }) => {
+  await panel(page, []);
+  const lento = await demorar(page, POSTS, json(DOMINIO, 201));
+  const puts: unknown[] = [];
+  await page.route(PUT_NIC, async (r) => {
+    puts.push({ metodo: r.request().method(), concepto: r.request().postDataJSON().concepto });
+    await r.fulfill(json(DOMINIO));
+  });
+  await abrir(page);
+  const hoja = await cargarNeon(page);
+  await enviar(hoja).click();
+  await page.keyboard.press("Escape");
+  await page.getByRole("button", { name: "Cargar un vencimiento" }).click();
+  await page.getByRole("dialog").getByLabel("Qué vence").fill("Plan corregido");
+  await soltarYEsperar(page, lento);
+  await enviar(page.getByRole("dialog", { name: "Editar vencimiento" })).click();
+  await expect(page.getByRole("dialog")).toHaveCount(0);
+  expect(puts).toEqual([{ metodo: "PUT", concepto: "Plan corregido" }]);
+  expect(lento.pedidos).toEqual(["POST"]);
 });

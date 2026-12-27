@@ -53,3 +53,17 @@ un lector de pantalla.
   como alerta: se ve desde cualquier punto de la pantalla, se cierra al tocarlo (o solo, a los
   12 s) y dice el motivo una sola vez.
 - La hoja se recoloca también cuando lo visible se corre sin cambiar de tamaño.
+
+**Tercera revisión:**
+
+- Si al responder un guardado quedan correcciones sin guardar, ya no dice «Vencimiento guardado»:
+  «Se guardó «X». Tus últimos cambios todavía no: tocalo para guardarlos.», flotante y, con la hoja
+  abierta, fijo dentro de ella.
+- Guardar y borrar se dan por muertos a los 90 s (el mismo tope que la renovación de la sesión).
+  «Descartar» y «Cancelar» no se apagan; otra alta dice «Esperando el anterior…».
+- Abrir y cerrar sin escribir no inventa cambios, y la lista toma la respuesta del guardado sin
+  esperar la relectura.
+- Con la sesión vencida no sale el aviso: la app ya lleva al ingreso.
+
+**Queda abierto:** si el tope vence y el servidor igual había recibido un alta, volver a tocar
+«Guardar» la carga dos veces; la lista se vuelve a leer para que se vea.

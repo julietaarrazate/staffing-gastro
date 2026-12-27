@@ -6,7 +6,7 @@
 // manda el backend (`admin/infrastructure/expiration_notice.py`).
 
 import { useCallback, useEffect, useRef, useState, type FormEvent } from "react";
-import { api } from "@/lib/api";
+import { api, ApiError, SESSION_EXPIRED_CODE } from "@/lib/api";
 import { getErrorMessage } from "@/lib/errors";
 import { useAuth } from "@/lib/auth-context";
 import { useEsCelular, useEsCompu } from "@/lib/use-es-compu";
@@ -32,6 +32,11 @@ import HojaVencimiento, { type Borrador } from "@/components/admin/HojaVencimien
 
 const OTRO = "__otro";
 
+// Cuándo se da por muerto un guardado o un borrado: el mismo tope que la
+// renovación de la sesión (`lib/auth-context.tsx`). Más largo que un arranque
+// en frío del servidor, para no cortar algo que sí llegó.
+const TOPE_DE_ESCRITURA_MS = 90_000;
+
 /** `linaje` sigue a un mismo borrador aunque se cierre, se vuelva a abrir o se edite. */
 type Envio = { tipo: "guardar" | "borrar"; linaje: number; borrador: Borrador };
 
@@ -45,6 +50,9 @@ const comoBorrador = (v: Vencimiento): Borrador => ({
   moneda: v.moneda,
   repite: v.repite,
 });
+
+const avisoAMedias = (concepto: string) =>
+  `Se guardó «${concepto}». Tus últimos cambios todavía no: tocalo para guardarlos.`;
 
 const sonIguales = (a: Borrador, b: Borrador) => (Object.keys(a) as (keyof Borrador)[]).every((c) => a[c] === b[c]);
 const VACIO: Borrador = { id: null, servicio: "", concepto: "", vence: "", nota: "", importe: "", moneda: "USD", repite: "no" };
@@ -138,6 +146,10 @@ export default function AdminServiciosPage() {
   // compu, sin nada de la hoja, se descarta al cerrar.
   const deLaHoja = useRef(false);
   const [retomado, setRetomado] = useState(false);
+  // Con qué se abrió: cerrar sin haber escrito nada no inventa cambios.
+  const abiertoCon = useRef<Borrador | null>(null);
+  // Se guardó una parte y quedan cambios: se dice dentro de la hoja.
+  const [guardadoAMedias, setGuardadoAMedias] = useState<string | null>(null);
   const [linaje, setLinaje] = useState(0);
   const linajes = useRef(0);
   // Lo que está abierto ahora, para cuando responde un pedido lento.
@@ -153,6 +165,8 @@ export default function AdminServiciosPage() {
     // «Otro» con el nombre todavía vacío no se deduce de lo escrito.
     setOtroServicio(abre.servicio ? !enLaLista(abre.servicio) : (pendiente?.otro ?? false));
     setBorrador(abre);
+    abiertoCon.current = abre;
+    setGuardadoAMedias(null);
     setRetomado(Boolean(pendiente));
     deLaHoja.current = celular || Boolean(pendiente);
     setLinaje(pendiente?.linaje ?? ++linajes.current);
@@ -162,7 +176,8 @@ export default function AdminServiciosPage() {
 
   /** Cerrar sin guardar ni descartar (la X, Escape, tocar afuera, tirar la hoja). */
   function cerrar() {
-    if (borrador && deLaHoja.current) {
+    const sinTocar = borrador?.id && abiertoCon.current && sonIguales(borrador, abiertoCon.current);
+    if (borrador && deLaHoja.current && !sinTocar) {
       const clave = borrador.id ?? "";
       const guardado = datos?.vencimientos.find((v) => v.id === borrador.id);
       // Una edición sin cambios no deja nada pendiente: igual a lo guardado y,
@@ -200,10 +215,12 @@ export default function AdminServiciosPage() {
     } catch (err) {
       if (abierto.current.borrador !== null && abierto.current.linaje === envio.linaje) {
         setErrorDelFormulario(getErrorMessage(err, noSePudo));
-      } else {
+      } else if (!(err instanceof ApiError && err.code === SESSION_EXPIRED_CODE)) {
+        // Con la sesión vencida la app ya lleva al ingreso: el aviso lo taparía.
         toast(`${noSePudo} «${envio.borrador.concepto}»: ${getErrorMessage(err)}`, "error", 12000, true);
-        await cargar();
       }
+      // Aunque haya fallado (o vencido el tiempo) puede haber llegado: la lista lo dice.
+      await cargar();
     } finally {
       setEnviando((lista) => lista.filter((e) => e !== envio));
     }
@@ -233,28 +250,46 @@ export default function AdminServiciosPage() {
       envio,
       () =>
         enviado.id
-          ? api.put<Vencimiento>(`/admin/servicios/vencimientos/${enviado.id}`, cuerpo, token)
-          : api.post<Vencimiento>("/admin/servicios/vencimientos", cuerpo, token),
+          ? api.put<Vencimiento>(`/admin/servicios/vencimientos/${enviado.id}`, cuerpo, token, TOPE_DE_ESCRITURA_MS)
+          : api.post<Vencimiento>("/admin/servicios/vencimientos", cuerpo, token, TOPE_DE_ESCRITURA_MS),
       "No se pudo guardar",
       (creado) => {
         const id = enviado.id ?? creado.id;
         // Lo que se escribió después de tocar «Guardar» no se pierde: queda como
         // cambios sin guardar de ese vencimiento (uno nuevo ya no es un alta).
         const despues = (b: Borrador) => (sonIguales(b, enviado) ? null : { ...b, id });
+        // La lista se pone al día con la respuesta, sin esperar la relectura.
+        if (enviado.id && creado?.id)
+          setDatos((d) => d && { ...d, vencimientos: d.vencimientos.map((v) => (v.id === creado.id ? creado : v)) });
+        let quedanCambios = false;
         const aLaVista = abierto.current.borrador;
         const pendiente = pendientes.current.get(clave);
-        if (aLaVista && abierto.current.linaje === envio.linaje) {
+        // Una edición se reconoce por su `id`; un alta, por el linaje del borrador.
+        const esDeEsto = (b: Borrador, suLinaje: number) => suLinaje === envio.linaje || b.id === enviado.id && b.id !== null;
+        const sinTocar = aLaVista && abiertoCon.current && sonIguales(aLaVista, abiertoCon.current);
+        if (aLaVista && esDeEsto(aLaVista, abierto.current.linaje) && sinTocar && abierto.current.linaje !== envio.linaje) {
+          // Reabierta mientras viajaba y sin escribir nada: muestra lo que se guardó.
+          pendientes.current.delete(clave);
+          abiertoCon.current = { ...enviado, id };
+          setBorrador(abiertoCon.current);
+        } else if (aLaVista && esDeEsto(aLaVista, abierto.current.linaje)) {
           pendientes.current.delete(clave);
           const resto = despues(aLaVista);
+          quedanCambios = resto !== null;
+          // Desde ahora se compara con lo que quedó guardado.
+          abiertoCon.current = { ...enviado, id };
           setBorrador(resto);
           setRetomado(Boolean(resto));
+          setGuardadoAMedias(resto ? avisoAMedias(enviado.concepto) : null);
           setPorBorrar(false);
-        } else if (pendiente?.linaje === envio.linaje) {
+        } else if (pendiente && esDeEsto(pendiente.borrador, pendiente.linaje)) {
           pendientes.current.delete(clave);
           const resto = despues(pendiente.borrador);
+          quedanCambios = resto !== null;
           if (resto) pendientes.current.set(id, { ...pendiente, borrador: resto });
         }
-        toast("Vencimiento guardado");
+        if (quedanCambios) toast(avisoAMedias(enviado.concepto), "info", 12000);
+        else toast("Vencimiento guardado");
       },
     );
   }
@@ -268,7 +303,7 @@ export default function AdminServiciosPage() {
     const enviado = borrador;
     await mandar(
       { tipo: "borrar", linaje, borrador },
-      () => api.del(`/admin/servicios/vencimientos/${enviado.id}`, undefined, token),
+      () => api.del(`/admin/servicios/vencimientos/${enviado.id}`, undefined, token, TOPE_DE_ESCRITURA_MS),
       "No se pudo borrar",
       () => {
         pendientes.current.delete(enviado.id!);
@@ -358,6 +393,8 @@ export default function AdminServiciosPage() {
       elegirOtro={setOtroServicio}
       catalogo={datos?.servicios ?? []}
       enViaje={enViaje?.tipo ?? null}
+      esperaOtro={Boolean(enViaje && !borrador?.id && enViaje.linaje !== linaje)}
+      guardadoAMedias={guardadoAMedias}
       porBorrar={porBorrar}
       errorDelServidor={errorDelFormulario}
       retomado={retomado}
@@ -377,7 +414,7 @@ export default function AdminServiciosPage() {
           {/* Sólo si se viene de la hoja (se giró el teléfono). */}
           {retomado && borrador.id && (
             <p role="status" className="text-sm font-semibold text-ink">
-              Tenés cambios sin guardar. «Cancelar» los descarta.
+              {guardadoAMedias ?? "Tenés cambios sin guardar. «Cancelar» los descarta."}
             </p>
           )}
           <label className="block text-sm font-medium text-ink">
@@ -485,14 +522,18 @@ export default function AdminServiciosPage() {
           />
           {errorDelFormulario && <ErrorBanner message={errorDelFormulario} />}
           <Button type="submit" fullWidth disabled={Boolean(enViaje)}>
-            {enViaje?.tipo === "guardar" ? "Guardando…" : "Guardar"}
+            {enViaje?.tipo !== "guardar"
+              ? "Guardar"
+              : !borrador.id && enViaje.linaje !== linaje
+                ? "Esperando el anterior…"
+                : "Guardando…"}
           </Button>
           {borrador.id && (
             <Button variant="danger" fullWidth disabled={Boolean(enViaje)} onClick={borrar}>
               {enViaje?.tipo === "borrar" ? "Borrando…" : porBorrar ? "Sí, borrar" : "Borrar"}
             </Button>
           )}
-          <Button variant="surface" fullWidth disabled={Boolean(enViaje)} onClick={descartar}>
+          <Button variant="surface" fullWidth onClick={descartar}>
             Cancelar
           </Button>
         </form>
