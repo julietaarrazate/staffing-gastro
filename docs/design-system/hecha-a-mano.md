@@ -22,29 +22,47 @@ se ve igual a cualquier sistema hecho en serie, que es lo contrario de la
 confianza que Oído necesita de las dos partes. Lo que se busca lo dijo Julieta:
 que al ver algo uno diga «esto se usa de esta manera», casi sin explicación.
 
+La medida (Julieta, 2026-12-26): «uno tiene que poner la mano en el celular y
+entender qué hacer en cada momento», sin que nadie acompañe y sin un recorrido
+de bienvenida que lo explique. El almanaque es el ejemplo: se lo ve y ya se
+sabe que se hojea. Si una pantalla necesita un cartel que diga cómo se usa, la
+pantalla está mal, no falta el cartel.
+
 ## Las preguntas, en este orden
 
 Contestalas antes de dibujar. Si una respuesta cambia la pantalla, eso es el
 diseño.
 
-1. **¿Qué es lo único que esta pantalla pide ahora?** Si pide varias cosas,
+1. **¿Qué se mira en esta pantalla?** Un objeto que la persona reconoce: un
+   almanaque, una comanda, una ficha, una lista de gente. Los datos se cambian
+   tocando ese objeto, no llenando casilleros al lado. Ordenar no alcanza: una
+   pantalla partida en pasos o en partes donde cada una es una fila de cajas
+   sigue siendo un formulario, sólo que más prolijo.
+2. **¿Qué es lo único que esta pantalla pide ahora?** Si pide varias cosas,
    van de a una. Cuando hay un orden natural, en pasos cortos (publicar un
    turno, la bienvenida). Cuando se edita algo que ya existe, en partes que se
    abren de a una, cada una con su «Guardar».
-2. **¿Qué de esto ya lo sabemos?** No se pregunta lo que se puede traer: el
+3. **¿Qué de esto ya lo sabemos?** No se pregunta lo que se puede traer: el
    local, la zona, lo último que la persona eligió. Un valor ya puesto que se
    corrige rinde más que un campo vacío.
-3. **¿Se puede elegir tocando en vez de escribir?** Las opciones más usadas
+4. **¿Se puede elegir tocando en vez de escribir?** Las opciones más usadas
    van como botones, con un «Ver todos» para el resto; las cantidades chicas,
    con − y +. Escribir queda para lo que sólo se puede escribir.
-4. **¿Qué gesto ya enseñó el teléfono para esto?** Ver «Gestos».
-5. **¿Cómo contesta lo que toco?** Todo lo que se toca responde en el momento:
+5. **¿Qué gesto ya enseñó el teléfono para esto?** Ver «Gestos».
+6. **¿Cómo contesta lo que toco?** Todo lo que se toca responde en el momento:
    se hunde, se marca, avanza. Sin respuesta, la persona toca dos veces. Las
    reglas del movimiento están en [`motion.md`](./motion.md): una animación
    confirma una acción o muestra un cambio, nunca decora.
-6. **¿Qué pasa si me voy a la mitad?** Lo escrito no se pierde y al volver
+7. **¿Qué pasa si me voy a la mitad?** Lo escrito no se pierde y al volver
    está donde quedó (el modelo es `frontend/lib/borrador-turno.ts`).
-7. **¿Dónde está el detalle propio?** Como mucho uno por pantalla, y sólo si
+8. **¿De dónde sale el color?** Blanco, negro y gris solos se leen como un
+   formulario. El color no se inventa: sale del contenido (la foto, el ícono a
+   color de cada servicio, el tono de cada oficio en
+   `frontend/lib/skill-style.tsx`), del estado (verde, ámbar y rojo de
+   `globals.css`, siempre con su palabra al lado) y del tomate de la única
+   acción. El contraste también es de tamaño y de bloque: una cifra grande, un
+   bloque pleno contra el papel, una tarjeta blanca con relieve.
+9. **¿Dónde está el detalle propio?** Como mucho uno por pantalla, y sólo si
    cuenta algo: la hoja del almanaque que se despega y deja ver el dorso
    tomate dice «esto es un almanaque y se hojea». Si no hay un detalle
    honesto, no se inventa.
@@ -87,9 +105,27 @@ que es como aparece en la documentación y en los glosarios de diseño.
 | Menos y más (*stepper*) | Una cantidad con − y +, sin teclado | Cantidades chicas |
 | Esquina de botón | 12 px (`--radius-relieve`) | Todo lo que se toca y tiene texto |
 | Píldora | Bordes del todo redondos | Sólo la etiqueta que no se toca |
+| Ficha (*tile*) | Un cuadrado con ícono y nombre que se toca; elegida, se llena de color | `frontend/components/admin/FichasDeUso.tsx`. Para elegir entre cosas que se reconocen por el dibujo |
+| Cuadradito del oficio | El ícono del puesto sobre el tono de ese oficio | `heroTile()` en `frontend/lib/skill-style.tsx`. Donde se nombra un puesto |
+| Semáforo con palabra | El estado en color y, al lado, dicho en palabras («Cerca del tope») | `frontend/components/admin/SemaforoServicio.tsx`. El color nunca va solo |
+| Bloque pleno con la cifra | Un bloque negro (o del tono del oficio) dentro de la hoja de papel, con el título en tiza y la cifra que manda, enorme | Es lo que más contraste da. Uno por pantalla, sin repetir el título de la cabecera |
+| Rótulo chico en mayúsculas | El nombre de una sección o de una cifra, en mayúsculas chicas y espaciadas («TURNOS CERCA») | Encima de cada grupo, en vez de un título grande |
+| Hojita de almanaque | El día como una hoja chica («ENE / 28») con la fecha escrita al lado | Para mostrar una fecha ya elegida |
+| Selector partido (*segmented control*) | Dos o tres opciones en fila; la elegida, en negro | `.conmutador` en `globals.css`. Para elegir una entre pocas |
+| Total a la vista (*running total*) | La cifra que importa, grande y arriba, que cambia mientras se toca | Cabecera del almanaque de «Servicios». Donde lo que se arma tiene un total |
+| Tira de días (*date strip*) | Los próximos días en fila; se elige uno tocando | `frontend/components/SemanaTira.tsx` es la base. Para elegir un día cercano sin abrir un calendario |
+| Cifra que se toca (*inline edit*) | Un valor ya puesto, escrito como texto, que al tocarlo se corrige | Para un dato que casi siempre queda como vino |
+| Hueco que invita | Un recuadro punteado donde falta algo, con la acción escrita («+ Subí tu CV») | En lugar de un campo vacío o de un aviso |
 | Estado vacío (*empty state*) | Lo que se ve cuando todavía no hay nada | `frontend/components/ui/EmptyState.tsx` |
 
 Antes de crear una pieza, buscala en `frontend/components/ui/`.
+
+Para ver cómo lo resuelven otros y cómo se llama lo que todavía no está en la
+tabla, está el glosario de Anti Web Slop (el conector de la cuenta: reglas por
+zona como formularios, color, celular, componentes y movimiento, y referencias
+con captura). Se consulta antes de dibujar una pantalla. De ahí se toma la
+idea, nunca la identidad: la letra, la tiza, el negro, el papel y el tomate
+de Oído no se cambian por una referencia.
 
 ## Cuándo un formulario está bien
 
@@ -124,6 +160,12 @@ que decirlo al mostrarlo.
 
 - Se mira renderizada en claro y en oscuro, primero a 390 px de ancho y
   después en escritorio.
+- **La prueba de las cajas:** contá las cajas de texto, las fechas y los
+  desplegables que se ven a la vez en el teléfono. Con más de dos, todavía es
+  un formulario (salvo las pantallas de «Cuándo un formulario está bien»).
+- **La prueba del tono:** entrecerrá los ojos, en claro y en oscuro. Si todo
+  se ve del mismo gris y del mismo tamaño, falta contraste: ver la pregunta
+  del color.
 - Cada gesto tiene su botón, y hay prueba de los dos caminos.
 - Con «reducir movimiento» activado todo sigue funcionando.
 - Lo que se toca mide 44 px o más y nada se sale de la pantalla.
@@ -142,9 +184,30 @@ Muestran el criterio aplicado; no son moldes para copiar.
 - **Publicar un turno:** un asistente de a un paso.
 - **La bienvenida:** una pregunta por pantalla.
 - **Descubrir rápido:** se desliza para recorrer; postularse es un botón.
+- **Uso y cupo de «Servicios»:** era una lista larga y en el teléfono son
+  fichas con el ícono de cada servicio y el estado dicho en palabras; el
+  detalle sube en una hoja.
+- **Cargar un vencimiento:** una hoja que sube; el servicio se elige por su
+  ícono.
 
-Las pantallas que todavía tienen forma de planilla y sus dibujos están en el
-documento privado; acá queda sólo el aviso.
+**Lo que enseñó la comparación (Julieta, 2026-12-26).** «Publicar para un
+evento» pasó a tres pasos y «Editar perfil» a partes que se abren. Al verlas al
+lado de «Servicios» dijo: «todavía se sigue sintiendo como un formulario», «un
+formulario un poco más organizado», «de un solo tono, tanto en claro como en
+oscuro»; y que «Servicios» «se siente más aplicación». La diferencia:
+
+- En «Servicios» se mira un objeto (el almanaque, las fichas) y se lo toca; en
+  las otras se leen renglones y se llenan cajas.
+- En «Servicios» el color sale de lo que se muestra (el ícono de cada marca,
+  el estado); las otras son blanco, negro y gris.
+- En «Servicios» hay una cifra grande que manda; en las otras todo mide lo
+  mismo.
+
+De ahí salen la primera pregunta y la del color.
+
+Qué pantalla está hecha, cuál está dibujada y cuál falta, con sus dibujos: en
+el documento privado (`pantallas/TABLERO_HECHA_A_MANO.md`); acá queda sólo el
+aviso.
 
 ## Pedidos listos para copiar
 
@@ -164,6 +227,20 @@ corchetes y se manda.
 > siguiendo `docs/design-system/hecha-a-mano.md`: qué se pregunta primero, qué
 > se trae solo y qué se elige tocando. Dibujame el «hoy» y la «propuesta» lado
 > a lado antes de programar.
+
+**Quedó ordenada pero todavía se siente formulario**
+
+> [Pantalla] quedó más ordenada pero todavía se siente un formulario, de un
+> solo tono. Comparala con «Servicios». Decime qué objeto se debería mirar
+> ahí, qué cajas se pueden cambiar por algo que se toca y de dónde sacarías el
+> color sin inventar ninguno. Mostrame el «hoy» y la «propuesta», en claro y
+> en oscuro.
+
+**Seguir con la pantalla que sigue**
+
+> Seguí con la próxima pantalla del tablero de pantallas «hechas a mano».
+> Mirala como la vería [quien trabaja / el comercio] y dibujame el «hoy» y la
+> «propuesta» antes de programar.
 
 **Sumar un gesto**
 
