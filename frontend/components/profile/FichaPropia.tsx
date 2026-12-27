@@ -1,19 +1,20 @@
 /**
  * La ficha de «Editar perfil» de quien trabaja: cómo la ve el comercio (el
- * bloque negro), cada parte como una tarjeta que se toca y «Disponible». Sólo
- * dibuja: qué se guarda y cuándo es de `WorkerProfileForm`.
+ * bloque negro) y cada parte como un renglón que se toca. Sólo dibuja: qué se guarda y cuándo es de `WorkerProfileForm`.
  */
 import type { ReactNode } from "react";
 import ImageUpload from "@/components/ImageUpload";
 import BloqueNegro, { Cifra, Cifras } from "@/components/ui/BloqueNegro";
-import { CuadroNegro, CuadroOficio } from "@/components/ui/Cuadro";
+import { CuadroOficio, CuadroSuave } from "@/components/ui/Cuadro";
+import Renglon, { CuadroMas } from "@/components/ui/Renglon";
+import { cn } from "@/lib/cn";
 import {
   CheckIcon,
+  ChevronRightIcon,
   FileTextIcon,
   GlobeIcon,
   MapPinIcon,
   MessageIcon,
-  PencilIcon,
   StarIcon,
   UtensilsIcon,
 } from "@/components/icons";
@@ -127,72 +128,31 @@ const ICONO: Record<Parte, typeof MapPinIcon> = {
   cv: FileTextIcon,
 };
 
-/** Cuántos oficios se nombran antes del «+N». */
-const OFICIOS_A_LA_VISTA = 2;
-
-/** Las partes cuya tarjeta muestra texto propio de la persona: no se graban ni
+/** Las partes cuyo renglón muestra texto propio de la persona: no se graban ni
  *  se miden (ADR-0044, `lib/analitica.ts`). */
 const PRIVADAS: readonly Parte[] = ["sobre", "idiomas", "cv"];
 
-/** El nombre accesible sale de lo escrito adentro: empieza con el de la parte
- *  y contiene todo lo que se ve. */
-function Contenido({ parte, perfil }: { parte: Parte; perfil: WorkerProfile | null }) {
-  const titulo = TITULO_PARTE[parte];
-  const { texto, falta } = renglonDe(parte, perfil);
-  const privado = PRIVADAS.includes(parte) ? " ph-no-capture" : "";
-  if (falta) {
-    return (
-      <>
-        <span className="sr-only">{titulo} </span>
-        <span className={estilos.valor}>+ {INVITACION[parte]}</span>
-      </>
-    );
-  }
+/** Qué dice cada renglón: arriba lo cargado y abajo cómo se llama la parte. */
+function dichoDe(parte: Parte, perfil: WorkerProfile | null): { valor: string; segundo?: string } {
+  const { texto } = renglonDe(parte, perfil);
   if (parte === "oficio" && perfil) {
-    const puestos = perfil.skills.filter((s) => SKILL_LABELS[s]);
-    const resto = puestos.slice(OFICIOS_A_LA_VISTA);
-    return (
-      <span className={estilos.puestos}>
-        <span className="sr-only">{titulo} </span>
-        {puestos.slice(0, OFICIOS_A_LA_VISTA).map((s) => (
-          <span key={s} className={estilos.puesto}>
-            <CuadroOficio position={s} />
-            {SKILL_LABELS[s]}{" "}
-          </span>
-        ))}
-        {resto.length > 0 && (
-          <span>
-            +{resto.length}
-            <span className="sr-only">: {resto.map((s) => SKILL_LABELS[s]).join(", ")}</span>
-          </span>
-        )}
-      </span>
-    );
+    const puestos = perfil.skills.filter((s) => SKILL_LABELS[s]).map((s) => SKILL_LABELS[s]);
+    return { valor: puestos.join(", ") };
   }
-  let valor: ReactNode = texto;
-  let segundo: ReactNode = null;
-  if (parte === "sobre") valor = `«${texto}»`;
+  if (parte === "sobre") return { valor: `«${texto}»` };
   if (parte === "idiomas" && perfil) {
-    const idiomas = perfil.languages.join(" · ");
+    const idiomas = perfil.languages.join(", ");
     const cursos = perfil.certifications.join(", ");
-    valor = idiomas || cursos;
-    segundo = idiomas ? cursos : null;
+    return idiomas ? { valor: idiomas, segundo: cursos } : { valor: cursos };
   }
-  return (
-    <>
-      <span className={estilos.dato}>{titulo}</span>{" "}
-      <span className={`${estilos.valor}${parte === "sobre" ? ` ${estilos.cortado}` : ""}${privado}`}>{valor}</span>
-      {segundo && (
-        <>
-          {" "}
-          <span className={`${estilos.segundo}${privado}`}>{segundo}</span>
-        </>
-      )}
-    </>
-  );
+  return { valor: texto ?? "" };
 }
 
-export function TarjetaParte({
+/**
+ * Una parte de la ficha, como un renglón de «Próximos»: se toca y se abre su
+ * hoja. Lo que falta lleva el «+» y la invitación.
+ */
+export function RenglonParte({
   parte,
   perfil,
   onAbrir,
@@ -206,66 +166,45 @@ export function TarjetaParte({
 }) {
   const { falta } = renglonDe(parte, perfil);
   const Icono = ICONO[parte];
+  const titulo = TITULO_PARTE[parte];
+  const privado = PRIVADAS.includes(parte) ? "ph-no-capture" : undefined;
+  const primero = parte === "oficio" ? perfil?.skills.find((s) => SKILL_LABELS[s]) : undefined;
+  const { valor, segundo } = falta ? { valor: "", segundo: undefined } : dichoDe(parte, perfil);
   return (
-    <button
-      type="button"
+    <Renglon
       aria-haspopup="dialog"
-      onClick={(e) => {
-        // Safari no enfoca un botón al tocarlo: sin esto, al cerrar el foco no
-        // vuelve a la tarjeta.
-        e.currentTarget.focus();
-        onAbrir();
-      }}
-      className={`${estilos.tarjeta}${falta ? ` ${estilos.hueco}` : ""}`}
-    >
-      {falta ? (
-        <span aria-hidden className={estilos.cuadroHueco}>
-          <Icono size={18} />
-        </span>
-      ) : (
-        parte !== "oficio" && (
-          <CuadroNegro>
-            <Icono size={18} />
-          </CuadroNegro>
+      onTocar={onAbrir}
+      icono={
+        falta ? (
+          <CuadroMas />
+        ) : primero ? (
+          <CuadroOficio position={primero} />
+        ) : (
+          <CuadroSuave>
+            <Icono size={19} />
+          </CuadroSuave>
         )
-      )}
-      <span className={estilos.cuerpo}>
-        <Contenido parte={parte} perfil={perfil} />
-        {children}
-      </span>
-      {falta ? (
-        <span aria-hidden data-testid="falta" className={estilos.punto} />
-      ) : (
-        <PencilIcon size={15} aria-hidden className="shrink-0 text-ink-soft" />
-      )}
-    </button>
-  );
-}
-
-export function TarjetaDisponible({
-  activa,
-  onCambiar,
-  apagada,
-}: {
-  activa: boolean;
-  onCambiar: (v: boolean) => void;
-  apagada: boolean;
-}) {
-  return (
-    <button
-      type="button"
-      role="switch"
-      aria-checked={activa}
-      aria-label="Disponible para tomar turnos"
-      disabled={apagada}
-      onClick={() => onCambiar(!activa)}
-      className={estilos.disponible}
+      }
+      titulo={titulo}
+      detalle={
+        falta ? (
+          INVITACION[parte]
+        ) : (
+          <>
+            <span className={cn(parte === "sobre" && estilos.cortado, privado)}>{valor}</span>
+            {segundo && <span className={cn("block", privado)}> {segundo}</span>}
+          </>
+        )
+      }
+      derecha={
+        falta ? (
+          <span aria-hidden="true" data-testid="falta" className={estilos.punto} />
+        ) : (
+          <ChevronRightIcon size={18} aria-hidden="true" className="text-ink-soft" />
+        )
+      }
     >
-      <span className="min-w-0">
-        <span className={estilos.estado}>{activa ? "Disponible" : "No disponible"}</span>
-        <span className={estilos.segundo}>para tomar turnos</span>
-      </span>
-      <span aria-hidden className={estilos.llave} />
-    </button>
+      {children}
+    </Renglon>
   );
 }

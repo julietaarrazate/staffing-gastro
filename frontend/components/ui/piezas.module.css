@@ -1,6 +1,6 @@
 /* Las piezas «hechas a mano» que comparten varias pantallas
    (`docs/design-system/hecha-a-mano.md`, tabla de nombres). Salen del almanaque
-   de «Servicios» (`AlmanaqueVencimientos.module.css`): el mismo negro, la misma
+   de «Servicios» (`components/almanaque/almanaque.module.css`): el mismo negro, la misma
    tiza y el mismo relieve de papel, para que se lean como una familia. */
 
 /* ── Bloque pleno con la cifra ── */
@@ -94,20 +94,31 @@
 :global(:root[data-theme="dark"]) .cuadro:not(:global([data-theme="light"] *)) {
   border-color: rgb(255 255 255 / 0.28);
 }
+.cuadro.suave {
+  border-color: transparent;
+  background: rgb(128 128 128 / 0.18);
+  color: var(--color-ink);
+  box-shadow: none;
+}
 .xs {
   width: 28px;
   height: 28px;
   border-radius: 8px;
 }
 .sm {
-  width: 34px;
-  height: 34px;
-  border-radius: 9px;
+  width: 36px;
+  height: 36px;
+  border-radius: 11px;
 }
 .md {
   width: 42px;
   height: 42px;
   border-radius: 11px;
+}
+.lg {
+  width: 44px;
+  height: 44px;
+  border-radius: 12px;
 }
 
 /* ── − y + ── El dedo tiene 44 px aunque el círculo mida menos. */

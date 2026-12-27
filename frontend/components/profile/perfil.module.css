@@ -1,5 +1,4 @@
-/* «Editar perfil» de quien trabaja: la ficha (bloque negro), las tarjetas que
-   se tocan, «Disponible» y la cabecera de cada parte. */
+/* «Editar perfil» de quien trabaja: la ficha (bloque negro) y los renglones. */
 .rotulo {
   font-size: 0.6875rem;
   font-weight: 800;
@@ -86,61 +85,7 @@
   color: #c4c2c2;
 }
 
-/* ── Las tarjetas ── */
-.tarjetas {
-  display: flex;
-  flex-direction: column;
-  gap: 8px;
-}
-.tarjeta,
-.disponible {
-  --canto: #cfcccc;
-  display: flex;
-  width: 100%;
-  align-items: center;
-  gap: 11px;
-  min-height: 52px;
-  padding: 7px 12px 7px 9px;
-  border: 1px solid var(--color-line);
-  border-radius: var(--radius-relieve);
-  background: var(--color-card);
-  color: var(--color-ink);
-  text-align: left;
-  box-shadow:
-    0 3px 0 var(--canto),
-    0 14px 22px -16px rgb(0 0 0 / 0.4);
-  transition:
-    transform 0.12s ease,
-    box-shadow 0.12s ease;
-}
-.tarjeta:active,
-.disponible:active:not(:disabled) {
-  transform: translateY(3px);
-  box-shadow: 0 0 0 var(--canto);
-}
-:global(:root[data-theme="dark"]) .tarjeta,
-:global(:root[data-theme="dark"]) .disponible {
-  --canto: #000000;
-}
-.cuerpo {
-  display: block;
-  flex: 1 1 0;
-  min-width: 0;
-}
-.dato {
-  display: block;
-  font-size: 0.59375rem;
-  font-weight: 800;
-  letter-spacing: 0.09em;
-  text-transform: uppercase;
-  color: var(--color-ink-soft);
-}
-.valor {
-  display: block;
-  font-size: 0.90625rem;
-  font-weight: 800;
-  overflow-wrap: anywhere;
-}
+/* ── Los renglones ── */
 /* Lo que escribió la persona, cortado a dos renglones con sus puntos. */
 .cortado {
   display: -webkit-box;
@@ -149,210 +94,30 @@
   -webkit-line-clamp: 2;
   line-clamp: 2;
 }
-.segundo {
+.punto {
   display: block;
-  font-size: 0.75rem;
-  font-weight: 600;
-  color: var(--color-ink-soft);
-  overflow-wrap: anywhere;
-}
-.puestos {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 8px 16px;
-  font-size: 0.875rem;
-  font-weight: 800;
-}
-.puesto {
-  display: inline-flex;
-  align-items: center;
-  gap: 8px;
-  min-width: 0;
+  width: 9px;
+  height: 9px;
+  border-radius: 999px;
+  background: var(--color-primary);
 }
 .aviso {
   display: block;
   font-size: 0.8125rem;
   font-weight: 700;
 }
-/* Lo que falta: un hueco punteado que invita. */
-.hueco,
-.tarjeta.hueco {
-  border: 2px dashed color-mix(in srgb, var(--color-ink) 34%, transparent);
-  background: transparent;
-  box-shadow: none;
-}
-.tarjeta.hueco:active {
-  transform: translateY(2px);
-}
-.cuadroHueco {
-  display: grid;
-  flex-shrink: 0;
-  width: 34px;
-  height: 34px;
-  place-items: center;
-  border: 2px dashed color-mix(in srgb, var(--color-ink) 34%, transparent);
-  border-radius: 9px;
-}
-.punto {
-  flex-shrink: 0;
-  width: 10px;
-  height: 10px;
-  border-radius: 999px;
-  background: var(--color-primary);
-}
-
-/* ── «Disponible» ── */
-.disponible {
-  justify-content: space-between;
-  padding-inline: 13px;
-}
-.disponible[aria-checked="true"] {
-  background:
-    linear-gradient(var(--color-success-tint), var(--color-success-tint)),
-    var(--color-card);
-}
-.disponible:disabled {
-  opacity: 0.6;
-}
-.estado {
-  display: flex;
-  align-items: center;
-  gap: 7px;
-  font-size: 0.9375rem;
-  font-weight: 900;
-  color: var(--color-ink-soft);
-}
-.estado::before {
-  content: "";
-  flex-shrink: 0;
-  width: 10px;
-  height: 10px;
-  border-radius: 999px;
-  background: currentColor;
-}
-[aria-checked="true"] .estado {
-  color: var(--color-success-text);
-}
-.llave {
-  display: flex;
-  flex-shrink: 0;
-  width: 52px;
-  height: 31px;
-  padding: 3px;
-  border-radius: 999px;
-  background: #8a8888;
-}
-.llave::after {
-  content: "";
-  width: 25px;
-  height: 25px;
-  border-radius: 999px;
-  background: #ffffff;
-  box-shadow: 0 2px 3px rgb(0 0 0 / 0.35);
-  transition: transform 0.12s ease;
-}
-[aria-checked="true"] .llave {
-  background: #15803d;
-}
-[aria-checked="true"] .llave::after {
-  transform: translateX(21px);
-}
-
-/* ── La cabecera de cada parte ── */
-.cruz {
-  display: grid;
-  flex-shrink: 0;
-  width: 44px;
-  height: 44px;
-  place-items: center;
-  border-radius: 999px;
-  background: #262626;
-  color: #ffffff;
-}
-.cruz:active {
-  transform: scale(0.94);
-}
-/* El bloque de una parte abierta, en dos: la tapa queda pegada arriba. Las
-   clases repetidas les ganan a las de `BloqueNegro`. */
-.tapa.tapa {
-  border-radius: 24px 24px 0 0;
-  padding-bottom: 0;
-  box-shadow: none;
-}
-.resto.resto {
-  border-radius: 0 0 24px 24px;
-  padding-top: 0;
-  box-shadow: 0 16px 24px -16px rgb(0 0 0 / 0.6);
-}
-.contenido :is(button, input, select, textarea, a) {
-  scroll-margin-block: 8rem 6rem;
-}
-.pregunta {
-  margin: 4px 0 8px;
-  font-size: 0.8125rem;
-  color: #c4c2c2;
-}
-.enorme {
-  font-size: clamp(1.75rem, 11vw, 2.75rem);
-  font-weight: 900;
-  letter-spacing: -0.025em;
-  line-height: 1.05;
-  overflow-wrap: anywhere;
-}
-.sub {
-  margin-top: 6px;
-  font-size: 0.65625rem;
-  font-weight: 800;
-  letter-spacing: 0.1em;
-  text-transform: uppercase;
-  color: rgb(255 255 255 / 0.75);
-}
-.anios {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  gap: min(24px, 4vw);
-  margin-top: 8px;
-  text-align: center;
-}
-/* Con la letra grande la cifra se achica antes que sacar el «+» de la hoja. */
-.anios > div {
-  min-width: 0;
-}
+/* Los años de oficio: la cifra entre − y +, que también se escribe. */
 .cifraEditable {
-  width: 2.4em;
-  max-width: 100%;
+  width: 2.2em;
   padding: 0;
   border: 0;
-  border-radius: 12px;
+  border-radius: 10px;
   background: transparent;
-  color: #ffffff;
-  /* `!important`: en el teléfono `globals.css` pone 16 px a todo `input`. */
-  font-size: min(3.25rem, 19vw) !important;
-  font-weight: 900;
-  letter-spacing: -0.025em;
-  line-height: 1;
+  color: var(--color-ink);
+  font-weight: 800;
   text-align: center;
   font-variant-numeric: tabular-nums;
 }
-.cifraEditable::placeholder {
-  color: rgb(255 255 255 / 0.6);
-}
-.cifraEditable:focus-visible {
-  outline: 2px solid #ffffff;
-}
-
-@media (prefers-reduced-motion: reduce) {
-  .tarjeta,
-  .disponible,
-  .llave::after {
-    transition: none;
-  }
-  .tarjeta:active,
-  .disponible:active:not(:disabled),
-  .tarjeta.hueco:active,
-  .cruz:active {
-    transform: none;
-  }
+input.cifraEditable {
+  font-size: 1.5rem !important;
 }

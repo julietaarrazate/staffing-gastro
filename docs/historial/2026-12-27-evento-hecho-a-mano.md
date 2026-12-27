@@ -31,3 +31,22 @@ dirección, chequeo del asistente, pedido al servidor) queda igual.
 - A 320 px las franjas van en un renglón; en la compu las fichas llenan el
   ancho y adentro de la tarjeta no hay otra caja con borde y sombra.
 - En oscuro la ficha elegida de Mozo/a va blanca, como en «Tu oficio».
+
+## Tercera vuelta, el mismo día: el estilo del almanaque
+
+Pedido: Julieta. La segunda vuelta (bloques negros, fichas llenas de color y tarjetas con
+sombra) no le gustó: «muy colorincho, muy cargado, muy saturado». Pidió algo «más parecido a lo
+que fue el almanaque y los vencimientos», sin perder funcionalidad y tocando sólo las partes que
+parecen un formulario. Lo de arriba queda como historia; lo que vale es esto:
+
+- **Un solo objeto por pantalla**: el almanaque al armar el evento, la comanda al publicar, la
+  ficha en el perfil. Lo demás es una lista calma con renglones finos.
+- **Cargar algo es una hoja corta que sube** (en la compu, un cartel): puesto, horario, lugar, oficio.
+- **El color es chico y dice algo**: sólo el cuadradito del oficio, como los íconos de los servicios.
+- El evento pasa de tres pasos a dos: «El evento» y «Publicar».
+- El taco del almanaque es una pieza compartida (`components/almanaque/Taco.tsx`) entre
+  «Servicios» y el evento.
+
+Estado: programado, tipos, estilo, unitarias y compilación en verde. **Falta** adaptar las E2E del
+evento y del perfil, la revisión de otro agente y la suite completa. El aspecto espera el visto
+bueno de Julieta.

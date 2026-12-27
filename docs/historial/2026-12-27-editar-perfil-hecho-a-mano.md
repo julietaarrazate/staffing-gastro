@@ -17,3 +17,8 @@ Pedido: Julieta (2026-12-27), sobre los dibujos aprobados de la segunda versión
 ## Después de la revisión
 
 La cruz de cada parte queda arriba al deslizar; la foto avisa sólo por la última elegida; los años se recortan al escribir; buscar y «Usar mi ubicación» ya no dejan la lista vacía; los rótulos de las cifras no se pegan con la letra grande (`piezas.module.css`, compartida con el evento). Se sacó CSS y código que quedó sin uso.
+
+## Tercera vuelta, el mismo día
+
+Pedido: Julieta. El aspecto cambió al estilo del almanaque; el porqué y el estado están en
+[la entrada del evento](./2026-12-27-evento-hecho-a-mano.md).

@@ -42,7 +42,9 @@ export default function ElegirZona({
     if (!caja || !fila) return;
     const arriba = fila.offsetTop;
     if (arriba < caja.scrollTop || arriba + fila.offsetHeight > caja.scrollTop + caja.clientHeight) {
-      caja.scrollTop = arriba - (caja.clientHeight - fila.offsetHeight) / 2;
+      // Dos renglones más arriba, enteros: sin uno cortado contra el borde.
+      const primera = fila.previousElementSibling?.previousElementSibling ?? caja.firstElementChild;
+      caja.scrollTop = primera instanceof HTMLElement ? primera.offsetTop : arriba;
     }
   }, [provinceIdx, localityName]);
 

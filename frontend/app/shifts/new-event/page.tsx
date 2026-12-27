@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { Suspense, useEffect, useId, useRef, useState, type CSSProperties } from "react";
+import { Suspense, useEffect, useId, useRef, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import { motion, useReducedMotion } from "motion/react";
 import { api, ApiError, isEmailNotConfirmed } from "@/lib/api";
@@ -11,30 +11,44 @@ import { pasoAlcanzable, pasoDeUrl, urlDePaso } from "@/lib/paso-url";
 import { EventResult, SKILL_LABELS, WorkerSkill } from "@/lib/types";
 import { argentinaDateOf, argentinaISOToLocalInput, formatDuration, formatShiftDayLong, formatShiftTime, localInputToArgentinaISO } from "@/lib/datetime";
 import { AI_EVENT_DRAFT_STORAGE_KEY, AssistantEventDraft } from "@/lib/use-ai-assistant";
-import LocationPicker, { LocationSelection } from "@/components/LocationPicker";
+import type { LocationSelection } from "@/components/LocationPicker";
+import ElegirZona from "@/components/ElegirZona";
 import { useCompanyPlace } from "@/lib/company-place";
 import PreChequeoAsistente, {
   ConfirmarPublicacion,
   faltanDe,
   type RenglonChequeo,
 } from "@/components/PreChequeoAsistente";
-import ElegirPuestos from "@/components/evento/ElegirPuestos";
-import RenglonPuesto from "@/components/evento/RenglonPuesto";
-import HorariosPorPuesto from "@/components/evento/HorariosPorPuesto";
+import AlmanaqueEvento from "@/components/evento/AlmanaqueEvento";
+import HojaPuesto, { PUESTO_NUEVO } from "@/components/evento/HojaPuesto";
 import ComandaEvento from "@/components/evento/ComandaEvento";
-import FichaExtra from "@/components/evento/FichaExtra";
 import NombreEvento from "@/components/evento/NombreEvento";
-import CuandoEs from "@/components/turno/CuandoEs";
-import { armarCuando, partesDe, type Cuando } from "@/lib/cuando";
+import Horas from "@/components/turno/Horas";
+import almanaque from "@/components/almanaque/almanaque.module.css";
+import { armarCuando, diaDeSemana, numeroDeDia, partesDe, type Cuando } from "@/lib/cuando";
 import { useHoy } from "@/lib/use-hoy";
 import estilos from "@/components/evento/evento.module.css";
 import { alcanceDelEvento } from "@/lib/alcance";
 import { resolverHorario } from "@/lib/turno-horario";
-import { BloqueNegro, Button, Cifra, Cifras, CuadroNegro, Modal, PasosTachados, useToast } from "@/components/ui";
+import {
+  Button,
+  CuadroMas,
+  CuadroOficio,
+  CuadroSuave,
+  HojaDeCarga,
+  Modal,
+  PasosTachados,
+  Renglon,
+  RenglonCampo,
+  Renglones,
+  RenglonLlave,
+  useToast,
+} from "@/components/ui";
 import { cn } from "@/lib/cn";
 import { pesosDesdeApi } from "@/lib/pesos";
 import {
   ChevronLeftIcon,
+  ClockIcon,
   CoinsIcon,
   FlameIcon,
   MapPinIcon,
@@ -59,30 +73,20 @@ import {
   armarPedido,
   avisoDelPuesto,
   horarioConDia,
-  otroGrupo,
   pasoDelError,
-  quedaLugar,
-  restar,
   seguirAlEvento,
   rolNuevo,
-  sumar,
-  tocarPuesto,
+  sumarPuesto,
   totalPagar,
   totalPersonas,
   type RolEvento,
 } from "@/lib/evento";
 
-const STEPS = ["Puestos", "Cuándo y dónde", "Publicar"];
-const PREGUNTAS = ["¿Qué necesitás?", "¿Cuándo y dónde?", "¿Publicamos?"];
-const BAJADAS = [
-  // En el paso 1 ya lo dice el rótulo de las fichas.
-  null,
-  "Día, horario y lugar del evento.",
-  "Ponele nombre y revisá antes de publicar.",
-];
-const PASO_PUESTOS = 0;
-const PASO_CUANDO = 1;
-const PASO_PUBLICAR = 2;
+const STEPS = ["El evento", "Publicar"];
+const PREGUNTAS = ["¿Qué necesitás?", "¿Publicamos?"];
+const BAJADAS = ["El día, los puestos, el horario y el lugar.", "Ponele nombre y revisá antes de publicar."];
+const PASO_ARMAR = 0;
+const PASO_PUBLICAR = 1;
 const BASE_URL = "/shifts/new-event";
 const DEMASIADOS = `Un evento puede tener hasta ${LIMITES.puestosPorEventoMax} personas en total. Si necesitás más, publicalo en dos eventos.`;
 
@@ -93,12 +97,23 @@ const horariosPropiosValidos = (roles: RolEvento[]) =>
 /** «6 horas»; con minutos sueltos, «6 h 30 min». */
 const duracion = (minutos: number) =>
   minutos % 60 === 0 ? plural(minutos / 60, "hora", "horas") : formatDuration(minutos);
+
+/** Lo que se abre encima: un puesto (sin `key`, uno nuevo), el horario o el lugar. */
+type Hoja = { que: "puesto"; key: string | null } | { que: "horario" } | { que: "lugar" };
+/** Qué hoja corrige cada renglón (los ids que usa «Editar» del chequeo). */
+function hojaDe(id: string): Hoja | null {
+  if (id === "evento-puestos") return { que: "puesto", key: null };
+  if (id === "evento-zona") return { que: "lugar" };
+  if (id === "evento-horario-entra" || id === "evento-horario-sale") return { que: "horario" };
+  const puesto = /^(?:rol|horario)-(.+)$/.exec(id);
+  return puesto ? { que: "puesto", key: puesto[1] } : null;
+}
 const mayuscula = (texto: string) => texto.charAt(0).toUpperCase() + texto.slice(1);
 
 /**
  * Publicar para un evento (catering, boda, etc. que necesita varios roles a
- * la vez), en tres pasos: qué puestos, cuándo y dónde, y publicar (antes, una
- * sola planilla). Cada puesto se publica como turno individual
+ * la vez), en dos pasos: armarlo (el almanaque para el día y, abajo, los
+ * puestos, el horario y el lugar, cada uno en su hoja) y publicar. Cada puesto se publica como turno individual
  * (`POST /shifts/events`) y el evento se publica entero o no se publica;
  * tiene hasta 25 personas en total (2026-12-26). Lo escrito se guarda en la
  * pestaña (`lib/borrador-evento.ts`); si se mandó a publicar y no llegó la
@@ -130,7 +145,7 @@ function NewEventWizard({
   const esCompu = useEsCompu();
   const reducedMotion = useReducedMotion();
   // Al cambiar el día con la pantalla abierta, se revisa de nuevo el horario.
-  useHoy();
+  const hoy = useHoy();
   const searchParams = useSearchParams();
   // El paso va en la dirección: «Atrás» del navegador vuelve al paso anterior.
   const pasoUrl = pasoDeUrl(searchParams.get("paso"), STEPS.length - 1);
@@ -157,6 +172,9 @@ function NewEventWizard({
   const [tips, setTips] = useState(false);
   const [meal, setMeal] = useState(false);
   const [roles, setRoles] = useState<RolEvento[]>([]);
+  const [hoja, setHoja] = useState<Hoja | null>(null);
+  // Un puesto a medio cargar no se pierde si la hoja se cierra.
+  const [puestoNuevo, setPuestoNuevo] = useState(PUESTO_NUEVO);
   const [submitting, setSubmitting] = useState(false);
   const [result, setResult] = useState<EventResult | null>(null);
   const [errorServidor, setErrorServidor] = useState<string | null>(null);
@@ -244,8 +262,8 @@ function NewEventWizard({
       b.asistente && pasoUrl === PASO_PUBLICAR
         ? pasoUrl
         : pasoAlcanzable(pasoUrl, [
-            motivoDePuestos(b.roles) === null,
-            resolverHorario(b.startAt, b.endAt).valido &&
+            motivoDePuestos(b.roles) === null &&
+              resolverHorario(b.startAt, b.endAt).valido &&
               horariosPropiosValidos(b.roles) &&
               (!b.changingPlace || b.pickedPlace !== null),
           ]);
@@ -350,8 +368,7 @@ function NewEventWizard({
   const lugar = hasPlace ? (usingCompanyPlace && companyPlace ? companyPlace.label : city) : null;
   const personas = totalPersonas(roles);
   const pagos = totalPagar(roles);
-  const lleno = !quedaLugar(roles);
-  const todoPago = roles.length > 0 && roles.every((r) => Number(r.payAmount) > 0);
+  const lugaresLibres = LIMITES.puestosPorEventoMax - personas;
   // Con un pago sin cargar no se muestra un total: se dice cuál falta.
   const sinPago = [...new Set(roles.filter((r) => !(Number(r.payAmount) > 0)).map((r) => SKILL_LABELS[r.position]))];
   const faltaUnPago = sinPago.length > 0 ? `Falta el pago de ${sinPago.join(", ")}` : null;
@@ -364,7 +381,7 @@ function NewEventWizard({
   // Qué le falta a cada paso, sin el «para seguir» del final (G14: ningún
   // botón gris sin decir por qué).
   function motivoDePuestos(lista: RolEvento[]): string | null {
-    if (lista.length === 0) return "Tocá un puesto";
+    if (lista.length === 0) return "Sumá un puesto";
     if (totalPersonas(lista) > LIMITES.puestosPorEventoMax) return DEMASIADOS;
     if (!lista.every((r) => Number(r.payAmount) > 0)) return "Escribí cuánto se paga en cada puesto";
     return null;
@@ -384,8 +401,9 @@ function NewEventWizard({
             : !hasPlace
             ? "Elegí la zona del evento"
             : null;
-  const faltaAlPublicar =
-    faltaEnPuestos ?? faltaEnCuando ?? (name.trim() === "" ? "Escribí el nombre del evento" : null);
+  // En el orden en que se ven: el día, los puestos, el horario y el lugar.
+  const faltaAlArmar = cuando.dia ? (faltaEnPuestos ?? faltaEnCuando) : faltaEnCuando;
+  const faltaAlPublicar = faltaAlArmar ?? (name.trim() === "" ? "Escribí el nombre del evento" : null);
   const conMotivo = (falta: string | null, para: string) =>
     falta === null ? null : falta === DEMASIADOS ? falta : `${falta}${para}.`;
   const canSubmit = faltaAlPublicar === null;
@@ -484,8 +502,7 @@ function NewEventWizard({
       chequeo && pasoUrl === PASO_PUBLICAR
         ? pasoUrl
         : pasoAlcanzable(pasoUrl, [
-            faltaEnPuestos === null,
-            horario.valido && horariosPropiosValidos(roles) && (hasPlace || !placeLoaded),
+            faltaEnPuestos === null && horario.valido && horariosPropiosValidos(roles) && (hasPlace || !placeLoaded),
           ]);
     foco.current = "titulo";
     setDir(paso > step ? 1 : -1);
@@ -506,6 +523,7 @@ function NewEventWizard({
       document.querySelector<HTMLElement>("[data-paso-titulo]")?.focus({ preventScroll: true });
     } else {
       enfocar(destino);
+      setHoja(hojaDe(destino));
     }
   }, [step]);
 
@@ -519,6 +537,7 @@ function NewEventWizard({
   function editar(paso: number, id: string) {
     if (paso === step) {
       enfocar(id);
+      setHoja(hojaDe(id));
       return;
     }
     void tapGuard.run(() => {
@@ -537,16 +556,10 @@ function NewEventWizard({
   function cambiarRol(key: string, cambio: Partial<RolEvento>) {
     setRoles((prev) => prev.map((r) => (r.key === key ? { ...r, ...cambio } : r)));
   }
-  function sacarUno(rol: RolEvento) {
-    setRoles((prev) => restar(prev, rol.key));
-    // Si salió el renglón, el foco no queda en el aire: vuelve a su puesto.
-    if (rol.count <= 1) {
-      requestAnimationFrame(() => {
-        const chip =
-          document.getElementById(`chip-${rol.position}`) ?? document.getElementById("ver-todos-los-puestos");
-        chip?.focus({ preventScroll: true });
-      });
-    }
+  function sacarRol(key: string) {
+    setRoles((prev) => prev.filter((r) => r.key !== key));
+    // El renglón ya no está: el foco no queda en el aire.
+    requestAnimationFrame(() => document.querySelector<HTMLElement>("#evento-puestos button")?.focus({ preventScroll: true }));
   }
 
   const inicioIso = horario.valido ? localInputToArgentinaISO(startAt) : null;
@@ -584,14 +597,14 @@ function NewEventWizard({
       valor: inicioVisible ? mayuscula(formatShiftDayLong(inicioVisible)) : null,
       detalle: !horario.valido ? (horario.errorInicio ?? horario.errorFin ?? null) : null,
       falta: faltaHorario,
-      onEditar: () => editar(PASO_CUANDO, "evento-horario-dia"),
+      onEditar: () => editar(PASO_ARMAR, "evento-horario-dia"),
     },
     {
       clave: "desde",
       etiqueta: "Desde",
       valor: inicioVisible ? formatShiftTime(inicioVisible) : null,
       falta: faltaHorario,
-      onEditar: () => editar(PASO_CUANDO, "evento-horario-entra"),
+      onEditar: () => editar(PASO_ARMAR, "evento-horario-entra"),
     },
     {
       clave: "hasta",
@@ -600,7 +613,7 @@ function NewEventWizard({
         ? `${formatShiftTime(finVisible)}${inicioVisible && argentinaDateOf(finVisible) !== argentinaDateOf(inicioVisible) ? " del día siguiente" : ""}`
         : null,
       falta: faltaHorario,
-      onEditar: () => editar(PASO_CUANDO, "evento-horario-sale"),
+      onEditar: () => editar(PASO_ARMAR, "evento-horario-sale"),
     },
     ...(roles.length === 0
       ? [
@@ -609,7 +622,7 @@ function NewEventWizard({
             etiqueta: "Puesto",
             valor: null,
             falta: "Los puestos",
-            onEditar: () => editar(PASO_PUESTOS, "evento-puestos"),
+            onEditar: () => editar(PASO_ARMAR, "evento-puestos"),
           },
         ]
       : roles.map((r): RenglonChequeo => {
@@ -634,12 +647,12 @@ function NewEventWizard({
               Number(r.payAmount) > 0 ? null : `El pago de ${SKILL_LABELS[r.position]}`,
               (propio?.valido ?? true) ? null : `Un horario válido para ${SKILL_LABELS[r.position]}`,
             ].filter((f): f is string => f !== null),
-            onEditar: () => editar(PASO_PUESTOS, `rol-${r.key}`),
+            onEditar: () => editar(PASO_ARMAR, `rol-${r.key}`),
             otraEdicion: r.propio
               ? {
                   texto: "Editar su horario",
                   etiqueta: `Editar horario de ${SKILL_LABELS[r.position]}`,
-                  onEditar: () => editar(PASO_CUANDO, `horario-${r.key}`),
+                  onEditar: () => editar(PASO_ARMAR, `horario-${r.key}`),
                 }
               : undefined,
           };
@@ -650,7 +663,7 @@ function NewEventWizard({
       etiqueta: "Dónde",
       valor: lugar,
       falta: hasPlace ? null : "La zona",
-      onEditar: () => editar(PASO_CUANDO, "evento-zona"),
+      onEditar: () => editar(PASO_ARMAR, "evento-zona"),
     },
   ];
   // Lo que falta sale de los mismos renglones que se ven (`faltanDe`).
@@ -666,6 +679,7 @@ function NewEventWizard({
     .filter(Boolean)
     .join(" · ");
 
+  const rolAbierto = hoja?.que === "puesto" ? (roles.find((r) => r.key === hoja.key) ?? null) : null;
   const ultimoPaso = step === PASO_PUBLICAR;
   const puedePublicar = canSubmit && (chequeo === null || confirmado);
   const motivoPublicar =
@@ -678,10 +692,9 @@ function NewEventWizard({
           : !confirmado
             ? "Marcá «Está todo bien» para publicar."
             : null;
-  const faltaEnEstePaso = step === PASO_PUESTOS ? faltaEnPuestos : faltaEnCuando;
-  const canNext = faltaEnEstePaso === null;
+  const canNext = faltaAlArmar === null;
   // Desde «Editar» el botón vuelve al chequeo igual: el motivo queda como aviso.
-  const motivoSeguir = conMotivo(faltaEnEstePaso, volverAlChequeo ? "" : " para seguir");
+  const motivoSeguir = conMotivo(faltaAlArmar, volverAlChequeo ? "" : " para seguir");
   const motivo = ultimoPaso ? (puedePublicar ? null : motivoPublicar) : motivoSeguir;
   const testIdMotivo = ultimoPaso ? "motivo-publicar" : "motivo-continuar";
 
@@ -719,7 +732,7 @@ function NewEventWizard({
   }
 
   // El pie del paso. En el celular va debajo de la hoja; en la compu, adentro
-  // de la tarjeta, con «Paso N de 3» y el motivo a la izquierda.
+  // de la tarjeta, con «Paso N de 2» y el motivo a la izquierda.
   const textoMotivo = motivo && (
     <span id={idMotivo} data-testid={testIdMotivo}>
       {motivo}
@@ -860,129 +873,123 @@ function NewEventWizard({
             </div>
           )}
 
-          {step === PASO_PUESTOS && (
-            <div id="evento-puestos" className="flex flex-col gap-3">
-              {/* En la compu el total está en el «Resumen» del costado. */}
-              <BloqueNegro titulo="Nuevo evento" className="lg:hidden">
-                {/* Un total largo baja de letra antes que pisar a las personas. */}
-                <div
-                  data-testid="total-evento"
-                  style={{ "--cifra": `${Math.min(10, 75 / formatArs(pagos).length)}vw` } as CSSProperties}
-                >
-                  <Cifras>
-                    <Cifra
-                      ancha
-                      valor={faltaUnPago ? "—" : formatArs(pagos)}
-                      rotulo={faltaUnPago ? "falta un pago" : "en total"}
-                    />
-                    <Cifra valor={`${personas} `} rotulo={personas === 1 ? "persona" : "personas"} />
-                  </Cifras>
-                </div>
-              </BloqueNegro>
-              <p className="sr-only" aria-live="polite" aria-atomic="true">
-                {roles.length > 0 &&
-                  `${plural(personas, "persona", "personas")}, ${todoPago ? `${formatArs(pagos)} en total` : faltaUnPago}`}
-              </p>
-              <ElegirPuestos roles={roles} onTocar={(position) => setRoles((prev) => tocarPuesto(prev, position))} />
-              <div>
-                {roles.length > 0 && (
-                  <>
-                    <p aria-hidden="true" className="mb-1.5 px-1 text-label font-extrabold uppercase tracking-widest text-ink-soft">
-                      Tu pedido
-                    </p>
-                    <ul aria-label="Puestos del evento" className="space-y-2.5">
-                      {roles.map((rol, i) => (
-                        <RenglonPuesto
-                          key={rol.key}
-                          rol={rol}
-                          grupo={roles.slice(0, i + 1).filter((r) => r.position === rol.position).length}
-                          lleno={lleno}
-                          puedeOtroGrupo={!lleno && roles.length < LIMITES.rolesPorEventoMax}
-                          onCambiar={(cambio) => cambiarRol(rol.key, cambio)}
-                          onSumar={() => setRoles((prev) => sumar(prev, rol.key))}
-                          onRestar={() => sacarUno(rol)}
-                          onOtroGrupo={() => setRoles((prev) => otroGrupo(prev, rol.position))}
-                        />
-                      ))}
-                    </ul>
-                  </>
-                )}
-                <p role="status" className="mt-2 px-1 text-caption text-ink-soft" data-testid="tope-evento">
-                  {personas === LIMITES.puestosPorEventoMax
-                    ? `Llegaste a ${LIMITES.puestosPorEventoMax} personas, el máximo por evento. Si necesitás más, publicalo en dos eventos.`
-                    : `Hasta ${LIMITES.puestosPorEventoMax} personas por evento.`}
-                </p>
-              </div>
-            </div>
-          )}
-
-          {step === PASO_CUANDO && (
-            <div className="space-y-3">
-              <div id="evento-horario">
-                <CuandoEs
-                  id="evento-horario"
-                  valor={cuando}
-                  onCambiar={cambiarCuando}
-                  minutos={horario.valido ? horario.minutos : null}
-                  errores={[horario.errorInicio, horario.errorFin]}
+          {step === PASO_ARMAR && (
+            <div className="grid gap-x-7 gap-y-1 lg:grid-cols-[minmax(0,1.1fr)_minmax(0,1fr)] lg:items-start">
+              {hoy && hidratado ? (
+                <AlmanaqueEvento
+                  id="evento-horario-dia"
+                  hoy={hoy}
+                  dia={cuando.dia}
+                  onElegir={(dia) => cambiarCuando({ ...cuando, dia })}
+                  // En la compu el total está en el «Resumen» del costado.
+                  total={
+                    roles.length > 0 && (
+                      <div className={cn(almanaque.monto, "lg:hidden")} data-testid="total-evento">
+                        <b>{faltaUnPago ? "—" : formatArs(pagos)}</b>
+                        <span>{faltaUnPago ? "falta un pago" : `por ${plural(personas, "persona", "personas")}`}</span>
+                      </div>
+                    )
+                  }
                 />
-              </div>
-
-              <HorariosPorPuesto
-                roles={roles}
-                inicioDelEvento={startAt}
-                finDelEvento={endAt}
-                onCambiar={cambiarRol}
-              />
-
-              <div id="evento-zona">
-                {!placeLoaded ? (
-                  // Reserva el lugar del renglón del local para que no salte
-                  // cuando llega el perfil.
-                  <div className="min-h-[64px]" aria-hidden />
-                ) : usingCompanyPlace && companyPlace ? (
-                  <div className={cn(estilos.tarjeta, "flex flex-wrap items-center gap-x-2.5 py-1.5 pl-2.5 pr-1.5")}>
-                    <CuadroNegro>
-                      <MapPinIcon size={18} />
-                    </CuadroNegro>
-                    <p className="min-w-[min(8rem,100%)] flex-1">
-                      <span className="block break-words text-sm font-extrabold text-ink">{companyPlace.label}</span>
-                      <span className="block text-xs text-ink-soft">En tu local. Avisamos a la gente que está cerca.</span>
-                    </p>
-                    <button
-                      type="button"
-                      onClick={() => setChangingPlace(true)}
-                      className="ml-auto min-h-11 px-2 text-xs font-bold text-ink underline underline-offset-4"
-                    >
-                      Cambiar
-                    </button>
-                  </div>
-                ) : (
-                  <div className={cn(estilos.tarjeta, "p-3")}>
-                    <LocationPicker
-                      initialCity={pickedPlace?.city}
-                      onSelect={(loc: LocationSelection) => setPickedPlace(loc)}
+              ) : (
+                // Reserva el lugar del almanaque para que nada salte.
+                <div className="min-h-[420px] rounded-[26px] bg-[#0a0a0a]" aria-hidden />
+              )}
+              <div className="flex min-w-0 flex-col">
+                <Renglones titulo="Puestos">
+                  {roles.map((rol) => {
+                    const pago = Number(rol.payAmount);
+                    const propio = horarioDe(rol);
+                    const aviso = rol.propio ? avisoDelPuesto(rol.startAt, rol.endAt, startAt, endAt) : null;
+                    return (
+                      <Renglon
+                        key={rol.key}
+                        id={`rol-${rol.key}`}
+                        aria-haspopup="dialog"
+                        icono={<CuadroOficio position={rol.position} />}
+                        titulo={SKILL_LABELS[rol.position]}
+                        detalle={[
+                          plural(rol.count, "persona", "personas"),
+                          pago > 0 && rol.count > 1 ? `${formatArs(pago)} cada una` : null,
+                          propio?.valido ? `entra ${horarioConDia(rol.startAt, propio.fin)}` : null,
+                        ]
+                          .filter(Boolean)
+                          .join(" · ")}
+                        derecha={pago > 0 ? formatArs(pago * rol.count) : undefined}
+                        onTocar={() => setHoja({ que: "puesto", key: rol.key })}
+                      >
+                        {!(pago > 0) && <span className="block text-caption font-bold text-danger-text">Falta el pago</span>}
+                        {propio && !propio.valido && <span className="block text-caption font-bold text-danger-text">Corregí su horario</span>}
+                        {aviso && <span className="block text-caption font-bold text-warning-text">{aviso}</span>}
+                      </Renglon>
+                    );
+                  })}
+                  {lugaresLibres > 0 && roles.length < LIMITES.rolesPorEventoMax && (
+                    <Renglon
+                      id="evento-puestos"
+                      aria-haspopup="dialog"
+                      icono={<CuadroMas />}
+                      titulo={roles.length === 0 ? "Sumar un puesto" : "Sumar otro puesto"}
+                      detalle={roles.length === 0 ? "Mozos, cocina, barra… con cuánto se paga" : undefined}
+                      onTocar={() => setHoja({ que: "puesto", key: null })}
                     />
-                    {hasPlace ? (
-                      <p className="chip-suave mt-3">
-                        <MapPinIcon size={15} /> {city}
-                      </p>
-                    ) : (
-                      <p className="mt-3 text-sm text-ink-soft">
-                        Elegí la zona del evento para poder publicar.
-                        {!companyPlace && (
-                          <>
-                            {" "}
-                            <Link href="/profile/edit" className="font-semibold text-primary-text underline">
-                              Cargar mi local
-                            </Link>{" "}
-                            para que la tome sola la próxima vez.
-                          </>
-                        )}
-                      </p>
-                    )}
-                  </div>
-                )}
+                  )}
+                </Renglones>
+                <p role="status" className="px-1 text-caption text-ink-soft empty:hidden" data-testid="tope-evento">
+                  {lugaresLibres <= 0 &&
+                    `Llegaste a ${LIMITES.puestosPorEventoMax} personas, el máximo por evento. Si necesitás más, publicalo en dos eventos.`}
+                </p>
+                <Renglones titulo="Horario y lugar">
+                  <Renglon
+                    id="evento-horario-entra"
+                    aria-haspopup="dialog"
+                    icono={
+                      <CuadroSuave>
+                        <ClockIcon size={19} />
+                      </CuadroSuave>
+                    }
+                    titulo={cuando.entra && cuando.sale ? `${cuando.entra} a ${cuando.sale}` : "Horario"}
+                    detalle={
+                      cuando.entra && cuando.sale
+                        ? [
+                            horario.valido && horario.minutos != null ? duracion(horario.minutos) : null,
+                            horario.valido && horario.fin.slice(0, 10) !== cuando.dia
+                              ? `termina el ${diaDeSemana(horario.fin.slice(0, 10)).toLowerCase()} ${numeroDeDia(horario.fin.slice(0, 10))}`
+                              : null,
+                          ]
+                            .filter(Boolean)
+                            .join(" · ")
+                        : "A qué hora entran y salen"
+                    }
+                    onTocar={() => setHoja({ que: "horario" })}
+                  >
+                    {[horario.errorInicio, horario.errorFin].filter(Boolean).map((error) => (
+                      <span key={error} role="alert" className="block text-caption font-bold text-danger-text">
+                        {error}
+                      </span>
+                    ))}
+                  </Renglon>
+                  {!placeLoaded ? (
+                    // Reserva el lugar del renglón del local para que no salte
+                    // cuando llega el perfil.
+                    <li className="min-h-[60px]" aria-hidden />
+                  ) : (
+                    <Renglon
+                      id="evento-zona"
+                      aria-haspopup="dialog"
+                      icono={
+                        <CuadroSuave>
+                          <MapPinIcon size={19} />
+                        </CuadroSuave>
+                      }
+                      titulo={lugar ?? "Lugar"}
+                      detalle={
+                        !hasPlace ? "Elegí la zona del evento" : usingCompanyPlace ? "En tu local" : "Avisamos a la gente que está cerca"
+                      }
+                      onTocar={() => setHoja({ que: "lugar" })}
+                    />
+                  )}
+                </Renglones>
               </div>
             </div>
           )}
@@ -993,65 +1000,69 @@ function NewEventWizard({
               <section aria-label={chequeo ? undefined : "Lo que vas a publicar"} className="space-y-3">
                 <div id="evento-nombre">
                   <NombreEvento value={name} onChange={setName}>
-                    {/* En la compu el total está en el «Resumen» del costado. */}
-                    <div className="mt-2 text-center lg:hidden" data-testid="total-evento">
-                      {todoPago ? (
-                        <p
-                          className="whitespace-nowrap font-black leading-none tracking-tight tabular-nums"
-                          style={{ fontSize: `clamp(24px, ${110 / formatArs(pagos).length}vw, 56px)` }}
-                        >
-                          {formatArs(pagos)}
-                        </p>
-                      ) : (
-                        <p className="text-xl font-black leading-tight">{faltaUnPago ?? "Faltan los puestos"}</p>
-                      )}
-                      <p className="mt-2 text-label font-extrabold uppercase tracking-widest text-white/75">
-                        {plural(personas, "persona", "personas")}
-                        {horario.valido && horario.minutos != null && ` · ${duracion(horario.minutos)}`}
+                    {chequeo ? (
+                      <p className="mt-2 text-sm text-white/75 lg:hidden" data-testid="total-evento">
+                        {faltaUnPago ?? `${formatArs(pagos)} por ${plural(personas, "persona", "personas")}`}
                       </p>
-                    </div>
+                    ) : (
+                      // En la compu la comanda está en el «Resumen» del costado.
+                      <div data-theme="light" className={cn(estilos.papel, "lg:hidden")}>
+                        <ComandaEvento conTotal startAt={startAt} endAt={endAt} lugar={lugar} roles={roles} />
+                      </div>
+                    )}
                   </NombreEvento>
                 </div>
-                {!chequeo && (
-                  <div className={cn(estilos.sombraTicket, "lg:hidden")}>
-                    <div data-theme="light" className={estilos.ticket}>
-                      <ComandaEvento startAt={startAt} endAt={endAt} lugar={lugar} roles={roles} />
-                    </div>
-                  </div>
-                )}
               </section>
-              <div id="evento-extras" className="grid grid-cols-[repeat(auto-fit,minmax(min(5.5rem,40vw),1fr))] gap-2">
-                <FichaExtra texto="Propinas" nombre="Acepta propinas" icono={<CoinsIcon size={22} />} puesta={tips} onCambiar={setTips} />
-                <FichaExtra
-                  texto="Comida del personal"
-                  nombre="Incluye comida del personal"
-                  icono={<UtensilsIcon size={22} />}
-                  puesta={meal}
-                  onCambiar={setMeal}
-                />
-                <FichaExtra
-                  texto="Urgente"
-                  nombre="Urgente"
-                  icono={<FlameIcon size={22} className={urgent ? undefined : "text-danger-text"} />}
-                  puesta={urgent}
-                  onCambiar={setUrgent}
-                />
+              <div id="evento-extras">
+                <Renglones titulo="Extras">
+                  <RenglonLlave
+                    icono={
+                      <CuadroSuave>
+                        <CoinsIcon size={19} />
+                      </CuadroSuave>
+                    }
+                    titulo="Propinas"
+                    nombre="Acepta propinas"
+                    puesta={tips}
+                    onCambiar={setTips}
+                  />
+                  <RenglonLlave
+                    icono={
+                      <CuadroSuave>
+                        <UtensilsIcon size={19} />
+                      </CuadroSuave>
+                    }
+                    titulo="Comida del personal"
+                    nombre="Incluye comida del personal"
+                    puesta={meal}
+                    onCambiar={setMeal}
+                  />
+                  <RenglonLlave
+                    icono={
+                      <CuadroSuave>
+                        <FlameIcon size={19} />
+                      </CuadroSuave>
+                    }
+                    titulo="Urgente"
+                    nombre="Urgente"
+                    puesta={urgent}
+                    onCambiar={setUrgent}
+                  />
+                  <RenglonCampo
+                    icono={
+                      <CuadroSuave>
+                        <ShirtIcon size={19} />
+                      </CuadroSuave>
+                    }
+                    titulo="Vestimenta"
+                    nombre="Vestimenta (opcional)"
+                    valor={dressCode}
+                    onCambiar={setDressCode}
+                    placeholder="Opcional"
+                    maxLength={LIMITES.codigoVestimenta}
+                  />
+                </Renglones>
               </div>
-              <label className={cn(estilos.tarjeta, "flex flex-wrap items-center gap-x-2.5 py-1 pl-2.5 pr-3")}>
-                <CuadroNegro>
-                  <ShirtIcon size={18} />
-                </CuadroNegro>
-                <span className="text-sm font-extrabold text-ink">Vestimenta</span>
-                <input
-                  type="text"
-                  aria-label="Vestimenta (opcional)"
-                  value={dressCode}
-                  onChange={(e) => setDressCode(e.target.value)}
-                  placeholder="Opcional"
-                  maxLength={LIMITES.codigoVestimenta}
-                  className="min-h-11 min-w-[min(7rem,100%)] flex-1 bg-transparent text-right text-sm text-ink placeholder:text-ink-soft"
-                />
-              </label>
               {chequeo && (
                 <PreChequeoAsistente
                   aviso={chequeo.aviso}
@@ -1091,6 +1102,79 @@ function NewEventWizard({
       </aside>
       </div>
       </div>
+
+      <HojaPuesto
+        abierta={hoja?.que === "puesto"}
+        onCerrar={() => setHoja(null)}
+        rol={rolAbierto}
+        nuevo={puestoNuevo}
+        onNuevo={setPuestoNuevo}
+        onSumar={(puesto, cuantos, pago) => {
+          setRoles((prev) => sumarPuesto(prev, puesto, cuantos, pago));
+          setPuestoNuevo(PUESTO_NUEVO);
+        }}
+        onCambiar={(cambio) => rolAbierto && cambiarRol(rolAbierto.key, cambio)}
+        onSacar={() => rolAbierto && sacarRol(rolAbierto.key)}
+        tope={lugaresLibres + (rolAbierto?.count ?? 0)}
+        inicioDelEvento={startAt}
+        finDelEvento={endAt}
+      />
+
+      <HojaDeCarga
+        abierta={hoja?.que === "horario"}
+        onCerrar={() => setHoja(null)}
+        titulo="Horario"
+        onGuardar={() => setHoja(null)}
+        pie={
+          <Button type="submit" fullWidth>
+            Listo
+          </Button>
+        }
+      >
+        <Horas id="hoja-horario" valor={cuando} onCambiar={cambiarCuando} errores={[horario.errorInicio, horario.errorFin]} />
+      </HojaDeCarga>
+
+      <HojaDeCarga
+        abierta={hoja?.que === "lugar"}
+        onCerrar={() => setHoja(null)}
+        titulo="Lugar"
+        onGuardar={() => setHoja(null)}
+        pie={
+          <Button type="submit" fullWidth>
+            Listo
+          </Button>
+        }
+      >
+        {companyPlace ? (
+          !usingCompanyPlace && (
+            <button
+              type="button"
+              onClick={() => {
+                setChangingPlace(false);
+                setHoja(null);
+              }}
+              className="min-h-[44px] self-start text-left text-sm font-bold text-ink underline underline-offset-4"
+            >
+              Usar mi local: {companyPlace.label}
+            </button>
+          )
+        ) : (
+          <p className="text-sm text-ink-soft">
+            <Link href="/profile/edit" className="font-semibold text-primary-text underline">
+              Cargá tu local
+            </Link>{" "}
+            para que la tome sola la próxima vez.
+          </p>
+        )}
+        <ElegirZona
+          key={usingCompanyPlace ? "local" : "otra"}
+          initialCity={usingCompanyPlace ? companyPlace?.city : pickedPlace?.city}
+          onSelect={(loc) => {
+            setPickedPlace(loc);
+            setChangingPlace(true);
+          }}
+        />
+      </HojaDeCarga>
 
       <Modal open={descartando} onClose={() => setDescartando(false)} title="¿Empezar de nuevo?">
         <p className="text-sm text-ink-soft">Se borra todo lo que cargaste para este evento.</p>

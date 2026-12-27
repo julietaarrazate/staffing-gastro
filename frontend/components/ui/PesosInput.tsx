@@ -23,6 +23,7 @@ export default function PesosInput({
   placeholder,
   className,
   focoContenedor,
+  id,
   "aria-label": ariaLabel,
 }: {
   value: string;
@@ -31,6 +32,7 @@ export default function PesosInput({
   className?: string;
   /** El contenedor dibuja el foco (clase `foco-contenedor`); el campo no. */
   focoContenedor?: boolean;
+  id?: string;
   "aria-label"?: string;
 }) {
   // null: se muestra `value` formateado. Un string: lo que la persona está
@@ -40,6 +42,7 @@ export default function PesosInput({
 
   return (
     <input
+      id={id}
       type="text"
       inputMode="numeric"
       autoComplete="off"

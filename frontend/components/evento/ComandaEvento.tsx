@@ -27,23 +27,25 @@ export default function ComandaEvento({
   lugar,
   roles,
   extras,
+  conTotal = false,
 }: {
-  /** Sin nombre (`undefined`) no van ni el nombre ni los totales. */
+  /** Sin nombre (`undefined`) no va su renglón. */
   nombre?: string;
   startAt: string;
   endAt: string;
   lugar: string | null;
   roles: RolEvento[];
   extras?: string[];
+  /** El total al pie, aunque el nombre esté en otro lado. */
+  conTotal?: boolean;
 }) {
   const horario = resolverHorario(startAt, endAt);
   const dia = horario.valido ? startAt.slice(0, 10) : "";
   const diaFin = horario.valido ? horario.fin.slice(0, 10) : "";
-  const completo = nombre !== undefined;
   const todoPago = roles.length > 0 && roles.every((r) => Number(r.payAmount) > 0);
   return (
     <div>
-      {completo && (
+      {nombre !== undefined && (
         <p className="mb-3 break-words text-lg font-extrabold leading-tight">
           {nombre.trim() || <span className="opacity-70">Sin nombre todavía</span>}
         </p>
@@ -99,7 +101,7 @@ export default function ComandaEvento({
           })}
         </ul>
       )}
-      {completo && (
+      {(conTotal || nombre !== undefined) && (
         <p className="mt-1.5 flex flex-wrap items-baseline justify-between gap-x-3 border-t-2 border-dashed border-line pt-2.5">
           <span className="text-sm font-bold text-ink">{plural(totalPersonas(roles), "persona", "personas")}</span>
           {todoPago && (

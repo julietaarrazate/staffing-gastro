@@ -1,31 +1,25 @@
-/* `ElegirZona`: el GPS como botón lleno, la provincia como un renglón y los
-   barrios como lista, con la elegida en tinta y su tilde. */
+/* `ElegirZona`: el GPS primero, la provincia como un renglón y los barrios como
+   una lista con filetes; la elegida, más negra y con su tilde. */
 .ubicar {
   display: flex;
   align-items: center;
   justify-content: center;
   gap: 8px;
-  min-height: 52px;
+  min-height: 48px;
   border-radius: var(--radius-relieve);
-  background: var(--color-ink);
-  color: var(--color-card);
+  background: var(--color-surface);
+  color: var(--color-ink);
   font-size: 0.9375rem;
-  font-weight: 800;
-  box-shadow: 0 3px 0 #6a6868;
-  transition:
-    transform 0.12s ease,
-    box-shadow 0.12s ease;
+  font-weight: 700;
+  box-shadow: inset 0 0 0 1px var(--color-line);
 }
 .ubicar:active:not(:disabled) {
-  transform: translateY(3px);
-  box-shadow: 0 0 0 #6a6868;
+  transform: scale(0.985);
 }
 .rotulo {
-  margin: 14px 0 6px;
-  font-size: 0.6875rem;
-  font-weight: 800;
-  letter-spacing: 0.09em;
-  text-transform: uppercase;
+  margin: 16px 0 4px;
+  font-size: 0.875rem;
+  font-weight: 600;
   color: var(--color-ink-soft);
 }
 .provincia {
@@ -34,22 +28,12 @@
   align-items: center;
   gap: 8px;
   min-height: 52px;
-  padding: 7px 13px;
-  border: 1px solid var(--color-line);
-  border-radius: var(--radius-relieve);
-  background: var(--color-card);
-  box-shadow: 0 3px 0 var(--canto);
-  --canto: #d0cccc;
-  transition:
-    transform 0.12s ease,
-    box-shadow 0.12s ease;
+  padding: 7px 4px;
+  border-block: 1px solid var(--color-line);
 }
 .provinciaRotulo {
   display: block;
-  font-size: 0.625rem;
-  font-weight: 800;
-  letter-spacing: 0.09em;
-  text-transform: uppercase;
+  font-size: 0.78125rem;
   color: var(--color-ink-soft);
 }
 .provincia select {
@@ -62,10 +46,6 @@
   /* 16 px: con menos, el teléfono agranda la pantalla al tocarlo. */
   font-size: 1rem;
 }
-.provincia:active {
-  transform: translateY(3px);
-  box-shadow: 0 0 0 var(--canto);
-}
 .provincia:focus-within {
   outline: 2px solid var(--focus-ring);
   outline-offset: 2px;
@@ -74,9 +54,7 @@
   position: relative;
   max-height: clamp(190px, 32dvh, 320px);
   overflow-y: auto;
-  padding: 6px;
-  border: 1px solid var(--color-line);
-  border-radius: 16px;
+  border-bottom: 1px solid var(--color-line);
 }
 .fila {
   position: relative;
@@ -85,8 +63,7 @@
   justify-content: space-between;
   gap: 8px;
   min-height: 44px;
-  padding: 4px 13px;
-  border-radius: var(--radius-relieve);
+  padding: 4px;
   color: var(--color-ink);
   font-size: 0.9375rem;
   font-weight: 600;
@@ -105,10 +82,11 @@
   flex-shrink: 0;
   visibility: hidden;
 }
+.fila + .fila {
+  border-top: 1px solid var(--color-line);
+}
 .fila:has(input:checked) {
-  background: var(--color-ink);
-  color: var(--color-card);
-  font-weight: 900;
+  font-weight: 800;
 }
 .fila:has(input:checked) .tilde {
   visibility: visible;
@@ -117,16 +95,8 @@
   outline: 2px solid var(--focus-ring);
   outline-offset: -2px;
 }
-:global(:root[data-theme="dark"]) .provincia {
-  --canto: #000000;
-}
 @media (prefers-reduced-motion: reduce) {
-  .ubicar,
-  .provincia {
-    transition: none;
-  }
-  .ubicar:active:not(:disabled),
-  .provincia:active {
+  .ubicar:active:not(:disabled) {
     transform: none;
   }
 }

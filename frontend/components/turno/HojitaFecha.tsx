@@ -1,5 +1,5 @@
 import { mesCorto, numeroDeDia } from "@/lib/cuando";
-import estilos from "./cuando.module.css";
+import estilos from "./hojita.module.css";
 
 /** El día como una hoja de almanaque. Sin día elegido queda en blanco: el texto
  *  de al lado dice la fecha (la hoja no se lee). */
