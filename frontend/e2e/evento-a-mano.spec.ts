@@ -17,7 +17,7 @@ import {
 /**
  * «Publicar para un evento» hecho a mano (la opción D, 2026-12-27): el total que
  * manda, el día en el almanaque que se achica, los puestos en una tarjeta con
- * su ícono negro, el horario en su hoja y el nombre escrito en el bloque negro.
+ * su ícono en gris, el horario en su hoja y el nombre escrito en el bloque negro.
  */
 const json = (body: unknown, status = 200) => ({ status, contentType: "application/json", body: JSON.stringify(body) });
 const EMPLOYER = { id: "user-1", email: "c@oido.test", full_name: "Bar La Esquina", role: "employer", status: "activo", is_active: true, is_verified: true };
@@ -356,35 +356,42 @@ test("a 320 de ancho las tres franjas entran en un renglón", async ({ page }) =
   expect(new Set(arribas).size).toBe(1);
 });
 
-const fondo = (page: Page, selector: string) =>
-  page.locator(selector).first().evaluate((el) => {
-    const e = getComputedStyle(el);
-    return `${e.backgroundImage} ${e.backgroundColor}`;
-  });
-const NEGRO = "linear-gradient(160deg, rgb(51, 51, 51), rgb(10, 10, 10))";
+/** El gris claro de los íconos y de «−» y «+», de día y de noche. */
+const GRIS = { light: "rgb(244, 243, 242)", dark: "rgb(43, 43, 43)" } as const;
+const TOMATE = "rgb(184, 50, 28)";
 
 for (const tema of ["light", "dark"] as const) {
-  test(`${tema}: los íconos van en negro, las listas en tarjeta y − + en gris; un solo tomate`, async ({ page }) => {
+  test(`${tema}: los íconos y − + van en gris, el puesto elegido en tomate y las listas en tarjeta`, async ({ page }) => {
     await abrir(page, 390, tema);
     await sumarPuesto(page, /^Mozo/, "15000");
     await sumarPuesto(page, /^Bartender/, "18000");
     for (const oficio of ["mozo", "bartender"]) {
-      expect(await fondo(page, `[data-oficio="${oficio}"]`)).toContain(NEGRO);
+      const icono = page.locator(`[data-oficio="${oficio}"]`).first();
+      await expect(icono).toHaveCSS("background-color", GRIS[tema]);
+      await expect(icono).toHaveCSS("background-image", "none");
     }
     const lista = page.locator("#evento-puestos").locator("xpath=..");
     await expect(lista).toHaveCSS("border-top-left-radius", "22px");
     await expect(lista).toHaveCSS("background-color", tema === "light" ? "rgb(255, 255, 255)" : "rgb(31, 31, 31)");
     await expect(page.getByRole("heading", { name: "Puestos" })).toHaveCSS("text-transform", "uppercase");
 
-    const gris = tema === "light" ? "rgb(244, 243, 242)" : "rgb(43, 43, 43)";
     // Las flechas del mes van sobre el taco, que es blanco en los dos temas.
-    await expect(page.getByRole("button", { name: "Mes siguiente" })).toHaveCSS("background-color", "rgb(244, 243, 242)");
+    await expect(page.getByRole("button", { name: "Mes siguiente" })).toHaveCSS("background-color", GRIS.light);
     await renglonDe(page, "Mozo/a").click();
-    await expect(hoja(page, "Mozo/a").getByRole("button", { name: "Una persona más" }).locator("span")).toHaveCSS("background-color", gris);
+    await expect(hoja(page, "Mozo/a").getByRole("button", { name: "Una persona más" }).locator("span")).toHaveCSS("background-color", GRIS[tema]);
+    await cerrarHoja(page);
+    // En la grilla el color dice cuál está elegido.
+    await page.locator("#evento-puestos button").last().click();
+    const nuevo = hoja(page, "Sumar un puesto");
+    const runner = nuevo.getByRole("button", { name: /^Runner/ });
+    await expect(runner.locator("[data-oficio]")).toHaveCSS("background-color", GRIS[tema]);
+    await runner.click();
+    await expect(runner.locator("[data-oficio]")).toHaveCSS("background-color", TOMATE);
+    await expect(nuevo.locator('[aria-pressed="false"] [data-oficio]').first()).toHaveCSS("background-color", GRIS[tema]);
   });
 }
 
-test("el último paso lleva los íconos en negro", async ({ page }) => {
+test("el último paso lleva los íconos en gris", async ({ page }) => {
   await abrir(page);
   await sumarPuesto(page, /^Mozo/);
   await elegirDia(page, "2026-12-31");
@@ -392,8 +399,8 @@ test("el último paso lleva los íconos en negro", async ({ page }) => {
   await h.caja.getByRole("button", { name: /^Noche/ }).click();
   await h.listo();
   await seguir(page);
-  expect(await fondo(page, '[data-oficio="mozo"]')).toContain(NEGRO);
+  await expect(page.locator('[data-oficio="mozo"]').first()).toHaveCSS("background-color", GRIS.light);
   const iconos = page.locator("#evento-extras li span[aria-hidden]:has(svg)");
   await expect(iconos).toHaveCount(4);
-  for (let i = 0; i < 4; i++) await expect(iconos.nth(i)).toHaveCSS("background-image", NEGRO);
+  for (let i = 0; i < 4; i++) await expect(iconos.nth(i)).toHaveCSS("background-color", GRIS.light);
 });

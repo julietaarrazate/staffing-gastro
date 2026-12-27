@@ -311,3 +311,13 @@ test("con la letra al 200 % en 320 px la cifra de los años se ve entera", async
   const [ancho, lugar] = await cifra.evaluate((e) => [e.scrollWidth, e.clientWidth]);
   expect(ancho).toBeLessThanOrEqual(lugar);
 });
+
+for (const ancho of [1024, 1440, 1920]) {
+  test(`a ${ancho} las dos columnas arrancan a la misma altura`, async ({ page }) => {
+    await page.setViewportSize({ width: ancho, height: 900 });
+    await abrir(page);
+    const arriba = (nombre: string) =>
+      page.getByRole("heading", { name: nombre }).evaluate((h) => Math.round(h.nextElementSibling!.getBoundingClientRect().top));
+    expect(await arriba("Tu ficha")).toBe(await arriba("Así te ve el comercio"));
+  });
+}

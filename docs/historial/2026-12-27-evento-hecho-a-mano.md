@@ -83,3 +83,11 @@ bueno de Julieta.
 - Entre «Seguir» y el menú de abajo asomaban letras de la lista: va tapado.
 
 Cada uno con su prueba, que falla con el código de antes.
+
+## Los íconos, en gris
+
+Pedido: Julieta, sobre la lámina con tres versiones; eligió la 2. Los cuadraditos
+pasan de negro a gris claro con el ícono en tinta, y el puesto elegido va en
+tomate, como en «Publicar turno»: en claro Oído es blanco, gris y tomate. Queda
+un solo cuadradito (`components/ui/Cuadro.tsx`), sin la versión negra ni sus dos
+variables de color.

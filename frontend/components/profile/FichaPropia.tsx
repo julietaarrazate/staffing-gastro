@@ -5,7 +5,7 @@
 import type { ReactNode } from "react";
 import ImageUpload from "@/components/ImageUpload";
 import BloqueNegro, { Cifra, Cifras } from "@/components/ui/BloqueNegro";
-import { CuadroOficio, CuadroNegro } from "@/components/ui/Cuadro";
+import { CuadroOficio, CuadroPapel } from "@/components/ui/Cuadro";
 import Renglon, { CuadroMas } from "@/components/ui/Renglon";
 import { cn } from "@/lib/cn";
 import {
@@ -180,9 +180,9 @@ export function RenglonParte({
         ) : primero ? (
           <CuadroOficio position={primero} />
         ) : (
-          <CuadroNegro>
+          <CuadroPapel>
             <Icono size={19} />
-          </CuadroNegro>
+          </CuadroPapel>
         )
       }
       titulo={titulo}

@@ -11,7 +11,7 @@ const ORDEN: WorkerSkill[] = [...A_LA_VISTA, ...WORKER_SKILLS.filter((s) => !A_L
 
 /**
  * Los oficios por su ícono, como los servicios de «Cargar vencimiento»: el
- * elegido lleva aro, tilde y el nombre en una etiqueta llena.
+ * elegido va en tomate, con aro, tilde y el nombre en una etiqueta llena.
  */
 export default function GrillaOficios({
   elegidos,
@@ -27,8 +27,8 @@ export default function GrillaOficios({
   etiqueta: string;
   /** Mostrar la lista entera desde el principio. */
   todos?: boolean;
-  /** Cada puesto en su tarjeta, de a tres por fila, con el ícono claro (y en
-   *  tomate el elegido). La lista va siempre entera. */
+  /** Cada puesto en su tarjeta, de a tres por fila, y el elegido sin
+   *  tilde. La lista va siempre entera. */
   tarjetas?: boolean;
   apagada?: boolean;
 }) {
@@ -56,7 +56,7 @@ export default function GrillaOficios({
                 elegido ? "ring-2 ring-ink" : "ring-1 ring-line",
               )}
             >
-              <CuadroOficio position={puesto} size="lg" tono={elegido ? "tomate" : "papel"} />
+              <CuadroOficio position={puesto} size="lg" elegido={elegido} />
               <span className="max-w-full break-words text-center text-xs font-bold leading-tight text-ink">{SKILL_LABELS[puesto]}</span>
             </button>
           );
@@ -77,7 +77,7 @@ export default function GrillaOficios({
             className="group flex min-w-0 flex-col items-center gap-1 rounded-lg"
           >
             <span className={cn("relative rounded-2xl p-[3px] ring-2 transition-transform group-active:scale-95", elegido ? "ring-ink" : "ring-transparent")}>
-              <CuadroOficio position={puesto} size="lg" />
+              <CuadroOficio position={puesto} size="lg" elegido={elegido} />
               {elegido && (
                 <span aria-hidden="true" className="absolute -right-1 -top-1 z-10 flex h-5 w-5 items-center justify-center rounded-full bg-ink text-card ring-2 ring-card">
                   <svg viewBox="0 0 24 24" className="h-3 w-3" fill="none" stroke="currentColor" strokeWidth="4" strokeLinecap="round" strokeLinejoin="round">

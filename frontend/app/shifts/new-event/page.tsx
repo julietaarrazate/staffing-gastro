@@ -35,7 +35,7 @@ import {
   Button,
   CuadroMas,
   CuadroOficio,
-  CuadroNegro,
+  CuadroPapel,
   HojaDeCarga,
   Modal,
   PasosTachados,
@@ -953,9 +953,9 @@ function NewEventWizard({
                     id="evento-horario-entra"
                     aria-haspopup="dialog"
                     icono={
-                      <CuadroNegro>
+                      <CuadroPapel>
                         <ClockIcon size={19} />
-                      </CuadroNegro>
+                      </CuadroPapel>
                     }
                     titulo={cuando.entra && cuando.sale ? `${cuando.entra} a ${cuando.sale}` : "Horario"}
                     detalle={
@@ -987,9 +987,9 @@ function NewEventWizard({
                       id="evento-zona"
                       aria-haspopup="dialog"
                       icono={
-                        <CuadroNegro>
+                        <CuadroPapel>
                           <MapPinIcon size={19} />
-                        </CuadroNegro>
+                        </CuadroPapel>
                       }
                       titulo={lugar ?? "Lugar"}
                       detalle={
@@ -1026,9 +1026,9 @@ function NewEventWizard({
                 <Renglones titulo="Extras">
                   <RenglonLlave
                     icono={
-                      <CuadroNegro>
+                      <CuadroPapel>
                         <CoinsIcon size={19} />
-                      </CuadroNegro>
+                      </CuadroPapel>
                     }
                     titulo="Propinas"
                     nombre="Acepta propinas"
@@ -1037,9 +1037,9 @@ function NewEventWizard({
                   />
                   <RenglonLlave
                     icono={
-                      <CuadroNegro>
+                      <CuadroPapel>
                         <UtensilsIcon size={19} />
-                      </CuadroNegro>
+                      </CuadroPapel>
                     }
                     titulo="Comida del personal"
                     nombre="Incluye comida del personal"
@@ -1048,9 +1048,9 @@ function NewEventWizard({
                   />
                   <RenglonLlave
                     icono={
-                      <CuadroNegro>
+                      <CuadroPapel>
                         <FlameIcon size={19} />
-                      </CuadroNegro>
+                      </CuadroPapel>
                     }
                     titulo="Urgente"
                     nombre="Urgente"
@@ -1059,9 +1059,9 @@ function NewEventWizard({
                   />
                   <RenglonCampo
                     icono={
-                      <CuadroNegro>
+                      <CuadroPapel>
                         <ShirtIcon size={19} />
-                      </CuadroNegro>
+                      </CuadroPapel>
                     }
                     titulo="Vestimenta"
                     nombre="Vestimenta (opcional)"

@@ -1,6 +1,6 @@
 /* «Editar perfil» de quien trabaja: la ficha (bloque negro) y los renglones. */
 .rotulo {
-  font-size: 0.6875rem;
+  font-size: 0.75rem;
   font-weight: 800;
   letter-spacing: 0.09em;
   text-transform: uppercase;
@@ -16,6 +16,16 @@
   }
   .compacta h2:not(.rotulo) {
     padding-block: 4px 6px;
+  }
+}
+/* En la compu las dos columnas arrancan a la misma altura. */
+@media (min-width: 1024px) {
+  .compacta h2 {
+    padding: 0 0 6px;
+    line-height: 1.25rem;
+  }
+  .compacta h2.rotulo {
+    padding-bottom: 0;
   }
 }
 

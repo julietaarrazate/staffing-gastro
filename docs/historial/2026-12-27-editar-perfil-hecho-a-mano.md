@@ -25,3 +25,6 @@ Pedido: Julieta. El aspecto pasó al estilo del almanaque y quedó la opción D:
 El porqué está en [la entrada del evento](./2026-12-27-evento-hecho-a-mano.md).
 En el teléfono la ficha usa renglones un poco más juntos para entrar sin
 desplazar.
+
+Más tarde los íconos pasaron a gris claro, con el oficio elegido en tomate, y en
+la compu las dos columnas arrancan a la misma altura.

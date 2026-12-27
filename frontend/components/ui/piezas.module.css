@@ -75,39 +75,21 @@
   color: rgb(255 255 255 / 0.75);
 }
 
-/* ── Cuadradito: el oficio o un dato. Su color sale de `--cuadro-fondo` y
-   `--cuadro-tinta` (`globals.css`), para cambiarlo en un solo lugar. ── */
+/* ── Cuadradito: el oficio o un dato. Gris claro con el biselado fino y el ícono
+   en tinta; el elegido, en tomate (Julieta, 2026-12-27, la 2 de tres: en claro
+   Oído es blanco, gris y tomate, y el negro queda para el bloque de arriba). ── */
 .cuadro {
   display: grid;
   flex-shrink: 0;
   place-items: center;
-  border: 1px solid transparent;
-  color: var(--cuadro-tinta);
-  box-shadow:
-    inset 0 1px 0 rgb(255 255 255 / 0.22),
-    0 3px 6px -2px rgb(0 0 0 / 0.4);
-}
-.neutro {
-  background: var(--cuadro-fondo);
-}
-/* De noche los tonos hondos casi no se despegan de la tarjeta: llevan un
-   filete claro. Adentro de un papel (`data-theme="light"`) no hace falta. */
-:global(:root[data-theme="dark"]) .cuadro:not(:global([data-theme="light"] *)) {
-  border-color: rgb(255 255 255 / 0.28);
-}
-/* Claro, con el biselado fino: el ícono de un renglón o de una sección cuando
-   la pantalla ya tiene su bloque negro (Julieta, 2026-12-27: «que no quede tan
-   contrastado»). Un solo negro por pantalla. */
-.cuadro.papel {
-  border-width: 0;
   background: var(--fino-fondo);
   color: var(--color-ink);
   box-shadow: var(--fino-relieve);
 }
 .cuadro.tomate {
-  border-width: 0;
   background: var(--color-primary);
   color: #ffffff;
+  box-shadow: none;
 }
 
 /* La acción principal pegada arriba de la barra de abajo. El fondo es el de la

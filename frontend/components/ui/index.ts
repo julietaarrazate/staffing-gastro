@@ -28,7 +28,7 @@ export { default as MessageBubble } from "./MessageBubble";
 export { default as PesosInput } from "./PesosInput";
 export { default as BloqueNegro, Cifra, Cifras } from "./BloqueNegro";
 export { default as BotonPaso } from "./BotonPaso";
-export { CuadroNegro, CuadroOficio, CuadroPapel } from "./Cuadro";
+export { CuadroOficio, CuadroPapel } from "./Cuadro";
 export { default as GrillaOficios } from "./GrillaOficios";
 export { default as HojaDeCarga } from "./HojaDeCarga";
 export { default as Renglon, CuadroMas, RenglonCampo, RenglonLlave, Renglones } from "./Renglon";

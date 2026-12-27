@@ -12,35 +12,26 @@ export function CuadroOficio({
   position,
   size = "sm",
   className,
-  tono = "neutro",
+  elegido = false,
 }: {
   position: WorkerSkill;
   size?: Medida;
   className?: string;
-  /** `papel`, gris claro con el ícono en tinta; `tomate`, el elegido. */
-  tono?: "neutro" | "papel" | "tomate";
+  /** En tomate: el color dice cuál está elegido. */
+  elegido?: boolean;
 }) {
   const { Icon } = SKILL_ACCENT[position];
   return (
-    <span aria-hidden="true" data-oficio={position} className={cn(estilos.cuadro, estilos[size], estilos[tono], className)}>
+    <span aria-hidden="true" data-oficio={position} className={cn(estilos.cuadro, estilos[size], elegido && estilos.tomate, className)}>
       <Icon size={ICONO[size]} />
     </span>
   );
 }
 
 /** El mismo cuadradito para lo que no es un oficio (zona, CV, vestimenta). */
-export function CuadroNegro({ size = "sm", className, children }: { size?: Medida; className?: string; children: ReactNode }) {
-  return (
-    <span aria-hidden="true" className={cn(estilos.cuadro, estilos[size], estilos.neutro, className)}>
-      {children}
-    </span>
-  );
-}
-
-/** Claro y con volumen: donde la pantalla ya tiene su bloque negro. */
 export function CuadroPapel({ size = "sm", className, children }: { size?: Medida; className?: string; children: ReactNode }) {
   return (
-    <span aria-hidden="true" className={cn(estilos.cuadro, estilos[size], estilos.papel, className)}>
+    <span aria-hidden="true" className={cn(estilos.cuadro, estilos[size], className)}>
       {children}
     </span>
   );
