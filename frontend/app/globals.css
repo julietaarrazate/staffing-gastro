@@ -12173,10 +12173,8 @@ button.pase-mosaico-tarjeta {
   border-radius: 12px;
 }
 /* El botón contesta (Julieta, 2026-12-27; `docs/design-system/motion.md`): se
-   hunde apenas al tocarlo, sin rebote. En la compu, además, avisa con el
-   cursor que se puede tocar. */
+   hunde apenas al tocarlo, sin rebote. */
 :root:root .boton:not(:where(.estilo-relieve *)) {
-  cursor: pointer;
   touch-action: manipulation;
   transition:
     transform 0.12s ease,
@@ -12186,14 +12184,6 @@ button.pase-mosaico-tarjeta {
 }
 :root:root .boton:not(:where(.estilo-relieve *)):active:not(:disabled) {
   transform: scale(0.97);
-}
-@media (hover: hover) and (pointer: fine) {
-  :root:root .boton:not(:where(.estilo-relieve *)):hover:not(:disabled, :active) {
-    filter: brightness(0.93);
-  }
-  :root:root[data-theme="dark"] .boton:not(:where(.estilo-relieve *)):hover:not(:disabled, :active) {
-    filter: brightness(1.12);
-  }
 }
 @media (prefers-reduced-motion: reduce) {
   :root:root .boton:not(:where(.estilo-relieve *)) {

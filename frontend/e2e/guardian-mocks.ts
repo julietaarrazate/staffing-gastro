@@ -77,7 +77,8 @@ const MENSAJES = [
 ];
 
 const TICKET = (id: string, subject: string, status: string) => ({
-  id, user_id: "u", category: "cv_documentos", subject, status,
+  id, user_id: "u", user_full_name: "Ana Mozo", user_email: "ana@mail.com", user_role: "worker",
+  category: "cv_documentos", subject, status, message_count: 2, last_message_at: "2026-11-10T12:20:00-03:00",
   created_at: "2026-11-10T12:00:00-03:00", updated_at: "2026-11-10T12:00:00-03:00",
 });
 const TICKETS = [TICKET("t1", "No puedo subir mi CV", "abierto"), TICKET("t2", "Me cobraron dos veces", "cerrado")];

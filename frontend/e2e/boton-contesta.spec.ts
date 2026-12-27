@@ -1,6 +1,6 @@
 import { expect, test, type Page } from "@playwright/test";
 import { deContrato, fulfillContrato } from "./contrato";
-import { AHORA_JUEVES, blockExternalHosts, injectSession, mockEmptyNotifications, skipSplash } from "./mocks";
+import { AHORA_JUEVES, blockExternalHosts, injectSession, mockEmptyNotifications } from "./mocks";
 
 /**
  * «El botón contesta» (`docs/design-system/motion.md`): se hunde al tocarlo y

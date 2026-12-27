@@ -11,6 +11,7 @@ Administración.
   con una palabra (`listo`, con `useListo`), por ejemplo los «Copiar». Las reglas, en
   `docs/design-system/motion.md`.
 
-**Queda para otro PR:** la palabra mientras manda en las pantallas del comercio y de quien trabaja
-(«Entrando…», «Publicando…»), los filtros en píldora de unas 29 pantallas y el filete del botón
-secundario de los carteles, que de día se lee como un texto suelto.
+**Queda para otro PR:** en las pantallas del comercio y de quien trabaja, la palabra mientras manda
+(«Entrando…», «Publicando…»); que el botón responda al pasar el mouse; los filtros en píldora de
+unas 29 pantallas; y el filete del botón secundario de los carteles, que de día se lee como un
+texto suelto.
