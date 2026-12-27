@@ -3,6 +3,7 @@
 import { useId } from "react";
 import { motion } from "motion/react";
 import { cn } from "@/lib/cn";
+import estilos from "./piezas.module.css";
 
 /**
  * Las pestañas de una pantalla (Mis turnos, el Panel, Candidatos, el admin y
@@ -32,15 +33,56 @@ export default function SegmentedControl<T extends string>({
 }: {
   // `count`: cuántos hay, como numerito aparte (más angosto que «(3)» pegado
   // al texto: tres pestañas con cantidad entran en 360 px sin scroll).
-  options: { value: T; label: string; count?: number }[];
+  options: {
+    value: T;
+    label: string;
+    count?: number;
+    /** El nombre completo para los lectores de pantalla, cuando `label` va abreviado (y lo contiene). */
+    nombre?: string;
+  }[];
   value: T;
   onChange: (value: T) => void;
   className?: string;
-  /** `segmentado` (ADR-0033, la compu): una pista con el relleno del campo y la activa en blanco encima; mismo rol y teclado. */
-  variante?: "raya" | "segmentado";
+  /** `segmentado` (ADR-0033, la compu): una pista con el relleno del campo y la activa en blanco encima; mismo rol y teclado.
+   *  `negro`: adentro del `BloqueNegro`, con la marca blanca que se corre. Muestra también los ceros. */
+  variante?: "raya" | "segmentado" | "negro";
 }) {
   const id = useId();
   const segmentado = variante === "segmentado";
+  if (variante === "negro") {
+    return (
+      <div data-pestanas className={cn(estilos.selector, className)}>
+        {options.map((o) => {
+          const active = o.value === value;
+          const nombre = o.nombre ?? o.label;
+          return (
+            <button
+              key={o.value}
+              type="button"
+              aria-pressed={active}
+              aria-label={o.count !== undefined ? `${nombre} (${o.count})` : o.nombre}
+              onClick={() => onChange(o.value)}
+              onFocus={(e) => e.currentTarget.scrollIntoView({ block: "nearest", inline: "nearest" })}
+              className={estilos.opcion}
+            >
+              {active && (
+                <motion.span
+                  layoutId={`seg-${id}`}
+                  transition={{ type: "spring", stiffness: 400, damping: 32 }}
+                  aria-hidden="true"
+                  className={estilos.marca}
+                />
+              )}
+              <span>
+                {o.label}
+                {o.count !== undefined && <span className={estilos.cuenta}>{o.count}</span>}
+              </span>
+            </button>
+          );
+        })}
+      </div>
+    );
+  }
   return (
     // El filete va como sombra hacia adentro y no como `border-b`: así la
     // raya de la activa lo tapa sin salirse de la caja de las pestañas.

@@ -29,6 +29,7 @@
 button.renglon {
   cursor: pointer;
 }
+a.renglon:active,
 button.renglon:active:not(:disabled) {
   transform: scale(0.985);
 }
@@ -129,6 +130,7 @@ button.renglon:disabled {
   .llave::after {
     transition: none;
   }
+  a.renglon:active,
   button.renglon:active:not(:disabled) {
     transform: none;
   }

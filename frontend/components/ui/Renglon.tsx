@@ -1,3 +1,4 @@
+import Link from "next/link";
 import type { ReactNode } from "react";
 import { cn } from "@/lib/cn";
 import estilos from "@/components/almanaque/almanaque.module.css";
@@ -15,7 +16,8 @@ export function Renglones({ titulo, etiqueta, children }: { titulo?: string; eti
 
 /**
  * Un renglón: el ícono, qué es, el detalle y, a la derecha, lo que importa (un
- * importe, una llave). Con `onTocar` es un botón que abre lo suyo.
+ * importe, una llave). Con `onTocar` es un botón que abre lo suyo; con `href`,
+ * un enlace que lleva a otra pantalla.
  */
 export default function Renglon({
   id,
@@ -26,6 +28,7 @@ export default function Renglon({
   derecha,
   children,
   onTocar,
+  href,
   className,
   ...aria
 }: {
@@ -38,6 +41,7 @@ export default function Renglon({
   /** Un aviso, debajo del detalle. */
   children?: ReactNode;
   onTocar?: () => void;
+  href?: string;
   className?: string;
   "aria-label"?: string;
   "aria-haspopup"?: "dialog";
@@ -62,7 +66,11 @@ export default function Renglon({
   );
   return (
     <li id={id}>
-      {onTocar ? (
+      {href ? (
+        <Link {...aria} href={href} className={clases}>
+          {adentro}
+        </Link>
+      ) : onTocar ? (
         <button
           type="button"
           {...aria}

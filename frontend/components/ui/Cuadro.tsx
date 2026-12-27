@@ -4,7 +4,7 @@ import { SKILL_ACCENT, tonoOficio } from "@/lib/skill-style";
 import type { WorkerSkill } from "@/lib/types";
 import estilos from "./piezas.module.css";
 
-const ICONO = { xs: 15, sm: 19, md: 22, lg: 24 } as const;
+const ICONO = { xs: 15, sm: 19, md: 22, lg: 24, xl: 24 } as const;
 type Medida = keyof typeof ICONO;
 
 /** Cuadradito del oficio: su ícono sobre su tono. Donde se nombra un puesto. */
@@ -21,6 +21,15 @@ export function CuadroOficio({ position, size = "sm", className }: { position: W
 export function CuadroNegro({ size = "sm", className, children }: { size?: Medida; className?: string; children: ReactNode }) {
   return (
     <span aria-hidden="true" className={cn(estilos.cuadro, estilos[size], estilos.neutro, className)}>
+      {children}
+    </span>
+  );
+}
+
+/** Claro y con volumen: donde la pantalla ya tiene su bloque negro. */
+export function CuadroPapel({ size = "sm", className, children }: { size?: Medida; className?: string; children: ReactNode }) {
+  return (
+    <span aria-hidden="true" className={cn(estilos.cuadro, estilos[size], estilos.papel, className)}>
       {children}
     </span>
   );

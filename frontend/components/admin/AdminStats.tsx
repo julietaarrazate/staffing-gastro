@@ -168,7 +168,7 @@ export function sampleCaption(n: number, singular: string, plural: string): stri
 /** Rótulo de un bloque dentro de una sección del panel. */
 export function SectionLabel({ children }: { children: ReactNode }) {
   return (
-    <p className="px-1 text-sm font-bold text-ink-soft">
+    <p className="px-1 text-xs font-extrabold uppercase tracking-[0.09em] text-ink-soft">
       {children}
     </p>
   );

@@ -6,7 +6,9 @@
  */
 import type { ComponentType } from "react";
 import {
+  Activity,
   AlertTriangle,
+  ArrowRight,
   Award,
   Bell,
   Bike,
@@ -81,6 +83,15 @@ import {
   LocateFixed,
   Shirt,
   Sunset,
+  ChartLine,
+  IdCard,
+  KeyRound,
+  RefreshCw,
+  ScrollText,
+  Store,
+  TrendingUp,
+  UserX,
+  Wrench,
 } from "lucide-react";
 
 export type IconProps = LucideProps & { size?: number; filled?: boolean };
@@ -187,3 +198,15 @@ export const HeartIcon = make(Heart);
 export const SettingsIcon = make(Settings);
 export const GlobeIcon = make(Globe);
 export const LocateIcon = make(LocateFixed);
+// Las secciones y los renglones de Administración.
+export const ActivityIcon = make(Activity);
+export const ArrowRightIcon = make(ArrowRight);
+export const ChartIcon = make(ChartLine);
+export const IdCardIcon = make(IdCard);
+export const KeyIcon = make(KeyRound);
+export const RefreshIcon = make(RefreshCw);
+export const RegistroIcon = make(ScrollText);
+export const StoreIcon = make(Store);
+export const TrendingUpIcon = make(TrendingUp);
+export const UserXIcon = make(UserX);
+export const WrenchIcon = make(Wrench);

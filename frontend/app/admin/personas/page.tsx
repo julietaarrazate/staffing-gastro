@@ -12,10 +12,11 @@ import Link from "next/link";
 import { api } from "@/lib/api";
 import { getErrorMessage } from "@/lib/errors";
 import { useAuth } from "@/lib/auth-context";
-import type { AdminUser } from "@/lib/types";
+import type { AdminUser, PlatformStats } from "@/lib/types";
 import { Avatar, Badge, Button, CardSkeletons, EmptyState, ErrorBanner, SegmentedControl } from "@/components/ui";
-import { SearchIcon, UsersIcon } from "@/components/icons";
+import { ChevronRightIcon, SearchIcon, UsersIcon } from "@/components/icons";
 import { AdminHeading } from "@/components/admin/AdminStats";
+import BloqueAdmin, { BUSCADOR, Etiqueta, Filtro, TarjetaPapel } from "@/components/admin/BloqueAdmin";
 import {
   INACTIVE_DAYS,
   ROLE_LABELS,
@@ -42,6 +43,14 @@ const FILTERS: { value: Filter; label: string }[] = [
   { value: "prueba", label: "De prueba" },
 ];
 
+/** Los que van en el selector del bloque (celular y tablet); el resto, abajo. */
+const ROLES: { value: Filter; label: string }[] = [
+  { value: "todos", label: "Todos" },
+  { value: "worker", label: "Trabajan" },
+  { value: "employer", label: "Comercios" },
+  { value: "admin", label: "Admins" },
+];
+
 function buildQuery(search: string, filter: Filter, inactive: InactiveDays | null, offset: number): string {
   const params = new URLSearchParams({ limit: String(PAGE_SIZE), offset: String(offset) });
   if (search.trim()) params.set("q", search.trim());
@@ -60,6 +69,7 @@ export default function AdminPeoplePage() {
   const [filter, setFilter] = useState<Filter>("todos");
   // «Inactivos»: apagado, o el lapso en días. Se combina con el filtro de arriba.
   const [inactive, setInactive] = useState<InactiveDays | null>(null);
+  const [stats, setStats] = useState<PlatformStats | null>(null);
   const [users, setUsers] = useState<AdminUser[]>([]);
   const [hasMore, setHasMore] = useState(false);
   const [loading, setLoading] = useState(true);
@@ -72,6 +82,19 @@ export default function AdminPeoplePage() {
     const t = setTimeout(() => setDebounced(search), 300);
     return () => clearTimeout(t);
   }, [search]);
+
+  // Cuántos hay de cada lado, para el bloque. Si no carga, el bloque dice «—».
+  useEffect(() => {
+    if (!token) return;
+    let vigente = true;
+    api
+      .get<PlatformStats>("/admin/stats", token)
+      .then((d) => vigente && setStats(d))
+      .catch(() => {});
+    return () => {
+      vigente = false;
+    };
+  }, [token]);
 
   const load = useCallback(() => {
     if (!token) return;
@@ -120,26 +143,21 @@ export default function AdminPeoplePage() {
       subtitle="Buscá a alguien por nombre, email o nombre del local y abrí su ficha."
     />
   );
-  const buscador = (
-    <label className="campo foco-contenedor flex min-h-[48px] items-center gap-2 px-4">
-      <SearchIcon size={16} className="shrink-0 text-ink-soft" />
-      <input
-        type="search"
-        value={search}
-        onChange={(e) => setSearch(e.target.value)}
-        placeholder="Nombre, email o local"
-        aria-label="Buscar por nombre, email o nombre del local"
-        maxLength={100}
-        data-foco-contenedor
-        className="w-full bg-transparent text-sm text-ink placeholder:text-ink-soft"
-      />
-    </label>
+  const campo = (
+    <input
+      type="search"
+      value={search}
+      onChange={(e) => setSearch(e.target.value)}
+      placeholder="Nombre, email o local"
+      aria-label="Buscar por nombre, email o nombre del local"
+      maxLength={100}
+      data-foco-contenedor
+      className={compu ? "w-full bg-transparent text-sm text-ink placeholder:text-ink-soft" : undefined}
+    />
   );
   const chips = (
-    // En el celular, una sola fila que se desliza (a 390 los siete filtros
-    // ocupaban tres filas y empujaban la lista bajo el pliegue).
     <div
-      className={`${compu ? "mt-4 flex-wrap" : "no-scrollbar mt-3 overflow-x-auto"} flex gap-2`}
+      className="mt-4 flex flex-wrap gap-2"
       role="group"
       aria-label="Filtrar"
     >
@@ -166,7 +184,7 @@ export default function AdminPeoplePage() {
   );
   // Con «Inactivos» prendido, el lapso: 14 o 30 días.
   const lapso = inactive !== null && (
-    <div className={compu ? "mt-3" : "mt-3"} data-testid="inactivos-lapso">
+    <div className="mt-3" data-testid="inactivos-lapso">
       <SegmentedControl<string>
         className="sm:w-72"
         variante={compu ? "segmentado" : "raya"}
@@ -206,16 +224,23 @@ export default function AdminPeoplePage() {
           </p>
           <p className="break-all text-xs text-ink-soft">{u.email}</p>
           <p className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-1">
-            {marcaEmail && (
-              <Badge tone={marcaEmail.tono} dense>
-                {marcaEmail.texto}
-              </Badge>
-            )}
-            {u.is_test_account && (
-              <Badge tone="neutral" dense>
-                De prueba
-              </Badge>
-            )}
+            {marcaEmail &&
+              (compu ? (
+                <Badge tone={marcaEmail.tono} dense>
+                  {marcaEmail.texto}
+                </Badge>
+              ) : (
+                // En el celular, sólo lo que falta: confirmado es lo normal.
+                !u.is_verified && <Etiqueta punto>{marcaEmail.texto}</Etiqueta>
+              ))}
+            {u.is_test_account &&
+              (compu ? (
+                <Badge tone="neutral" dense>
+                  De prueba
+                </Badge>
+              ) : (
+                <Etiqueta>De prueba</Etiqueta>
+              ))}
             {inactive !== null && (
               <span className="text-xs font-medium text-ink-soft" data-testid="actividad-fila">
                 {textoActividad(u)}
@@ -224,15 +249,16 @@ export default function AdminPeoplePage() {
           </p>
         </div>
         <div className="flex shrink-0 flex-col items-end gap-1 md:flex-row md:items-center md:gap-2">
-          <Badge tone="neutral">{ROLE_LABELS[u.role] ?? u.role}</Badge>
+          {compu ? <Badge tone="neutral">{ROLE_LABELS[u.role] ?? u.role}</Badge> : <Etiqueta>{ROLE_LABELS[u.role] ?? u.role}</Etiqueta>}
           {u.status !== "active" && <Badge tone="danger">{STATUS_LABELS[u.status] ?? u.status}</Badge>}
         </div>
+        {!compu && <ChevronRightIcon size={18} className="shrink-0 text-ink-soft" aria-hidden="true" />}
       </Link>
     </li>
     );
   });
   const verMas = !loading && hasMore && (
-    <div className={`${compu ? "mt-4" : "mt-4"} flex justify-center`}>
+    <div className="mt-4 flex justify-center">
       <Button variant="surface" size="sm" loading={loadingMore} onClick={loadMore}>
         Ver más
       </Button>
@@ -244,7 +270,10 @@ export default function AdminPeoplePage() {
       <div className="admin-grilla admin-grilla-alta">
         {encabezado}
         <TarjetaAdmin className="admin-c12">
-          {buscador}
+          <label className="campo foco-contenedor flex min-h-[48px] items-center gap-2 px-4">
+            <SearchIcon size={16} className="shrink-0 text-ink-soft" />
+            {campo}
+          </label>
           {chips}
           {lapso}
         </TarjetaAdmin>
@@ -273,9 +302,30 @@ export default function AdminPeoplePage() {
     <div>
       {encabezado}
 
-      {buscador}
+      <BloqueAdmin
+        titulo="Personas"
+        cifras={[
+          { valor: stats?.workers ?? null, rotulo: "Trabajan" },
+          { valor: stats?.employers ?? null, rotulo: stats?.employers === 1 ? "Comercio" : "Comercios" },
+        ]}
+      >
+        <label className={`foco-contenedor ${BUSCADOR}`}>
+          <SearchIcon size={18} className="shrink-0" aria-hidden="true" />
+          {campo}
+        </label>
+        <SegmentedControl<Filter> variante="negro" value={filter} onChange={setFilter} options={ROLES} />
+      </BloqueAdmin>
 
-      {chips}
+      <div className="no-scrollbar -mx-4 mt-3 flex gap-2 overflow-x-auto px-4 py-1" role="group" aria-label="Filtrar">
+        {FILTERS.filter((f) => !ROLES.some((r) => r.value === f.value)).map((f) => (
+          <Filtro key={f.value} puesto={filter === f.value} onCambiar={() => setFilter(filter === f.value ? "todos" : f.value)}>
+            {f.label}
+          </Filtro>
+        ))}
+        <Filtro puesto={inactive !== null} onCambiar={() => setInactive((actual) => (actual === null ? 14 : null))}>
+          Inactivos
+        </Filtro>
+      </div>
 
       {lapso}
 
@@ -286,14 +336,18 @@ export default function AdminPeoplePage() {
       )}
 
       {loading && (
-        <div className="mt-5">
+        <div className="mt-3">
           <CardSkeletons />
         </div>
       )}
 
-      {!loading && !error && users.length === 0 && <div className="mt-5">{vacio}</div>}
+      {!loading && !error && users.length === 0 && <div className="mt-3">{vacio}</div>}
 
-      {!loading && users.length > 0 && <ul className="perfil-filas !mt-5">{filas}</ul>}
+      {!loading && users.length > 0 && (
+        <TarjetaPapel className="mt-3 overflow-hidden">
+          <ul className="divide-y divide-line">{filas}</ul>
+        </TarjetaPapel>
+      )}
 
       {verMas}
     </div>

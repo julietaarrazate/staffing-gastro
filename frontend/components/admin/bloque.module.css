@@ -1,0 +1,221 @@
+/* La Administración con las piezas del almanaque (Julieta eligió las pantallas
+   una por una sobre la página «hoy / propuesta», 2026-12-27): un bloque negro
+   arriba con las cifras y el selector, y abajo papel. */
+.bajada {
+  margin-top: 8px;
+  text-align: center;
+  font-size: 0.875rem;
+  line-height: 1.45;
+  color: rgb(255 255 255 / 0.75);
+}
+.bajada strong {
+  color: #ffffff;
+}
+.pie {
+  margin-top: 14px;
+}
+/* La hoja que se apoya sobre el bloque: el canto de papel del almanaque. */
+.papel {
+  margin: 16px -4px 6px;
+  padding: 2px 14px;
+  border-radius: 20px;
+  background: var(--color-card);
+  color: var(--color-ink);
+  --focus-ring: var(--color-ink);
+  box-shadow:
+    0 3px 0 #ecebeb,
+    0 4px 0 #b9b7b7,
+    0 7px 0 #dddbdb,
+    0 8px 0 #a9a7a7;
+}
+:global(:root[data-theme="dark"]) .papel {
+  box-shadow:
+    0 0 0 1px rgb(255 255 255 / 0.14),
+    0 3px 0 #2b2b2b,
+    0 4px 0 #4a4a4a,
+    0 7px 0 #262626,
+    0 8px 0 #444444;
+}
+/* Una tarjeta blanca suelta, con la sombra de abajo. */
+.tarjeta {
+  min-width: 0;
+  border-radius: 22px;
+  background: var(--color-card);
+  color: var(--color-ink);
+  overflow-wrap: anywhere;
+  box-shadow:
+    0 1px 0 rgb(10 10 10 / 0.12),
+    0 10px 20px -12px rgb(10 10 10 / 0.28);
+}
+:global(:root[data-theme="dark"]) .tarjeta {
+  box-shadow: 0 0 0 1px rgb(255 255 255 / 0.12);
+}
+.cifrasPapel {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 8.5rem), 1fr));
+  gap: 18px 16px;
+  padding: 16px 18px;
+}
+.cifrasPapel dt {
+  margin-top: 2px;
+  font-size: 0.8125rem;
+  line-height: 1.35;
+  color: var(--color-ink-soft);
+}
+.cifrasPapel dd {
+  font-size: 1.75rem;
+  font-weight: 900;
+  letter-spacing: -0.02em;
+  line-height: 1.1;
+  font-variant-numeric: tabular-nums;
+}
+.cifrasPapel > div {
+  display: flex;
+  min-width: 0;
+  flex-direction: column-reverse;
+  justify-content: flex-end;
+}
+/* Las secciones, como los íconos de «Cargar vencimiento». */
+.seccion {
+  display: flex;
+  min-width: 0;
+  flex-direction: column;
+  align-items: center;
+  gap: 7px;
+  border-radius: 12px;
+  text-align: center;
+  font-size: 0.78125rem;
+  font-weight: 700;
+  line-height: 1.2;
+  color: var(--color-ink);
+  -webkit-tap-highlight-color: transparent;
+}
+.seccion > span:first-child {
+  position: relative;
+  transition: transform 0.12s ease;
+}
+.seccion:active > span:first-child {
+  transform: scale(0.95);
+}
+.globito {
+  position: absolute;
+  top: -7px;
+  right: -9px;
+  min-width: 20px;
+  padding: 0 5px;
+  border-radius: 999px;
+  background: #b8321c;
+  color: #ffffff;
+  font-size: 0.6875rem;
+  font-weight: 800;
+  line-height: 20px;
+}
+/* Etiquetas chicas de una tarjeta. */
+.etiqueta {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 3px 9px;
+  border-radius: 999px;
+  background: rgb(128 128 128 / 0.18);
+  color: var(--color-ink);
+  font-size: 0.75rem;
+  font-weight: 700;
+  line-height: 1.35;
+}
+.etiqueta[data-punto]::before {
+  content: "";
+  flex-shrink: 0;
+  width: 6px;
+  height: 6px;
+  border-radius: 999px;
+  background: #b8321c;
+}
+:global(:root[data-theme="dark"]) .etiqueta[data-punto]::before {
+  background: #ff6a4d;
+}
+/* Un filtro que se prende y se apaga. Con la esquina de los botones, no
+   píldora; el prendido lleva el aro, sin rellenarse de negro. */
+.filtro {
+  min-height: 44px;
+  flex-shrink: 0;
+  padding: 0 14px;
+  border-radius: 12px;
+  background: var(--color-card);
+  color: var(--color-ink);
+  font-size: 0.8125rem;
+  font-weight: 700;
+  white-space: nowrap;
+  box-shadow: inset 0 0 0 1px var(--color-line);
+  transition:
+    transform 0.12s ease,
+    box-shadow 0.12s ease;
+}
+.filtro[aria-pressed="true"] {
+  box-shadow: inset 0 0 0 2px var(--color-ink);
+}
+.filtro:active {
+  transform: scale(0.97);
+}
+/* El buscador adentro del bloque: papel sobre el negro. */
+.buscador {
+  display: flex;
+  min-height: 48px;
+  align-items: center;
+  gap: 10px;
+  margin: 0 -5px 12px;
+  padding: 0 14px;
+  border-radius: 14px;
+  background: #ffffff;
+  color: #0a0a0a;
+}
+.buscador input {
+  width: 100%;
+  min-width: 0;
+  min-height: 44px;
+  background: transparent;
+  font-size: 1rem;
+  color: #0a0a0a;
+}
+.buscador input::placeholder {
+  color: #5f5d5d;
+  opacity: 1;
+}
+/* Botón redondo con volumen: actualizar, llamar, bajar. */
+.redondo {
+  display: inline-grid;
+  flex-shrink: 0;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  border-radius: 999px;
+  background: var(--color-card);
+  color: var(--color-ink);
+  box-shadow:
+    0 0 0 1px rgb(10 10 10 / 0.12),
+    0 3px 0 #c9c6c5;
+  transition:
+    transform 0.12s ease,
+    box-shadow 0.12s ease;
+}
+:global(:root[data-theme="dark"]) .redondo {
+  box-shadow:
+    0 0 0 1px rgb(255 255 255 / 0.18),
+    0 3px 0 #4a4a4a;
+}
+:is(a, button).redondo:active:not(:disabled) {
+  transform: translateY(3px);
+  box-shadow: 0 0 0 1px rgb(128 128 128 / 0.4);
+}
+@media (prefers-reduced-motion: reduce) {
+  .seccion > span:first-child,
+  .filtro,
+  .redondo {
+    transition: none;
+  }
+  .seccion:active > span:first-child,
+  .filtro:active,
+  :is(a, button).redondo:active:not(:disabled) {
+    transform: none;
+  }
+}
