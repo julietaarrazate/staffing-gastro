@@ -9,7 +9,7 @@ import { faltaPerfilTras400 } from "@/lib/perfil-faltante";
 import { bienvenidaHref } from "@/lib/safe-next";
 import { useRequireAuth } from "@/lib/use-require-auth";
 import { useIdempotencyKeys } from "@/lib/idempotency";
-import { useTapGuard } from "@/lib/use-tap-guard";
+import { TAP_SETTLE_MS, useTapGuard } from "@/lib/use-tap-guard";
 import { useLiveRefresh } from "@/lib/live-refresh";
 import { coberturaPorEvento } from "@/lib/evento-cobertura";
 import { SIN_TURNOS, conCarga, type TurnosDelPanel } from "@/lib/historial-del-panel";
@@ -23,7 +23,7 @@ import {
 } from "@/lib/cancelar-turno";
 import { cobroParaElComercio } from "@/lib/cobro";
 import { canceladoTrasLaLlegada } from "@/lib/plazos-turno";
-import { firstNameOf, nextStepFor } from "@/lib/shift-next-step";
+import { firstNameOf } from "@/lib/shift-next-step";
 import {
   FAMILY_ORDER,
   diaParaFamilia,
@@ -52,9 +52,10 @@ import HistorialEnCamino from "@/components/employer/HistorialEnCamino";
 import DejarDeEsperar from "@/components/employer/DejarDeEsperar";
 import { medirCubiertos } from "@/lib/invitaciones";
 import PanelCompu from "@/components/employer/PanelCompu";
+import RepetirTurno from "@/components/employer/RepetirTurno";
 import { useEsCompu } from "@/lib/use-es-compu";
 import TarjetaSemana from "@/components/employer/TarjetaSemana";
-import ShiftActions from "@/components/ShiftActions";
+import ShiftActions, { palabraDeListo } from "@/components/ShiftActions";
 import AIAssistantBar from "@/components/AIAssistantBar";
 import PerfilFaltanteCard from "@/components/PerfilFaltanteCard";
 import ReviewBox from "@/components/ReviewBox";
@@ -248,6 +249,18 @@ function MyShiftsPanel() {
   const tourPendiente = useTourPendiente("staffya_tour_employer_panel");
   const [loading, setLoading] = useState(true);
   const [busy, setBusy] = useState<string | null>(null);
+  // Lo que se acaba de hacer («Salida anotada»): el botón de ese turno lo dice
+  // mientras la lista se asienta (la guarda), y recién después ofrece lo que sigue.
+  const [hecho, setHecho] = useState<{ id: string; palabra: string } | null>(null);
+  const relojHecho = useRef<ReturnType<typeof setTimeout>>(undefined);
+  useEffect(() => () => clearTimeout(relojHecho.current), []);
+  const contestar = useCallback((id: string, accion: string) => {
+    const palabra = palabraDeListo(accion);
+    if (!palabra) return;
+    clearTimeout(relojHecho.current);
+    setHecho({ id, palabra });
+    relojHecho.current = setTimeout(() => setHecho(null), TAP_SETTLE_MS);
+  }, []);
   const [planLimitMessage, setPlanLimitMessage] = useState<string | null>(null);
   const { keyFor, clear: clearIdempotencyKey, clearSiTermino } = useIdempotencyKeys();
   // Guarda contra el toque de más (ver `lib/use-tap-guard.ts`): el botón
@@ -398,6 +411,7 @@ function MyShiftsPanel() {
         }
         cambiarTurno(id, (s) => withFreshState(s, actualizado));
         await load({ silent: true });
+        contestar(id, action);
         if (action === "publish") {
           setPublicado(actualizado);
           setJustPublishedId(id);
@@ -430,6 +444,7 @@ function MyShiftsPanel() {
         const actualizado = await api.post<Shift>(`/shifts/${id}/company-check-in`, { on_time: aHorario }, token);
         cambiarTurno(id, (s) => withFreshState(s, actualizado));
         await load({ silent: true });
+        contestar(id, "yaLlego");
       } catch (err) {
         toast(getErrorMessage(err, "No se pudo marcar la llegada"), "error");
         await load({ silent: true });
@@ -719,19 +734,6 @@ function MyShiftsPanel() {
   const visibleFamilies: Family[] = GRUPOS.filter((family) => families[family].length > 0);
   // Lo que responde el cielo.
   const resumen = useMemo(() => (cargado ? resumenPanel(shifts) : null), [cargado, shifts]);
-  // Lo más urgente: un turno terminado que falta cerrar o cobrar. Lleva el tomate
-  // de la pantalla; «Elegir a quién va» (de otro turno, más adelante) pasa a negro.
-  // Se busca sólo entre los turnos que se dibujan (semana y día a la vista): si el
-  // urgente quedó fuera, «Elegir» conserva el tomate.
-  const urgenteId = cargado
-    ? (vistos.find((s) => {
-        // Uno cancelado con la persona ya en el local también se marca como
-        // pagado, pero no es lo primero que hay que atender.
-        if (s.status === "cancelado") return false;
-        const a = nextStepFor(s).action;
-        return a === "finish" || a === "markPaid";
-      })?.id ?? null)
-    : null;
   // De una semana que todavía está llegando no se dice cuántos turnos hubo.
   const contado = cargado && !(dia && historial.falta);
   const titulo = useMemo(() => (contado ? tituloDelDia(shifts, dia, now) : null), [contado, shifts, dia, now]);
@@ -739,7 +741,8 @@ function MyShiftsPanel() {
   // de la hoja salen de los mismos turnos que ya se cargan, sin pedidos nuevos.
   const semanaCard = cargado && !historial.falta ? estaSemana(shifts, semana, now) : null;
   const proximo = cargado ? proximoTurno(shifts, now) : null;
-  const ultimo = cargado && !proximo ? ultimoTurno(shifts, now) : null;
+  const elUltimo = cargado ? ultimoTurno(shifts, now) : null;
+  const ultimo = proximo ? null : elUltimo;
   const porAtender = cargado ? paraAtender(shifts) : [];
   // Medición (ADR-0046): si el turno recién cubierto llegó por invitación o
   // por postulación. Una vez por turno, sin datos de la persona.
@@ -787,7 +790,7 @@ function MyShiftsPanel() {
     // hoja, con los turnos como filas suaves (`employer/TurnoPanel`). Del
     // 2026-11-18 al 20 fue «con relieve» (saludo en brocha, comandas de papel
     // colgando del riel). La lógica no cambió.
-    <div className="estilo-suave pagina-compu lienzo-compu mx-auto flex min-h-[calc(100dvh-var(--chrome-top)-var(--chrome-bottom))] max-w-md flex-col md:min-h-[calc(100dvh-var(--chrome-top))] md:max-w-5xl md:px-4 md:pt-4">
+    <div className="estilo-suave panel-fino pagina-compu lienzo-compu mx-auto flex min-h-[calc(100dvh-var(--chrome-top)-var(--chrome-bottom))] max-w-md flex-col md:min-h-[calc(100dvh-var(--chrome-top))] md:max-w-5xl md:px-4 md:pt-4">
       {esCompu ? (
         // La compu (ADR-0033): el lienzo y las tarjetas. Las acciones de cada
         // fila son las de siempre (`ShiftActions`, compactas).
@@ -825,6 +828,7 @@ function MyShiftsPanel() {
             <ShiftActions
               compacta
               shift={shift}
+              hecho={hecho?.id === shift.id ? hecho.palabra : null}
               busy={busy}
               locked={tapGuard.locked}
               onRun={run}
@@ -865,7 +869,6 @@ function MyShiftsPanel() {
         resumen={resumen}
         titulo={titulo}
         conAcciones={!loading && !sinPerfil}
-        elegirNeutro={urgenteId !== null}
         vacio={cargado && shifts.length === 0}
         tira={
           cargado && shifts.length > 0 ? (
@@ -1058,6 +1061,7 @@ function MyShiftsPanel() {
                   )}
                 </div>
               )}
+              {!dia && semanaOffset >= 0 && elUltimo && <RepetirTurno shift={elUltimo} />}
             </VacioPanel>
           )}
           <div
@@ -1081,7 +1085,7 @@ function MyShiftsPanel() {
                       <TurnoPanel key={shift.id} shift={shift} resaltado={resaltado === shift.id}>
                         <ShiftActions
                           shift={shift}
-                          destacada={shift.id === urgenteId}
+                          hecho={hecho?.id === shift.id ? hecho.palabra : null}
                           busy={busy}
                           locked={tapGuard.locked}
                           onRun={run}

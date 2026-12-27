@@ -116,7 +116,7 @@ test("el cielo cuenta los turnos de hoy en una línea, con cuántos están sin c
   expect(caja!.height).toBeLessThan(34);
 });
 
-test("«Evento» es un chip chico en la fila del estado, a la derecha de «Buscando personal»", async ({ page }) => {
+test("«Evento» es un botón chico en la fila del estado, a la derecha de «Buscando personal», con 44 px para el dedo", async ({ page }) => {
   await abrir(page);
   const cielo = page.getByTestId("panel-cielo");
   const marchando = await cielo.getByText("Buscando personal").boundingBox();
@@ -126,9 +126,12 @@ test("«Evento» es un chip chico en la fila del estado, a la derecha de «Busca
   expect(Math.abs(e.y + e.height / 2 - (marchando!.y + marchando!.height / 2))).toBeLessThan(6);
   expect(e.x).toBeGreaterThan(marchando!.x + marchando!.width);
   expect(e.height).toBeLessThan(40);
+  // Un toque 4 px arriba del borde también lo abre.
+  const encima = await page.evaluate(([x, y]) => document.elementFromPoint(x, y)?.closest("a")?.getAttribute("href"), [e.x + e.width / 2, e.y - 3]);
+  expect(encima).toBe("/shifts/new-event");
 });
 
-test("con acción pendiente: el turno a la izquierda y el tomate a la derecha, en una fila; «Publicar turno» no está en el cielo", async ({ page }) => {
+test("con acción pendiente: el turno a la izquierda y el botón a la derecha, en una fila; «Publicar turno» no está en el cielo", async ({ page }) => {
   await abrir(page);
   const elegir = page.getByTestId("panel-elegir");
   await expect(elegir).toContainText("Mozo/a, hoy a las 21:00");
@@ -140,9 +143,9 @@ test("con acción pendiente: el turno a la izquierda y el tomate a la derecha, e
   expect(b.x).toBeGreaterThan(texto.x + texto.width - 1);
   expect(Math.abs(b.y + b.height / 2 - (texto.y + (await elegir.boundingBox())!.height / 2))).toBeLessThan(40);
   expect((await elegir.boundingBox())!.height).toBeLessThan(90);
-  // El único ámbar de la pantalla.
-  await expect(ambares(page)).toHaveCount(1);
-  expect(await boton.evaluate((el) => getComputedStyle(el).backgroundImage)).toContain("rgb(184, 50, 28)");
+  // Claro, con el ícono en tomate: lleno queda sólo el «+» (Julieta, 2026-12-27).
+  await expect(ambares(page)).toHaveCount(0);
+  await expect(boton.locator("svg")).toHaveCSS("color", "rgb(184, 50, 28)");
   await expect(page.getByTestId("panel-cielo").getByRole("link", { name: "Publicar turno" })).toHaveCount(0);
   await expect(page.locator(".barra-app").getByRole("link", { name: "Publicar turno" })).toBeVisible();
 });
@@ -339,18 +342,17 @@ for (const theme of ["light", "dark"] as const) {
       expect(await sinScroll(page)).toBe(true);
       await page.getByRole("button", { name: /^Semana siguiente/ }).click();
       expect(await sinScroll(page)).toBe(true);
-      await expect(ambares(page)).toHaveCount(1);
+      await expect(ambares(page)).toHaveCount(0);
     });
   }
 }
 
-test("de noche el único tomate sigue siendo «Elegir a quién va» y arriba es el negro liso", async ({ page }) => {
+test("de noche arriba es el negro liso y «Elegir a quién va» sigue claro", async ({ page }) => {
   await setTheme(page, "dark");
   await abrir(page);
   await expect(page.locator("html")).toHaveAttribute("data-theme", "dark");
   expect(await page.getByTestId("panel-cielo").evaluate((el) => [getComputedStyle(el).backgroundColor, getComputedStyle(el).backgroundImage])).toEqual(["rgb(10, 10, 10)", "none"]);
-  await expect(ambares(page)).toHaveCount(1);
-  await expect(ambares(page)).toHaveText("Elegir a quién va");
+  await expect(page.getByTestId("panel-elegir").getByRole("link", { name: "Elegir a quién va" })).toHaveCSS("background-color", "rgb(244, 243, 242)");
 });
 
 test("con la letra al 200 % el cielo y la tira se leen y no se salen", async ({ page }) => {

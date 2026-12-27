@@ -6,6 +6,7 @@ import { getErrorMessage } from "@/lib/errors";
 import { useAuth } from "@/lib/auth-context";
 import { MyReview, Review, Shift } from "@/lib/types";
 import StarRating from "@/components/StarRating";
+import { StarIcon } from "@/components/icons";
 import { Button } from "@/components/ui";
 
 /** `onMiNota`: la fila compacta del Panel en la compu (ADR-0033) muestra si ya
@@ -252,14 +253,16 @@ export default function ReviewBox({
         </p>
       )}
       <div className="mt-2">
-        {/* En azul hondo, no en ámbar (2026-11-20): Mis turnos y el panel del
-            comercio ya tienen su ámbar, y este era el segundo de la pantalla. */}
+        {/* La acción de fila, no la principal de la pantalla: Mis turnos y el
+            Panel ya tienen la suya. */}
         <Button
           type="submit"
           size="sm"
           variant="surface"
           className="boton-hondo"
+          leftIcon={<StarIcon size={17} aria-hidden className="tono-estrella shrink-0" />}
           loading={submitting}
+          textoCargando="Enviando…"
           disabled={rating === 0 || submitting}
         >
           Enviar calificación

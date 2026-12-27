@@ -7,7 +7,18 @@ import Link from "next/link";
 import { Button, Sheet } from "@/components/ui";
 import ShareShiftButton from "@/components/ShareShiftButton";
 import { AvisarProblema, EstadoDelProblema } from "@/components/HuboUnProblema";
-import { AlertTriangleIcon, CheckCircleIcon, CopyIcon, MessageIcon, PencilIcon } from "@/components/icons";
+import {
+  AlertTriangleIcon,
+  CheckCircleIcon,
+  CheckIcon,
+  CopyIcon,
+  LogOutIcon,
+  MessageIcon,
+  PencilIcon,
+  PlusIcon,
+  UserCheckIcon,
+  WalletIcon,
+} from "@/components/icons";
 import { isCancellable } from "@/lib/cancelar-turno";
 import { canceladoTrasLaLlegada } from "@/lib/plazos-turno";
 import { enPausa, lineaDeLaPausa } from "@/lib/problema";
@@ -27,14 +38,37 @@ import type { Shift } from "@/lib/types";
  * `locked` (la guarda de `lib/use-tap-guard.ts`: una acción en curso o la
  * lista recién redibujada) y no sólo mientras carga el propio.
  *
- * Con la dirección suave (ADR-0028, 2026-11-20) la acción de la fila va en
- * azul hondo (`.boton-hondo`) y «Chat» y «Más», quietos: el único ámbar del
- * panel es el del cielo.
+ * Los botones son claros, con el biselado de Administración, y el color va
+ * sólo en el ícono: tomate para elegir o publicar, verde para lo que avanza el
+ * turno o el pago (`.panel-fino` en `globals.css`; Julieta, 2026-12-27).
+ * Reemplaza el botón negro del 2026-11-20 y el tomate lleno de la acción más
+ * urgente del 2026-12-19: abajo del bloque negro quedaba todo muy cargado.
  */
 
-/** «Chat» y «Más»: quietos (relleno del campo, letra azul hondo). */
+/** Cómo contesta cada acción: el ícono, qué dice mientras manda y qué dice
+ *  cuando salió bien (`palabraDeListo`). */
+const CONTESTA: Record<PrimaryAction | "yaLlego", { Icono: typeof CheckIcon; tono: "tomate" | "verde"; va?: string; listo?: string }> = {
+  publish: { Icono: PlusIcon, tono: "tomate", va: "Publicando…", listo: "Publicado" },
+  candidates: { Icono: UserCheckIcon, tono: "tomate" },
+  checkOut: { Icono: LogOutIcon, tono: "verde", va: "Anotando…", listo: "Salida anotada" },
+  finish: { Icono: CheckIcon, tono: "verde", va: "Cerrando…", listo: "Turno cerrado" },
+  markPaid: { Icono: WalletIcon, tono: "verde", va: "Anotando…", listo: "Pagado" },
+  yaLlego: { Icono: CheckIcon, tono: "verde", va: "Anotando…", listo: "Llegada anotada" },
+};
+
+/** Lo que dice el botón un instante después de una acción que salió bien. */
+export function palabraDeListo(accion: string): string | null {
+  return CONTESTA[accion as keyof typeof CONTESTA]?.listo ?? null;
+}
+
+function icono(accion: keyof typeof CONTESTA) {
+  const { Icono, tono } = CONTESTA[accion];
+  return <Icono size={18} aria-hidden className={`tono-${tono} shrink-0`} />;
+}
+
+/** «Chat» y «Más»: claros, sin color. */
 const QUIETO =
-  "boton boton-quieto inline-flex min-h-[40px] shrink-0 items-center justify-center gap-1.5 px-3 py-2 text-sm font-semibold transition active:scale-95";
+  "boton boton-quieto inline-flex min-h-[40px] shrink-0 items-center justify-center gap-1.5 px-3 py-2 text-sm font-semibold";
 
 // Sólo tiene sentido marcar no-show mientras el trabajador confirmado
 // todavía no se presentó (antes del check-in) — ADR-0007.
@@ -82,7 +116,7 @@ export default function ShiftActions({
   onOtraPersona,
   onChanged,
   compacta = false,
-  destacada = false,
+  hecho = null,
 }: {
   shift: Shift;
   /** Qué botón muestra el indicador de carga (`<id>:<acción>`). */
@@ -108,9 +142,9 @@ export default function ShiftActions({
   /** La fila compacta del Panel en la compu (ADR-0033): sólo los botones, en
    *  una línea; la línea del estado (`pistaDelTurno`) la pone la fila. */
   compacta?: boolean;
-  /** La acción más urgente de la pantalla (cerrar o cobrar un turno ya terminado):
-   *  lleva el tomate, el único de la pantalla; el resto va en negro. */
-  destacada?: boolean;
+  /** Lo que se acaba de hacer con este turno («Salida anotada»): el botón lo dice
+   *  mientras la lista se asienta (`useTapGuard`), en lugar de la acción que sigue. */
+  hecho?: string | null;
 }) {
   const [menuOpen, setMenuOpen] = useState(false);
   const [llegadaOpen, setLlegadaOpen] = useState(false);
@@ -158,18 +192,31 @@ export default function ShiftActions({
           11 rem (lo que mide en un renglón) y, si no los tiene, los otros dos
           bajan (revisión del 2026-11-19). A 390 px entran los tres. */}
       <div className={`flex items-center gap-2 ${compacta ? "flex-nowrap" : "flex-wrap"}`}>
-        {step.action === "candidates" ? (
+        {hecho ? (
+          <Button
+            size="sm"
+            variant="surface"
+            className={compacta ? "shrink-0" : "flex-1 basis-44"}
+            listo={hecho}
+            disabled
+          >
+            {step.actionLabel ?? hecho}
+          </Button>
+        ) : step.action === "candidates" ? (
           <Link
             href={`/shifts/${shift.id}/candidates`}
-            className={`boton boton-hondo flex min-h-[40px] items-center justify-center px-4 py-2 text-center text-sm font-semibold transition active:scale-[0.98] ${compacta ? "shrink-0" : "flex-1 basis-44"}`}
+            className={`boton boton-hondo flex min-h-[40px] items-center justify-center gap-2 px-4 py-2 text-center text-sm font-semibold ${compacta ? "shrink-0" : "flex-1 basis-44"}`}
           >
+            <UserCheckIcon size={18} aria-hidden className="tono-tomate shrink-0" />
             {step.actionLabel}
           </Link>
         ) : step.action ? (
           <Button
             size="sm"
-            variant={destacada ? "primary" : "surface"}
-            className={`${destacada ? "" : "boton-hondo "}${compacta ? "shrink-0" : "flex-1 basis-44"}`}
+            variant="surface"
+            className={`boton-hondo ${compacta ? "shrink-0" : "flex-1 basis-44"}`}
+            leftIcon={icono(step.action)}
+            textoCargando={CONTESTA[step.action].va}
             onClick={() =>
               step.action === "markPaid"
                 ? onMarkPaid()
@@ -185,6 +232,8 @@ export default function ShiftActions({
             size="sm"
             variant="surface"
             className={`boton-hondo ${compacta ? "shrink-0" : "flex-1 basis-44"}`}
+            leftIcon={icono("yaLlego")}
+            textoCargando={CONTESTA.yaLlego.va}
             onClick={() => setLlegadaOpen(true)}
             loading={busy === `${shift.id}:yaLlego`}
             disabled={locked}

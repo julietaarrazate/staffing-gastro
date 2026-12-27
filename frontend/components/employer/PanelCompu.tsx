@@ -21,11 +21,15 @@ import {
   MessageIcon,
   PencilIcon,
   PlusIcon,
+  RepeatIcon,
   SearchIcon,
+  ShareIcon,
   StarIcon,
+  UserCheckIcon,
   UsersIcon,
   WalletIcon,
 } from "@/components/icons";
+import { hrefRepetir } from "@/components/employer/RepetirTurno";
 import { formatDuration, formatShiftStartPhrase, formatShiftTime, shiftDurationMinutes } from "@/lib/datetime";
 import { formatPayCompact, payView } from "@/lib/pay";
 import { useNow } from "@/lib/use-now";
@@ -295,14 +299,17 @@ function Protagonista({
               className="boton-compu boton-hondo"
               data-testid="protagonista-compartir"
             >
+              <ShareIcon size={18} aria-hidden className="tono-tomate shrink-0" />
               Compartir el turno
             </button>
           ) : buscando ? (
             <Link href={`/shifts/${shift.id}/candidates`} className="boton-compu boton-hondo">
+              <UserCheckIcon size={18} aria-hidden className="tono-tomate shrink-0" />
               {sinVerificar ? "Ver postulantes" : "Elegir a alguien"}
             </Link>
           ) : shift.worker_profile_id && shift.status !== "cancelado" ? (
             <Link href={`/chats/${shift.id}`} className="boton-compu boton-hondo">
+              <MessageIcon size={18} aria-hidden className="shrink-0" />
               Mensaje
             </Link>
           ) : null}
@@ -357,6 +364,12 @@ function ProtagonistaVacia({
               <button type="button" onClick={() => irADia(proximoDia)} className="boton-compu boton-compu-vidrio">
                 Ver el próximo turno
               </button>
+            )}
+            {ultimo && (
+              <Link href={hrefRepetir(ultimo)} className="boton-compu boton-hondo" data-testid="protagonista-repetir">
+                <RepeatIcon size={18} aria-hidden className="tono-tomate shrink-0" />
+                Repetir el último
+              </Link>
             )}
             {ultimo && (
               <button type="button" onClick={() => verTurno(ultimo)} className="boton-compu boton-compu-vidrio">

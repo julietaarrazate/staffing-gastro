@@ -85,9 +85,11 @@ import {
   Mail,
   Phone,
   RefreshCw,
+  Repeat,
   ScrollText,
   Store,
   TrendingUp,
+  UserCheck,
   UserX,
   Wrench,
 } from "lucide-react";
@@ -205,4 +207,6 @@ export const RegistroIcon = make(ScrollText);
 export const StoreIcon = make(Store);
 export const TrendingUpIcon = make(TrendingUp);
 export const UserXIcon = make(UserX);
+export const UserCheckIcon = make(UserCheck);
+export const RepeatIcon = make(Repeat);
 export const WrenchIcon = make(Wrench);

@@ -1,5 +1,6 @@
 "use client";
 
+import { useLayoutEffect, useRef } from "react";
 import { ChevronLeftIcon, ChevronRightIcon } from "@/components/icons";
 import { rotuloSemana, type DiaSemana } from "@/lib/semana";
 
@@ -49,6 +50,34 @@ export interface SemanaTiraProps {
   tarjeta?: boolean;
 }
 
+/** El círculo del día marcado corre hasta el nuevo cuando se elige otro de la
+ *  misma semana (Julieta, 2026-12-27). Al soltarlo, al cambiar de semana o con
+ *  «reducir movimiento» no corre. Devuelve la lista de días. */
+function useMarcaQueCorre(dias: DiaSemana[], elegido: string | null) {
+  const lista = useRef<HTMLOListElement>(null);
+  const antes = useRef<{ semana: string; lugar: number } | null>(null);
+  const semana = dias[0]?.clave ?? "";
+  const lugar = dias.findIndex((d) => (elegido ? d.clave === elegido : d.esHoy));
+  useLayoutEffect(() => {
+    const previo = antes.current;
+    antes.current = lugar < 0 ? null : { semana, lugar };
+    if (!elegido || !previo || lugar < 0 || previo.semana !== semana || previo.lugar === lugar) return;
+    const [de, a] = [previo.lugar, lugar].map((i) => lista.current?.children[i] as HTMLElement | undefined);
+    const marca = a?.querySelector<HTMLElement>(".dia-cielo");
+    if (!de || !a || !marca?.animate || window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+    // Hasta que llega su copia (`::before`), el día sigue como los demás: número blanco sobre el negro. Las
+    // dos cosas cambian en el mismo cuadro, así el número se lee siempre.
+    const { backgroundColor, color } = getComputedStyle(marca);
+    const sinMarcar = { backgroundColor: "transparent", color: "#ffffff" };
+    marca.animate([sinMarcar, { ...sinMarcar, offset: 0.55 }, { backgroundColor, color, offset: 0.55 }, { backgroundColor, color }], 360);
+    marca.animate(
+      { opacity: [1, 1], transform: [`translateX(${de.offsetLeft - a.offsetLeft}px)`, "none"] },
+      { duration: 360, easing: "cubic-bezier(0.3, 1.2, 0.5, 1)", pseudoElement: "::before" },
+    );
+  }, [semana, lugar, elegido]);
+  return lista;
+}
+
 function nombreDia(d: DiaSemana, n: number): string {
   const turnos = n === 0 ? "" : `, ${n} ${n === 1 ? "turno" : "turnos"}`;
   return `${d.largo} ${d.numero}${d.esHoy ? ", hoy" : ""}${turnos}`;
@@ -68,6 +97,7 @@ export default function SemanaTira({
   compu,
   tarjeta = false,
 }: SemanaTiraProps) {
+  const lista = useMarcaQueCorre(dias, elegido);
   if (tarjeta) {
     const marcado = elegido ?? dias.find((d) => d.esHoy)?.clave ?? null;
     return (
@@ -227,7 +257,7 @@ export default function SemanaTira({
         </button>
       </div>
       {/* eslint-disable-next-line jsx-a11y/no-redundant-roles -- sin viñetas, Safari le saca el rol de lista */}
-      <ol role="list" aria-label="Días de la semana" className="mt-2 grid grid-cols-7 text-center">
+      <ol ref={lista} role="list" aria-label="Días de la semana" className="mt-2 grid grid-cols-7 text-center">
         {dias.map((d) => {
           const n = turnosPorDia.get(d.clave) ?? 0;
           const es = elegido === d.clave;
