@@ -34,12 +34,14 @@ import HoyEnNumeros from "@/components/admin/HoyEnNumeros";
 import AvisosApagados from "@/components/admin/AvisosApagados";
 
 function PendingCard({
+  Icon,
   href,
   count,
   label,
   doneLabel,
   action,
 }: {
+  Icon: typeof FlameIcon;
   href: string;
   count: string | null;
   label: string;
@@ -49,9 +51,14 @@ function PendingCard({
   const pending = count !== null && count !== "0";
   // Sin número no se sabe: nunca «Al día» ni «Ninguno» (eso afirma que no hay nada).
   const noCargo = count === null;
-  // ADR-0033: la caja con borde de la tarjeta de la compu.
+  // ADR-0033; desde el 2026-12-27 con el mismo ícono que lleva en el celular.
   return (
     <Link href={href} className="rec-compu rec-compu-link admin-tarjeta-link">
+      <span className="mb-2.5 block">
+        <CuadroPapel>
+          <Icon size={19} />
+        </CuadroPapel>
+      </span>
       <span className={`rec-compu-n ${pending ? "" : "rec-compu-n-quieto"}`}>{count ?? "—"}</span>
       <span className="rec-compu-l">{label}</span>
       <span className="rec-compu-a">{noCargo ? "No pudimos cargar" : pending ? `${action} →` : doneLabel}</span>
@@ -228,7 +235,7 @@ export default function AdminTodayPage() {
   const enPausa = inbox.openProblems ?? 0;
   const problemas = enPausa > 0 && (
     <p
-      className="admin-c12 mb-3 flex items-start gap-2 rounded-2xl bg-card px-4 py-3 text-sm font-semibold text-ink ring-1 ring-line"
+      className="tarjeta-compu admin-c12 flex items-start gap-2 text-sm font-semibold text-ink"
       data-testid="problemas-en-turnos"
     >
       <AlertTriangleIcon size={16} className="mt-0.5 shrink-0" aria-hidden />
@@ -250,6 +257,7 @@ export default function AdminTodayPage() {
     const hoy = (
       <>
         <PendingCard
+          Icon={FlameIcon}
           href="/admin/en-vivo?filtro=urgentes"
           label="Urgentes sin cubrir"
           count={inbox.urgentUncovered === null ? null : String(inbox.urgentUncovered)}
@@ -257,6 +265,7 @@ export default function AdminTodayPage() {
           action="Ver en vivo"
         />
         <PendingCard
+          Icon={UserXIcon}
           href="/admin/en-vivo?filtro=ausencias"
           label="Ausencias de hoy"
           count={inbox.noShowsToday === null ? null : String(inbox.noShowsToday)}
@@ -268,6 +277,7 @@ export default function AdminTodayPage() {
     const pendientes = (
       <>
         <PendingCard
+          Icon={IdCardIcon}
           href="/admin/verificacion"
           label="Identidades por verificar"
           count={inbox.identities === null ? null : formatCount(inbox.identities, Infinity)}
@@ -275,6 +285,7 @@ export default function AdminTodayPage() {
           action="Revisar"
         />
         <PendingCard
+          Icon={MessageIcon}
           href="/admin/support"
           label="Consultas de soporte abiertas"
           count={inbox.openTickets === null ? null : formatCount(inbox.openTickets)}
@@ -282,6 +293,7 @@ export default function AdminTodayPage() {
           action="Responder"
         />
         <PendingCard
+          Icon={StoreIcon}
           href="/admin/leads"
           label="Comercios sin contactar"
           count={inbox.newLeads === null ? null : formatCount(inbox.newLeads, Infinity)}

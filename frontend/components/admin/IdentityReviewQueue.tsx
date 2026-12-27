@@ -440,17 +440,10 @@ export default function IdentityReviewQueue() {
             </div>
             {(claim.waiting_application || claim.overdue) && (
               <span className="ml-auto flex shrink-0 flex-col items-end gap-1">
-                {claim.waiting_application &&
-                  (compu ? (
-                    <Badge tone="primary" dense>
-                      Se postuló a un turno
-                    </Badge>
-                  ) : (
-                    <Etiqueta punto>Ya se postuló</Etiqueta>
-                  ))}
+                {claim.waiting_application && <Etiqueta punto>{compu ? "Se postuló a un turno" : "Ya se postuló"}</Etiqueta>}
                 {/* Pasó las 48 horas hábiles que se le dicen a la persona al
                     enviar (`review_deadline.py` en el backend). */}
-                {claim.overdue && <Badge tone="danger" dense>Vencida</Badge>}
+                {claim.overdue && (compu ? <Etiqueta punto>Vencida</Etiqueta> : <Badge tone="danger" dense>Vencida</Badge>)}
               </span>
             )}
           </div>
@@ -498,13 +491,13 @@ export default function IdentityReviewQueue() {
             <div className={compu ? "mt-3 flex flex-wrap gap-2" : "mt-4 grid grid-cols-[repeat(auto-fit,minmax(min(100%,7.25rem),1fr))] gap-2.5"}>
               <Button
                 size={compu ? "sm" : "md"}
-                variant={compu ? "secondary" : "surface"}
+                variant="surface"
                 className={compu ? undefined : CLARO}
                 disabled={busy !== null}
                 loading={busy === `${claim.claim_id}:approve`}
                 onClick={() => decide(claim, "approve")}
               >
-                {!compu && <CheckIcon size={19} strokeWidth={2.8} className="text-success-text" aria-hidden="true" />} Aprobar
+                <CheckIcon size={compu ? 17 : 19} strokeWidth={2.8} className="text-success-text" aria-hidden="true" /> Aprobar
               </Button>
               <Button
                 size={compu ? "sm" : "md"}
@@ -516,7 +509,7 @@ export default function IdentityReviewQueue() {
                   setReason("");
                 }}
               >
-                {!compu && <CloseIcon size={19} strokeWidth={2.8} className="text-danger-text" aria-hidden="true" />} Rechazar
+                <CloseIcon size={compu ? 17 : 19} strokeWidth={2.8} className="text-danger-text" aria-hidden="true" /> Rechazar
               </Button>
             </div>
           )}

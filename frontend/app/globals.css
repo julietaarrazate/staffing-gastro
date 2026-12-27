@@ -8931,62 +8931,26 @@ body:has([data-landing]) main {
     align-items: center;
     gap: 12px;
   }
-  /* Los botones del encabezado: blancos con filete (el peligro, con la letra roja). */
+  /* Los botones del encabezado: claros, con el biselado fino (el peligro, con la
+     letra roja). */
   :root .admin-suave .admin-cabeza-compu .boton {
     min-height: 46px;
     padding: 0 20px;
-    border-radius: 14px;
-    border: 1px solid var(--color-line);
-    background: var(--color-card);
+    border: 0;
+    background: var(--fino-fondo);
     color: var(--color-ink);
     font-size: var(--text-fila);
     font-weight: 700;
-    box-shadow: var(--sombra-compu);
-  }
-  :root .admin-suave .admin-cabeza-compu .boton:hover:not(:disabled) {
-    background: var(--suave-campo);
-    filter: none;
-  }
-  :root .admin-suave .admin-cabeza-compu .boton:disabled {
-    background: var(--suave-campo);
-    color: var(--color-ink-mute);
-    box-shadow: none;
+    box-shadow: var(--fino-relieve);
   }
   :root .admin-suave .admin-cabeza-compu .boton.admin-btn-peligro {
     color: var(--color-danger-text);
   }
   :root .admin-cabeza-compu .segmentado-compu {
     margin: 0;
-    background: var(--color-card);
-    box-shadow: 0 0 0 1px var(--color-line);
-  }
-  :root .admin-cabeza-compu .segmentado-compu-boton[aria-pressed="true"] {
-    background: var(--color-primary-tint);
-    color: var(--color-primary-text);
-    box-shadow: none;
-  }
-  :root .admin-cabeza-compu .segmentado-compu-boton[aria-pressed="true"] > span {
-    color: var(--color-primary-text);
   }
   :root .admin-cabeza-compu .cola-compu > div[data-pestanas] {
     flex: none;
-  }
-  /* Adentro de una tarjeta, los botones quietos pasan a blancos con filete (como en
-     el resto de la compu); el campo (`.campo`) conserva su relleno. */
-  :root .admin-suave .tarjeta-compu .boton.ring-line {
-    border-radius: 12px;
-    background: var(--color-card);
-    color: var(--color-ink);
-    box-shadow: 0 0 0 1px var(--color-line), var(--sombra-compu);
-  }
-  :root .admin-suave .tarjeta-compu .boton.ring-line:hover:not(:disabled) {
-    background: var(--suave-campo);
-    filter: none;
-  }
-  :root .admin-suave .tarjeta-compu .boton.ring-line:disabled {
-    background: var(--suave-campo);
-    color: var(--color-ink-mute);
-    box-shadow: none;
   }
   :root .admin-suave .tarjeta-compu .boton.admin-btn-hondo {
     background: var(--suave-elegido);
@@ -9000,10 +8964,9 @@ body:has([data-landing]) main {
     top: calc(var(--chrome-top) + 20px);
     width: auto;
     padding: 12px;
-    border: 1px solid var(--color-line);
     border-radius: 20px;
-    background: var(--color-card);
-    box-shadow: var(--sombra-compu);
+    background: var(--admin-carta);
+    box-shadow: var(--admin-carta-relieve);
   }
   :root .admin-menu > ul {
     position: static;
@@ -9261,12 +9224,6 @@ body:has([data-landing]) main {
     margin-left: auto;
     font-size: var(--text-body);
     color: var(--color-ink-soft);
-  }
-  /* Los filtros (chips) adentro de una tarjeta: blancos con filete; el prendido,
-     celeste. */
-  :root .admin-suave .tarjeta-compu .chip-filtro:not(.chip-elegido) {
-    background: var(--color-card);
-    box-shadow: 0 0 0 1px var(--color-line);
   }
   /* El campo del buscador y las notas, sobre la tarjeta: el relleno del campo. */
   :root .admin-grilla .tarjeta-compu .campo {
@@ -12582,11 +12539,11 @@ button.pase-mosaico-tarjeta {
 :root:root:has(main .bajo-barra-hoja) {
   --barra-velo: var(--pase-hoja);
 }
-/* La Administración en el celular y la tablet (Julieta, 2026-12-27): la página
-   blanca y las tarjetas en el gris de los botones claros, para que la lista y
-   los filtros sean de la misma familia. Es el lugar de prueba: el resto de la
-   app sigue con la hoja gris y las tarjetas blancas, y la compu no cambia. */
-@media screen and (max-width: 1023.98px) {
+/* La Administración (Julieta, 2026-12-27; en la compu también, desde el mismo
+   día): la página blanca y las tarjetas en el gris de los botones claros, para
+   que la lista y los filtros sean de la misma familia. Es el lugar de prueba: el
+   resto de la app sigue con la hoja gris y las tarjetas blancas. */
+@media screen {
   :root:has(main .admin-suave) {
     --admin-pagina: #ffffff;
     --admin-carta: var(--fino-fondo);
@@ -12606,6 +12563,7 @@ button.pase-mosaico-tarjeta {
   }
   :root:root:has(main .estilo-suave.admin-suave) {
     --barra-velo: var(--admin-pagina);
+    --lienzo-compu: var(--admin-pagina);
   }
   :root:root .admin-suave :is(.tarjeta-suave, .perfil-filas, .admin-ficha) {
     background: var(--admin-carta);
@@ -12622,6 +12580,68 @@ button.pase-mosaico-tarjeta {
   }
   :root .admin-suave .boton.ring-line:disabled {
     opacity: 0.5;
+  }
+}
+/* La compu: lo mismo, con sus piezas. No lleva el bloque negro (ya están en negro
+   la barra de arriba y la sección elegida del menú) ni cambia el orden de nada. */
+@media screen and (min-width: 1024px) {
+  :root:root:root .admin-suave .tarjeta-compu:not(.tarjeta-protagonista) {
+    border: 0;
+    background: var(--admin-carta);
+    box-shadow: var(--admin-carta-relieve);
+  }
+  /* Menos cajas adentro de cajas: las cifras de una tarjeta, separadas por una raya. */
+  :root:root .admin-suave .tarjeta-compu:not(.tarjeta-protagonista) .rec-compu {
+    padding: 4px 16px;
+    border: 0;
+    border-radius: 0;
+    background: none;
+  }
+  :root:root .admin-suave .tarjeta-compu:not(.tarjeta-protagonista) .rec-compu + .rec-compu {
+    border-left: 1px solid var(--color-line);
+  }
+  :root:root .admin-suave .tarjeta-compu:not(.tarjeta-protagonista) .rec-compu:first-child {
+    padding-left: 0;
+  }
+  :root .admin-suave .rec-compu-a {
+    white-space: nowrap;
+  }
+  /* Las cifras de una fila de Métricas, todas del mismo alto. */
+  :root .admin-suave .admin-grilla-alta > .indicador-compu {
+    align-self: stretch;
+  }
+  /* Los filtros: la esquina de los botones; el prendido, un borde de tinta. */
+  :root:root:root:root .admin-suave .chip-filtro {
+    border-radius: 12px;
+    background: var(--fino-fondo);
+    color: var(--color-ink);
+    box-shadow: var(--fino-relieve);
+  }
+  :root:root:root:root .admin-suave .chip-filtro.chip-elegido {
+    background: var(--color-card);
+    box-shadow: inset 0 0 0 2px var(--color-ink);
+  }
+  /* El selector: la pista gris y la marca blanca, como en el celular. */
+  :root:root .admin-suave .segmentado-compu {
+    background: #e6e3e1;
+    box-shadow: inset 0 1px 2px rgb(10 10 10 / 0.1);
+  }
+  :root:root[data-theme="dark"] .admin-suave .segmentado-compu {
+    background: #262626;
+  }
+  :root:root:root .admin-suave .segmentado-compu-boton[aria-pressed="true"],
+  :root:root:root .admin-suave .segmentado-compu-boton[aria-pressed="true"] > span {
+    color: #0a0a0a;
+  }
+  :root:root:root .admin-suave .segmentado-compu-boton[aria-pressed="true"] {
+    background: #ffffff;
+    box-shadow: 0 1px 3px rgb(10 10 10 / 0.22);
+  }
+}
+/* La tira que queda al bajar (`CabeceraQueSeAchica`) no tapa lo que se enfoca. */
+@media screen and (max-width: 767.98px) {
+  :root:has(main .admin-suave) {
+    scroll-padding-top: calc(var(--chrome-top) + 56px);
   }
 }
 /* El aviso sin leer se distingue del leído (los dos quedaban blancos). */

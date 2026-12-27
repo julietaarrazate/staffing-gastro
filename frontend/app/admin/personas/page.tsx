@@ -225,23 +225,9 @@ export default function AdminPeoplePage() {
           </p>
           <p className="break-all text-xs text-ink-soft">{u.email}</p>
           <p className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-1">
-            {marcaEmail &&
-              (compu ? (
-                <Badge tone={marcaEmail.tono} dense>
-                  {marcaEmail.texto}
-                </Badge>
-              ) : (
-                // En el celular, sólo lo que falta: confirmado es lo normal.
-                !u.is_verified && <Etiqueta punto>{marcaEmail.texto}</Etiqueta>
-              ))}
-            {u.is_test_account &&
-              (compu ? (
-                <Badge tone="neutral" dense>
-                  De prueba
-                </Badge>
-              ) : (
-                <Etiqueta>De prueba</Etiqueta>
-              ))}
+            {/* Sólo lo que falta: confirmado es lo normal. */}
+            {marcaEmail && !u.is_verified && <Etiqueta punto>{marcaEmail.texto}</Etiqueta>}
+            {u.is_test_account && <Etiqueta>De prueba</Etiqueta>}
             {inactive !== null && (
               <span className="text-xs font-medium text-ink-soft" data-testid="actividad-fila">
                 {textoActividad(u)}
@@ -251,8 +237,13 @@ export default function AdminPeoplePage() {
         </div>
         <div className={compu ? undefined : "ml-auto flex shrink-0 items-center gap-1.5"}>
           <div className="flex shrink-0 flex-col items-end gap-1 md:flex-row md:items-center md:gap-2">
-            {compu ? <Badge tone="neutral">{ROLE_LABELS[u.role] ?? u.role}</Badge> : <Etiqueta>{ROLE_LABELS[u.role] ?? u.role}</Etiqueta>}
-            {u.status !== "active" && <Badge tone="danger">{STATUS_LABELS[u.status] ?? u.status}</Badge>}
+            <Etiqueta>{ROLE_LABELS[u.role] ?? u.role}</Etiqueta>
+            {u.status !== "active" &&
+              (compu ? (
+                <Etiqueta punto>{STATUS_LABELS[u.status] ?? u.status}</Etiqueta>
+              ) : (
+                <Badge tone="danger">{STATUS_LABELS[u.status] ?? u.status}</Badge>
+              ))}
           </div>
           {!compu && <ChevronRightIcon size={18} className="shrink-0 text-ink-soft" aria-hidden="true" />}
         </div>

@@ -17,21 +17,22 @@ import { SKILL_ACCENT } from "@/lib/skill-style";
 import { SKILL_LABELS } from "@/lib/types";
 import type { LiveShift, LiveShiftsBoard } from "@/lib/types";
 import {
-  Badge,
   Button,
   CardSkeletons,
   CuadroPapel,
   EmptyState,
   ErrorBanner,
   SegmentedControl,
+  TirarParaActualizar,
 } from "@/components/ui";
-import { ArrowRightIcon, CheckCircleIcon, ClockIcon, FlameIcon, RefreshIcon, UsersIcon } from "@/components/icons";
+import { ArrowRightIcon, CheckCircleIcon, ClockIcon, RefreshIcon } from "@/components/icons";
 import { AdminHeading } from "@/components/admin/AdminStats";
 import BloqueAdmin, { Etiqueta, REDONDO, TarjetaPapel } from "@/components/admin/BloqueAdmin";
 import { AdminBajadaExtra, AdminCola } from "@/components/admin/PantallaAdmin";
 import { TarjetaAdmin } from "@/components/admin/CompuAdmin";
 import { useEsCompu } from "@/lib/use-es-compu";
-import { LIVE_REFRESH_MS, PROMISE_MINUTES, formatMinutesOpen } from "@/components/admin/live";
+import { LIVE_REFRESH_MS, PROMISE_MINUTES } from "@/components/admin/live";
+import MinutosSinCubrir from "@/components/admin/MinutosSinCubrir";
 import { plural } from "@/lib/format";
 
 type Filter = "todos" | "urgentes" | "sin-gente" | "ausencias";
@@ -68,8 +69,15 @@ function filterFromUrl(): Filter {
   return value === "urgentes" || value === "sin-gente" || value === "ausencias" ? value : "todos";
 }
 
+type TurnoProps = {
+  shift: LiveShift;
+  showAbsence: boolean;
+  /** El que más espera, al entrar: sus minutos suben desde cero. */
+  apura: boolean;
+};
+
 /** Celular y tablet: la tarjeta de papel (propuesta elegida por Julieta, 2026-12-27). Mismos datos que la de la compu. */
-function TurnoEnVivo({ shift, showAbsence }: { shift: LiveShift; showAbsence: boolean }) {
+function TurnoEnVivo({ shift, showAbsence, apura }: TurnoProps) {
   const assigned = shift.status === "asignado";
   const late = !assigned && shift.minutes_open > PROMISE_MINUTES;
   const { Icon } = SKILL_ACCENT[shift.position] ?? SKILL_ACCENT.mozo;
@@ -93,7 +101,7 @@ function TurnoEnVivo({ shift, showAbsence }: { shift: LiveShift; showAbsence: bo
         </div>
         <div className="shrink-0 text-right">
           <p className={`text-xl font-black tabular-nums ${showAbsence || late ? "text-danger-text" : "text-ink"}`}>
-            {showAbsence ? formatShiftTime(shift.no_show_at as string) : formatMinutesOpen(shift.minutes_open)}
+            {showAbsence ? formatShiftTime(shift.no_show_at as string) : <MinutosSinCubrir minutos={shift.minutes_open} cuenta={apura && !assigned} />}
           </p>
           <p className="text-xs font-medium text-ink-soft">{showAbsence ? "ausencia" : assigned ? "publicado" : "sin cubrir"}</p>
         </div>
@@ -135,7 +143,7 @@ function TurnoEnVivo({ shift, showAbsence }: { shift: LiveShift; showAbsence: bo
   );
 }
 
-function LiveShiftCard({ shift, showAbsence }: { shift: LiveShift; showAbsence: boolean }) {
+function LiveShiftCard({ shift, showAbsence, apura }: TurnoProps) {
   const assigned = shift.status === "asignado";
   const late = !assigned && shift.minutes_open > PROMISE_MINUTES;
   const href = shift.company_user_id ? `/admin/personas/${shift.company_user_id}` : null;
@@ -176,7 +184,7 @@ function LiveShiftCard({ shift, showAbsence }: { shift: LiveShift; showAbsence: 
               <p
                 className={`text-2xl font-extrabold tabular-nums ${late ? "text-danger-text" : "text-ink"}`}
               >
-                {formatMinutesOpen(shift.minutes_open)}
+                <MinutosSinCubrir minutos={shift.minutes_open} cuenta={apura && !assigned} />
               </p>
               <p className="text-xs font-medium text-ink-soft">
                 {assigned ? "publicado" : "sin cubrir"}
@@ -186,23 +194,17 @@ function LiveShiftCard({ shift, showAbsence }: { shift: LiveShift; showAbsence: 
         </div>
       </div>
       <div className="mt-3 flex flex-wrap items-center gap-1.5">
-        {shift.urgent && (
-          <Badge tone="danger" icon={<FlameIcon size={12} />}>
-            Urgente
-          </Badge>
-        )}
+        {shift.urgent && <Etiqueta punto>Urgente</Etiqueta>}
         {/* A cuánta gente cerca se le avisó (ADR-0054). Sin el dato, nada. */}
         {sinGenteCerca(shift) ? (
-          <Badge tone="warning">Sin gente cerca</Badge>
+          <Etiqueta punto>Sin gente cerca</Etiqueta>
         ) : (
           shift.notified_count != null && (
-            <Badge tone="neutral">{plural(shift.notified_count, "persona avisada", "personas avisadas")}</Badge>
+            <Etiqueta>{plural(shift.notified_count, "persona avisada", "personas avisadas")}</Etiqueta>
           )
         )}
-        <Badge tone="neutral">{assigned ? "Asignado, falta que confirme" : "Buscando"}</Badge>
-        <Badge tone="neutral" icon={<UsersIcon size={12} />}>
-          {plural(shift.applications, "postulación", "postulaciones")}
-        </Badge>
+        <Etiqueta>{assigned ? "Asignado, falta que confirme" : "Buscando"}</Etiqueta>
+        <Etiqueta>{plural(shift.applications, "postulación", "postulaciones")}</Etiqueta>
       </div>
       {href && <p className="mt-3 text-sm font-semibold text-ink underline underline-offset-2">Ver ficha del comercio</p>}
     </Contenedor>
@@ -215,6 +217,10 @@ export default function AdminLiveShiftsPage() {
   const [board, setBoard] = useState<LiveShiftsBoard | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [refreshing, setRefreshing] = useState(false);
+  // Los minutos suben una sola vez, con la primera carga: ni al cambiar de
+  // filtro ni al renovarse solo.
+  const [recienEntra, setRecienEntra] = useState(true);
+  const yaCargo = useRef(false);
   const filterRef = useRef<Filter>(filter);
 
   useEffect(() => {
@@ -226,11 +232,13 @@ export default function AdminLiveShiftsPage() {
   const load = useCallback(async () => {
     if (!token) return;
     const requested = filterRef.current;
+    if (yaCargo.current) setRecienEntra(false);
     setRefreshing(true);
     try {
       const data = await api.get<LiveShiftsBoard>(`/admin/live-shifts${QUERY[requested]}`, token);
       // Si el filtro cambió mientras viajaba la respuesta, se descarta.
       if (filterRef.current === requested) {
+        yaCargo.current = true;
         setBoard(data);
         setError(null);
       }
@@ -349,11 +357,12 @@ export default function AdminLiveShiftsPage() {
           </TarjetaAdmin>
         ) : (
           <ul className="admin-lista-3" aria-label="Turnos sin cubrir">
-            {board.shifts.map((shift) => (
+            {board.shifts.map((shift, i) => (
               <li key={shift.id}>
                 <LiveShiftCard
                   shift={shift}
                   showAbsence={filter === "ausencias" && Boolean(shift.no_show_at)}
+                  apura={recienEntra && i === 0}
                 />
               </li>
             ))}
@@ -365,7 +374,7 @@ export default function AdminLiveShiftsPage() {
 
   const urgentes = board?.urgent ?? 0;
   return (
-    <div>
+    <TirarParaActualizar alActualizar={load}>
       {encabezado}
 
       <BloqueAdmin
@@ -418,14 +427,18 @@ export default function AdminLiveShiftsPage() {
           />
         ) : (
           <ul className="grid grid-cols-1 gap-3" aria-label="Turnos sin cubrir">
-            {board.shifts.map((shift) => (
+            {board.shifts.map((shift, i) => (
               <li key={shift.id} className="min-w-0">
-                <TurnoEnVivo shift={shift} showAbsence={filter === "ausencias" && Boolean(shift.no_show_at)} />
+                <TurnoEnVivo
+                  shift={shift}
+                  showAbsence={filter === "ausencias" && Boolean(shift.no_show_at)}
+                  apura={recienEntra && i === 0}
+                />
               </li>
             ))}
           </ul>
         )}
       </div>
-    </div>
+    </TirarParaActualizar>
   );
 }

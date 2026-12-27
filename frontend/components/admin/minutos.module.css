@@ -1,0 +1,15 @@
+/* El minuto nuevo entra desde abajo, sin rebote. */
+.entra {
+  display: inline-block;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .entra {
+    animation: minuto-entra 0.25s cubic-bezier(0.2, 0, 0, 1);
+  }
+}
+@keyframes minuto-entra {
+  from {
+    transform: translateY(8px);
+    opacity: 0;
+  }
+}
