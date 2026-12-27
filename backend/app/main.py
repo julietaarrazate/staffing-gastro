@@ -47,6 +47,7 @@ from app.modules.matching.api.routes import search_router as matching_search_rou
 from app.modules.notification.api.routes import push_router
 from app.modules.notification.api.routes import router as notification_router
 from app.core.gemini import set_gemini_threshold_listener
+from app.core.reloj import set_despertador
 from app.modules.notification.infrastructure.device_sweep_job import run_device_sweep
 from app.modules.identity.infrastructure.confirmation_followup_job import (
     run_confirmation_follow_ups,
@@ -137,6 +138,12 @@ async def lifespan(_: FastAPI):
     # en silencio.
     await shutdown_pending_pushes()
 
+
+# Quien le deja trabajo al reloj fuera del módulo de turnos (prender
+# «Disponible ahora», un archivo cuyo borrado falló, eliminar una cuenta) lo
+# despierta por `core/reloj.py`, sin importar ese módulo. Se registra al
+# importar y no en el arranque: sin reloj corriendo, la señal no hace nada.
+set_despertador(notify_scheduler)
 
 app = FastAPI(
     title=settings.app_name,

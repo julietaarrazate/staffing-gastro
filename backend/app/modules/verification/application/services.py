@@ -15,6 +15,7 @@ from datetime import datetime, timedelta, timezone
 from uuid import UUID
 
 from app.core.dt import naive
+from app.core.reloj import despertar_reloj
 from app.core.tz import now_art
 
 from app.modules.notification.domain.admin_alerts import AdminAlert, AdminAlertKind, AdminAlerts
@@ -147,6 +148,10 @@ class VerificationService:
         ids = await self._claims.queue_file_deletions(files)
         if self._delete_files_later is not None:
             self._delete_files_later(ids)
+        # Quien llama corta con un error (409), y lo agendado para después de
+        # responder no corre cuando el pedido termina así: los archivos quedan
+        # en la cola y los borra el reloj. Dormido, no se entera.
+        despertar_reloj()
 
     async def submit_identity_document(
         self,
