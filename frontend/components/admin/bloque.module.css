@@ -149,6 +149,16 @@
   border-radius: 999px;
   background: #b8321c;
 }
+/* Sobre el gris de la etiqueta el verde y el rojo de siempre no llegan a 4,5:1
+   (4,09 medido por el guardián, 2026-12-27): de día van un paso más hondos. */
+.etiqueta {
+  --color-success-text: #11672f;
+  --color-danger-text: #a52525;
+}
+:global(:root[data-theme="dark"]) .etiqueta {
+  --color-success-text: #4ade80;
+  --color-danger-text: #ff8f8a;
+}
 :global(:root[data-theme="dark"]) .etiqueta[data-punto]::before {
   background: #ff6a4d;
 }
