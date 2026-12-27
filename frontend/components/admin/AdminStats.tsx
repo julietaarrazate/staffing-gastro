@@ -6,6 +6,7 @@
 
 import type { ReactNode } from "react";
 import { Skeleton } from "@/components/ui";
+import { Etiqueta, TARJETA_PAPEL } from "@/components/admin/BloqueAdmin";
 import { useTituloAdmin } from "@/components/admin/PantallaAdmin";
 import { formatDelta } from "@/components/admin/live";
 import type { Delta } from "@/components/admin/live";
@@ -51,9 +52,9 @@ export function StatCard({
   const compu = useEsCompu();
   if (compu) return <CajaCompu variante={variante} span={span} numero={value} etiqueta={label} />;
   return (
-    <div className="tarjeta-suave min-w-0 p-5">
-      <p className="text-2xl font-extrabold text-ink">{value}</p>
-      <p className="break-words text-xs font-medium text-ink-soft">{label}</p>
+    <div className={`${TARJETA_PAPEL} p-4`}>
+      <p className="text-2xl font-black tabular-nums text-ink">{value}</p>
+      <p className="mt-0.5 break-words text-sm font-bold leading-snug text-ink">{label}</p>
     </div>
   );
 }
@@ -94,14 +95,16 @@ export function DeltaStatCard({
     );
   }
   return (
-    <div className="tarjeta-suave min-w-0 p-5">
-      <p className="text-2xl font-extrabold text-ink">{value}</p>
-      <p className="break-words text-xs font-medium text-ink-soft">{label}</p>
-      <p className="mt-1.5 flex flex-wrap items-baseline gap-x-1.5 text-xs">
-        <span className={`font-bold ${tone}`}>{formatDelta(delta)}</span>
+    <div className={`${TARJETA_PAPEL} p-4`}>
+      <p className="text-2xl font-black tabular-nums text-ink">{value}</p>
+      <p className="mt-0.5 break-words text-sm font-bold leading-snug text-ink">{label}</p>
+      <p className="mt-2 flex flex-wrap items-center gap-x-1.5 gap-y-1 text-xs">
+        <Etiqueta>
+          <span className={delta.good === null ? undefined : tone}>{formatDelta(delta)}</span>
+        </Etiqueta>
         <span className="text-ink-soft">antes {previous}</span>
       </p>
-      {caption && <p className="mt-0.5 text-label text-ink-soft">{caption}</p>}
+      {caption && <p className="mt-1.5 text-xs leading-snug text-ink-soft">{caption}</p>}
     </div>
   );
 }
@@ -117,7 +120,7 @@ export function StatCardSkeleton({ span }: { span?: string } = {}) {
     );
   }
   return (
-    <div className="tarjeta-suave min-w-0 p-5" aria-hidden>
+    <div className={`${TARJETA_PAPEL} p-4`} aria-hidden>
       <Skeleton className="h-7 w-10" />
       <Skeleton className="mt-2 h-3 w-16" />
     </div>
@@ -151,10 +154,10 @@ export function RateCard({
     );
   }
   return (
-    <div className="tarjeta-suave min-w-0 p-5">
-      <p className="text-2xl font-extrabold text-ink">{pct === null ? "—" : `${pct.toFixed(0)}%`}</p>
-      <p className="break-words text-xs font-medium text-ink-soft">{label}</p>
-      <p className="mt-1.5 text-label text-ink-soft">{caption}</p>
+    <div className={`${TARJETA_PAPEL} p-4`}>
+      <p className="text-2xl font-black tabular-nums text-ink">{pct === null ? "—" : `${pct.toFixed(0)}%`}</p>
+      <p className="mt-0.5 break-words text-sm font-bold leading-snug text-ink">{label}</p>
+      <p className="mt-1.5 text-xs leading-snug text-ink-soft">{caption}</p>
     </div>
   );
 }

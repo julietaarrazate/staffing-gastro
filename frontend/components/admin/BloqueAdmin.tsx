@@ -54,6 +54,9 @@ export function TarjetaPapel({ className, children, ...resto }: ComponentProps<"
   );
 }
 
+/** La misma tarjeta, para lo que no es un `div`. */
+export const TARJETA_PAPEL = estilos.tarjeta;
+
 /** Varias cifras en una sola tarjeta. */
 export function CifrasPapel({ cifras }: { cifras: readonly (readonly [etiqueta: string, valor: ReactNode])[] }) {
   return (
@@ -86,11 +89,43 @@ export function Filtro({ puesto, onCambiar, children }: { puesto: boolean; onCam
   );
 }
 
+/** Los estados de una lista, cada uno con cuántos hay. */
+export function Estados({
+  opciones,
+  elegido,
+  onElegir,
+  etiqueta,
+}: {
+  opciones: { valor: string; rotulo: string; cuenta: number }[];
+  elegido: string;
+  onElegir: (valor: string) => void;
+  etiqueta: string;
+}) {
+  return (
+    <div role="group" aria-label={etiqueta} className={estilos.estados}>
+      {opciones.map((o) => (
+        <button
+          key={o.valor}
+          type="button"
+          aria-pressed={o.valor === elegido}
+          onClick={() => onElegir(o.valor)}
+          className={estilos.estado}
+        >
+          {o.rotulo} <b>{o.cuenta}</b>
+        </button>
+      ))}
+    </div>
+  );
+}
+
 /** El buscador adentro del bloque. */
 export const BUSCADOR = estilos.buscador;
 
 /** Las clases del botón redondo con volumen (un `button` o un `a` con `aria-label`). */
 export const REDONDO = estilos.redondo;
+
+/** La clase de un botón claro sobre la tarjeta (Aprobar, Rechazar). */
+export const CLARO = estilos.claro;
 
 /** Una sección del panel: su ícono, su nombre y, si espera algo, cuánto. */
 export function Seccion({ item, badge }: { item: NavItem; badge: string | null }) {

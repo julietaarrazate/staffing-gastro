@@ -86,6 +86,8 @@ import {
   ChartLine,
   IdCard,
   KeyRound,
+  Mail,
+  Phone,
   RefreshCw,
   ScrollText,
   Store,
@@ -204,6 +206,8 @@ export const ArrowRightIcon = make(ArrowRight);
 export const ChartIcon = make(ChartLine);
 export const IdCardIcon = make(IdCard);
 export const KeyIcon = make(KeyRound);
+export const MailIcon = make(Mail);
+export const PhoneIcon = make(Phone);
 export const RefreshIcon = make(RefreshCw);
 export const RegistroIcon = make(ScrollText);
 export const StoreIcon = make(Store);

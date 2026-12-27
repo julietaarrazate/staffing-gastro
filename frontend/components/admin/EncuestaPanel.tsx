@@ -22,6 +22,7 @@ import {
   type Opcion,
 } from "@/lib/encuesta";
 import { formatArs } from "@/lib/format";
+import { TARJETA_PAPEL } from "@/components/admin/BloqueAdmin";
 import { SectionLabel, StatCard, StatCardSkeleton } from "@/components/admin/AdminStats";
 import { Badge, Button, EmptyState, ErrorBanner } from "@/components/ui";
 import { BuildingIcon, CopyIcon, MessageIcon } from "@/components/icons";
@@ -81,7 +82,7 @@ function CompartirEncuesta() {
       <TarjetaAdmin className="admin-c12">{cuerpo}</TarjetaAdmin>
     </div>
   ) : (
-    <div className="tarjeta-suave mt-5 p-4">{cuerpo}</div>
+    <div className={`${TARJETA_PAPEL} mt-5 p-4`}>{cuerpo}</div>
   );
 }
 

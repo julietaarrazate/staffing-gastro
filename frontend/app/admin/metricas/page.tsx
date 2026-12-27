@@ -22,6 +22,7 @@ import EmbudoAltas from "@/components/admin/EmbudoAltas";
 import GentePorZona from "@/components/admin/GentePorZona";
 import SerieSemanal from "@/components/admin/SerieSemanal";
 import { formatArs, plural } from "@/lib/format";
+import BloqueAdmin, { CifrasPapel, TARJETA_PAPEL } from "@/components/admin/BloqueAdmin";
 import { TarjetaAdmin } from "@/components/admin/CompuAdmin";
 import { useEsCompu } from "@/lib/use-es-compu";
 import {
@@ -83,13 +84,12 @@ function PeriodSection({ token }: { token: string | null }) {
   const compu = useEsCompu();
   const selector = (
     <SegmentedControl<Period>
-      className={compu ? "" : "sm:w-72"}
-      variante={compu ? "segmentado" : "raya"}
+      variante={compu ? "segmentado" : "negro"}
       value={period}
       onChange={setPeriod}
       options={[
-        { value: "7", label: "Últimos 7 días" },
-        { value: "30", label: "Últimos 30 días" },
+        { value: "7", label: compu ? "Últimos 7 días" : "7 días", nombre: "Últimos 7 días" },
+        { value: "30", label: compu ? "Últimos 30 días" : "30 días", nombre: "Últimos 30 días" },
       ]}
     />
   );
@@ -169,7 +169,7 @@ function PeriodSection({ token }: { token: string | null }) {
             />
           </>
   );
-  const nota = `Contra los ${period} días anteriores. Los días se cortan a la medianoche de Argentina.`;
+  const cortes = "Los días se cortan a la medianoche de Argentina.";
 
   if (compu) {
     // ADR-0033: el período como un encabezado de sección con su selector, siete
@@ -186,7 +186,7 @@ function PeriodSection({ token }: { token: string | null }) {
           </div>
         )}
         {tarjetas}
-        <p className="admin-nota-compu">{nota}</p>
+        <p className="admin-nota-compu">{`Contra los ${period} días anteriores. ${cortes}`}</p>
         {data?.signups_by_origin && <AltasPorOrigen filas={data.signups_by_origin} />}
         <EmbudoAltas token={token} period={period} />
       </div>
@@ -194,22 +194,25 @@ function PeriodSection({ token }: { token: string | null }) {
   }
 
   return (
-    <div className="mt-6">
-      <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
-        <SectionLabel>
-          {cur ? `Período: ${periodRange(cur)}` : "Período"}
-        </SectionLabel>
+    <div>
+      <BloqueAdmin
+        titulo="Métricas"
+        bajada={cur ? `Del ${periodRange(cur)}, contra los ${period} días anteriores.` : `Los últimos ${period} días, contra los ${period} anteriores.`}
+        cifras={[
+          { valor: cur ? cur.shifts_covered : null, rotulo: cur?.shifts_covered === 1 ? "Cubierto" : "Cubiertos" },
+          { valor: cur ? minutes(cur.median_minutes_to_cover) : null, rotulo: "Hasta confirmar" },
+        ]}
+      >
         {selector}
-      </div>
+      </BloqueAdmin>
       {error && (
-        <div className="mt-2">
+        <div className="mt-3">
           <ErrorBanner message={error} onRetry={load} />
         </div>
       )}
-      <div className="mt-2 grid grid-cols-2 gap-3 lg:grid-cols-[repeat(auto-fill,minmax(260px,1fr))]">
-        {tarjetas}
-      </div>
-      <p className="mt-1.5 px-1 text-xs text-ink-soft">{nota}</p>
+      {/* Son siete: en el teléfono la última ocupa el renglón entero. */}
+      <div className="mt-3 grid grid-cols-2 gap-3 md:grid-cols-4 max-md:[&>*:last-child:nth-child(odd)]:col-span-2">{tarjetas}</div>
+      <p className="mt-2 px-1 text-xs text-ink-soft">{cortes}</p>
       {data?.signups_by_origin && <AltasPorOrigen filas={data.signups_by_origin} />}
       <EmbudoAltas token={token} period={period} />
     </div>
@@ -439,18 +442,20 @@ export default function AdminMetricsPage() {
 
       <div className="mt-8">
         <SectionLabel>Usuarios</SectionLabel>
-        <div className="mt-2 grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-[repeat(auto-fill,minmax(260px,1fr))]">
+        <div className="mt-2">
           {loading || !stats ? (
-            Array.from({ length: 6 }, (_, i) => <StatCardSkeleton key={i} />)
+            <StatCardSkeleton />
           ) : (
-            <>
-              <StatCard label="Usuarios" value={stats.total_users} />
-              <StatCard label="Trabajadores" value={stats.workers} />
-              <StatCard label="Comercios" value={stats.employers} />
-              <StatCard label="Admins" value={stats.admins} />
-              <StatCard label="Verificados" value={stats.verified} />
-              <StatCard label="Suspendidos" value={stats.suspended} />
-            </>
+            <CifrasPapel
+              cifras={[
+                ["Usuarios", stats.total_users],
+                ["Trabajadores", stats.workers],
+                ["Comercios", stats.employers],
+                ["Admins", stats.admins],
+                ["Verificados", stats.verified],
+                ["Suspendidos", stats.suspended],
+              ]}
+            />
           )}
         </div>
       </div>
@@ -462,22 +467,12 @@ export default function AdminMetricsPage() {
               datos (sin backfill: sólo cuenta desde que se empezó a medir). */}
           <div className="mt-8">
             <SectionLabel>La promesa de los 10 minutos, desde el principio</SectionLabel>
-            <div className="mt-2 grid grid-cols-2 gap-3 lg:grid-cols-[repeat(auto-fill,minmax(260px,1fr))]">
-              <StatCard
-                label="Tiempo promedio hasta confirmar"
-                value={
-                  stats.avg_time_to_fill_minutes === null
-                    ? "—"
-                    : `${stats.avg_time_to_fill_minutes.toFixed(0)} min`
-                }
-              />
-              <StatCard
-                label="Cubiertos en menos de 10 min"
-                value={
-                  stats.pct_filled_under_10_min === null
-                    ? "—"
-                    : `${stats.pct_filled_under_10_min.toFixed(0)}%`
-                }
+            <div className="mt-2">
+              <CifrasPapel
+                cifras={[
+                  ["Tiempo promedio hasta confirmar", minutes(stats.avg_time_to_fill_minutes)],
+                  ["Cubiertos en menos de 10 min", pct(stats.pct_filled_under_10_min)],
+                ]}
               />
             </div>
             <p className="mt-1.5 px-1 text-xs text-ink-soft">
@@ -491,7 +486,7 @@ export default function AdminMetricsPage() {
 
           <div className="mt-8">
             <SectionLabel>Métricas de producto</SectionLabel>
-            <div className="mt-2 grid grid-cols-2 gap-3 lg:grid-cols-[repeat(auto-fill,minmax(260px,1fr))]">
+            <div className="mt-2 grid grid-cols-2 gap-3">
               <RateCard
                 label="Turnos asignados (los eligió el comercio)"
                 pct={stats.shift_assignment_rate_pct}
@@ -550,14 +545,14 @@ export default function AdminMetricsPage() {
       {!loading && subscriptionStats && (
         <div className="mt-8">
           <SectionLabel>Suscripciones</SectionLabel>
-          <div className="mt-2 grid grid-cols-2 gap-3 sm:grid-cols-4 lg:grid-cols-[repeat(auto-fill,minmax(260px,1fr))]">
-            <div className="tarjeta-suave col-span-2 min-w-0 p-5">
+          <div className="mt-2 grid grid-cols-2 gap-3 sm:grid-cols-4">
+            <div className={`${TARJETA_PAPEL} col-span-2 p-4`}>
               <div className="flex flex-wrap items-center gap-1.5 text-ink-soft">
                 <WalletIcon size={14} />
                 <p className="text-xs font-medium">Ingreso mensual recurrente</p>
                 {!subscriptionStats.billing_enabled && <Badge tone="neutral">Cobro no activado</Badge>}
               </div>
-              <p className="mt-1 text-2xl font-extrabold text-ink">
+              <p className="mt-1 text-2xl font-black tabular-nums text-ink">
                 {formatArs(subscriptionStats.billing_enabled ? subscriptionStats.mrr_ars : 0)}
               </p>
               {/* Con el cobro apagado, `mrr_ars` es lo que se cobraría: nunca
@@ -574,16 +569,16 @@ export default function AdminMetricsPage() {
             <StatCard label="Comercios" value={subscriptionStats.total_companies} />
             <StatCard label="Al tope de turnos completados este mes" value={subscriptionStats.companies_at_plan_limit} />
           </div>
-          <div className="mt-3 grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-[repeat(auto-fill,minmax(360px,1fr))]">
+          <div className="mt-3 grid grid-cols-1 gap-3 sm:grid-cols-2">
             <div data-testid="eligieron-plan">
-            <div className="tarjeta-suave min-w-0 p-5">
-              <p className="text-2xl font-extrabold text-ink">
+            <div className={`${TARJETA_PAPEL} p-4`}>
+              <p className="text-2xl font-black tabular-nums text-ink">
                 {Object.values(subscriptionStats.companies_with_chosen_plan ?? {}).reduce(
                   (a, b) => a + b,
                   0
                 )}
               </p>
-              <p className="text-xs font-medium text-ink-soft">Eligieron un plan al darse de alta</p>
+              <p className="mt-0.5 text-sm font-bold leading-snug text-ink">Eligieron un plan al darse de alta</p>
               <div className="mt-2 flex flex-wrap gap-2">
                 {Object.entries(subscriptionStats.companies_with_chosen_plan ?? {}).map(
                   ([planCode, count]) => (
@@ -596,11 +591,11 @@ export default function AdminMetricsPage() {
             </div>
             </div>
             <div data-testid="se-comprometieron">
-            <div className="tarjeta-suave min-w-0 p-5">
-              <p className="text-2xl font-extrabold text-ink">
+            <div className={`${TARJETA_PAPEL} p-4`}>
+              <p className="text-2xl font-black tabular-nums text-ink">
                 {subscriptionStats.committed_companies ?? 0}
               </p>
-              <p className="text-xs font-medium text-ink-soft">Se comprometieron a pagar</p>
+              <p className="mt-0.5 text-sm font-bold leading-snug text-ink">Se comprometieron a pagar</p>
               <p className="mt-2 text-sm font-semibold text-ink">
                 {formatArs(subscriptionStats.committed_mrr_ars ?? 0)}/mes
               </p>
