@@ -26,7 +26,8 @@ dirección, chequeo del asistente, pedido al servidor) queda igual.
 - Con un pago sin cargar no se muestra ni se anuncia un total parcial.
 - «−»/«+» de «Entra» llevan el día al cruzar la medianoche, también en el
   horario propio de un puesto.
-- «Hoy» se vuelve a mirar al volver a la pantalla (`lib/use-hoy.ts`).
+- «Hoy» cambia solo si la pantalla queda abierta pasada la medianoche (`lib/use-hoy.ts`): se mira
+  cada medio minuto y al volver a la pantalla.
 - A 320 px las franjas van en un renglón; en la compu las fichas llenan el
   ancho y adentro de la tarjeta no hay otra caja con borde y sombra.
 - En oscuro la ficha elegida de Mozo/a va blanca, como en «Tu oficio».

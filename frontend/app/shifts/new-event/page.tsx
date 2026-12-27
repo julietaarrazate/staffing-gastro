@@ -755,6 +755,7 @@ function NewEventWizard({
           disabled={!puedePublicar || tapGuard.locked}
           aria-describedby={!puedePublicar && motivo ? idMotivo : undefined}
           loading={submitting && !confirmando}
+          textoCargando="Publicando…"
           // Con chequeo previo, «Publicar» pide la confirmación final.
           onClick={chequeo !== null ? () => setConfirmando(true) : () => submit()}
         >
