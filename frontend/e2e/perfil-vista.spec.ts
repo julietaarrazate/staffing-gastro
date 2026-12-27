@@ -87,8 +87,7 @@ test("'Editar perfil' lleva al formulario, y se vuelve al perfil", async ({ page
   await page.getByRole("link", { name: "Editar perfil" }).click();
   await expect(page).toHaveURL("/profile/edit");
   await expect(page.getByRole("heading", { name: "Editar perfil" })).toBeVisible();
-  await expect(page.getByText("Idiomas")).toBeVisible();
-  await expect(page.getByRole("button", { name: "Guardar cambios" })).toBeVisible();
+  await expect(page.getByRole("button", { name: /^Idiomas y certificaciones/ })).toBeVisible();
 
   await page.getByRole("link", { name: "Perfil" }).first().click();
   await expect(page).toHaveURL("/profile");

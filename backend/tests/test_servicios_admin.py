@@ -12,6 +12,7 @@ from sqlalchemy import select
 from app.core.config import settings
 from app.core.tz import ARG_TZ, hoy_art
 from app.main import app
+from app.modules.admin.api import dependencies
 from app.modules.admin.api.dependencies import get_service_usage_reader
 from app.modules.admin.application.servicios import ServiceUsageReader
 from app.modules.admin.domain.servicios import (
@@ -33,6 +34,7 @@ from app.modules.notification.domain.email_sender import EmailPriority
 from app.modules.notification.infrastructure import quota_watch
 from app.modules.notification.infrastructure.fake_email_sender import FakeEmailSender
 from app.modules.notification.infrastructure.models import EmailDailyUsageModel
+from app.modules.notification.infrastructure.quota_watch import Lectura
 from tests.conftest import auth_headers, make_admin
 
 API = "/api/v1"
@@ -648,3 +650,36 @@ async def test_una_lectura_que_falla_se_reintenta_al_minuto(session_factory):
     assert await leer(0.5) is False  # todavía no reintenta
     assert await leer(1) is True
     assert veces == 2
+
+
+# --- Las fichas del teléfono -------------------------------------------------
+
+
+def test_cada_servicio_a_mano_tiene_su_que_mirar_corto():
+    for servicio in CATALOGO:
+        if not servicio.medido:
+            assert 0 < len(servicio.que_mirar_corto) <= 24, servicio.clave
+
+
+async def test_las_lecturas_llevan_su_rotulo_corto(monkeypatch):
+    claves = ["neon_espacio", "neon_computo", "cloudinary", "gemini", "resend", "otra"]
+
+    async def lecturas():
+        return [Lectura(clave, clave, 1.0, "x", date(2026, 12, 1), "y") for clave in claves]
+
+    monkeypatch.setattr(dependencies, "lecturas_para_panel", lecturas)
+    mediciones = await dependencies.get_service_usage_reader().read()
+    assert [m.rotulo for m in mediciones] == [
+        "espacio", "cómputo", "créditos del mes", "llamadas hoy", "mails de hoy", None,
+    ]
+
+
+async def test_la_respuesta_trae_los_textos_cortos(client: AsyncClient, session_factory, uso):
+    admin = await make_admin(client, session_factory, "srv_cortos@test.com")
+    uso.append(Medicion("resend", "Mails de hoy", 82, "x", "y", rotulo="mails de hoy"))
+    respuesta = await client.get("/api/v1/admin/servicios", headers=admin)
+    assert respuesta.status_code == 200
+    por_clave = {s["clave"]: s for s in respuesta.json()["servicios"]}
+    assert por_clave["resend"]["mediciones"][0]["rotulo"] == "mails de hoy"
+    assert por_clave["render"]["que_mirar_corto"] == "Las horas gratis"
+    assert por_clave["resend"]["que_mirar_corto"] is None

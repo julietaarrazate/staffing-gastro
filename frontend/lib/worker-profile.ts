@@ -90,12 +90,16 @@ export function toWorkerProfileInput(
  */
 export async function saveProfilePart(
   token: string | null,
-  changes: Partial<WorkerProfileInput>
+  changes: Partial<WorkerProfileInput>,
+  /** Tope de cada uno de los dos pedidos. Sin él, no se cortan. */
+  timeoutMs?: number
 ): Promise<WorkerProfile> {
-  const current = await api.getFresco<WorkerProfile>("/workers/me/profile", token);
+  const tope: [number?] = timeoutMs === undefined ? [] : [timeoutMs];
+  const current = await api.getFresco<WorkerProfile>("/workers/me/profile", token, ...tope);
   return api.put<WorkerProfile>(
     "/workers/me/profile",
     toWorkerProfileInput(current, changes),
-    token
+    token,
+    ...tope
   );
 }

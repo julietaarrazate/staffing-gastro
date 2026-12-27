@@ -5,13 +5,14 @@
 // aviso (ADR-0030). El mail de 30 y de 7 días antes de cada vencimiento lo
 // manda el backend (`admin/infrastructure/expiration_notice.py`).
 
-import { useCallback, useEffect, useState, type FormEvent } from "react";
-import { api } from "@/lib/api";
+import { useCallback, useEffect, useRef, useState, type FormEvent } from "react";
+import { api, ApiError, SESSION_EXPIRED_CODE, NetworkError } from "@/lib/api";
 import { getErrorMessage } from "@/lib/errors";
 import { useAuth } from "@/lib/auth-context";
-import { useEsCompu } from "@/lib/use-es-compu";
+import { useEsCelular, useEsCompu } from "@/lib/use-es-compu";
 import {
   clavesDeServicios,
+  MARCAS_SUELTAS,
   importeParaEditar,
   leerImporte,
   textoDeUso,
@@ -26,20 +27,39 @@ import { AdminHeading } from "@/components/admin/AdminStats";
 import AlmanaqueVencimientos, { ProximosVencimientos } from "@/components/admin/AlmanaqueVencimientos";
 import { TarjetaAdmin } from "@/components/admin/CompuAdmin";
 import { BarraDeUso, PastillaSemaforo } from "@/components/admin/SemaforoServicio";
-
-type Borrador = {
-  id: string | null;
-  servicio: string;
-  concepto: string;
-  vence: string;
-  nota: string;
-  /** Como se escribe en el campo («7,50»); al guardar se lee con `leerImporte`. */
-  importe: string;
-  moneda: Moneda;
-  repite: Repite;
-};
+import FichasDeUso from "@/components/admin/FichasDeUso";
+import HojaVencimiento, { type Borrador } from "@/components/admin/HojaVencimiento";
 
 const OTRO = "__otro";
+
+// Cuándo se da por muerto un guardado o un borrado: el mismo tope que la
+// renovación de la sesión (`lib/auth-context.tsx`). Más largo que un arranque
+// en frío del servidor, para no cortar algo que sí llegó.
+const TOPE_DE_ESCRITURA_MS = 90_000;
+// La relectura de después: con el tope corto de la app (12 s, como `lib/api.ts`).
+// Sin él, con el servidor colgado «Guardando…» no se libera.
+const TOPE_DE_RELECTURA_MS = 12_000;
+const ALTA_SIN_RESPUESTA =
+  "El servidor tardó en responder. Fijate en «Próximos» si ya aparece antes de guardar otra vez.";
+
+/** `linaje` sigue a un mismo borrador aunque se cierre, se vuelva a abrir o se edite. */
+type Envio = { tipo: "guardar" | "borrar"; linaje: number; borrador: Borrador };
+
+const comoBorrador = (v: Vencimiento): Borrador => ({
+  id: v.id,
+  servicio: v.servicio,
+  concepto: v.concepto,
+  vence: v.vence,
+  nota: v.nota ?? "",
+  importe: importeParaEditar(v.importe),
+  moneda: v.moneda,
+  repite: v.repite,
+});
+
+const avisoAMedias = (concepto: string) =>
+  `Se guardó «${concepto}». Tus últimos cambios todavía no: tocalo para guardarlos.`;
+
+const sonIguales = (a: Borrador, b: Borrador) => (Object.keys(a) as (keyof Borrador)[]).every((c) => a[c] === b[c]);
 const VACIO: Borrador = { id: null, servicio: "", concepto: "", vence: "", nota: "", importe: "", moneda: "USD", repite: "no" };
 const CAMPO_DE_LISTA = "campo mt-1 min-h-[44px] w-full px-3.5 text-sm font-medium text-ink";
 
@@ -84,17 +104,19 @@ export default function AdminServiciosPage() {
   const { token } = useAuth();
   const toast = useToast();
   const compu = useEsCompu();
+  const celular = useEsCelular();
   const [datos, setDatos] = useState<Servicios | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [borrador, setBorrador] = useState<Borrador | null>(null);
-  const [guardando, setGuardando] = useState(false);
+  // Lo que se está mandando. Cada envío sabe qué mandó y desde qué borrador.
+  const [enviando, setEnviando] = useState<Envio[]>([]);
   const [porBorrar, setPorBorrar] = useState(false);
   const [errorDelFormulario, setErrorDelFormulario] = useState<string | null>(null);
 
-  const cargar = useCallback(async () => {
+  const cargar = useCallback(async (tope?: number) => {
     if (!token) return;
     try {
-      setDatos(await api.getFresco<Servicios>("/admin/servicios", token));
+      setDatos(await api.getFresco<Servicios>("/admin/servicios", token, tope));
       setError(null);
     } catch (err) {
       setError(getErrorMessage(err, "No se pudo cargar el estado de los servicios"));
@@ -110,24 +132,108 @@ export default function AdminServiciosPage() {
   const nombresDeServicios = (datos?.servicios ?? []).map((s) => s.nombre);
   const [otroServicio, setOtroServicio] = useState(false);
 
+  // La hoja del teléfono suma las marcas sueltas; la lista del diálogo, no.
+  const enLaLista = (nombre: string) =>
+    nombresDeServicios.includes(nombre) || (celular && MARCAS_SUELTAS.some((m) => m.nombre === nombre));
+
+  // Al cambiar de ancho con un vencimiento abierto, «Otro» se vuelve a decidir.
+  const [anchoVisto, setAnchoVisto] = useState(celular);
+  if (anchoVisto !== celular) {
+    setAnchoVisto(celular);
+    if (borrador?.servicio) setOtroServicio(!enLaLista(borrador.servicio));
+  }
+
+  // Lo escrito en la hoja y no guardado espera acá mientras dure la visita: la
+  // clave es el vencimiento que se editaba, o "" para uno nuevo. Vale igual en
+  // los dos anchos (girar el teléfono no lo parte en dos).
+  const pendientes = useRef(new Map<string, { borrador: Borrador; otro: boolean; linaje: number }>());
+  // Lo abierto viene de la hoja: cerrarlo lo conserva. Un diálogo abierto en la
+  // compu, sin nada de la hoja, se descarta al cerrar.
+  const deLaHoja = useRef(false);
+  const [retomado, setRetomado] = useState(false);
+  // Con qué se abrió: cerrar sin haber escrito nada no inventa cambios.
+  const abiertoCon = useRef<Borrador | null>(null);
+  // Se guardó una parte y quedan cambios: se dice dentro de la hoja.
+  const [guardadoAMedias, setGuardadoAMedias] = useState<string | null>(null);
+  const [linaje, setLinaje] = useState(0);
+  const linajes = useRef(0);
+  // Lo que está abierto ahora, para cuando responde un pedido lento.
+  const abierto = useRef<{ linaje: number; borrador: Borrador | null }>({ linaje: 0, borrador: null });
+  useEffect(() => {
+    abierto.current = { linaje, borrador };
+    if (celular && borrador) deLaHoja.current = true;
+  }, [linaje, borrador, celular]);
+
   function abrir(inicial: Borrador) {
-    setOtroServicio(inicial.servicio !== "" && !nombresDeServicios.includes(inicial.servicio));
-    setBorrador(inicial);
+    const pendiente = pendientes.current.get(inicial.id ?? "");
+    const abre = pendiente?.borrador ?? inicial;
+    // «Otro» con el nombre todavía vacío no se deduce de lo escrito.
+    setOtroServicio(abre.servicio ? !enLaLista(abre.servicio) : (pendiente?.otro ?? false));
+    setBorrador(abre);
+    abiertoCon.current = abre;
+    setGuardadoAMedias(null);
+    setRetomado(Boolean(pendiente));
+    deLaHoja.current = celular || Boolean(pendiente);
+    setLinaje(pendiente?.linaje ?? ++linajes.current);
     setPorBorrar(false);
     setErrorDelFormulario(null);
   }
 
-  function editar(vencimiento: Vencimiento) {
-    abrir({
-      id: vencimiento.id,
-      servicio: vencimiento.servicio,
-      concepto: vencimiento.concepto,
-      vence: vencimiento.vence,
-      nota: vencimiento.nota ?? "",
-      importe: importeParaEditar(vencimiento.importe),
-      moneda: vencimiento.moneda,
-      repite: vencimiento.repite,
-    });
+  /** Cerrar sin guardar ni descartar (la X, Escape, tocar afuera, tirar la hoja). */
+  function cerrar() {
+    const sinTocar = borrador?.id && abiertoCon.current && sonIguales(borrador, abiertoCon.current);
+    if (borrador && deLaHoja.current && !sinTocar) {
+      const clave = borrador.id ?? "";
+      const guardado = datos?.vencimientos.find((v) => v.id === borrador.id);
+      // Una edición sin cambios no deja nada pendiente: igual a lo guardado y,
+      // si hay algo en viaje, igual también a eso (si fallara, no se pierde).
+      const enViaje = enviando.find((e) => e.tipo === "guardar" && e.borrador.id === borrador.id);
+      const sinCambios =
+        guardado && sonIguales(borrador, comoBorrador(guardado)) && (!enViaje || sonIguales(borrador, enViaje.borrador));
+      if (sinCambios) pendientes.current.delete(clave);
+      else pendientes.current.set(clave, { borrador, otro: otroServicio, linaje });
+    }
+    setBorrador(null);
+  }
+
+  /** «Descartar» en la hoja, «Cancelar» en el diálogo. */
+  function descartar() {
+    if (borrador) pendientes.current.delete(borrador.id ?? "");
+    setBorrador(null);
+  }
+
+  const editar = (vencimiento: Vencimiento) => abrir(comoBorrador(vencimiento));
+
+  // Mientras viaja algo de este vencimiento (o un alta, si es uno nuevo), no se
+  // manda otra cosa: quedaría creado dos veces, o borrado y guardado a la vez.
+  const enViaje = borrador ? enviando.find((e) => e.borrador.id === borrador.id) : undefined;
+
+  /**
+   * Manda un guardado o un borrado y, si falla, lo dice en la hoja de ese
+   * intento. Si esa hoja ya no está a la vista, lo dice en un aviso flotante.
+   */
+  async function mandar<T>(envio: Envio, pedido: () => Promise<T>, noSePudo: string, alSalirBien: (respuesta: T) => void) {
+    setEnviando((lista) => [...lista, envio]);
+    try {
+      alSalirBien(await pedido());
+      await cargar(TOPE_DE_RELECTURA_MS);
+    } catch (err) {
+      // Un alta cortada por tiempo puede haber llegado igual: repetirla la duplica.
+      const altaSinRespuesta =
+        envio.tipo === "guardar" && !envio.borrador.id && err instanceof NetworkError && err.timeout;
+      if (abierto.current.borrador !== null && abierto.current.linaje === envio.linaje) {
+        setErrorDelFormulario(altaSinRespuesta ? ALTA_SIN_RESPUESTA : getErrorMessage(err, noSePudo));
+      } else if (!(err instanceof ApiError && err.code === SESSION_EXPIRED_CODE)) {
+        // Con la sesión vencida la app ya lleva al ingreso: el aviso lo taparía.
+        const que = `«${envio.borrador.concepto}»`;
+        const texto = altaSinRespuesta ? `${que}: ${ALTA_SIN_RESPUESTA}` : `${noSePudo} ${que}: ${getErrorMessage(err)}`;
+        toast(texto, "error", 12000, true);
+      }
+      // Aunque haya fallado (o vencido el tiempo) puede haber llegado: la lista lo dice.
+      await cargar(TOPE_DE_RELECTURA_MS);
+    } finally {
+      setEnviando((lista) => lista.filter((e) => e !== envio));
+    }
   }
 
   // `null`: lo escrito no es un importe (el campo lo dice y no se guarda).
@@ -135,8 +241,7 @@ export default function AdminServiciosPage() {
 
   async function guardar(event: FormEvent) {
     event.preventDefault();
-    if (!borrador || !token || importeLeido === null) return;
-    setGuardando(true);
+    if (!borrador || !token || importeLeido === null || enViaje) return;
     // Importe, moneda y repetición van siempre: lo que el PUT no recibe lo
     // deja como estaba, y acá la persona pudo haberlos vaciado a propósito.
     const cuerpo = {
@@ -148,36 +253,74 @@ export default function AdminServiciosPage() {
       moneda: borrador.moneda,
       repite: borrador.repite,
     };
-    try {
-      if (borrador.id) await api.put(`/admin/servicios/vencimientos/${borrador.id}`, cuerpo, token);
-      else await api.post("/admin/servicios/vencimientos", cuerpo, token);
-      setBorrador(null);
-      toast("Vencimiento guardado");
-      await cargar();
-    } catch (err) {
-      setErrorDelFormulario(getErrorMessage(err, "No se pudo guardar"));
-    } finally {
-      setGuardando(false);
-    }
+    const envio: Envio = { tipo: "guardar", linaje, borrador };
+    const enviado = borrador;
+    const clave = enviado.id ?? "";
+    await mandar(
+      envio,
+      () =>
+        enviado.id
+          ? api.put<Vencimiento>(`/admin/servicios/vencimientos/${enviado.id}`, cuerpo, token, TOPE_DE_ESCRITURA_MS)
+          : api.post<Vencimiento>("/admin/servicios/vencimientos", cuerpo, token, TOPE_DE_ESCRITURA_MS),
+      "No se pudo guardar",
+      (creado) => {
+        const id = enviado.id ?? creado.id;
+        // Lo que se escribió después de tocar «Guardar» no se pierde: queda como
+        // cambios sin guardar de ese vencimiento (uno nuevo ya no es un alta).
+        const despues = (b: Borrador) => (sonIguales(b, enviado) ? null : { ...b, id });
+        // La lista se pone al día con la respuesta, sin esperar la relectura.
+        if (enviado.id && creado?.id)
+          setDatos((d) => d && { ...d, vencimientos: d.vencimientos.map((v) => (v.id === creado.id ? creado : v)) });
+        let quedanCambios = false;
+        const aLaVista = abierto.current.borrador;
+        const pendiente = pendientes.current.get(clave);
+        // Una edición se reconoce por su `id`; un alta, por el linaje del borrador.
+        const esDeEsto = (b: Borrador, suLinaje: number) => suLinaje === envio.linaje || b.id === enviado.id && b.id !== null;
+        const sinTocar = aLaVista && abiertoCon.current && sonIguales(aLaVista, abiertoCon.current);
+        if (aLaVista && esDeEsto(aLaVista, abierto.current.linaje) && sinTocar && abierto.current.linaje !== envio.linaje) {
+          // Reabierta mientras viajaba y sin escribir nada: muestra lo que se guardó.
+          pendientes.current.delete(clave);
+          abiertoCon.current = { ...enviado, id };
+          setBorrador(abiertoCon.current);
+        } else if (aLaVista && esDeEsto(aLaVista, abierto.current.linaje)) {
+          pendientes.current.delete(clave);
+          const resto = despues(aLaVista);
+          quedanCambios = resto !== null;
+          // Desde ahora se compara con lo que quedó guardado.
+          abiertoCon.current = { ...enviado, id };
+          setBorrador(resto);
+          setRetomado(Boolean(resto));
+          setGuardadoAMedias(resto ? avisoAMedias(enviado.concepto) : null);
+          setPorBorrar(false);
+        } else if (pendiente && esDeEsto(pendiente.borrador, pendiente.linaje)) {
+          pendientes.current.delete(clave);
+          const resto = despues(pendiente.borrador);
+          quedanCambios = resto !== null;
+          if (resto) pendientes.current.set(id, { ...pendiente, borrador: resto });
+        }
+        if (quedanCambios) toast(avisoAMedias(enviado.concepto), "info", 12000);
+        else toast("Vencimiento guardado");
+      },
+    );
   }
 
   async function borrar() {
-    if (!borrador?.id || !token) return;
+    if (!borrador?.id || !token || enViaje) return;
     if (!porBorrar) {
       setPorBorrar(true);
       return;
     }
-    setGuardando(true);
-    try {
-      await api.del(`/admin/servicios/vencimientos/${borrador.id}`, undefined, token);
-      setBorrador(null);
-      toast("Vencimiento borrado");
-      await cargar();
-    } catch (err) {
-      setErrorDelFormulario(getErrorMessage(err, "No se pudo borrar"));
-    } finally {
-      setGuardando(false);
-    }
+    const enviado = borrador;
+    await mandar(
+      { tipo: "borrar", linaje, borrador },
+      () => api.del(`/admin/servicios/vencimientos/${enviado.id}`, undefined, token, TOPE_DE_ESCRITURA_MS),
+      "No se pudo borrar",
+      () => {
+        pendientes.current.delete(enviado.id!);
+        if (abierto.current.borrador?.id === enviado.id) setBorrador(null);
+        toast("Vencimiento borrado");
+      },
+    );
   }
 
   const encabezado = (
@@ -189,7 +332,7 @@ export default function AdminServiciosPage() {
 
   const leyenda = datos && (
     <p className="text-sm text-ink-soft">
-      Amarillo desde el {datos.aviso_porcentaje} % del cupo y rojo desde el {datos.critico_porcentaje} %:
+      Cerca del tope desde el {datos.aviso_porcentaje} % del cupo y al límite desde el {datos.critico_porcentaje} %:
       en esos dos momentos también llega un mail.
     </p>
   );
@@ -251,14 +394,39 @@ export default function AdminServiciosPage() {
     />
   );
 
-  const dialogo = (
+  // En el teléfono, la hoja que sube; desde 768 px, el diálogo.
+  const dialogo = celular ? (
+    <HojaVencimiento
+      borrador={borrador}
+      cambiar={setBorrador}
+      otro={otroServicio}
+      elegirOtro={setOtroServicio}
+      catalogo={datos?.servicios ?? []}
+      enViaje={enViaje?.tipo ?? null}
+      esperaOtro={Boolean(enViaje && !borrador?.id && enViaje.linaje !== linaje)}
+      guardadoAMedias={guardadoAMedias}
+      porBorrar={porBorrar}
+      errorDelServidor={errorDelFormulario}
+      retomado={retomado}
+      alCerrar={cerrar}
+      alDescartar={descartar}
+      alGuardar={guardar}
+      alBorrar={borrar}
+    />
+  ) : (
     <Modal
       open={borrador !== null}
-      onClose={() => setBorrador(null)}
+      onClose={cerrar}
       title={borrador?.id ? "Editar vencimiento" : "Cargar vencimiento"}
     >
       {borrador && (
         <form onSubmit={guardar} className="mt-3 flex flex-col gap-3">
+          {/* Sólo si se viene de la hoja (se giró el teléfono). */}
+          {retomado && borrador.id && (
+            <p role="status" className="text-sm font-semibold text-ink">
+              {guardadoAMedias ?? "Tenés cambios sin guardar. «Cancelar» los descarta."}
+            </p>
+          )}
           <label className="block text-sm font-medium text-ink">
             Servicio
             <select
@@ -363,15 +531,19 @@ export default function AdminServiciosPage() {
             maxLength={300}
           />
           {errorDelFormulario && <ErrorBanner message={errorDelFormulario} />}
-          <Button type="submit" fullWidth loading={guardando}>
-            Guardar
+          <Button type="submit" fullWidth disabled={Boolean(enViaje)}>
+            {enViaje?.tipo !== "guardar"
+              ? "Guardar"
+              : !borrador.id && enViaje.linaje !== linaje
+                ? "Esperando el anterior…"
+                : "Guardando…"}
           </Button>
           {borrador.id && (
-            <Button variant="danger" fullWidth disabled={guardando} onClick={borrar}>
-              {porBorrar ? "Sí, borrar" : "Borrar"}
+            <Button variant="danger" fullWidth disabled={Boolean(enViaje)} onClick={borrar}>
+              {enViaje?.tipo === "borrar" ? "Borrando…" : porBorrar ? "Sí, borrar" : "Borrar"}
             </Button>
           )}
-          <Button variant="surface" fullWidth disabled={guardando} onClick={() => setBorrador(null)}>
+          <Button variant="surface" fullWidth onClick={descartar}>
             Cancelar
           </Button>
         </form>
@@ -385,7 +557,7 @@ export default function AdminServiciosPage() {
         {encabezado}
         {error && (
           <div className="admin-c12">
-            <ErrorBanner message={error} onRetry={cargar} />
+            <ErrorBanner message={error} onRetry={() => cargar()} />
           </div>
         )}
         <TarjetaAdmin titulo="Uso y cupo" className="admin-c7" testId="servicios-medidos">
@@ -411,7 +583,7 @@ export default function AdminServiciosPage() {
       {encabezado}
       {error && (
         <div className="mt-4">
-          <ErrorBanner message={error} onRetry={cargar} />
+          <ErrorBanner message={error} onRetry={() => cargar()} />
         </div>
       )}
       {/* En el celular, primero lo que vence: el almanaque y los próximos (Julieta, 2026-12-26). */}
@@ -421,14 +593,21 @@ export default function AdminServiciosPage() {
         {sinAlmanaque}
         {proximos && <div className="mt-6 px-1 max-md:mt-2">{proximos}</div>}
       </div>
-      <section className="tarjeta-suave mt-6 px-5 py-4" data-testid="servicios-medidos">
-        <h2 className="text-lg font-extrabold text-ink">Uso y cupo</h2>
-        <div className="mt-2">{listaMedidos}</div>
-      </section>
-      <section className="tarjeta-suave mt-4 px-5 py-4" data-testid="servicios-a-mano">
-        <h2 className="text-lg font-extrabold text-ink">Se miran a mano</h2>
-        <div className="mt-2">{listaAMano}</div>
-      </section>
+      {/* En el teléfono, una ficha por servicio y el detalle en su hoja (Julieta, 2026-12-26). */}
+      {celular ? (
+        <FichasDeUso datos={datos} cargando={cargando} />
+      ) : (
+        <>
+          <section className="tarjeta-suave mt-6 px-5 py-4" data-testid="servicios-medidos">
+            <h2 className="text-lg font-extrabold text-ink">Uso y cupo</h2>
+            <div className="mt-2">{listaMedidos}</div>
+          </section>
+          <section className="tarjeta-suave mt-4 px-5 py-4" data-testid="servicios-a-mano">
+            <h2 className="text-lg font-extrabold text-ink">Se miran a mano</h2>
+            <div className="mt-2">{listaAMano}</div>
+          </section>
+        </>
+      )}
       {dialogo}
     </div>
   );

@@ -9,6 +9,7 @@ import {
   skipSplash,
 } from "./mocks";
 import { deContrato } from "./contrato";
+import { ponerHorario, seguir, sumarPuesto } from "./evento-pasos";
 
 /**
  * El asistente como intérprete (2026-12-19): lo que carga el asistente cae en
@@ -291,7 +292,7 @@ test("evento: cada rol con su horario y su pago, chequeo previo y doble confirma
   await expect(chequeo(page)).toContainText("4 × Mozo/a");
   await expect(chequeo(page)).toContainText("Horario del evento · $40.000 por persona");
   await expect(chequeo(page)).toContainText("2 × Bartender");
-  await expect(chequeo(page)).toContainText("Horario propio: 18:00 → 02:00 · $50.000 por persona");
+  await expect(chequeo(page)).toContainText(/Horario propio: \S+ \d+ · 18:00 → 02:00 · \$50\.000 por persona/);
   await expect(page.getByTestId("pre-chequeo-supuestos")).toContainText('Bartender: Entendí 18:00 (dijiste "a las 6")');
   // El asistente no pone nombre al evento: falta, y no se puede confirmar.
   await expect(page.getByTestId("pre-chequeo-faltan")).toContainText("El nombre del evento");
@@ -299,12 +300,17 @@ test("evento: cada rol con su horario y su pago, chequeo previo y doble confirma
   const publicar = page.getByRole("button", { name: "Publicar evento" });
   await expect(publicar).toBeDisabled();
 
-  // «Editar» abre el formulario; ahí el botón vuelve al chequeo y no publica.
+  // El nombre está en el mismo paso: «Editar» lleva al campo.
   await page.getByRole("button", { name: "Editar nombre" }).click();
+  await expect(page.getByLabel("Nombre del evento")).toBeFocused();
+  await page.getByLabel("Nombre del evento").fill("Casamiento Pérez");
+
+  // «Editar día» abre el paso del horario (ahí están los propios); el botón
+  // vuelve al chequeo y no publica.
+  await page.getByRole("button", { name: "Editar día" }).click();
   await expect(chequeo(page)).toHaveCount(0);
   await expect(page.getByRole("button", { name: "Publicar evento" })).toHaveCount(0);
   await expect(page.getByTestId("horario-propio")).toHaveCount(1);
-  await page.getByLabel("Nombre del evento").fill("Casamiento Pérez");
   await page.getByRole("button", { name: "Volver al chequeo" }).click();
 
   await expect(chequeo(page)).toContainText("Casamiento Pérez");
@@ -340,10 +346,12 @@ test("sin asistente, el evento se publica como siempre (sin chequeo ni confirmac
   });
   await page.goto("/shifts/new-event");
   await expect(chequeo(page)).toHaveCount(0);
+  await sumarPuesto(page, /^Mozo/, "30000");
+  await seguir(page);
+  await ponerHorario(page, enDias(3, "20:00"), enDias(3, "23:00"));
+  await seguir(page);
+  await expect(chequeo(page)).toHaveCount(0);
   await page.getByLabel("Nombre del evento").fill("Cumple");
-  await page.locator('input[type="datetime-local"]').nth(0).fill(enDias(3, "20:00"));
-  await page.locator('input[type="datetime-local"]').nth(1).fill(enDias(3, "23:00"));
-  await page.getByPlaceholder("15.000").fill("30000");
   await page.getByRole("button", { name: "Publicar evento" }).click();
   await expect.poll(() => publicado).toBe(true);
 });
@@ -390,6 +398,7 @@ for (const tema of ["light", "dark"] as const) {
     await expect(chequeo(page)).toBeVisible();
     await page.getByRole("button", { name: "Editar nombre" }).click();
     await page.getByLabel("Nombre del evento").fill("Casamiento Pérez");
+    await page.getByRole("button", { name: "Editar día" }).click();
     await page.waitForTimeout(400);
     await page.screenshot({ path: `${CAPTURAS}/evento-formulario-${tema}.png`, fullPage: true });
     await page.getByRole("button", { name: "Volver al chequeo" }).click();

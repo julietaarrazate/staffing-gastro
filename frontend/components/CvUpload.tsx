@@ -47,6 +47,10 @@ export default function CvUpload({
   token,
   onChange,
   onOpen,
+  onSubiendo,
+  errorSubida,
+  onErrorSubida,
+  sinTitulo = false,
 }: {
   value: CvValue;
   /** Necesario para firmar la subida server-side (`POST /uploads/sign-cv`). */
@@ -54,6 +58,14 @@ export default function CvUpload({
   onChange: (next: CvValue) => void;
   /** Abre el CV guardado con un link que vence; `false` si no se pudo. */
   onOpen?: () => Promise<boolean>;
+  /** Avisa que hay un archivo subiendo: todavía no se puede guardar. */
+  onSubiendo?: (subiendo: boolean) => void;
+  /** Con `onErrorSubida`, la falla de una subida la guarda quien lo usa: así no
+   *  se pierde si el selector se cierra mientras el archivo viaja. */
+  errorSubida?: string | null;
+  onErrorSubida?: (mensaje: string | null) => void;
+  /** Sin el «CV» de arriba, donde ya lo dice el título de la hoja. */
+  sinTitulo?: boolean;
 }) {
   const inputRef = useRef<HTMLInputElement>(null);
   const [uploading, setUploading] = useState(false);
@@ -70,13 +82,18 @@ export default function CvUpload({
       return;
     }
     setUploading(true);
+    onSubiendo?.(true);
+    onErrorSubida?.(null);
     try {
       const ref = await uploadCv(file, token);
       onChange({ file: ref, url: "", fileName: file.name });
     } catch (err) {
-      setError(getErrorMessage(err, "No se pudo subir el archivo"));
+      const mensaje = getErrorMessage(err, "No se pudo subir el archivo");
+      if (onErrorSubida) onErrorSubida(mensaje);
+      else setError(mensaje);
     } finally {
       setUploading(false);
+      onSubiendo?.(false);
     }
   }
 
@@ -112,7 +129,7 @@ export default function CvUpload({
       {/* No es un `<label>`: abajo hay un dropzone/archivo adjunto o un
           campo de texto alternativo, no un único control fijo asociable —
           jsx-a11y/label-has-associated-control, TECH_DEBT.md F4. */}
-      <p className="tarjeta-compu-titulo block text-sm font-medium text-ink/70">CV</p>
+      {!sinTitulo && <p className="tarjeta-compu-titulo block text-sm font-medium text-ink/70">CV</p>}
       <p className="cv-ayuda mt-0.5 text-xs text-ink-mute">
         Opcional. Un CV le da más seguridad al comercio a la hora de elegir.
       </p>
@@ -179,7 +196,7 @@ export default function CvUpload({
         </button>
       )}
       <input ref={inputRef} type="file" accept={ACCEPT} onChange={handleFileInput} className="hidden" />
-      {error && <p className="mt-1 text-xs text-danger-text">{error}</p>}
+      {(error ?? errorSubida) && <p className="mt-1 text-xs text-danger-text">{error ?? errorSubida}</p>}
 
       {!isUploadedFile && (
         <div className="mt-2">

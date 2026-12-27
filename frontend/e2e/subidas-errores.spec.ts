@@ -59,7 +59,8 @@ async function setup(page: Page) {
 test("CV subido: ofrece Reemplazar y un tipo no permitido dice por qué", async ({ page }) => {
   await setup(page);
   await page.goto("/profile/edit");
-  await expect(page.getByRole("button", { name: "Reemplazar" })).toBeVisible({ timeout: 15_000 });
+  await page.getByRole("button", { name: /^CV/ }).click({ timeout: 15_000 });
+  await expect(page.getByRole("button", { name: "Reemplazar" })).toBeVisible();
 
   await page
     .locator('input[type="file"]:not([accept="image/*"])')
@@ -91,6 +92,7 @@ test("un PDF como foto de perfil no abre el encuadre", async ({ page }) => {
 test("años de experiencia se puede vaciar y no deja ceros a la izquierda", async ({ page }) => {
   await setup(page);
   await page.goto("/profile/edit");
+  await page.getByRole("button", { name: /^Oficio/ }).click({ timeout: 15_000 });
   const campo = page.locator('input[type="number"]').first();
   await expect(campo).toHaveValue("3", { timeout: 15_000 });
   await campo.fill("");

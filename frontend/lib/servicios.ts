@@ -10,6 +10,8 @@ export type Medicion = {
   detalle: string;
   al_tope: string;
   semaforo: Semaforo;
+  /** Nombre corto para la ficha del teléfono; un backend anterior no lo manda. */
+  rotulo?: string | null;
 };
 
 export type Servicio = {
@@ -20,6 +22,7 @@ export type Servicio = {
   panel_url: string;
   medido: boolean;
   que_mirar: string;
+  que_mirar_corto?: string | null;
   semaforo: Semaforo;
   mediciones: Medicion[];
 };
@@ -72,8 +75,44 @@ export function textoDeUso(semaforo: Semaforo): string {
     case "a_mano":
       return "Se mira a mano";
     default:
-      return "Sin dato";
+      return "Sin lectura";
   }
+}
+
+// ── «Uso y cupo» en fichas, en el teléfono ────────────────────────────────
+
+const URGENCIA: Record<Semaforo, number> = { rojo: 0, amarillo: 1, sin_dato: 2, verde: 3, a_mano: 4 };
+
+/** Rojo, amarillo, sin lectura y verde; dentro de cada grupo, como vienen (el orden del catálogo). */
+export function porUrgencia(servicios: Servicio[]): Servicio[] {
+  // `sort` es estable.
+  return [...servicios].sort((a, b) => URGENCIA[a.semaforo] - URGENCIA[b.semaforo]);
+}
+
+/** La medición más cerca de su tope: la que muestra la ficha. */
+export function peorMedicion(servicio: Servicio): Medicion | undefined {
+  return servicio.mediciones.reduce<Medicion | undefined>(
+    (peor, m) => (!peor || m.porcentaje > peor.porcentaje ? m : peor),
+    undefined
+  );
+}
+
+const enLista = (textos: string[]) =>
+  textos.length < 2 ? textos.join("") : `${textos.slice(0, -1).join(", ")} y ${textos[textos.length - 1]}`;
+
+/** La frase de arriba: qué hay que mirar, dicho con palabras. */
+export function fraseDeUso(servicios: Servicio[]): string {
+  const medidos = porUrgencia(servicios.filter((s) => s.medido));
+  const paraMirar = medidos.filter((s) => s.semaforo === "rojo" || s.semaforo === "amarillo");
+  const sinLectura = medidos.filter((s) => s.semaforo === "sin_dato").length;
+  // Lo que no se leyó no está «en orden»: no se sabe.
+  if (sinLectura && sinLectura === medidos.length) return "No se pudo leer ninguno. Miralos en su panel.";
+  const nombres = paraMirar.map((s) =>
+    paraMirar.length > 2 ? s.nombre : `${s.nombre} al ${Math.round(peorMedicion(s)?.porcentaje ?? 0)} %`
+  );
+  const enOrden = sinLectura ? "Lo que se pudo leer está en orden" : "Todo en orden";
+  const frase = paraMirar.length ? `${paraMirar.length} para mirar: ${enLista(nombres)}` : enOrden;
+  return sinLectura ? `${frase} · ${sinLectura} sin lectura` : frase;
 }
 
 export function cuandoVence(dias: number): string {
@@ -339,7 +378,7 @@ const sinAdornos = (texto: string) =>
   texto.normalize("NFD").replace(/\p{M}/gu, "").toLowerCase().replace(/\s+/g, " ").trim();
 
 /** Marcas con ícono que el catálogo del backend no tiene: se cargan a mano («Google Workspace»). */
-const MARCAS_SUELTAS = [
+export const MARCAS_SUELTAS = [
   { clave: "google", nombre: "Google" },
   { clave: "linear", nombre: "Linear" },
   { clave: "claude", nombre: "Claude" },

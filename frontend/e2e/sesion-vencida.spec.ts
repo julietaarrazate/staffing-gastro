@@ -1,6 +1,7 @@
 import { test, expect, type Page } from "@playwright/test";
 import { deContrato, opcionesDeContrato } from "./contrato";
-import { blockExternalHosts, injectSession, mockEmptyNotifications, skipSplash } from "./mocks";
+import { blockExternalHosts, enDias, injectSession, mockEmptyNotifications, skipSplash } from "./mocks";
+import { alUltimoPaso, hastaCuando } from "./evento-pasos";
 
 /**
  * G7 de la salida a beta (U112, U096, U114): la app siempre sabe si hay
@@ -180,3 +181,108 @@ test("servidor dormido al abrir: «Reconectando…», sin cabecera de visitante,
   await expect(page.getByText("Error al cargar tus turnos")).toHaveCount(0, { timeout: 10_000 });
   await expect(page).toHaveURL(/\/shifts$/);
 });
+
+/** La sesión vence al tocar «Publicar» (el servidor contesta 401) y después
+ *  entra `quien`. */
+async function venceAlPublicar(page: Page, quien: () => unknown) {
+  await base(page);
+  let viva = true;
+  let ingreso = false;
+  await page.route("**/api/v1/auth/me", (r) => r.fulfill(viva ? json(ingreso ? quien() : EMPLOYER) : NO_AUTORIZADO));
+  await page.route("**/api/v1/auth/refresh", (r) => r.fulfill(NO_AUTORIZADO));
+  await page.route(/\/api\/v1\/shifts(\/events)?$/, (r) => {
+    if (r.request().method() !== "POST") return r.fallback();
+    viva = false;
+    return r.fulfill(NO_AUTORIZADO);
+  });
+  await page.route("**/api/v1/auth/login", (r) => {
+    viva = true;
+    ingreso = true;
+    return r.fulfill(opcionesDeContrato("login"));
+  });
+}
+
+async function volverAEntrar(page: Page) {
+  await expect(page).toHaveURL(/\/login\?motivo=vencida/);
+  await page.getByLabel("Email").fill(EMPLOYER.email);
+  await page.getByRole("textbox", { name: "Contraseña" }).fill("una-clave-cualquiera");
+  await page.getByRole("button", { name: "Ingresar", exact: true }).click();
+  await expect(page).toHaveURL(/localhost:\d+\/shifts/);
+  // Con otra cuenta la app va a su inicio: se espera a que termine de llegar.
+  await page.waitForLoadState("networkidle");
+}
+
+for (const [quien, otra] of [["la misma cuenta lo encuentra", false], ["otra cuenta no lo ve", true]] as const) {
+  const cuenta = () => (otra ? { ...EMPLOYER, id: "otra-cuenta", email: "otro@oido.test" } : EMPLOYER);
+
+  test(`sesión vencida publicando un evento: ${quien}`, async ({ page }) => {
+    await venceAlPublicar(page, cuenta);
+    await page.goto("/shifts/new-event");
+    await hastaCuando(page);
+    await page.getByLabel("Barrio").selectOption("Palermo");
+    await alUltimoPaso(page);
+    await page.getByRole("button", { name: "Publicar evento" }).click();
+    await volverAEntrar(page);
+    if (otra) {
+      // La app se vuelve a cargar al entrar otra cuenta: se reintenta hasta que
+      // la pantalla quede quieta. Lo que no debe verse se mira en cada intento,
+      // y verlo una sola vez alcanza para fallar: eso no se reintenta.
+      let visto = 0;
+      const delBorrador = page.getByTestId("renglon-puesto").or(page.getByLabel("Nombre del evento"));
+      await expect(async () => {
+        await page.goto("/shifts/new-event?paso=2");
+        await page.evaluate(() => {
+          (window as unknown as { marca?: boolean }).marca = true;
+        });
+        // Un segundo mirando: si aparece algo del borrador, quedó visto.
+        await delBorrador
+          .first()
+          .waitFor({ state: "visible", timeout: 1000 })
+          .then(
+            () => {
+              visto += 1;
+            },
+            () => {},
+          );
+        if (visto > 0) return;
+        await expect(page.getByRole("button", { name: "Seguir" })).toBeVisible({ timeout: 2000 });
+        // La pantalla saca el `?paso=` recién cuando ya buscó el borrador de esta
+        // cuenta y no encontró nada: hasta ahí no se da por mirado.
+        await expect(page).toHaveURL(/\/shifts\/new-event$/, { timeout: 2000 });
+        if (await delBorrador.count()) visto += 1;
+        // Si la app se recargó en el medio, lo mirado no fue esta pantalla: otra vuelta.
+        expect(await page.evaluate(() => (window as unknown as { marca?: boolean }).marca)).toBe(true);
+      }).toPass();
+      expect(visto, "otra cuenta vio el borrador del evento").toBe(0);
+    } else {
+      await page.goto("/shifts/new-event?paso=2");
+    }
+    if (!otra) {
+      await expect(page.getByLabel("Nombre del evento")).toHaveValue("Boda Martínez");
+      // Fue un «no» del servidor: no queda en duda.
+      await expect(page.getByTestId("sin-respuesta")).toHaveCount(0);
+    }
+  });
+
+  test(`sesión vencida publicando un turno: ${quien}`, async ({ page }) => {
+    await venceAlPublicar(page, cuenta);
+    await page.goto("/shifts/new");
+    await page.getByRole("button", { name: "Mozo/a" }).click();
+    await page.locator('input[type="datetime-local"]').nth(0).fill(enDias(3, "20:00"));
+    await page.locator('input[type="datetime-local"]').nth(1).fill(enDias(3, "23:30"));
+    await page.getByRole("button", { name: "Continuar" }).click();
+    await page.getByPlaceholder("48.000").fill("48000");
+    await page.getByRole("button", { name: "Continuar" }).click();
+    await page.getByLabel("Barrio").selectOption("Palermo");
+    await page.getByRole("button", { name: "Publicar turno" }).click();
+    await volverAEntrar(page);
+    await page.goto("/shifts/new?paso=3");
+    if (otra) {
+      await expect(page.getByRole("button", { name: "Mozo/a" })).toBeVisible();
+      await expect(page.getByRole("button", { name: "Publicar turno" })).toHaveCount(0);
+    } else {
+      await expect(page.getByRole("button", { name: "Publicar turno" })).toBeVisible();
+      await expect(page.locator("main, body").getByText("$48.000").first()).toBeAttached();
+    }
+  });
+}

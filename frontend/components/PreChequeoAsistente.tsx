@@ -15,6 +15,8 @@ export interface RenglonChequeo {
    *  horario que ya pasó, un rol sin pago). */
   falta?: string | string[] | null;
   onEditar?: () => void;
+  /** Otra cosa del mismo dato que se corrige en otro lado. */
+  otraEdicion?: { texto: string; etiqueta: string; onEditar: () => void };
 }
 
 /**
@@ -84,6 +86,16 @@ export default function PreChequeoAsistente({
               {r.valor ?? <span className="text-warning-text">Falta completar</span>}
               {r.detalle && (
                 <span className="block text-xs font-medium text-ink-soft">{r.detalle}</span>
+              )}
+              {r.otraEdicion && (
+                <button
+                  type="button"
+                  onClick={r.otraEdicion.onEditar}
+                  aria-label={r.otraEdicion.etiqueta}
+                  className="flex min-h-11 items-center text-sm font-semibold text-primary-text underline"
+                >
+                  {r.otraEdicion.texto}
+                </button>
               )}
             </dd>
             {r.onEditar && (

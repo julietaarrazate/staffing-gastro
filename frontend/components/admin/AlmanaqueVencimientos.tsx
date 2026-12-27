@@ -50,12 +50,13 @@ const importeDe = (v: Vencimiento) => {
   return centavos === null ? null : textoImporte(centavos, v.moneda);
 };
 
-function Ficha({ servicio, claves, z }: { servicio: string; claves: ClavesDeServicios; z?: number }) {
+/** El ícono de un servicio. El tamaño lo pone quien la usa. */
+export function Ficha({ servicio, claves, z, className }: { servicio: string; claves: ClavesDeServicios; z?: number; className?: string }) {
   const marca = marcaDe(claves[servicio]);
   return (
     <span
       aria-hidden="true"
-      className={cn(estilos.ficha, marca.arriba === "#ffffff" && estilos.clara)}
+      className={cn(estilos.ficha, marca.arriba === "#ffffff" && estilos.clara, className)}
       style={{ "--a1": marca.arriba, "--a2": marca.abajo, color: marca.tinta, zIndex: z } as CSSProperties}
     >
       <DibujoDeServicio marca={marca} nombre={servicio} />

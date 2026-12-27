@@ -3,6 +3,7 @@ import AxeBuilder from "@axe-core/playwright";
 import { ID_TURNO as ID_TURNO_SERVIDOR, PUERTO_TURNO } from "./turno-api-simulada";
 import { ID_POR_CONFIRMAR, ID_TURNO, prepararGuardian, type Rol } from "./guardian-mocks";
 import { enDias, pasarApertura } from "./mocks";
+import { ponerHorario, seguir, sumarPuesto } from "./evento-pasos";
 
 /**
  * EL GUARDIÁN DE DISEÑO (Julieta, 2026-12-20; docs/reference/GUARDIAN_DISENO.md).
@@ -76,6 +77,31 @@ const hastaPublicar = async (page: Page) => {
   await quieta(page);
 };
 
+/** «Publicar para un evento», paso por paso, con todo puesto. */
+const eventoConPuestos = async (page: Page) => {
+  await sumarPuesto(page, /^Mozo/, "48000");
+  await sumarPuesto(page, /^Bartender/, "52000");
+  await page.getByRole("button", { name: "Sumar un mozo" }).click();
+  await expect(page.getByRole("button", { name: "Seguir" })).toBeEnabled();
+  await quieta(page);
+};
+const eventoCuando = async (page: Page) => {
+  await eventoConPuestos(page);
+  await seguir(page);
+  await ponerHorario(page, enDias(3, "20:00"), enDias(3, "23:30"));
+  const barrio = page.getByLabel("Barrio");
+  if (await barrio.isVisible()) await barrio.selectOption("Palermo");
+  await expect(page.getByRole("button", { name: "Seguir" })).toBeEnabled();
+  await quieta(page);
+};
+const eventoPublicar = async (page: Page) => {
+  await eventoCuando(page);
+  await seguir(page);
+  await page.getByLabel("Nombre del evento").fill("Boda Martínez");
+  await expect(page.getByRole("button", { name: "Publicar evento" })).toBeEnabled();
+  await quieta(page);
+};
+
 /** La landing abre con una pila de fotos (`Apertura.tsx`) y recién después entra el texto: se mide con todo puesto. */
 const trasLaApertura = async (page: Page) => {
   await pasarApertura(page);
@@ -118,7 +144,19 @@ export const PANTALLAS: Pantalla[] = [
   { ruta: "/chats", rol: "trabajador", tomates: 0, porqueTomates: "Lista de chats: sin acción principal.", espera: "Un chat por cada turno" },
   { ruta: "/chats/s1", rol: "trabajador", tomates: 1, antes: escribir("Llego 19:45"), porqueTomates: "«Enviar» es el único tomate; la burbuja propia en oscuro es tomate (pedido de Julieta) pero no es una acción.", espera: "Sí, llego 19:45." },
   { ruta: "/profile", rol: "trabajador", espera: "Mozo/a y Bartender" },
-  { ruta: "/profile/edit", rol: "trabajador", tomates: 1, espera: "Tu zona define qué turnos ves" },
+  { ruta: "/profile/edit", rol: "trabajador", tomates: 0, porqueTomates: "El resumen por partes: cada renglón abre la suya, ninguno es la acción principal.", espera: "Cada parte se guarda sola" },
+  {
+    ruta: "/profile/edit",
+    rol: "trabajador",
+    nombre: "· una parte abierta",
+    tomates: 1,
+    espera: "Cada parte se guarda sola",
+    antes: async (page) => {
+      await page.getByRole("button", { name: /^Oficio/ }).click();
+      await expect(page.getByRole("dialog", { name: "Oficio" })).toBeVisible();
+      await quieta(page);
+    },
+  },
   { ruta: "/profile/settings", rol: "trabajador", espera: "Apariencia" },
   { ruta: "/workers/wp-1", rol: "comercio", espera: "Invitar a un turno" },
   { ruta: "/support", rol: "trabajador", tomates: 1, espera: "No puedo subir mi CV" },
@@ -131,7 +169,10 @@ export const PANTALLAS: Pantalla[] = [
   { ruta: "/shifts", rol: "comercio", tomates: 1, espera: /Mozo\/a/ },
   { ruta: "/shifts/new", rol: "comercio", espera: "Elegí el puesto a cubrir" },
   { ruta: "/shifts/new", rol: "comercio", nombre: "· último paso", tomates: 1, espera: "Elegí el puesto a cubrir", antes: hastaPublicar },
-  { ruta: "/shifts/new-event", rol: "comercio", espera: "Varios roles, un solo formulario" },
+  { ruta: "/shifts/new-event", rol: "comercio", tomates: 0, porqueTomates: "«Seguir» está apagado (con su motivo) hasta tocar un puesto.", espera: "Tocá un puesto para sumarlo" },
+  { ruta: "/shifts/new-event", rol: "comercio", nombre: "· con puestos", tomates: 1, espera: "Tocá un puesto para sumarlo", antes: eventoConPuestos },
+  { ruta: "/shifts/new-event", rol: "comercio", nombre: "· cuándo y dónde", tomates: 1, espera: "Tocá un puesto para sumarlo", antes: eventoCuando },
+  { ruta: "/shifts/new-event", rol: "comercio", nombre: "· último paso", tomates: 1, espera: "Tocá un puesto para sumarlo", antes: eventoPublicar },
   // Espera el botón y no el título: el título aparece antes de que cargue la ficha, que es donde está el tomate.
   { ruta: `/shifts/${ID_TURNO}/candidates`, rol: "comercio", tomates: 1, espera: "Elegir a Sofía" },
   { ruta: `/shifts/${ID_POR_CONFIRMAR}/candidates`, rol: "comercio", nombre: "· esperando que confirme", tomates: 0, porqueTomates: "Ya eligió a alguien: «Elegir a otra persona» no va en tomate.", espera: "Esperando que Sofía confirme" },

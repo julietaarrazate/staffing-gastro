@@ -4107,6 +4107,21 @@ body:has([data-landing]) main {
     transition: none;
   }
 }
+/* Un puesto que se elige (`worker/SelectorPuestos`): se toca, así que lleva la
+   esquina de botón y no la píldora. */
+:root .chip-filtro.chip-puesto {
+  border-radius: var(--radius-relieve);
+}
+/* Dentro de una hoja o un cartel el fondo es del mismo color que el puesto sin
+   elegir: el filete le marca el borde. */
+:root .ventana-suave .chip-puesto:not(.chip-elegido) {
+  box-shadow: inset 0 0 0 1px var(--color-line);
+}
+/* La zona en la hoja o el cartel de «Editar perfil»: provincia y barrio uno
+   debajo del otro, para que el nombre largo de la provincia entre entero. */
+.ventana-suave .perfil-zona .ubicacion-campos {
+  grid-template-columns: minmax(0, 1fr);
+}
 :root .chip-elegido,
 :root:root[data-theme="dark"] .chip-elegido {
   background: var(--suave-elegido);
@@ -8274,9 +8289,10 @@ body:has([data-landing]) main {
      Asistente): el encabezado arriba y dos tarjetas que se estiran a lo que queda.
    - `.cielo-compu-vuelta`: el encabezado con la vuelta (botón blanco) a la
      izquierda, centrada en el alto del título y su bajada.
-   - Editar perfil: «Guardar cambios» va en el encabezado (`.aviso-guardar-compu` es
-     el aviso de error o de «guardado» que lo acompaña) y el formulario son tarjetas
-     en la grilla de 12 (`WorkerProfileForm`, `CompanyProfileForm`).
+   - Datos del comercio: «Guardar cambios» va en el encabezado (`.aviso-guardar-compu`
+     es el aviso de error o de «guardado» que lo acompaña) y el formulario son
+     tarjetas en la grilla de 12 (`CompanyProfileForm`). En «Editar perfil» de quien
+     trabaja, las partes y «Disponible» son dos tarjetas (`WorkerProfileForm`).
    - Asistente: el cielo difuso ancho de la tarjeta de la conversación y la
      tarjeta «Qué podés pedirle».
    - Soporte: los tickets como tarjetas y «Datos del ticket». */
@@ -8423,30 +8439,6 @@ body:has([data-landing]) main {
   :root .tarjeta-compu .tarjeta-compu-titulo {
     margin-bottom: 4px;
   }
-  /* Las dos columnas del formulario: las tarjetas apiladas, y la última se estira
-     para que las dos terminen a la misma altura. */
-  :root .perfil-columna-compu {
-    display: flex;
-    min-width: 0;
-    flex-direction: column;
-    gap: 20px;
-  }
-  :root .perfil-columna-compu > :last-child {
-    flex: 1;
-  }
-  :root .perfil-cv-compu {
-    display: flex;
-    flex-direction: column;
-  }
-  :root .perfil-cv-compu > div {
-    display: flex;
-    flex: 1;
-    flex-direction: column;
-  }
-  :root .perfil-cv-compu .cv-soltar {
-    flex: 1;
-    justify-content: center;
-  }
   :root .tarjeta-compu-toggle {
     display: flex;
     padding: 0;
@@ -8463,17 +8455,6 @@ body:has([data-landing]) main {
   :root .tarjeta-compu-toggle .tecla > span:first-child {
     font-size: 1rem;
     color: var(--color-ink);
-  }
-  /* Provincia y barrio, uno debajo del otro: en 4 columnas el nombre se corta. */
-  /* A 1024 las 4 columnas miden ~305 px: el nombre largo de la provincia no entra con el relleno de siempre. */
-  :root .perfil-zona-compu select {
-    padding-left: 12px;
-    padding-right: 26px;
-    font-size: var(--text-caption);
-    text-overflow: ellipsis;
-  }
-  :root .perfil-zona-compu .ubicacion-campos {
-    grid-template-columns: minmax(0, 1fr);
   }
   /* Datos del comercio: el logo a la izquierda y el nombre al lado. */
   :root .perfil-nombre-compu {

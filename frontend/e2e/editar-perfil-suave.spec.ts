@@ -58,6 +58,9 @@ for (const theme of ["light", "dark"] as const) {
   test(`${theme}: Editar perfil va sobre el negro de arriba y la hoja, las habilidades elegidas en negro y un solo tomate`, async ({ page }) => {
     await abrir(page, theme, "worker", "/profile/edit");
     await cieloYHoja(page, "Editar perfil");
+    // El resumen no tiene ningún tomate: la acción está en cada parte.
+    expect(await tomates(page)).toBe(0);
+    await page.getByRole("button", { name: /^Oficio/ }).click();
     const habilidades = page.getByRole("group", { name: "Habilidades" });
     const elegida = habilidades.getByRole("button", { name: "Bartender" });
     const otra = habilidades.getByRole("button", { name: "Mozo/a" });
@@ -71,11 +74,16 @@ for (const theme of ["light", "dark"] as const) {
     await otra.click();
     await expect(otra).toHaveAttribute("aria-pressed", "true");
     await expect(otra).toHaveCSS("background-image", ELEGIDO[theme]);
-    // Los campos, con relleno y sin filete; el único tomate es «Guardar cambios».
-    await expect(page.getByLabel("Sobre mí")).toHaveClass(/campo/);
-    await expect(page.getByLabel("Provincia")).toHaveClass(/campo/);
-    await expect(page.getByRole("button", { name: "Guardar cambios" })).toHaveCSS("background-image", TOMATE);
+    // Los campos, con relleno y sin filete; el único tomate es «Guardar».
+    await expect(page.getByLabel("Años de experiencia")).toHaveClass(/campo/);
+    await expect(page.getByRole("button", { name: "Guardar", exact: true })).toHaveCSS("background-image", TOMATE);
     expect(await tomates(page)).toBe(1);
+    await page.keyboard.press("Escape");
+    await page.getByRole("button", { name: /^Zona/ }).click();
+    await expect(page.getByLabel("Provincia")).toHaveClass(/campo/);
+    await page.keyboard.press("Escape");
+    await page.getByRole("button", { name: /^Sobre mí/ }).click();
+    await expect(page.getByRole("textbox", { name: /Sobre mí/ })).toHaveClass(/campo/);
   });
 
   test(`${theme}: Ajustes va sobre el negro de arriba y la hoja, con la apariencia elegida en negro y la cuenta en filas suaves`, async ({ page }) => {
@@ -145,6 +153,7 @@ test("los puestos nuevos aparecen sin tildar, y se tildan y destildan como los d
     }
     await r.fulfill(json(deContrato("perfil_trabajador", { skills, city: "Retiro, CABA" })));
   });
+  await page.getByRole("button", { name: /^Oficio/ }).click();
   const habilidades = page.getByRole("group", { name: "Habilidades" });
   await expect(habilidades.getByRole("button")).toHaveCount(20);
   const parrillero = habilidades.getByRole("button", { name: "Parrillero/a" });
@@ -153,16 +162,17 @@ test("los puestos nuevos aparecen sin tildar, y se tildan y destildan como los d
 
   await parrillero.click();
   await expect(parrillero).toHaveAttribute("aria-pressed", "true");
-  await page.getByRole("button", { name: "Guardar cambios" }).click();
+  await page.getByRole("button", { name: "Guardar", exact: true }).click();
   await expect.poll(() => guardados.length).toBe(1);
   expect(guardados[0]).toEqual(expect.arrayContaining(["bartender", "cajero", "parrillero"]));
 
   await page.goto("/profile/edit");
+  await page.getByRole("button", { name: /^Oficio/ }).click();
   const otraVez = page.getByRole("group", { name: "Habilidades" }).getByRole("button", { name: "Parrillero/a" });
   await expect(otraVez).toHaveAttribute("aria-pressed", "true");
   await otraVez.click();
   await expect(otraVez).toHaveAttribute("aria-pressed", "false");
-  await page.getByRole("button", { name: "Guardar cambios" }).click();
+  await page.getByRole("button", { name: "Guardar", exact: true }).click();
   await expect.poll(() => guardados.length).toBe(2);
   expect(guardados[1]).not.toContain("parrillero");
   expect(guardados[1]).toEqual(expect.arrayContaining(["bartender", "cajero"]));

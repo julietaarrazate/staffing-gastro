@@ -6,7 +6,7 @@ import { AlertTriangleIcon, CheckCircleIcon } from "@/components/icons";
 import { SESSION_EXPIRED_MESSAGE } from "@/lib/api";
 
 type ToastTone = "success" | "error" | "info";
-type ToastItem = { id: number; message: string; tone: ToastTone };
+type ToastItem = { id: number; message: string; tone: ToastTone; alerta?: boolean };
 
 const TONE_STYLES: Record<ToastTone, string> = {
   // `bg-toast`, no `bg-night`: en oscuro se invierte (ver globals.css).
@@ -22,7 +22,9 @@ const TONE_STYLES: Record<ToastTone, string> = {
 /** `durationMs`: cuánto queda a la vista (3,2 s si no se dice). Para un
  * error que la persona tiene que leer con calma y hacer algo afuera de la app
  * (activar la ubicación en el navegador), más. */
-type ShowToast = (message: string, tone?: ToastTone, durationMs?: number) => void;
+/** `alerta`: se anuncia de inmediato (`role="alert"`), para algo que falló
+ * cuando la persona ya estaba en otra cosa. */
+type ShowToast = (message: string, tone?: ToastTone, durationMs?: number, alerta?: boolean) => void;
 const ToastContext = createContext<ShowToast | null>(null);
 
 /**
@@ -34,14 +36,14 @@ export function ToastProvider({ children }: { children: ReactNode }) {
   const nextId = useRef(0);
   const reducedMotion = useReducedMotion();
 
-  const show = useCallback<ShowToast>((message, tone = "success", durationMs = 3200) => {
+  const show = useCallback<ShowToast>((message, tone = "success", durationMs = 3200, alerta) => {
     // La sesión venció a mitad de una acción: la pantalla manda el error del
     // pedido al aviso flotante, pero la app ya está yendo al ingreso, que lo
     // dice en su lugar. Sin esto se veían los dos, y el flotante tapaba el
     // título del ingreso (prueba en la app de G7).
     if (message === SESSION_EXPIRED_MESSAGE) return;
     const id = nextId.current++;
-    setToasts((prev) => [...prev, { id, message, tone }]);
+    setToasts((prev) => [...prev, { id, message, tone, alerta }]);
     setTimeout(() => {
       setToasts((prev) => prev.filter((t) => t.id !== id));
     }, durationMs);
@@ -81,6 +83,7 @@ export function ToastProvider({ children }: { children: ReactNode }) {
           {toasts.map((t) => (
             <motion.div
               key={t.id}
+              role={t.alerta ? "alert" : undefined}
               initial={reducedMotion ? false : { opacity: 0, scale: 0.95 }}
               animate={{ opacity: 1, scale: 1 }}
               // La salida nunca es instantánea, tampoco con «reducir movimiento»

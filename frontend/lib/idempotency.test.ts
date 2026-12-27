@@ -1,7 +1,13 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { renderHook } from "@testing-library/react";
-import { ApiError } from "./api";
-import { VENTANA_REINTENTO_MS, esErrorDefinitivo, useIdempotencyKeys } from "./idempotency";
+import { ApiError, NetworkError } from "./api";
+import {
+  VENTANA_REINTENTO_MS,
+  VIGENCIA_PUBLICAR_MS,
+  esErrorDefinitivo,
+  noSeSabe,
+  useIdempotencyKeys,
+} from "./idempotency";
 
 describe("useIdempotencyKeys con persistencia", () => {
   beforeEach(() => window.sessionStorage.clear());
@@ -98,5 +104,88 @@ describe("esErrorDefinitivo: lo que se reintenta con la misma clave", () => {
     const con = (status: number) => new ApiError(status, "x");
     expect([408, 409, 429].map((s) => esErrorDefinitivo(con(s)))).toEqual([false, false, false]);
     expect([400, 404, 422].map((s) => esErrorDefinitivo(con(s)))).toEqual([true, true, true]);
+  });
+});
+
+describe("noSeSabe: ¿el pedido pudo haberse hecho igual?", () => {
+  const api = (status: number, mensaje = "x", code?: string) => new ApiError(status, mensaje, code);
+
+  it.each([
+    ["sin conexión", new NetworkError("No hay conexión con el servidor.")],
+    ["tiempo agotado", new NetworkError("El servidor tardó demasiado en responder.")],
+    ["una respuesta que no se pudo leer", new SyntaxError("Unexpected token")],
+    ["500", api(500)],
+    ["502", api(502)],
+    ["503 del proxy", api(503)],
+    ["504", api(504)],
+    ["408", api(408)],
+    ["409 en curso", api(409, "Esta operación ya está en curso, reintentá en unos segundos")],
+  ])("%s: no se sabe", (_caso, err) => {
+    expect(noSeSabe(err)).toBe(true);
+  });
+
+  it.each([
+    ["400", api(400)],
+    ["401", api(401)],
+    ["402", api(402)],
+    ["403", api(403)],
+    ["404", api(404)],
+    ["otro 409", api(409, "El turno ya cambió")],
+    ["422", api(422)],
+    ["429", api(429)],
+    ["503 server_busy", api(503, "Está entrando mucha gente.", "server_busy")],
+  ])("%s: es un no", (_caso, err) => {
+    expect(noSeSabe(err)).toBe(false);
+  });
+});
+
+describe("la ventana larga de publicar", () => {
+  beforeEach(() => window.sessionStorage.clear());
+  afterEach(() => vi.useRealTimers());
+
+  it("reusa la key hasta 23 h; sin la opción siguen los 5 minutos", () => {
+    vi.useFakeTimers();
+    const larga = renderHook(() => useIdempotencyKeys("p", { vigenciaMs: VIGENCIA_PUBLICAR_MS }));
+    const corta = renderHook(() => useIdempotencyKeys());
+    const a = larga.result.current.keyFor("crear");
+    const b = corta.result.current.keyFor("crear");
+    vi.advanceTimersByTime(VENTANA_REINTENTO_MS + 1000);
+    expect(larga.result.current.keyFor("crear")).toBe(a);
+    expect(corta.result.current.keyFor("crear")).not.toBe(b);
+    vi.advanceTimersByTime(VIGENCIA_PUBLICAR_MS);
+    expect(larga.result.current.keyFor("crear")).not.toBe(a);
+  });
+});
+
+describe("reservaColgada: la key que sólo contesta «en curso»", () => {
+  const enCurso = new ApiError(409, "Esta operación ya está en curso, reintentá en unos segundos");
+  const minutos = (n: number) => vi.advanceTimersByTime(n * 60_000);
+  const montar = () => {
+    vi.useFakeTimers();
+    const h = renderHook(() => useIdempotencyKeys("c", { vigenciaMs: VIGENCIA_PUBLICAR_MS }));
+    return { h: h.result.current, key: h.result.current.keyFor("crear") };
+  };
+  beforeEach(() => window.sessionStorage.clear());
+  afterEach(() => vi.useRealTimers());
+
+  it("no la suelta antes de la ventana y sí después", () => {
+    const { h, key } = montar();
+    expect(h.reservaColgada("crear", enCurso)).toBe(false);
+    minutos(4);
+    expect(h.reservaColgada("crear", enCurso)).toBe(false);
+    expect(h.keyFor("crear")).toBe(key);
+    minutos(2);
+    expect(h.reservaColgada("crear", enCurso)).toBe(true);
+    expect(h.keyFor("crear")).not.toBe(key);
+  });
+
+  it("un error sin respuesta en el medio reinicia el reloj", () => {
+    const { h, key } = montar();
+    h.reservaColgada("crear", enCurso);
+    minutos(4);
+    expect(h.reservaColgada("crear", new NetworkError("sin red"))).toBe(false);
+    minutos(2);
+    expect(h.reservaColgada("crear", enCurso)).toBe(false);
+    expect(h.keyFor("crear")).toBe(key);
   });
 });

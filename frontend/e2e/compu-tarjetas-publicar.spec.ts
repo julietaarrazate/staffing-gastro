@@ -1,5 +1,6 @@
 import { test, expect, type Page } from "@playwright/test";
 import { blockExternalHosts, injectSession, mockEmptyNotifications, setTheme, skipSplash } from "./mocks";
+import { ponerHorario, seguir, sumarPuesto } from "./evento-pasos";
 
 /**
  * ADR-0033 (2026-12-01): «Publicar turno» y «Publicar evento» en tarjetas
@@ -119,8 +120,8 @@ for (const ancho of [1440, 1920]) {
 
   test(`a ${ancho}: el costado (Resumen del evento) queda pegado al bajar`, async ({ page }) => {
     await abrir(page, "/shifts/new-event", ancho);
-    await page.getByRole("button", { name: "Agregar otro rol" }).click();
-    for (let i = 0; i < 4; i++) await page.getByRole("button", { name: "Agregar otro rol" }).click();
+    await sumarPuesto(page, /^Mozo/);
+    for (let i = 0; i < 5; i++) await page.getByRole("button", { name: "Otro grupo de Mozo/a" }).first().click();
     await page.setViewportSize({ width: ancho, height: 700 });
     await page.evaluate(() => window.scrollTo(0, 0));
     await page.waitForTimeout(200);
@@ -144,16 +145,23 @@ for (const ancho of [1440, 1920]) {
     expect(vuelta.x + vuelta.width).toBeLessThanOrEqual(t.x);
     const logo = await box(page, "header.barra-compu a");
     expect(Math.abs(vuelta.x - logo.x)).toBeLessThanOrEqual(1);
-    const primera = await box(page, '[data-testid="publicar-formulario"] .tarjeta-compu');
+    // El paso entra deslizándose (0,25 s): se mide cuando ya llegó.
+    const tarjeta = '[data-testid="publicar-formulario"] .tarjeta-compu';
+    await expect.poll(async () => Math.abs((await box(page, tarjeta)).x - logo.x)).toBeLessThanOrEqual(1);
+    const primera = await box(page, tarjeta);
     const costado = await box(page, '[data-testid="publicar-costado"]');
-    expect(Math.abs(primera.x - logo.x)).toBeLessThanOrEqual(1);
     expect(Math.abs(primera.y - costado.y)).toBeLessThanOrEqual(1);
     expect(Math.abs(primera.width / costado.width - 2)).toBeLessThan(0.1);
     expect(await tomateVisibles(page)).toBe(0);
+    await sumarPuesto(page, /^Mozo/, "30000");
+    await expect(page.getByRole("button", { name: "Seguir" })).toBeEnabled();
+    expect(await tomateVisibles(page)).toBe(1);
+    await seguir(page);
+    await ponerHorario(page, "2027-03-05T20:00", "2027-03-06T01:00");
+    await expect(page.getByRole("button", { name: "Seguir" })).toBeEnabled();
+    expect(await tomateVisibles(page)).toBe(1);
+    await seguir(page);
     await page.getByPlaceholder("Ej: Boda Martínez").fill("Boda");
-    await page.locator("input[type=datetime-local]").nth(0).fill("2027-03-05T20:00");
-    await page.locator("input[type=datetime-local]").nth(1).fill("2027-03-06T01:00");
-    await page.getByPlaceholder("15.000").first().fill("30000");
     await expect(page.getByRole("button", { name: "Publicar evento" })).toBeEnabled();
     expect(await tomateVisibles(page)).toBe(1);
     await sinScrollLateral(page);

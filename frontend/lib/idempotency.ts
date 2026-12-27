@@ -1,7 +1,7 @@
 "use client";
 
 import { useRef } from "react";
-import { ApiError } from "@/lib/api";
+import { ApiError, isServerBusy, isTransientFailure } from "@/lib/api";
 import { borrarSesion, guardarSesion, leerSesion } from "@/lib/almacen-sesion";
 
 /**
@@ -30,6 +30,10 @@ import { borrarSesion, guardarSesion, leerSesion } from "@/lib/almacen-sesion";
  * primer intento (la posición de «Llegué»/«Terminé»): el reintento manda el
  * mismo cuerpo y no «un pedido distinto» (CON-01).
  *
+ * `vigenciaMs` alarga la ventana para publicar (turno y evento), donde repetir
+ * el mismo pedido con otra key crea un duplicado. Quien la usa tiene que
+ * soltar la key cuando el pedido cambia o el servidor dice que no.
+ *
  * Con `persistKey` las keys también se guardan en `sessionStorage`: una
  * recarga a mitad de un intento sin respuesta sigue siendo el MISMO intento
  * (BK-7DCC7E4AB945). Sin almacenamiento se comporta igual que sin la opción.
@@ -38,7 +42,31 @@ import { borrarSesion, guardarSesion, leerSesion } from "@/lib/almacen-sesion";
  * por una respuesta perdida llega en segundos o pocos minutos. */
 export const VENTANA_REINTENTO_MS = 5 * 60_000;
 
-type Entrada = { k: string; t: number; p?: unknown };
+/** Para publicar: el servidor recuerda una key al menos 24 h
+ * (`backend/app/core/idempotency.py`). */
+export const VIGENCIA_PUBLICAR_MS = 23 * 60 * 60_000;
+
+/** El 409 «en curso» de la key: el servidor la reservó y todavía no tiene
+ * respuesta. Se reconoce por la frase (la fija `tests/test_idempotency.py`). */
+export function esEnCurso(err: unknown): boolean {
+  return err instanceof ApiError && err.status === 409 && /en curso/i.test(err.message);
+}
+
+/**
+ * ¿El pedido pudo haberse hecho igual? Sin respuesta (red, tiempo agotado), un
+ * 5xx o un 408 (se puede caer después de guardar) y el 409 «en curso» de la
+ * key: no se sabe. El 429, el 503 `server_busy` (contestan antes de hacer nada)
+ * y el resto de los 4xx son un «no».
+ */
+export function noSeSabe(err: unknown): boolean {
+  if (!(err instanceof ApiError)) return true;
+  if (err.status === 409) return esEnCurso(err);
+  return isTransientFailure(err) && err.status !== 429 && !isServerBusy(err);
+}
+
+type Entrada = { k: string; t: number; p?: unknown   /** Cuándo se vio el primer 409 «en curso» de esta key. */
+  c?: number;
+};
 
 /** Un error con respuesta del servidor que no tiene sentido reintentar con la
  * misma key: el intento terminó (no es red, ni timeout, ni «en curso»). */
@@ -55,7 +83,10 @@ export function esErrorDefinitivo(err: unknown): boolean {
   );
 }
 
-export function useIdempotencyKeys(persistKey?: string) {
+export function useIdempotencyKeys(
+  persistKey?: string,
+  { vigenciaMs = VENTANA_REINTENTO_MS }: { vigenciaMs?: number } = {}
+) {
   const keys = useRef<Record<string, Entrada> | null>(null);
 
   function current(): Record<string, Entrada> {
@@ -79,7 +110,7 @@ export function useIdempotencyKeys(persistKey?: string) {
 
   function vigente(action: string): Entrada | undefined {
     const e = current()[action];
-    if (e && Date.now() - e.t > VENTANA_REINTENTO_MS) {
+    if (e && Date.now() - e.t > vigenciaMs) {
       delete current()[action];
       persist();
       return undefined;
@@ -121,5 +152,29 @@ export function useIdempotencyKeys(persistKey?: string) {
     if (esErrorDefinitivo(err)) clear(action);
   }
 
-  return { keyFor, clear, clearSiTermino, recordar, recordado };
+  /**
+   * Va en el `catch`, con todo error. Si la key lleva contestando «en curso»
+   * más que la ventana de reintento, la reserva quedó colgada en el servidor
+   * (se cortó a mitad del pedido): se suelta y devuelve `true`. Cualquier otro
+   * error reinicia el reloj. Sólo para acciones que se pueden repetir.
+   */
+  function reservaColgada(action: string, err: unknown): boolean {
+    const e = vigente(action);
+    if (!e) return false;
+    if (!esEnCurso(err)) {
+      if (e.c === undefined) return false;
+      delete e.c;
+    } else if (e.c === undefined) {
+      e.c = Date.now();
+    } else if (Date.now() - e.c > VENTANA_REINTENTO_MS) {
+      clear(action);
+      return true;
+    } else {
+      return false;
+    }
+    persist();
+    return false;
+  }
+
+  return { keyFor, clear, clearSiTermino, recordar, recordado, reservaColgada };
 }

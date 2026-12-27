@@ -59,5 +59,5 @@ diciembre» ya bajaba también acá.
 **El arreglo (sólo por debajo de 768 px):** el renglón muestra la fecha corta («sáb 2 ene»,
 `diaCorto`); la larga queda para lectores de pantalla. El monto va al lado del nombre y del
 concepto, y la fecha con su pastilla usa el ancho entero, así un importe largo tampoco las empuja.
-Los renglones miden lo mismo siempre (salvo que tengan nota). La prueba que falló quedó igual y
+La fecha y su pastilla ya no suman renglones (una nota, o un nombre o un concepto largos, sí). La prueba que falló quedó igual y
 pasa con 20,6 px de margen; se sumó una que mide el aire del renglón más ancho.

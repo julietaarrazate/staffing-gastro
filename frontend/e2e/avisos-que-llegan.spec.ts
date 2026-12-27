@@ -2,6 +2,7 @@ import { test, expect, type Page } from "@playwright/test";
 import { deContrato, fulfillContrato } from "./contrato";
 import { prepararGuardian } from "./guardian-mocks";
 import { AHORA_JUEVES, blockExternalHosts, enDias, injectSession, isoDesdeJueves, mockEmptyNotifications, skipSplash } from "./mocks";
+import { hastaElUltimoPaso } from "./evento-pasos";
 
 /**
  * Los avisos llegan y dicen la verdad (ADR-0054): al publicar se dice a cuánta
@@ -88,11 +89,7 @@ test("un evento dice a cuánta gente se le avisó y para qué puestos no había 
       shifts: [delPanel("e1", { notified_count: 12 }), delPanel("e2", { position: "bachero", notified_count: 0 }), delPanel("e3", { position: "bachero", notified_count: 0 })],
     }, 201)));
   await page.goto("/shifts/new-event");
-  await page.getByLabel("Nombre del evento").fill("Boda Martínez");
-  const campos = page.locator('input[type="datetime-local"]');
-  await campos.nth(0).fill(enDias(30, "21:00"));
-  await campos.nth(1).fill(enDias(31, "04:00"));
-  await page.getByPlaceholder("15.000").fill("30000");
+  await hastaElUltimoPaso(page);
   await page.getByRole("button", { name: "Publicar evento" }).click();
   await expect(page.getByTestId("evento-alcance")).toHaveText("Le avisamos a 12 personas cerca.");
   await expect(page.getByTestId("evento-sin-gente")).toHaveText("Todavía no encontramos gente cerca para: Bachero/a (2). Ya le avisamos al equipo de Oído.");

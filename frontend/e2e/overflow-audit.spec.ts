@@ -5,6 +5,7 @@ import {
   skipSplash,
   mockEmptyNotifications,
 } from "./mocks";
+import { sumarPuesto } from "./evento-pasos";
 
 /**
  * Auditoría de encuadre en mobile (390px). Recorre las pantallas con datos
@@ -219,4 +220,10 @@ test("encuadre 320px — /shifts/new-event (E1)", async ({ page }) => {
   const r = await auditOverflow(page, "/shifts/new-event");
   expect(r.out, JSON.stringify(r.out)).toEqual([]);
   expect(r.scrollWidth).toBeLessThanOrEqual(r.vw + 1);
+  // Los renglones con «−», «+» y el pago aparecen al tocar un puesto.
+  await sumarPuesto(page, /^Mozo/, "1500000");
+  await sumarPuesto(page, /^Bartender/, "1500000");
+  expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBeLessThanOrEqual(1);
+  const caja = (await page.getByRole("button", { name: "Sumar un mozo" }).boundingBox())!;
+  expect(caja.x + caja.width).toBeLessThanOrEqual(320);
 });

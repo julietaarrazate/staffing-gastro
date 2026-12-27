@@ -17,8 +17,8 @@ import { Skeleton } from "@/components/ui";
 export default function EditProfilePage() {
   const { user, loading } = useRequireAuth();
   const router = useRouter();
-  // ADR-0033: desde `lg`, «Guardar cambios» va en el encabezado de la pantalla;
-  // el formulario lo pone en este lugar.
+  // ADR-0033: desde `lg`, «Guardar cambios» del comercio va en el encabezado de
+  // la pantalla; su formulario lo pone en este lugar.
   const [acciones, setAcciones] = useState<HTMLDivElement | null>(null);
 
   // Un admin no tiene perfil de trabajador ni de comercio: el formulario del
@@ -50,10 +50,13 @@ export default function EditProfilePage() {
       formulario
       tarjetas
       title={isWorker ? "Editar perfil" : "Datos del comercio"}
-      cola={<div ref={setAcciones} className="encabezado-compu-acciones items-center" />}
+      bajada={isWorker ? "Tocá lo que quieras cambiar. Cada parte se guarda sola." : undefined}
+      cola={
+        isWorker ? undefined : <div ref={setAcciones} className="encabezado-compu-acciones items-center" />
+      }
     >
       {isWorker ? (
-        <WorkerProfileForm encabezado={acciones} />
+        <WorkerProfileForm />
       ) : user.role === "employer" ? (
         <CompanyProfileForm encabezado={acciones} />
       ) : null}

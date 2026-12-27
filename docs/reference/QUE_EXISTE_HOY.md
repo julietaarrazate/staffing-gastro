@@ -229,6 +229,19 @@ listados más abajo.
   «Volver al chequeo» (aunque el paso quede a medias) o por la flecha. Si el
   local no tiene dirección, o la tiene escrita pero sin ubicar en el mapa, el
   paso «¿Dónde es?» lo dice así y lleva al perfil.
+- **Publicar para un evento, en tres pasos** (2026-12-26): los puestos se
+  eligen tocando y se suman con «−» y «+», con el pago por persona al lado (no
+  hay un pago sugerido: se escribe), hasta 25 personas; después cuándo y dónde;
+  y al final el nombre, los opcionales y el resumen. Lo escrito queda guardado
+  en la pestaña y se borra al publicar. El horario propio de un puesto se carga
+  junto al del evento (mientras no se cambie, se mueve con él) y, si cae otro
+  día o fuera de su horario, se avisa. Si no se sabe si se publicó (sin
+  respuesta, error del servidor), se pide mirar el Panel antes de reintentar;
+  «Empezar de nuevo» descarta lo cargado.
+- **Reintentar al publicar** (turno y evento, 2026-12-26): el mismo pedido sale
+  con la misma clave hasta 23 horas después, así que no se publica dos veces;
+  si el pedido del evento cambia, sale con otra y antes pregunta. En el turno,
+  si la clave sólo contesta «en curso» por más de 5 minutos, se suelta.
 - **Evento con horario propio por puesto** (2026-12-19): cada puesto puede
   llevar su inicio y fin («Otro horario para este puesto»); sin eso usa el
   del evento. `POST /shifts/events` valida todos los horarios antes de crear

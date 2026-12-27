@@ -46,11 +46,17 @@ export default function Sheet({
   open,
   onClose,
   title,
+  etiqueta,
+  sigueAlTeclado = false,
   children,
 }: {
   open: boolean;
   onClose: () => void;
   title?: string;
+  /** El nombre del diálogo cuando la hoja trae su propio encabezado, sin `title`. */
+  etiqueta?: string;
+  /** Para hojas donde se escribe: sube la hoja por encima del teclado del teléfono. */
+  sigueAlTeclado?: boolean;
   children: ReactNode;
 }) {
   const reducedMotion = useReducedMotion();
@@ -72,6 +78,51 @@ export default function Sheet({
       document.body.style.overflow = prev;
     };
   }, [open]);
+
+  // El teclado del teléfono achica sólo lo que se ve (`visualViewport`), no la
+  // página: sin esto tapa el pie de la hoja y el campo que se está escribiendo.
+  // La hoja se recoloca cuando lo visible cambia de tamaño o se corre (`scroll`:
+  // iOS a veces sólo mueve `offsetTop`); el campo se trae a la vista sólo al
+  // cambiar de tamaño, para no pelear con el desplazamiento de la persona.
+  useEffect(() => {
+    const vista = window.visualViewport;
+    if (!open || !sigueAlTeclado || !vista) return;
+    let cuadro = 0;
+    let cambioElTamano = false;
+    function acomodar() {
+      cuadro = 0;
+      const mostrarElCampo = cambioElTamano;
+      cambioElTamano = false;
+      const panel = dialogRef.current;
+      const capa = panel?.parentElement;
+      // Agrandada con dos dedos, lo que se ve es menos a propósito: no se toca.
+      if (!panel || !capa || !vista || vista.scale > 1.01) return;
+      const tapado = Math.max(0, window.innerHeight - vista.height - vista.offsetTop);
+      capa.style.bottom = tapado ? `${tapado}px` : "";
+      panel.style.maxHeight = tapado ? `${Math.round(vista.height * 0.94)}px` : "";
+      const activo = document.activeElement;
+      if (!mostrarElCampo || !tapado || !(activo instanceof HTMLElement) || !panel.contains(activo)) return;
+      // Sólo si quedó fuera de la vista o algo lo tapa (el pie fijo, el borde).
+      const caja = activo.getBoundingClientRect();
+      const enElCentro = document.elementFromPoint(caja.x + caja.width / 2, caja.y + caja.height / 2);
+      const seVe = caja.top >= 0 && caja.bottom <= window.innerHeight - tapado && (enElCentro === activo || activo.contains(enElCentro));
+      if (!seVe) activo.scrollIntoView({ block: "center" });
+    }
+    function alCorrerse() {
+      cuadro ||= requestAnimationFrame(acomodar);
+    }
+    function alCambiarDeTamano() {
+      cambioElTamano = true;
+      alCorrerse();
+    }
+    vista.addEventListener("resize", alCambiarDeTamano);
+    vista.addEventListener("scroll", alCorrerse);
+    return () => {
+      vista.removeEventListener("resize", alCambiarDeTamano);
+      vista.removeEventListener("scroll", alCorrerse);
+      cancelAnimationFrame(cuadro);
+    };
+  }, [open, sigueAlTeclado]);
 
   function handlePointerDown(e: React.PointerEvent) {
     (e.target as Element).setPointerCapture(e.pointerId);
@@ -117,7 +168,7 @@ export default function Sheet({
             ref={dialogRef}
             role="dialog"
             aria-modal="true"
-            aria-label={title ?? "Acciones"}
+            aria-label={title ?? etiqueta ?? "Acciones"}
             initial={{ y: "100%" }}
             // Sube desde quieta: sin `velocity: 0` heredaba un impulso de `y` y se
             // pasaba 43 px antes de acomodarse, el alto de una opción. Un toque

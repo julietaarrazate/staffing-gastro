@@ -732,6 +732,7 @@ def _servicios(resumen: ResumenServicios, hoy: date) -> ServiciosResponse:
                 "panel_url": s.servicio.panel_url,
                 "medido": s.servicio.medido,
                 "que_mirar": s.servicio.que_mirar,
+                "que_mirar_corto": s.servicio.que_mirar_corto or None,
                 "semaforo": s.semaforo,
                 "mediciones": [
                     {
@@ -740,6 +741,7 @@ def _servicios(resumen: ResumenServicios, hoy: date) -> ServiciosResponse:
                         "detalle": m.detalle,
                         "al_tope": m.al_tope,
                         "semaforo": m.semaforo,
+                        "rotulo": m.rotulo,
                     }
                     for m in s.mediciones
                 ],

@@ -63,10 +63,11 @@ test("guardar la descripción no revierte «Disponible» ni la zona cambiados en
   });
 
   await page.goto("/profile/edit");
-  const bio = page.getByLabel("Sobre mí");
+  await page.getByRole("button", { name: /^Sobre mí/ }).click();
+  const bio = page.getByRole("textbox", { name: /Sobre mí/ });
   await expect(bio).toHaveValue("Descripción vieja");
 
-  // Mientras el formulario está abierto, otra pantalla guarda.
+  // Mientras la parte está abierta, otra pantalla guarda.
   servidor = {
     ...PERFIL,
     is_available: false,
@@ -76,7 +77,7 @@ test("guardar la descripción no revierte «Disponible» ni la zona cambiados en
   };
 
   await bio.fill("Descripción nueva");
-  await page.getByRole("button", { name: "Guardar cambios" }).click();
+  await page.getByRole("button", { name: "Guardar", exact: true }).click();
   await expect(page.getByText("Perfil guardado")).toBeVisible();
 
   expect(body).toMatchObject({

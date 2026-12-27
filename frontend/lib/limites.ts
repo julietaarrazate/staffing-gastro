@@ -23,6 +23,8 @@ export const LIMITES = {
   cantidadRolMax: 25,
   /** Puestos de un evento entero, sumando todos los roles (`MAX_PUESTOS_POR_EVENTO`). */
   puestosPorEventoMax: 25,
+  /** Renglones de un evento (`EventInput.roles`, `max_length`). */
+  rolesPorEventoMax: 20,
   /** worker: `WorkerProfileInput.bio`. */
   bio: 1000,
   /** worker: `WorkerProfileInput.years_experience` (entre 0 y 80). */

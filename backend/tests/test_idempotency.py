@@ -18,6 +18,7 @@ import uuid
 import pytest
 from httpx import AsyncClient
 
+from app.core.idempotency import IdempotencyRecorder
 from tests.conftest import auth_headers
 
 pytestmark = pytest.mark.asyncio
@@ -277,3 +278,21 @@ async def test_failed_attempt_releases_the_key_for_a_later_retry(client: AsyncCl
     replay = await client.post(f"/api/v1/shifts/{shift_id}/confirm", headers=headers)
     assert replay.status_code == 200
     assert replay.json() == retry.json()
+
+
+async def test_in_flight_key_answers_409_en_curso(client: AsyncClient, monkeypatch):
+    # La web depende de la frase «en curso» (`frontend/lib/idempotency.ts`, `esEnCurso`).
+    async def nada(*args, **kwargs):
+        return None
+
+    # Como un proceso cortado a mitad del pedido: ni guarda ni libera.
+    monkeypatch.setattr(IdempotencyRecorder, "save", nada)
+    monkeypatch.setattr(IdempotencyRecorder, "release", nada)
+    employer = await _employer_with_company(client, "emp_idem_en_curso@staffya.com")
+    headers = {**employer, "Idempotency-Key": str(uuid.uuid4())}
+
+    await client.post("/api/v1/shifts", headers=headers, json=_shift_payload())
+    second = await client.post("/api/v1/shifts", headers=headers, json=_shift_payload())
+
+    assert second.status_code == 409
+    assert "en curso" in second.json()["detail"]
