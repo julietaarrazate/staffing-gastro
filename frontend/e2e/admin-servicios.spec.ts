@@ -375,6 +375,27 @@ for (const [mes, hoy, filas] of [["cinco semanas", HOY, 2], ["seis semanas", "20
   });
 }
 
+test("a 320 px, con dos vencimientos el mismo día, las siete columnas miden igual y entran", async ({ page }) => {
+  await page.setViewportSize({ width: 320, height: 640 });
+  await panel(page, [mensual("v-linear", "Linear", "Equipo", 28, "12.00", 2), mensual("v-neon", "Neon", "Base", 28, "5.00", 2)]);
+  const vencimientos = await abrir(page);
+  await page.evaluate(() => document.fonts.ready);
+  const dias = vencimientos.locator('[class*="dias"]').first();
+  const medidas = await dias.evaluate((d) => {
+    // Sólo los días: adentro vive también el globo que se abre al tocar uno.
+    const cajas = [...d.children].filter((c) => /_dia(\s|$)/.test(c.className)).map((c) => c.getBoundingClientRect());
+    const anchos = cajas.map((c) => c.width);
+    return {
+      sobra: Math.max(...cajas.map((c) => c.right)) - d.getBoundingClientRect().right,
+      diferencia: Math.max(...anchos) - Math.min(...anchos),
+      cuantos: anchos.length,
+    };
+  });
+  expect(medidas.cuantos).toBeGreaterThanOrEqual(28);
+  expect(medidas.sobra).toBeLessThanOrEqual(1);
+  expect(medidas.diferencia).toBeLessThanOrEqual(1);
+});
+
 test("a 320 px dos totales largos no pisan el título", async ({ page }) => {
   await page.setViewportSize({ width: 320, height: 640 });
   await panel(page, [

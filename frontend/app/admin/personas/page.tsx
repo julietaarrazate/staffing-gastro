@@ -215,10 +215,11 @@ export default function AdminPeoplePage() {
     <li key={u.id}>
       <Link
         href={`/admin/personas/${u.id}`}
-        className={`admin-fila-link flex items-center gap-3 py-3 ${compu ? "" : "px-4"}`}
+        className={`admin-fila-link flex items-center gap-3 py-3 ${compu ? "" : "flex-wrap gap-y-1 px-4"}`}
       >
         <Avatar src={u.photo_url} name={u.full_name} size="md" />
-        <div className="min-w-0 flex-1">
+        {/* En el celular, cuando no entra al lado, el rol baja: el nombre no se parte. */}
+        <div className={`min-w-0 ${compu ? "flex-1" : "flex-[1_1_7.5rem]"}`}>
           <p className="font-semibold text-ink">
             <span className="min-w-0 break-words">{u.full_name}</span>
           </p>
@@ -248,11 +249,13 @@ export default function AdminPeoplePage() {
             )}
           </p>
         </div>
-        <div className="flex shrink-0 flex-col items-end gap-1 md:flex-row md:items-center md:gap-2">
-          {compu ? <Badge tone="neutral">{ROLE_LABELS[u.role] ?? u.role}</Badge> : <Etiqueta>{ROLE_LABELS[u.role] ?? u.role}</Etiqueta>}
-          {u.status !== "active" && <Badge tone="danger">{STATUS_LABELS[u.status] ?? u.status}</Badge>}
+        <div className={compu ? undefined : "ml-auto flex shrink-0 items-center gap-1.5"}>
+          <div className="flex shrink-0 flex-col items-end gap-1 md:flex-row md:items-center md:gap-2">
+            {compu ? <Badge tone="neutral">{ROLE_LABELS[u.role] ?? u.role}</Badge> : <Etiqueta>{ROLE_LABELS[u.role] ?? u.role}</Etiqueta>}
+            {u.status !== "active" && <Badge tone="danger">{STATUS_LABELS[u.status] ?? u.status}</Badge>}
+          </div>
+          {!compu && <ChevronRightIcon size={18} className="shrink-0 text-ink-soft" aria-hidden="true" />}
         </div>
-        {!compu && <ChevronRightIcon size={18} className="shrink-0 text-ink-soft" aria-hidden="true" />}
       </Link>
     </li>
     );

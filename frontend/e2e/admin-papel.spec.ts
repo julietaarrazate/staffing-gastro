@@ -221,6 +221,21 @@ for (const [ancho, letra] of CASOS_LETRA) {
   });
 }
 
+for (const [ancho, letra] of [...CASOS_LETRA, [360, 100]] as const) {
+  test(`personas a ${ancho} px y letra al ${letra} %: el nombre y las etiquetas no se parten`, async ({ page }) => {
+    await page.setViewportSize({ width: ancho, height: 844 });
+    await prepararGuardian(page, "admin", "light");
+    await page.goto("/admin/personas");
+    const pendiente = page.getByRole("link", { name: /Email sin confirmar/ }).first();
+    await expect(pendiente).toBeVisible();
+    await page.evaluate((l) => (document.documentElement.style.fontSize = `${l}%`), letra);
+    for (const que of [pendiente.locator("p").first(), pendiente.getByText("Email sin confirmar"), pendiente.getByText(/^(Trabajador|Comercio)$/)]) {
+      await expect.poll(() => palabrasPartidas(que)).toEqual([]);
+    }
+    await sinDesborde(page);
+  });
+}
+
 for (const [ancho, letra] of [[320, 100], [360, 130]] as const) {
   test(`en vivo a ${ancho} px y letra al ${letra} %: el filtro del enlace queda a la vista`, async ({ page }) => {
     await page.setViewportSize({ width: ancho, height: 844 });
