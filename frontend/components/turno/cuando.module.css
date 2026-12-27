@@ -143,6 +143,7 @@
 }
 
 .franjas {
+  container-type: inline-size;
   display: flex;
   flex-wrap: wrap;
   gap: 4px;
@@ -168,6 +169,16 @@
   background: #0a0a0a;
   color: #ffffff;
   box-shadow: 0 3px 0 #6a6868;
+}
+
+/* Angosto: el ícono arriba y el nombre abajo, así las tres van en un renglón. */
+@container (max-width: 18.5rem) {
+  .franja {
+    flex-basis: 0;
+    flex-direction: column;
+    gap: 2px;
+    padding-inline: 2px;
+  }
 }
 
 .dia,

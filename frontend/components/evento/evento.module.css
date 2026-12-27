@@ -64,6 +64,17 @@
 :global(:root[data-theme="dark"]) .ficha[data-sumado] {
   border-color: rgb(255 255 255 / 0.55);
 }
+/* Mozo va en negro, y de noche el negro no se distingue de una ficha sin
+   elegir: ahí va blanca, como en «Tu oficio». */
+:global(:root[data-theme="dark"]) .ficha[data-sumado][data-oficio="mozo"] {
+  border-color: #ffffff;
+  background: #ffffff;
+  color: #0a0a0a;
+}
+:global(:root[data-theme="dark"]) .ficha[data-oficio="mozo"] .globo {
+  background: #0a0a0a;
+  color: #ffffff;
+}
 .globo {
   position: absolute;
   top: 4px;
@@ -119,6 +130,18 @@
   .ficha:active:not([aria-disabled="true"]),
   .marca:active {
     transform: none;
+  }
+}
+
+/* En la compu el paso ya es una tarjeta: adentro no va otra caja con borde y
+   sombra, sólo un fondo apenas distinto. */
+@media (min-width: 1024px) {
+  :global(.tarjeta-compu) .tarjeta,
+  :global(.tarjeta-compu) .ficha:not([data-sumado]),
+  :global(.tarjeta-compu) .marca[aria-checked="false"] {
+    border-color: transparent;
+    background: color-mix(in srgb, var(--color-ink) 6%, var(--color-card));
+    box-shadow: none;
   }
 }
 

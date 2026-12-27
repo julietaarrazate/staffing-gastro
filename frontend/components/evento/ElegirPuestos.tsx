@@ -34,7 +34,7 @@ export default function ElegirPuestos({
       <p aria-hidden="true" className="mb-1.5 px-1 text-[0.7rem] font-extrabold uppercase tracking-widest text-ink-soft">
         Tocá un puesto para sumarlo
       </p>
-      <div className="grid grid-cols-[repeat(auto-fill,minmax(min(5.5rem,40vw),1fr))] gap-2 lg:gap-3">
+      <div className="grid grid-cols-[repeat(auto-fit,minmax(min(5.5rem,40vw),1fr))] gap-2 lg:gap-3">
         {aLaVista.map((skill) => {
           const cuantos = sumados(skill);
           const { Icon } = SKILL_ACCENT[skill];
@@ -46,6 +46,7 @@ export default function ElegirPuestos({
               // `aria-disabled` y no `disabled`: el foco no se pierde al llegar al tope.
               aria-disabled={lleno || undefined}
               data-sumado={cuantos > 0 || undefined}
+              data-oficio={skill}
               onClick={() => onTocar(skill)}
               className={cn(estilos.ficha, "text-[clamp(0.72rem,3.4vw,0.8125rem)]!", cuantos > 0 && tonoOficio(skill))}
             >

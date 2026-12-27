@@ -159,9 +159,18 @@ test("evento: la fecha también se lee en oscuro y confirma el día", async ({ p
   await seguir(page);
   await ponerHorario(page, "2026-09-19T21:00", "2026-09-20T04:00");
 
-  // La fecha en palabras y la hora grande, contra el primer fondo pintado detrás.
+  // La fecha en palabras, la hora grande, la tira de días, las franjas y, fuera
+  // de la hoja blanca, el renglón del puesto: contra el primer fondo pintado.
   const zona = page.locator("#evento-horario");
-  for (const texto of [zona.getByText("sábado 19 de septiembre", { exact: true }), zona.getByText("21:00", { exact: true })]) {
+  const puesto = page.getByRole("list", { name: "Horario de cada puesto" });
+  for (const texto of [
+    zona.getByText("sábado 19 de septiembre", { exact: true }),
+    zona.getByText("21:00", { exact: true }),
+    zona.getByRole("group", { name: "Próximos días" }).getByRole("button").first().locator("span").first(),
+    zona.getByRole("button", { name: "Mediodía" }),
+    puesto.getByText(/Mozo\/a \(1\)/),
+    puesto.getByRole("button", { name: /^Otro horario/ }),
+  ]) {
     const medida = await texto.evaluate((el) => {
       let fondo = "rgba(0, 0, 0, 0)";
       for (let n: Element | null = el; n && fondo === "rgba(0, 0, 0, 0)"; n = n.parentElement) {
