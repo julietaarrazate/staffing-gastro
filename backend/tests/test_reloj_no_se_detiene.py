@@ -334,3 +334,37 @@ async def test_arrancar_en_produccion_ya_espera_senales(monkeypatch):
     tarea = scheduler.start_scheduler()
     assert scheduler_signal.reloj_en_marcha() is True
     await tarea
+
+
+async def test_al_arrancar_se_programa_una_pasada_mas_a_los_pocos_minutos(monkeypatch):
+    """Al publicar una versión, el servidor anterior sigue atendiendo unos
+    segundos. Lo que se publica o se asigna ahí despierta a su reloj, que
+    está por apagarse, y no al del servidor nuevo, que ya miró la base: ese
+    turno quedaba sin segunda tanda, sin recordatorio de confirmar y sin
+    cierre hasta el próximo despertar (hasta 6 horas). El servidor nuevo se
+    despierta solo una vez más, a los 3 minutos de arrancar."""
+
+    async def no_arranca(*_):
+        await asyncio.sleep(0)
+
+    monkeypatch.setattr(scheduler, "scheduler_loop", no_arranca)
+    monkeypatch.setattr(scheduler.settings, "environment", "production")
+    assert scheduler.REPASO_TRAS_ARRANCAR == timedelta(minutes=3)
+    monkeypatch.setattr(scheduler, "REPASO_TRAS_ARRANCAR", timedelta(seconds=0.05))
+    scheduler_signal._wakeup.clear()
+    try:
+        tarea = scheduler.start_scheduler()
+        await tarea
+        assert not scheduler_signal._wakeup.is_set()
+        await asyncio.sleep(0.15)
+        assert scheduler_signal._wakeup.is_set()
+    finally:
+        scheduler_signal._wakeup.clear()
+
+
+async def test_fuera_de_produccion_no_se_programa_nada(monkeypatch):
+    monkeypatch.setattr(scheduler, "REPASO_TRAS_ARRANCAR", timedelta(seconds=0.01), raising=False)
+    scheduler_signal._wakeup.clear()
+    assert scheduler.start_scheduler() is None
+    await asyncio.sleep(0.05)
+    assert not scheduler_signal._wakeup.is_set()
