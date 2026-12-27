@@ -46,6 +46,12 @@ export const VENTANA_REINTENTO_MS = 5 * 60_000;
  * (`backend/app/core/idempotency.py`). */
 export const VIGENCIA_PUBLICAR_MS = 23 * 60 * 60_000;
 
+/** El 409 «en curso» de la key: el servidor la reservó y todavía no tiene
+ * respuesta. Se reconoce por la frase (la fija `tests/test_idempotency.py`). */
+export function esEnCurso(err: unknown): boolean {
+  return err instanceof ApiError && err.status === 409 && /en curso/i.test(err.message);
+}
+
 /**
  * ¿El pedido pudo haberse hecho igual? Sin respuesta (red, tiempo agotado), un
  * 5xx o un 408 (se puede caer después de guardar) y el 409 «en curso» de la
@@ -54,11 +60,13 @@ export const VIGENCIA_PUBLICAR_MS = 23 * 60 * 60_000;
  */
 export function noSeSabe(err: unknown): boolean {
   if (!(err instanceof ApiError)) return true;
-  if (err.status === 409) return /en curso/i.test(err.message);
+  if (err.status === 409) return esEnCurso(err);
   return isTransientFailure(err) && err.status !== 429 && !isServerBusy(err);
 }
 
-type Entrada = { k: string; t: number; p?: unknown };
+type Entrada = { k: string; t: number; p?: unknown   /** Cuándo se vio el primer 409 «en curso» de esta key. */
+  c?: number;
+};
 
 /** Un error con respuesta del servidor que no tiene sentido reintentar con la
  * misma key: el intento terminó (no es red, ni timeout, ni «en curso»). */
@@ -144,5 +152,29 @@ export function useIdempotencyKeys(
     if (esErrorDefinitivo(err)) clear(action);
   }
 
-  return { keyFor, clear, clearSiTermino, recordar, recordado };
+  /**
+   * Va en el `catch`, con todo error. Si la key lleva contestando «en curso»
+   * más que la ventana de reintento, la reserva quedó colgada en el servidor
+   * (se cortó a mitad del pedido): se suelta y devuelve `true`. Cualquier otro
+   * error reinicia el reloj. Sólo para acciones que se pueden repetir.
+   */
+  function reservaColgada(action: string, err: unknown): boolean {
+    const e = vigente(action);
+    if (!e) return false;
+    if (!esEnCurso(err)) {
+      if (e.c === undefined) return false;
+      delete e.c;
+    } else if (e.c === undefined) {
+      e.c = Date.now();
+    } else if (Date.now() - e.c > VENTANA_REINTENTO_MS) {
+      clear(action);
+      return true;
+    } else {
+      return false;
+    }
+    persist();
+    return false;
+  }
+
+  return { keyFor, clear, clearSiTermino, recordar, recordado, reservaColgada };
 }

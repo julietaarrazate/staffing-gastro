@@ -54,7 +54,21 @@ queda vacío porque la aplicación no tiene un pago sugerido por puesto.
 - El texto del tope habla de personas. El mensaje del servidor todavía dice
   «hasta 25 puestos en total» (`backend/app/modules/shift/api/schemas.py`).
 
+**Tercera revisión:**
+
+- En «Publicar turno», una clave que sólo contesta «en curso» durante más de 5
+  minutos se suelta (`reservaColgada`): el servidor se cortó a mitad del pedido
+  y la recordaría 24 h. El evento no la suelta.
+- Si al publicar el borrador contesta que ya está publicado, se muestra la
+  confirmación.
+- En el evento, publicar algo distinto de lo que quedó sin respuesta pregunta
+  antes: «¿Ya miraste tu Panel?».
+- Una prueba del servidor fija la frase «en curso».
+
 **Queda abierto:**
 
-- El aviso no impide publicar dos veces si se cambia el pedido del evento.
+- Un pedido viejo cuyo horario ya pasó muestra «ya pasó» en el primer toque:
+  límite conocido.
+
+- Cambiar el pedido del evento y confirmar la pregunta puede crear otra tanda.
 - A 390 × 844, con tres puestos, los pasos 1 y 3 piden desplazar una vez.

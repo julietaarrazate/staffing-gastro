@@ -386,6 +386,7 @@ test("si cambia el pago, sale con otra clave y el aviso sigue", async ({ page })
   await seguir(page);
   await seguir(page);
   await publicar(page).click();
+  await page.getByRole("button", { name: "Publicar igual" }).click();
   await expect(page.getByTestId("error-servidor")).toBeVisible();
   expect(keys[1]).not.toBe(keys[0]);
   await expect(banner(page)).toBeVisible();
@@ -488,4 +489,30 @@ test("el horario propio que nadie cambió se mueve con el evento; el editado que
   await expect(page.getByLabel("Fin de este puesto").nth(0)).toHaveValue(enDias(37, "23:00"));
   await expect(inicios.nth(1)).toHaveValue(enDias(30, "17:00"));
   await expect(page.getByTestId("otro-dia")).toHaveCount(1);
+});
+
+test("cambiar algo tras una respuesta perdida pregunta antes de publicar; lo idéntico no", async ({ page }) => {
+  await abrir(page);
+  const keys = await conKeys(page, ["perdida", 429, 429]);
+  await hastaElUltimoPaso(page);
+  await publicar(page).click();
+  await expect(banner(page)).toBeVisible();
+  // Idéntico: sale con la misma clave, sin preguntar.
+  await publicar(page).click();
+  await expect(page.getByTestId("error-servidor")).toBeVisible();
+  expect(keys).toHaveLength(2);
+
+  await page.getByRole("switch", { name: /propinas/ }).click();
+  await publicar(page).click();
+  const pregunta = page.getByRole("dialog", { name: "¿Ya miraste tu Panel?" });
+  await expect(pregunta).toContainText("Si ya salió, publicar de nuevo crea otro.");
+  expect(keys).toHaveLength(2);
+  await pregunta.getByRole("button", { name: "Publicar igual" }).click();
+  await expect.poll(() => keys.length).toBe(3);
+  // Contestó que no: lo cambiado sigue sin haber salido, vuelve a preguntar.
+  await expect(page.getByTestId("error-servidor")).toBeVisible();
+  await publicar(page).click();
+  await pregunta.getByRole("button", { name: "Ver mi Panel" }).click();
+  await expect(page).toHaveURL(/\/shifts$/);
+  expect(keys).toHaveLength(3);
 });

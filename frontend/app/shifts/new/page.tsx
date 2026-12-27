@@ -258,7 +258,7 @@ function NewShiftWizard({ empezarDeNuevo }: { empezarDeNuevo: () => void }) {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [publishedShiftId]);
   const reducedMotion = useReducedMotion();
-  const { keyFor, clear: clearIdempotencyKey } = useIdempotencyKeys(CLAVE_KEYS_TURNO, {
+  const { keyFor, clear: clearIdempotencyKey, reservaColgada } = useIdempotencyKeys(CLAVE_KEYS_TURNO, {
     vigenciaMs: VIGENCIA_PUBLICAR_MS,
   });
   // Un intento del asistente crea UN solo turno (2026-11-12). Publicar son
@@ -959,6 +959,18 @@ function NewShiftWizard({ empezarDeNuevo }: { empezarDeNuevo: () => void }) {
             keyCrear
           );
         } catch (err) {
+          // La key quedó colgada en el servidor: el próximo toque manda lo que
+          // está en pantalla, con otra.
+          if (reservaColgada("create-shift", err)) {
+            pendingCreate.current = null;
+            guardarBorrador();
+            toast(
+              "No pudimos confirmar el intento anterior. Tocá de nuevo para publicar y después mirá en tu Panel que no haya quedado un borrador repetido.",
+              "error",
+              9000
+            );
+            return;
+          }
           // Si no se sabe si el borrador se creó (`noSeSabe`), el pedido queda
           // pendiente para repetirlo igual. Un «no» del servidor es definitivo:
           // el próximo intento sale con el formulario corregido. El 429 y el
@@ -1026,13 +1038,27 @@ function NewShiftWizard({ empezarDeNuevo }: { empezarDeNuevo: () => void }) {
       // publicación en sí (el borrador ya tiene un id propio, así que la key
       // es por-turno). Si el primer publicar llegó y se perdió la respuesta,
       // el servidor devuelve la que ya dio en vez de publicar de nuevo.
-      const publicadoAhora = await api.post<Shift>(
-        `/shifts/${current.id}/publish`,
-        undefined,
-        token,
-        undefined,
-        keyFor(current.id)
-      );
+      let publicadoAhora: Shift;
+      try {
+        publicadoAhora = await api.post<Shift>(
+          `/shifts/${current.id}/publish`,
+          undefined,
+          token,
+          undefined,
+          keyFor(current.id)
+        );
+      } catch (err) {
+        if (reservaColgada(current.id, err)) {
+          toast("No pudimos confirmar el intento anterior. Tocá de nuevo para publicar.", "error", 9000);
+          return;
+        }
+        // Ya estaba publicado (el intento anterior terminó mientras tanto):
+        // no es un error, se muestra la confirmación.
+        if (!(err instanceof ApiError && err.status === 400 && /ya está publicado/i.test(err.message))) {
+          throw err;
+        }
+        publicadoAhora = await api.getFresco<Shift>(`/shifts/${current.id}`, token);
+      }
       // Recién acá terminó el intento: las keys y el borrador se sueltan
       // cuando todo el paso salió bien, no entre un pedido y el otro.
       clearIdempotencyKey("create-shift");

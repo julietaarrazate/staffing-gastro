@@ -663,3 +663,62 @@ test("un 429 es un «no»: lo corregido sale directo, con otra clave", async ({ 
   expect(segundo.clave).not.toBe(primero.clave);
   expect(servidor.recorrido()).toEqual(["POST /shifts", "POST /shifts", "POST /shifts/turno-1/publish"]);
 });
+
+// Un deploy a mitad del pedido deja la key reservada y sin respuesta: el
+// servidor contesta «en curso» a esa key hasta que la limpia, 24 h después.
+const EN_CURSO = "Esta operación ya está en curso, reintentá en unos segundos";
+const seisMinutosDespues = (page: Page) => page.clock.setFixedTime(new Date(Date.now() + 6 * 60_000));
+
+/** La primera key que llegue a `ruta` queda colgada; con otra, el pedido sigue. */
+async function colgarLaPrimeraClave(page: Page, ruta: string | RegExp) {
+  const claves: string[] = [];
+  const cuerpos: string[] = [];
+  await page.route(ruta, (route) => {
+    if (route.request().method() !== "POST") return route.fallback();
+    claves.push(route.request().headers()["idempotency-key"]);
+    cuerpos.push(route.request().postData() ?? "");
+    if (claves.at(-1) !== claves[0]) return route.fallback();
+    return route.fulfill({ status: 409, contentType: "application/json", body: JSON.stringify({ detail: EN_CURSO }) });
+  });
+  return { claves, cuerpos };
+}
+
+test("crear contesta siempre «en curso»: a los 6 minutos suelta la clave y publica lo que se ve", async ({ page }) => {
+  await servidorDeTurnos(page);
+  const { claves, cuerpos } = await colgarLaPrimeraClave(page, "**/api/v1/shifts");
+  await llegarAPublicar(page);
+  await intentarYFallar(page, EN_CURSO);
+  await seisMinutosDespues(page);
+  await cambiarElPago(page, "17000");
+  await intentarYFallar(page, "No pudimos confirmar el intento anterior.");
+  await botonPublicar(page).click();
+  await expect(page.getByText("¡Turno publicado!")).toBeVisible();
+  expect(claves).toHaveLength(3);
+  expect(claves[2]).not.toBe(claves[0]);
+  expect(cuerpos[2]).toContain("17000");
+});
+
+test("publicar el borrador contesta siempre «en curso»: a los 6 minutos se destraba", async ({ page }) => {
+  await servidorDeTurnos(page);
+  const { claves } = await colgarLaPrimeraClave(page, /\/api\/v1\/shifts\/turno-\d+\/publish$/);
+  await llegarAPublicar(page);
+  await intentarYFallar(page, EN_CURSO);
+  await seisMinutosDespues(page);
+  await intentarYFallar(page, "No pudimos confirmar el intento anterior. Tocá de nuevo para publicar.");
+  await botonPublicar(page).click();
+  await expect(page.getByText("¡Turno publicado!")).toBeVisible();
+  expect(claves).toHaveLength(3);
+  expect(claves[2]).not.toBe(claves[0]);
+});
+
+test("si al publicar contesta que ya está publicado, lo confirma en vez de mostrar un error", async ({ page }) => {
+  const servidor = await servidorDeTurnos(page);
+  // Terminó de publicarse entre la lectura y este pedido.
+  await page.route(/\/api\/v1\/shifts\/turno-\d+\/publish$/, (route) => {
+    servidor.turnos.get("turno-1")!.estado = "publicado";
+    return route.fulfill({ status: 400, contentType: "application/json", body: JSON.stringify({ detail: "Este turno ya está publicado." }) });
+  });
+  await llegarAPublicar(page);
+  await botonPublicar(page).click();
+  await expect(page.getByText("¡Turno publicado!")).toBeVisible();
+});

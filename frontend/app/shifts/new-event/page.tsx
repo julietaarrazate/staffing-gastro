@@ -139,7 +139,7 @@ function NewEventWizard({
   const [submitting, setSubmitting] = useState(false);
   const [result, setResult] = useState<EventResult | null>(null);
   const [errorServidor, setErrorServidor] = useState<string | null>(null);
-  const { keyFor, clear: clearIdempotencyKey } = useIdempotencyKeys(CLAVE_KEYS_EVENTO, {
+  const { keyFor, clear: clearIdempotencyKey, recordar, recordado } = useIdempotencyKeys(CLAVE_KEYS_EVENTO, {
     vigenciaMs: VIGENCIA_PUBLICAR_MS,
   });
   // Chequeo previo y doble confirmación (2026-12-19): si el evento lo cargó
@@ -153,6 +153,8 @@ function NewEventWizard({
   // Se mandó a publicar y no llegó respuesta (puede estar publicado). Mientras
   // el pedido está en viaje ya se guarda así, por si la pantalla se cierra.
   const [sinRespuesta, setSinRespuesta] = useState(false);
+  // Publicar algo distinto de lo que quedó sin respuesta: primero se pregunta.
+  const [preguntarPanel, setPreguntarPanel] = useState(false);
   const enVuelo = useRef(false);
   // Hay un borrador de antes a la vista: se ofrece «Empezar de nuevo».
   const [recuperado, setRecuperado] = useState(false);
@@ -359,16 +361,26 @@ function NewEventWizard({
     falta === null ? null : falta === DEMASIADOS ? falta : `${falta}${para}.`;
   const canSubmit = faltaAlPublicar === null;
 
-  async function submit() {
+  async function submit(publicarIgual = false) {
     if (!token || !canSubmit) return;
-    setSubmitting(true);
-    setErrorServidor(null);
-    enVuelo.current = true;
-    guardarBorradorEvento(borrador(true));
     const pedido = armarPedido({ name, startAt, endAt, city, latitude, longitude, dressCode, urgent, tips, meal, roles });
     // Una key por pedido: el mismo pedido la reusa (hasta 23 h) y cualquier
     // cambio sale con otra.
     const intento = `create-event:${JSON.stringify(pedido)}`;
+    // Este mismo pedido ya salió y no se supo cómo terminó.
+    const yaEnDuda = recordado<boolean>(intento) === true;
+    if (sinRespuesta && !yaEnDuda && !publicarIgual) {
+      setConfirmando(false);
+      setPreguntarPanel(true);
+      return;
+    }
+    setPreguntarPanel(false);
+    setSubmitting(true);
+    setErrorServidor(null);
+    enVuelo.current = true;
+    guardarBorradorEvento(borrador(true));
+    const key = keyFor(intento);
+    recordar(intento, true);
     try {
       // Idempotencia (D3, auditoría de producto/UI 2026-08-09): un evento
       // crea varios turnos de una sola vez (uno por rol) — sin esto, un
@@ -379,7 +391,7 @@ function NewEventWizard({
         pedido,
         token,
         undefined,
-        keyFor(intento)
+        key
       );
       clearIdempotencyKey(intento);
       yaPublicado.current = true;
@@ -392,10 +404,10 @@ function NewEventWizard({
         window.scrollTo(0, 0);
         return;
       }
-      // El servidor contestó que no: la marca queda como estaba, y si no había
-      // un intento en duda la key no hace falta.
+      // El servidor contestó que no: la marca queda como estaba, y la key de un
+      // pedido que nunca quedó en duda no hace falta.
       guardarBorradorEvento(borrador(sinRespuesta));
-      if (!sinRespuesta) clearIdempotencyKey(intento);
+      if (!yaEnDuda) clearIdempotencyKey(intento);
       // Falta confirmar el email: el aviso con «Reenviar mail» ya se abrió.
       if (isEmailNotConfirmed(err)) return;
       // El mensaje del servidor se muestra en el paso donde se arregla.
@@ -707,7 +719,7 @@ function NewEventWizard({
           aria-describedby={!puedePublicar && motivo ? idMotivo : undefined}
           loading={submitting && !confirmando}
           // Con chequeo previo, «Publicar» pide la confirmación final.
-          onClick={chequeo !== null ? () => setConfirmando(true) : submit}
+          onClick={chequeo !== null ? () => setConfirmando(true) : () => submit()}
         >
           Publicar evento
         </Button>
@@ -1037,12 +1049,26 @@ function NewEventWizard({
         </div>
       </Modal>
 
+      <Modal open={preguntarPanel} onClose={() => setPreguntarPanel(false)} title="¿Ya miraste tu Panel?">
+        <p className="text-sm text-ink-soft">
+          No sabemos si el evento anterior se publicó. Si ya salió, publicar de nuevo crea otro.
+        </p>
+        <div className="mt-5 flex flex-col gap-2">
+          <Button fullWidth variant="surface" size="lg" onClick={() => router.push("/shifts")}>
+            Ver mi Panel
+          </Button>
+          <Button fullWidth variant="ghost" onClick={() => submit(true)}>
+            Publicar igual
+          </Button>
+        </div>
+      </Modal>
+
       <ConfirmarPublicacion
         open={confirmando}
         titulo="¿Publicamos este evento?"
         resumen={resumenEnUnaLinea}
         publicando={submitting}
-        onPublicar={submit}
+        onPublicar={() => submit()}
         onClose={() => {
           if (!submitting) setConfirmando(false);
         }}

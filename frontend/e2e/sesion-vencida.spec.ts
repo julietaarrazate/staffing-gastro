@@ -229,15 +229,14 @@ for (const [quien, otra] of [["la misma cuenta lo encuentra", false], ["otra cue
       await expect(async () => {
         await page.goto("/shifts/new-event?paso=2");
         await expect(page.getByRole("button", { name: "Seguir" })).toBeVisible({ timeout: 2000 });
+        // La recarga puede llegar después: lo que no debe verse se mira acá adentro.
+        await expect(page.getByTestId("renglon-puesto")).toHaveCount(0, { timeout: 1000 });
+        await expect(page.getByLabel("Nombre del evento")).toHaveCount(0, { timeout: 1000 });
       }).toPass();
     } else {
       await page.goto("/shifts/new-event?paso=2");
     }
-    if (otra) {
-      await expect(page.getByTestId("renglon-puesto")).toHaveCount(0);
-      await expect(page.getByLabel("Nombre del evento")).toHaveCount(0);
-      await expect(page.getByRole("button", { name: "Seguir" })).toBeVisible();
-    } else {
+    if (!otra) {
       await expect(page.getByLabel("Nombre del evento")).toHaveValue("Boda Martínez");
       // Fue un «no» del servidor: no queda en duda.
       await expect(page.getByTestId("sin-respuesta")).toHaveCount(0);

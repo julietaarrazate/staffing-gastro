@@ -156,3 +156,36 @@ describe("la ventana larga de publicar", () => {
     expect(larga.result.current.keyFor("crear")).not.toBe(a);
   });
 });
+
+describe("reservaColgada: la key que sólo contesta «en curso»", () => {
+  const enCurso = new ApiError(409, "Esta operación ya está en curso, reintentá en unos segundos");
+  const minutos = (n: number) => vi.advanceTimersByTime(n * 60_000);
+  const montar = () => {
+    vi.useFakeTimers();
+    const h = renderHook(() => useIdempotencyKeys("c", { vigenciaMs: VIGENCIA_PUBLICAR_MS }));
+    return { h: h.result.current, key: h.result.current.keyFor("crear") };
+  };
+  beforeEach(() => window.sessionStorage.clear());
+  afterEach(() => vi.useRealTimers());
+
+  it("no la suelta antes de la ventana y sí después", () => {
+    const { h, key } = montar();
+    expect(h.reservaColgada("crear", enCurso)).toBe(false);
+    minutos(4);
+    expect(h.reservaColgada("crear", enCurso)).toBe(false);
+    expect(h.keyFor("crear")).toBe(key);
+    minutos(2);
+    expect(h.reservaColgada("crear", enCurso)).toBe(true);
+    expect(h.keyFor("crear")).not.toBe(key);
+  });
+
+  it("un error sin respuesta en el medio reinicia el reloj", () => {
+    const { h, key } = montar();
+    h.reservaColgada("crear", enCurso);
+    minutos(4);
+    expect(h.reservaColgada("crear", new NetworkError("sin red"))).toBe(false);
+    minutos(2);
+    expect(h.reservaColgada("crear", enCurso)).toBe(false);
+    expect(h.keyFor("crear")).toBe(key);
+  });
+});
