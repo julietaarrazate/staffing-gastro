@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties } from "react";
-import { anotarQueSeVio, avisarAbierta, yaSeVio } from "./estadoApertura";
+import { avisarAbierta, gastarLaApertura, vaLaApertura } from "./estadoApertura";
 import { FOTOS_DE_OFICIO } from "./datos";
 
 /** Las que caen antes que la portada: cuánto se inclina y cuánto se corre cada una. */
@@ -112,7 +112,8 @@ const marcarCortada = () => document.documentElement.setAttribute("data-pase-cor
  * negro de la plantilla. La idea de que la carga termine siendo la portada
  * sale de las referencias de Anti Web Slop; las fotos y el papel son nuestros.
  *
- * Una vez por visita. El telón de papel sale puesto en el HTML del servidor,
+ * Sale cada vez que se abre o se recarga la página (`aperturaScript.ts`), y no
+ * al volver desde otra pantalla de Oído. El telón de papel sale puesto en el HTML del servidor,
  * para que la página no se vea un instante y después se tape; si el navegador
  * tarda en arrancar, o no tiene JavaScript, se va solo a los 3 segundos
  * (`.pase-apertura` en globals.css). Con «reducir movimiento» no hay.
@@ -128,9 +129,11 @@ export default function Apertura() {
   // Antes de dibujar: si no va, el telón no llega a verse al volver a «/» desde otra pantalla.
   useLayoutEffect(() => {
     const quieto = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-    if (!quieto && !yaSeVio() && performance.now() < TARDE) return;
+    const va = !quieto && vaLaApertura();
+    if (va && performance.now() < TARDE) return;
+    gastarLaApertura();
     avisarAbierta();
-    setEstado(quieto || yaSeVio() ? "listo" : "yendose");
+    setEstado(va ? "yendose" : "listo");
   }, []);
 
   // El telón espera a que las cinco fotos estén listas para dibujarse.
@@ -140,6 +143,7 @@ export default function Apertura() {
     const irse = () => {
       if (!vigente) return;
       vigente = false;
+      gastarLaApertura();
       avisarAbierta();
       setEstado("yendose");
     };
@@ -172,7 +176,7 @@ export default function Apertura() {
     const img = fondo?.querySelector("img");
     if (!fondo || !img || !pila.current) return setEstado("listo");
 
-    anotarQueSeVio();
+    gastarLaApertura();
     raiz.setAttribute("data-pase-abriendo", "");
     const animaciones = animarPortada(fondo, img, pila.current);
     const mostrarTexto = () => {

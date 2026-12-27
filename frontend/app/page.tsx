@@ -75,7 +75,7 @@ export default function Home() {
       {/* Atrapa el aviso de "se puede instalar" de Android aunque llegue
           antes de que la página termine de cargar (lib/instalar.ts). */}
       <script dangerouslySetInnerHTML={{ __html: INSTALAR_SCRIPT }} />
-      {/* Si la apertura ya se vio en esta visita, que el telón no aparezca. */}
+      {/* Si la apertura no va, que el telón no aparezca. */}
       <script dangerouslySetInnerHTML={{ __html: APERTURA_SCRIPT }} />
       <LandingGate />
     </>

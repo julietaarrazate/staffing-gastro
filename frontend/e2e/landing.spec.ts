@@ -383,6 +383,22 @@ test("en la compu, la comanda acompaña al título: cada puesto sale con su pedi
   }
 });
 
+// Julieta, 2026-12-27: las tarjetas dicen «Identidad verificada» y un puntaje; tiene que poder saberse que son inventadas.
+for (const [width, height] of [[320, 568], [390, 844], [1440, 900]]) {
+  test(`el pie dice que las personas, los locales y los pagos son de ejemplo, a ${width}x${height}`, async ({ page }) => {
+    await page.setViewportSize({ width, height });
+    await sinSesion(page);
+    await page.goto("/");
+    await pasarApertura(page);
+    const aviso = page.locator("footer").getByText("Las personas, los locales y los pagos que ves son de ejemplo.", { exact: true });
+    await aviso.scrollIntoViewIfNeeded();
+    await expect(aviso).toBeVisible();
+    const caja = (await aviso.boundingBox())!;
+    expect(caja.x).toBeGreaterThanOrEqual(0);
+    expect(caja.x + caja.width).toBeLessThanOrEqual(width);
+  });
+}
+
 // Julieta, 2026-12-24: el papel arrugado sí, el bollo no. Hay una hoja corta y una larga, según el alto de la ventana.
 // 719 y 720 son los dos lados del corte: con la larga en 1366x680, el sello pisaba lo que se paga.
 for (const [width, height, hoja] of [[1536, 730, "largo"], [1920, 1080, "largo"], [1280, 720, "largo"], [1280, 719, "corto"], [1366, 680, "corto"], [1280, 577, "corto"], [768, 1024, "corto"]] as const) {
@@ -404,8 +420,14 @@ for (const [width, height, hoja] of [[1536, 730, "largo"], [1920, 1080, "largo"]
         nombre.textContent = puesto;
         const [desde, hasta] = papel.querySelectorAll(".pase-comanda-horas b");
         [desde.textContent, hasta.textContent] = ["19", "24"];
-        // Con «reducir movimiento» el tamaño nuevo llega en el cuadro que sigue.
-        await new Promise((listo) => requestAnimationFrame(() => requestAnimationFrame(listo)));
+        // El tamaño nuevo llega con una transición, aunque con «reducir movimiento» dure 0,01 ms: con la máquina
+        // ocupada, esperar dos cuadros a veces no alcanzaba. Se espera a que no quede ninguna en marcha.
+        for (;;) {
+          papel.getBoundingClientRect();
+          const enMarcha = papel.getAnimations({ subtree: true });
+          if (!enMarcha.length) break;
+          await Promise.allSettled(enMarcha.map((a) => a.finished));
+        }
         const caja = (e: Element) => {
           const r = document.createRange();
           r.selectNodeContents(e);
@@ -2600,7 +2622,7 @@ test("a 320 px, las frases y los botones de los dos lados entran en la pantalla"
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(320);
 });
 
-test("la apertura se ve una vez por visita y termina siendo la portada", async ({ page }) => {
+test("la apertura sale al abrir y al recargar, y termina siendo la portada", async ({ page }) => {
   await sinSesion(page);
   await page.goto("/");
   const telon = page.locator(".pase-apertura");
@@ -2612,10 +2634,53 @@ test("la apertura se ve una vez por visita y termina siendo la portada", async (
   await expect(fondo).toHaveCSS("clip-path", "none");
   await expect(fondo).toHaveCSS("transform", "none");
   await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
-  // Al recargar no vuelve a taparse.
+  // Julieta, 2026-12-27: también al recargar y al volver a escribir la dirección en la misma pestaña.
   await page.reload();
+  await expect(telon).toHaveAttribute("data-estado", "abriendo");
+  await expect(telon).toHaveCount(0, { timeout: 6_000 });
+  await page.goto("/");
+  await expect(telon).toHaveAttribute("data-estado", "abriendo");
+});
+
+test("la apertura no se repite al volver a la landing desde otra página de Oído", async ({ page }) => {
+  await sinSesion(page);
+  await page.goto("/");
+  await pasarApertura(page);
+  // Cuenta los telones que se lleguen a poner, aunque duren un cuadro.
+  await page.evaluate(() => {
+    const raiz = document.documentElement;
+    new MutationObserver(() => {
+      if (document.querySelector(".pase-apertura[data-estado=abriendo], .pase-apertura[data-estado=yendose]")) raiz.dataset.telon = "";
+    }).observe(document.body, { childList: true, subtree: true, attributes: true });
+  });
+  await page.locator("#hero-ctas a").first().click();
+  await expect(page).toHaveURL(/\/register/);
+  await page.goBack();
+  await expect(page.locator("#hero-ctas a").first()).toBeVisible();
+  await expect(page.locator(".pase-apertura")).toHaveCount(0);
+  await expect(page.locator("html")).not.toHaveAttribute("data-telon", "");
+
+  // Entrando primero por otra página, tampoco: ni por adentro ni con una carga entera.
+  await page.goto("/precios");
+  await page.evaluate(() => {
+    const enlace = Object.assign(document.createElement("a"), { href: "/" });
+    document.body.append(enlace);
+    enlace.click();
+  });
+  await expect(page).toHaveURL(/\/$/);
   await expect(page.locator("html")).toHaveAttribute("data-sin-apertura", "");
-  await expect(telon).toBeHidden();
+  await expect(page.locator(".pase-apertura")).toBeHidden();
+  // Pero si ahí recarga, sí.
+  await page.reload();
+  await expect(page.locator(".pase-apertura")).toHaveAttribute("data-estado", "abriendo");
+});
+
+test("con una cuenta abierta la apertura no aparece: esa persona va a su inicio", async ({ page }) => {
+  await sinSesion(page);
+  await page.addInitScript(() => localStorage.setItem("staffya_has_session", "1"));
+  await page.goto("/", { waitUntil: "commit" });
+  await expect(page.locator("html")).toHaveAttribute("data-sin-apertura", "");
+  await expect(page.locator(".pase-apertura")).toBeHidden();
 });
 
 test("un link a una sección no pasa por la apertura", async ({ page }) => {

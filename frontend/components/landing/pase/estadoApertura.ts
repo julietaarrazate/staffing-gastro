@@ -1,21 +1,13 @@
 import { useSyncExternalStore } from "react";
-import { CLAVE_APERTURA } from "./aperturaScript";
 
-/** ¿Ya se vio en esta visita, o el link lleva directo a una sección? */
-export function yaSeVio() {
-  try {
-    return Boolean(sessionStorage.getItem(CLAVE_APERTURA)) || Boolean(location.hash);
-  } catch {
-    return false;
-  }
+/** ¿Va la apertura? Lo decide `aperturaScript.ts` cuando la página se abre o se recarga. */
+export function vaLaApertura() {
+  return document.documentElement.hasAttribute("data-con-apertura");
 }
 
-export function anotarQueSeVio() {
-  try {
-    sessionStorage.setItem(CLAVE_APERTURA, "1");
-  } catch {
-    // Sin almacenamiento (modo privado estricto): la próxima carga la repite.
-  }
+/** Ya salió, o ya no va: volver a «/» desde otra pantalla no la repite. */
+export function gastarLaApertura() {
+  document.documentElement.removeAttribute("data-con-apertura");
 }
 
 let abierta = false;

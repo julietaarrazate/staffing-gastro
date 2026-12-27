@@ -28,7 +28,7 @@ Una línea por PR abierto: quién, área, PR. Se agrega al abrir el PR y se borr
 mismo PR que se mergea (`CLAUDE.md` → «Dos cuentas, un repo»). Si vas a tocar un área
 de esta lista que no es tuya, avisá primero.
 
-- Nadie por ahora.
+- **Julieta** · Panel del comercio (`/shifts`), Publicar un turno, Publicar un evento y Editar perfil: el rediseño que eligió el 27/12. En curso, sin PR todavía. No tocar esas cuatro pantallas sin avisar.
 
 ---
 
@@ -192,11 +192,6 @@ de prender el cobro (tablero de la beta).
 
 Si arrancás una sesión sin otra instrucción, esto es lo que hay, en orden.
 
-- **Una prueba de la landing falla a veces sola (visto el 2026-12-26).** `e2e/landing.spec.ts`,
-  «la comanda sale en papel arrugado y lo impreso entra en la hoja», a 1280x720: falló 1 vez en
-  la suite completa y 1 de 35 repitiéndola; después pasó 105 de 105, con el código de `main` y
-  con el del PR #972. No se encontró la causa. Si la corrida completa de los jueves sale en rojo
-  por esa prueba, es esto: hay que hacerla estable, no saltearla.
 - **Pantallas «hechas a mano»: lo que sigue (pedido de Julieta, 2026-12-26).** La regla está
   en [`design-system/hecha-a-mano.md`](./design-system/hecha-a-mano.md). Hechas: «Servicios»
   en el teléfono, «Publicar para un evento» en tres pasos, «Editar perfil» por partes (#973) y
@@ -218,7 +213,8 @@ Si arrancás una sesión sin otra instrucción, esto es lo que hay, en orden.
   26/12 a la noche**.
 - **Landing «/»: lo que quedó de la tanda del 2026-12-21** (PR #935). Las cuatro fotos de
   squareup.com del fondo ya no están: el PR #940 puso fotos propias, y con él corrió la E2E completa.
-  Falta que Julieta decida si los ejemplos vuelven a decir a la vista que son inventados. Falta mirar
+  Julieta decidió el 2026-12-27 que el pie diga que las personas, los locales y los pagos son de
+  ejemplo ([historial](./historial/2026-12-27-landing-ejemplos-y-promesas.md)). Falta mirar
   la landing en un iPhone real. Detalle en
   `docs/historial/2026-12-21-landing-tarjetas-que-pasan.md` y
   `docs/historial/2026-12-22-inicio-fotos-propias-y-comanda.md`.

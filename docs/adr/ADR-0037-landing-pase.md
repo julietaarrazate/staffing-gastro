@@ -48,6 +48,9 @@ La landing (`/`) es «Pase» (`frontend/components/landing/pase/`):
   *Nota del 2026-12-22:* ahora son las fotos de los oficios, que caen una
   sobre otra en papel; la última crece y es la portada. Una vez por visita
   ([historial](../historial/2026-12-22-inicio-fotos-propias-y-comanda.md)).
+  *Nota del 2026-12-27:* sale cada vez que se abre o se recarga la página, y
+  no al volver desde otra pantalla de Oído
+  ([historial](../historial/2026-12-27-landing-ejemplos-y-promesas.md)).
 - **Recorrido:** inicio con la comanda que se imprime sola (en el celular,
   aparte y más abajo), el plano del barrio donde se elige entre cuatro
   postulados, los turnos para quien trabaja, precios en dos tarjetas,
