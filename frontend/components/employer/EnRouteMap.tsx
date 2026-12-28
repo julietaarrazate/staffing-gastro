@@ -14,6 +14,12 @@
  * `en_route_at` se muestra siempre: un punto sin "hace cuánto" es peor que no
  * tenerlo, porque una posición vieja se lee como actual.
  *
+ * Con la última señal de hace más de cinco minutos ya no se dice cuánto falta
+ * (repaso de geolocalización, 2026-12-28): quien viaja avisa su posición cada
+ * minuto con «Mis turnos» abierto, y con el teléfono en el bolsillo deja de
+ * avisar. Un «~12 min» calculado sobre una posición de hace media hora es una
+ * promesa que nadie hizo. Se dice desde cuándo no hay señal y dónde estaba.
+ *
  * El tiempo estimado es el dato grande porque es la pregunta real ("¿llega a
  * las 20?"), y lleva "~" porque sale de la línea recta y una velocidad de
  * colectivo, no de un ruteo (ver `estimateArrivalMin`).
@@ -29,6 +35,9 @@ import { estimateArrivalMin } from "@/lib/map/travel-time";
 import { formatDistance } from "@/lib/format";
 
 const SOURCE_ID = "en-route-line";
+
+/** Pasado esto sin una posición nueva, el tiempo de llegada deja de mostrarse. */
+const SENAL_VIEJA_MS = 5 * 60_000;
 
 export default function EnRouteMap({
   venueLatitude,
@@ -53,6 +62,17 @@ export default function EnRouteMap({
     [venueLatitude, venueLongitude]
   );
   const arrivalMin = estimateArrivalMin(distanceKm);
+
+  // Reloj propio: la señal "envejece" aunque el panel no traiga nada nuevo
+  // (sin red, por ejemplo, el panel no se vuelve a dibujar). Se compara con la
+  // hora del dispositivo: uno con el reloj más de cinco minutos adelantado
+  // leería «Sin señal» siempre; es el mismo límite que ya tiene el «hace N».
+  const [ahora, setAhora] = useState(() => Date.now());
+  useEffect(() => {
+    const id = window.setInterval(() => setAhora(Date.now()), 30_000);
+    return () => window.clearInterval(id);
+  }, []);
+  const sinSenal = ahora - new Date(reportedAt).getTime() > SENAL_VIEJA_MS;
 
   // Encuadre inicial (antes del `load`): el punto medio y un zoom por
   // distancia. Es sólo el arranque; el encuadre real lo hace `fitPoints` abajo.
@@ -133,14 +153,16 @@ export default function EnRouteMap({
             {workerName ? `${workerName} va en camino` : "Va en camino"}
           </p>
           <p className="text-xs text-ink-soft">
-            a {formatDistance(distanceKm)}
-            {" · "}
-            {formatAgo(reportedAt)}
+            {sinSenal
+              ? `Sin señal desde ${formatAgo(reportedAt)}. Estaba a ${formatDistance(distanceKm)}.`
+              : `a ${formatDistance(distanceKm)} · ${formatAgo(reportedAt)}`}
           </p>
         </div>
-        <p className="shrink-0 text-right text-sm font-bold tabular-nums text-ink">
-          {arrivalMin === null ? "Llegando" : `~${arrivalMin} min`}
-        </p>
+        {!sinSenal && (
+          <p className="shrink-0 text-right text-sm font-bold tabular-nums text-ink">
+            {arrivalMin === null ? "Llegando" : `~${arrivalMin} min`}
+          </p>
+        )}
       </div>
     </div>
   );

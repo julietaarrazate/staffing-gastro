@@ -206,7 +206,9 @@ campos, estados o transiciones. Se documenta la realidad y se marca cada caso.
   - check-in/check-out capturan geolocalización y exigen estar a ≤ 300 m del
     local del turno (`CHECK_RADIUS_KM`); si el turno no tiene coordenadas no se
     verifica, y tampoco si no tiene dirección escrita (`Shift.has_exact_location`,
-    2026-12-27): «en otra zona» guarda el centro del barrio, no el lugar. Desde
+    2026-12-27): «en otra zona» guarda el centro del barrio, no el lugar. Un
+    punto que es el centro de un barrio tampoco cuenta como lugar exacto aunque
+    haya calle escrita (2026-12-28). Desde
     `end_at` la salida no pide ubicación (ADR-0053).
 - Detalle en [SHIFT.md](../reference/SHIFT.md) / `STATE_MACHINE.md` (fases siguientes).
 

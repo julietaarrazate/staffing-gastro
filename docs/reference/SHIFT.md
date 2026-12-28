@@ -72,7 +72,8 @@ le cuesta reputación al comercio.
   el local… (estás a X m)") si la posición queda a más de 300 m del local
   (`CHECK_RADIUS_KM` en `domain/entities.py`; sin coordenadas en el turno no
   se verifica, y tampoco sin dirección escrita: `Shift.has_exact_location`,
-  2026-12-27). Una vez hecho el check-in, el
+  2026-12-27; ni cuando el punto es el centro de un barrio del selector,
+  `app/core/centros_de_zona.py`, 2026-12-28). Una vez hecho el check-in, el
   trabajador ya se presentó — ya no aplica no-show ni cancelación; un
   abandono en este punto es un problema distinto, sigue explícitamente fuera
   de alcance (mismo criterio que ADR-0004/ADR-0007). Terminado el horario, la

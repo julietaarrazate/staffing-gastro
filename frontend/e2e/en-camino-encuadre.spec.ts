@@ -11,7 +11,7 @@ import { blockExternalHosts, injectSession, mockEmptyNotifications } from "./moc
 
 const VENUE = { lat: -34.5875, lng: -58.4257 };
 
-function turno(workerLat: number, workerLng: number) {
+function turno(workerLat: number, workerLng: number, haceMin = 0) {
   return {
     id: "shift-lejos",
     company_id: "company-1",
@@ -32,7 +32,7 @@ function turno(workerLat: number, workerLng: number) {
     created_at: "2026-07-01T12:00:00-03:00",
     en_route_latitude: workerLat,
     en_route_longitude: workerLng,
-    en_route_at: new Date().toISOString(),
+    en_route_at: new Date(Date.now() - haceMin * 60_000).toISOString(),
   };
 }
 
@@ -132,4 +132,38 @@ test("al salir y volver (mapa reciclado) el encuadre sigue incluyendo a los dos"
   await expect(page).toHaveURL(/\/shifts$/);
   await expect(page.getByText("Juana Pérez va en camino")).toBeVisible({ timeout: 15_000 });
   await expectAmbosAdentro(page);
+});
+
+// Repaso de geolocalización, 2026-12-28: con el teléfono en el bolsillo la
+// posición deja de llegar, y el comercio seguía leyendo «~12 min» sobre un
+// punto de hace media hora.
+test("con la última señal de hace 12 minutos no se prometen minutos: se dice desde cuándo no hay señal", async ({ page }) => {
+  await prepararComercio(page, () => turno(VENUE.lat - 0.054, VENUE.lng, 12));
+  await page.goto("/shifts");
+  await expect(page.getByText("Juana Pérez va en camino")).toBeVisible({ timeout: 15_000 });
+  const tarjeta = page.locator('[data-shift-id="shift-lejos"]');
+  await expect(tarjeta.getByText(/Sin señal desde hace 12 min\. Estaba a 6[,.]\d km\./)).toBeVisible();
+  await expect(tarjeta.getByText(/~\d+ min/)).toHaveCount(0);
+});
+
+test("con la señal recién llegada se siguen viendo los minutos y la distancia", async ({ page }) => {
+  await prepararComercio(page, () => turno(VENUE.lat - 0.054, VENUE.lng, 1));
+  await page.goto("/shifts");
+  await expect(page.getByText("Juana Pérez va en camino")).toBeVisible({ timeout: 15_000 });
+  const tarjeta = page.locator('[data-shift-id="shift-lejos"]');
+  await expect(tarjeta.getByText(/~\d+ min/)).toBeVisible();
+  await expect(tarjeta.getByText(/Sin señal/)).toHaveCount(0);
+});
+
+test("la señal envejece sola: a los 6 minutos sin posición nueva se van los minutos", async ({ page }) => {
+  await page.clock.install();
+  const fija = turno(VENUE.lat - 0.054, VENUE.lng, 0);
+  await prepararComercio(page, () => fija);
+  await page.goto("/shifts");
+  await expect(page.getByText("Juana Pérez va en camino")).toBeVisible({ timeout: 15_000 });
+  const tarjeta = page.locator('[data-shift-id="shift-lejos"]');
+  await expect(tarjeta.getByText(/~\d+ min/)).toBeVisible();
+  await page.clock.runFor(6 * 60_000 + 31_000);
+  await expect(tarjeta.getByText(/Sin señal desde hace/)).toBeVisible({ timeout: 10_000 });
+  await expect(tarjeta.getByText(/~\d+ min/)).toHaveCount(0);
 });

@@ -279,7 +279,11 @@ listados más abajo.
   al marcar la llegada y en las cuatro transiciones que desasignan, y
   los guards viven en el DOMINIO (`Shift.report_en_route_location`), no en la
   UI. Está reflejado en `/privacidad` — si tocás esto, esa página se actualiza
-  en el mismo PR.
+  en el mismo PR. La posición se avisa cada minuto y sólo con «Mis turnos»
+  abierto: con el teléfono en el bolsillo deja de llegar. Por eso el comercio
+  lee cuánto falta («~12 min») sólo si la última señal tiene menos de cinco
+  minutos; pasado eso lee «Sin señal desde hace N min. Estaba a X km.», sin
+  minutos (`components/employer/EnRouteMap.tsx`, 2026-12-28).
 - **Dirección del local: pública** (Julieta, 2026-11-27: la dirección de un
   local ya es pública y ayuda a postularse y a Google). Un turno publicado
   **en el local** guarda `address` (`/shifts/new` la manda, `frontend/app/shifts/new/page.tsx`)
@@ -298,8 +302,13 @@ listados más abajo.
   la dirección:** estar a 300 m sólo se exige si el turno tiene dirección escrita
   (`Shift.has_exact_location`); con sólo el barrio se acepta desde cualquier
   lado, porque el centro del barrio puede quedar a más de un kilómetro del lugar
-  (prueba de Julieta, 2026-12-27: Plaza Serrano, 1.301 m). Falta que «en otra
-  zona» pida la dirección exacta. La caché del
+  (prueba de Julieta, 2026-12-27: Plaza Serrano, 1.301 m). Tampoco se exige
+  cuando el turno tiene calle escrita pero su punto es el centro de un barrio
+  o de una ciudad del selector (2026-12-28): pasa con el local que cargó la
+  zona con «Cargala a mano», y medir contra ese centro dejaba afuera a quien
+  estaba en la puerta. La lista de centros del servidor es
+  `backend/app/core/centros_de_zona.py`, copia de `frontend/lib/locations.ts`
+  (una prueba las compara). Falta que «en otra zona» pida la dirección exacta. La caché del
   Worker de `/turno/[id]` (`frontend/cloudflare/turno-cache.mjs`, clave sólo la
   ruta, fresca 60 s y vigente 10 min) no cambia: no guarda nada de sesión, sólo
   hay más datos públicos (una dirección corregida tarda a lo sumo ese rato en
