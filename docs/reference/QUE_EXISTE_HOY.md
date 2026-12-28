@@ -299,7 +299,9 @@ listados más abajo.
   lleva desde el 2026-12-27 (`armarPedido`, `frontend/lib/evento.ts`), pero la
   vista pública sigue omitiendo la de todo turno con `event_id`; y las
   **coordenadas exactas siguen fuera de la respuesta pública**. **La llegada y
-  la dirección:** estar a 300 m sólo se exige si el turno tiene dirección escrita
+  la dirección:** al radio de 300 m se le suma el error que informa el teléfono
+  para esa posición, hasta 300 m más (2026-12-28: adentro de un local el
+  teléfono se ubica con 50 a 200 m de error). Estar a 300 m sólo se exige si el turno tiene dirección escrita
   (`Shift.has_exact_location`); con sólo el barrio se acepta desde cualquier
   lado, porque el centro del barrio puede quedar a más de un kilómetro del lugar
   (prueba de Julieta, 2026-12-27: Plaza Serrano, 1.301 m). Tampoco se exige
@@ -384,6 +386,10 @@ listados más abajo.
 - **«Cerca» es un límite, no una preferencia** (2026-11-13): el aviso
   «Turno cerca tuyo» sale sólo a quien está a 25 km o menos del turno (40 km
   en las tandas que siguen), y lo mismo los recomendados que ve el comercio.
+  **«Cerca tuyo» y «a la vuelta» se dicen sólo a menos de 3 km** (2026-12-28):
+  más lejos, el aviso dice «a 12 km de tu zona» (o «de donde estás», con
+  «Disponible ahora») y el Inicio, «Hay turno a 12 km»; sin desde dónde medir,
+  «Hay turnos abiertos».
   El Inicio y el Mapa del trabajador muestran sólo los turnos a 40 km o
   menos de la **zona de su perfil**, o de donde está si tiene "Disponible
   ahora" prendido y vigente (ADR-0043, 2026-12-19); Buscar muestra todo. Sin
