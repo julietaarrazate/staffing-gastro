@@ -405,8 +405,8 @@ function MatchesContent() {
           recordar(key, posicion);
           body = posicion;
         } catch (err) {
-          // Para resolverlo hay que ir a los permisos del navegador: el aviso
-          // queda más tiempo a la vista.
+          // Para resolverlo hay que ir a los permisos del navegador o salir a
+          // donde haya señal: el aviso queda más tiempo a la vista.
           toast(err instanceof Error ? err.message : "No pudimos acceder a tu ubicación.", "error", 8000);
           return;
         }
