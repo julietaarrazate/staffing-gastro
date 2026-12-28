@@ -302,3 +302,58 @@ test("en la compu el perfil va en dos columnas dentro del marco, y el celular si
   const [n2, a2] = await Promise.all([numero.boundingBox(), ajustes2.boundingBox()]);
   expect(a2!.y).toBeGreaterThan(n2!.y);
 });
+
+// W9 de la auditoría previa a la beta (2026-12-28): si la carga del perfil
+// fallaba, el cartel rojo no traía «Reintentar»; y a quien todavía no creó su
+// perfil le salía ese mismo cartel rojo («Todavía no creaste tu perfil de
+// trabajador»), sin el botón para completarlo.
+test("si falla la carga del perfil hay «Reintentar», y al tocarlo carga", async ({ page }) => {
+  await perfil(page);
+  let falla = true;
+  await page.route("**/api/v1/workers/me/profile", (r) =>
+    falla
+      ? r.fulfill({ status: 500, contentType: "application/json", body: JSON.stringify({ detail: "Error interno" }) })
+      : r.fulfill(json(PERFIL))
+  );
+  await page.goto("/profile");
+
+  const reintentar = page.getByRole("button", { name: "Reintentar" });
+  await expect(reintentar).toBeVisible();
+  falla = false;
+  await reintentar.click();
+  await expect(page.locator(".perfil-numero")).toBeVisible();
+  // Se fue el aviso entero, no sólo el botón.
+  await expect(page.getByRole("button", { name: "Reintentar" })).toHaveCount(0);
+  await expect(page.locator(".estilo-suave [role=alert]")).toHaveCount(0);
+});
+
+for (const theme of ["light", "dark"] as const) {
+  test(`quien todavía no creó su perfil ve cómo completarlo, no un error (${theme})`, async ({ page }) => {
+    await setTheme(page, theme);
+    await perfil(page, { claims: [] });
+    await page.route("**/api/v1/workers/me/profile", (r) =>
+      r.fulfill({
+        status: 404,
+        contentType: "application/json",
+        body: JSON.stringify({ detail: "Todavía no creaste tu perfil de trabajador" }),
+      })
+    );
+    await page.goto("/profile");
+
+    const cartel = page.getByTestId("perfil-faltante");
+    await expect(cartel).toContainText("Te falta completar tu perfil");
+    await expect(cartel.getByRole("link", { name: "Completar mi perfil" })).toHaveAttribute(
+      "href",
+      "/bienvenida?next=%2Fprofile"
+    );
+    await expect(page.getByText("Todavía no creaste tu perfil de trabajador")).toHaveCount(0);
+    await expect(page.getByRole("button", { name: "Reintentar" })).toHaveCount(0);
+    // Un solo tomate: con el formulario de verificación a la vista, la acción
+    // de la pantalla sigue siendo «Enviar a revisión» y este botón va quieto.
+    expect(await ambares(page)).toBe(0);
+    await page.screenshot({ path: `test-results/perfil-sin-perfil-${theme}.png`, fullPage: true });
+    await page.setViewportSize({ width: 1440, height: 900 });
+    await expect(page.getByTestId("perfil-faltante")).toBeVisible();
+    await page.screenshot({ path: `test-results/perfil-sin-perfil-compu-${theme}.png`, fullPage: true });
+  });
+}
