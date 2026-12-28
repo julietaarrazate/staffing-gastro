@@ -7,7 +7,7 @@
 // los 7 días se cierra solo, sin efectos.
 //
 // Arriba, sólo si hay alguna, las llegadas avisadas sin ubicación que el
-// comercio no contestó (ADR-0061): `LlegadasSinConfirmar`.
+// comercio no confirmó (ADR-0061): `LlegadasSinConfirmar`.
 
 import { useCallback, useEffect, useState } from "react";
 import Link from "next/link";

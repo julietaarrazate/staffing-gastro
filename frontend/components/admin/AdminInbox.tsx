@@ -24,7 +24,7 @@ export interface AdminInbox {
   noShowsToday: number | null;
   /** Turnos en pausa por un aviso de problema, de cualquier día (ADR-0057). */
   openProblems: number | null;
-  /** Llegadas avisadas sin ubicación que el comercio no contestó (ADR-0061). */
+  /** Llegadas avisadas sin ubicación que el comercio no confirmó (ADR-0061). */
   arrivalReviews: number | null;
 }
 

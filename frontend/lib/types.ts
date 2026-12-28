@@ -224,6 +224,9 @@ export interface Shift {
    *  está revisando el equipo de Oído. Ver `lib/llegada-avisada.ts`. */
   arrival_reported_at?: string | null;
   arrival_in_review?: boolean | null;
+  /** El comercio dijo «Todavía no llegó» cuando ya no quedaba tiempo para
+   *  borrar el aviso sin dejarla ausente: decide el equipo de Oído. */
+  arrival_declined_at?: string | null;
   /** ADR-0047 (sólo para las partes): lo que respondió el comercio a «¿Llegó
    *  a horario?» al cerrar sin llegada marcada, y si todavía le toca. */
   arrival_on_time_at_close?: boolean | null;
@@ -620,8 +623,9 @@ export interface ShiftProblem {
   closes_alone_at: string;
 }
 
-/** Una llegada avisada sin ubicación que el comercio no contestó, para la
- *  administración (`GET /admin/arrival-reviews`, ADR-0061). */
+/** Una llegada avisada sin ubicación que espera a la administración
+ *  (`GET /admin/arrival-reviews`, ADR-0061): el comercio no contestó, o dijo
+ *  «Todavía no llegó» sin tiempo por delante. */
 export interface ArrivalReview {
   shift_id: string;
   title: string | null;
@@ -636,6 +640,8 @@ export interface ArrivalReview {
   /** Cuántas veces esa persona avisó sin ubicación, contando ésta. */
   worker_arrival_reports: number;
   reported_at: string;
+  /** Cuándo el comercio dijo «Todavía no llegó». Vacío = no contestó. */
+  declined_at?: string | null;
   review_since: string;
   closes_alone_at: string;
 }

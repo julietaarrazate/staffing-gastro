@@ -23,6 +23,7 @@ import {
 } from "@/lib/cancelar-turno";
 import { cobroParaElComercio } from "@/lib/cobro";
 import { canceladoTrasLaLlegada } from "@/lib/plazos-turno";
+import { llegadaEnRevision } from "@/lib/llegada-avisada";
 import { firstNameOf } from "@/lib/shift-next-step";
 import {
   FAMILY_ORDER,
@@ -495,7 +496,9 @@ function MyShiftsPanel() {
 
   /** Llegada avisada sin ubicación (ADR-0061): la persona avisó que llegó y
    *  su teléfono no pudo ubicarse. «Sí, llegó» deja la llegada con la hora del
-   *  aviso; «Todavía no llegó» lo borra, sin contarle nada a nadie. */
+   *  aviso; «Todavía no llegó» lo borra, sin contarle nada a nadie, salvo que
+   *  ya no quede tiempo antes de la ausencia automática: ahí el aviso queda y
+   *  decide el equipo de Oído. */
   async function responderLlegada(id: string, llego: boolean) {
     if (!token) return;
     const accion = llego ? "siLlego" : "noLlego";
@@ -509,6 +512,7 @@ function MyShiftsPanel() {
         );
         cambiarTurno(id, (s) => withFreshState(s, actualizado));
         if (llego) contestar(id, accion);
+        else if (llegadaEnRevision(actualizado)) toast("Anotado. Lo revisa el equipo de Oído.", "success");
         else toast("Listo: le avisamos que todavía no la viste llegar.", "success");
         await listaAlDia();
       } catch (err) {

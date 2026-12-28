@@ -1,6 +1,7 @@
 "use client";
 
-// Llegadas avisadas sin ubicación que el comercio no contestó (ADR-0061).
+// Llegadas avisadas sin ubicación que esperan a la administración (ADR-0061):
+// el comercio no contestó, o dijo «Todavía no llegó» sin tiempo por delante.
 //
 // La llegada se marca con la ubicación del teléfono. Cuando el teléfono no
 // logra ubicarse, la persona avisa que llegó y el comercio lo confirma. Si el
@@ -54,7 +55,14 @@ function Llegada({
       </p>
       <p className="mt-2 text-sm text-ink">
         <span className="font-semibold">Avisó que llegó a las {formatShiftTime(llegada.reported_at)}</span> y su teléfono
-        no pudo ubicarse. El comercio no contestó.
+        no pudo ubicarse.{" "}
+        {llegada.declined_at ? (
+          <span data-testid="comercio-dijo-que-no">
+            A las {formatShiftTime(llegada.declined_at)} el comercio dijo que todavía no había llegado.
+          </span>
+        ) : (
+          "El comercio no contestó."
+        )}
       </p>
       {llegada.worker_arrival_reports > 1 && (
         <p className="mt-1 text-sm text-ink-soft">
@@ -78,7 +86,8 @@ function Llegada({
   );
 }
 
-const BAJADA = "La persona avisó que llegó, su teléfono no pudo ubicarse y el comercio no contestó. Falta que digas si llegó.";
+const BAJADA =
+  "La persona avisó que llegó, su teléfono no pudo ubicarse y el comercio no lo confirmó. Falta que digas si llegó.";
 
 export default function LlegadasSinConfirmar({
   compu,

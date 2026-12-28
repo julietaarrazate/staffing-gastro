@@ -101,27 +101,58 @@ class LlegadaAvisadaMixin:
         return updated
 
     async def decline_reported_arrival(self, company_id: UUID, shift_id: UUID) -> Shift:
-        """«Todavía no llegó»: el comercio dice que quien avisó no está. El
-        turno sigue como antes del aviso y a nadie se le cuenta una ausencia
-        por esto."""
+        """«Todavía no llegó»: el comercio dice que quien avisó no está. A
+        nadie se le cuenta una ausencia por esto.
+
+        Con tiempo por delante, el turno sigue como antes del aviso. Sin
+        tiempo (cerca o pasada la hora de la ausencia automática, o ya en
+        revisión) el aviso queda con la respuesta del comercio y decide la
+        administración: ver `Shift.decline_reported_arrival`."""
         shift = await self._get_owned(company_id, shift_id)
         worker_profile_id = shift.worker_profile_id
-        shift.decline_reported_arrival()
+        ya_en_revision = shift.arrival_in_review
+        if shift.arrival_report_pending and shift.arrival_declined_at is not None:
+            # Ya lo había dicho: un segundo toque no vuelve a avisarle a nadie.
+            return shift
+        borrado = shift.decline_reported_arrival()
         updated = await self._shifts.update(shift)
+        if borrado:
+            if worker_profile_id is not None:
+                await self._notify_worker(
+                    worker_profile_id,
+                    NotificationType.ARRIVAL_REPORT_ANSWERED,
+                    "El local todavía no te vio",
+                    (
+                        f"{await self._shift_name_with_company(updated)}: avisaste que "
+                        "llegaste y el local dijo que todavía no. Cuando estés adentro, "
+                        "marcá tu llegada o avisá de nuevo."
+                    ),
+                    link=f"/my-shifts?turno={updated.id}",
+                )
+            # Vuelven a correr los plazos de siempre (recordatorios y ausencia).
+            notify_scheduler()
+            return updated
+        logger.info(
+            "shift.arrival_declined_to_review",
+            extra={"shift_id": str(updated.id), "already_in_review": ya_en_revision},
+        )
         if worker_profile_id is not None:
             await self._notify_worker(
                 worker_profile_id,
                 NotificationType.ARRIVAL_REPORT_ANSWERED,
-                "El local todavía no te vio",
+                "El local dijo que todavía no te vio",
                 (
                     f"{await self._shift_name_with_company(updated)}: avisaste que "
-                    "llegaste y el local dijo que todavía no. Cuando estés adentro, "
-                    "marcá tu llegada o avisá de nuevo."
+                    "llegaste y el local dijo que todavía no. Lo revisa el equipo de "
+                    "Oído y no te cuenta como ausencia. Si estás en el local, hablá "
+                    "con quien te recibe o escribinos desde Soporte."
                 ),
                 link=f"/my-shifts?turno={updated.id}",
             )
-        # Vuelven a correr los plazos de siempre (recordatorios y ausencia).
-        notify_scheduler()
+        if not ya_en_revision:
+            await self._avisar_revision_a_la_administracion(updated, comercio_dijo_que_no=True)
+            # El cierre solo de la revisión es un plazo nuevo para el reloj.
+            notify_scheduler()
         return updated
 
     async def send_arrival_report_reminder(self, shift_id: UUID) -> Shift:
@@ -186,22 +217,36 @@ class LlegadaAvisadaMixin:
             ),
             link=f"/shifts?turno={updated.id}",
         )
-        if self._admin_alerts is not None:
-            comercio = await self._companies.get_by_id(updated.company_id)
-            local = comercio.name if comercio is not None and comercio.name else "un comercio"
-            fecha = format_inicio_art(updated.start_at, datetime.now(timezone.utc))
-            await self._admin_alerts.send(
-                AdminAlert(
-                    kind=AdminAlertKind.PROBLEMA_EN_TURNO,
-                    title="Una llegada avisada quedó sin confirmar",
-                    message=(
-                        f"{turno} en {local}, {fecha}. La persona avisó que llegó sin "
-                        "ubicación y el comercio no contestó. Falta que digas si llegó."
-                    ),
-                    link="/admin/problemas",
-                )
-            )
+        await self._avisar_revision_a_la_administracion(updated, comercio_dijo_que_no=False)
         return updated
+
+    async def _avisar_revision_a_la_administracion(
+        self, shift: Shift, *, comercio_dijo_que_no: bool
+    ) -> None:
+        """El aviso a la administración de que una llegada avisada espera su
+        decisión, con lo que hizo el comercio: no contestó, o dijo que no."""
+        if self._admin_alerts is None:
+            return
+        comercio = await self._companies.get_by_id(shift.company_id)
+        local = comercio.name if comercio is not None and comercio.name else "un comercio"
+        turno = shift.title or shift.position.label
+        fecha = format_inicio_art(shift.start_at, datetime.now(timezone.utc))
+        que_hizo = (
+            "el comercio dijo que todavía no había llegado"
+            if comercio_dijo_que_no
+            else "el comercio no contestó"
+        )
+        await self._admin_alerts.send(
+            AdminAlert(
+                kind=AdminAlertKind.PROBLEMA_EN_TURNO,
+                title="Una llegada avisada quedó sin confirmar",
+                message=(
+                    f"{turno} en {local}, {fecha}. La persona avisó que llegó sin "
+                    f"ubicación y {que_hizo}. Falta que digas si llegó."
+                ),
+                link="/admin/problemas",
+            )
+        )
 
     async def list_arrivals_in_review(self) -> list[LlegadaEnRevision]:
         """Los avisos de llegada en revisión, con las dos partes, del más

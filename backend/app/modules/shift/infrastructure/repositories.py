@@ -180,6 +180,7 @@ def _to_entity(model: ShiftModel) -> Shift:
         arrival_reported_at=model.arrival_reported_at,
         arrival_report_reminder_sent_at=model.arrival_report_reminder_sent_at,
         arrival_review_at=model.arrival_review_at,
+        arrival_declined_at=model.arrival_declined_at,
         plan_usage_counted_at=model.plan_usage_counted_at,
         departure_reminder_sent_at=model.departure_reminder_sent_at,
         finish_reminder_sent_at=model.finish_reminder_sent_at,
@@ -260,6 +261,7 @@ def _apply_fields(model: ShiftModel, shift: Shift) -> None:
     model.arrival_reported_at = shift.arrival_reported_at
     model.arrival_report_reminder_sent_at = shift.arrival_report_reminder_sent_at
     model.arrival_review_at = shift.arrival_review_at
+    model.arrival_declined_at = shift.arrival_declined_at
     # `plan_usage_counted_at` es marca de sistema (`mark_plan_usage_counted`):
     # la entidad no la escribe, así que no se pisa acá.
     # La marca del recordatorio de salida la escribe el scheduler sin subir la

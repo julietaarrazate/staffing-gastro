@@ -144,8 +144,8 @@ for (const [tema, ancho] of COMBOS) {
     const aviso = page.getByTestId("problemas-en-turnos");
     await expect(aviso).toContainText(
       ancho < 768
-        ? "1 llegada sin confirmar Avisó que llegó y el comercio no contestó"
-        : "Hay 1 llegada sin confirmar: la persona avisó que llegó y el comercio no contestó.",
+        ? "1 llegada sin confirmar Avisó que llegó y el comercio no lo confirmó"
+        : "Hay 1 llegada sin confirmar: la persona avisó que llegó y el comercio no lo confirmó.",
     );
     await captura(page, "llegada-admin-hoy", tema, ancho);
     await aviso.getByRole("link", { name: "Resolver" }).click();
@@ -197,6 +197,68 @@ test("comercio: «Todavía no llegó» va en «Más» y deja el turno esperando 
   expect(pedidos).toEqual([{ ruta: "decline-arrival", body: null }]);
 });
 
+test("comercio: con un aviso sin contestar no se ofrece «No se presentó»; primero contesta el aviso", async ({ page }) => {
+  // El turno empezó hace rato: sin aviso, «No se presentó» ya estaría en «Más».
+  const empezado = { start_at: isoEnDias(0, "11:00") };
+  const estado = { actual: { ...empezado } as Record<string, unknown> };
+  await conTurno(page, "comercio", "light", estado);
+  await page.goto("/shifts");
+  const mas = page.getByRole("button", { name: "Más acciones" }).locator("visible=true").first();
+  await mas.click();
+  await expect(page.getByRole("button", { name: "No se presentó" }).locator("visible=true")).toBeVisible();
+
+  estado.actual = { ...empezado, ...AVISADA };
+  await page.reload();
+  await mas.click();
+  await expect(page.getByRole("button", { name: "Todavía no llegó" }).locator("visible=true")).toBeVisible();
+  await expect(page.getByRole("button", { name: "No se presentó" }).locator("visible=true")).toHaveCount(0);
+});
+
+test("comercio: «Todavía no llegó» sin tiempo por delante deja el aviso para el equipo de Oído", async ({ page }) => {
+  const tarde = { ...AVISADA, start_at: isoEnDias(0, "09:50") };
+  const estado = { actual: { ...tarde } as Record<string, unknown> };
+  const pedidos = await conTurno(page, "comercio", "light", estado);
+  // El servidor no borra el aviso: lo deja en revisión con lo que dijo el comercio.
+  await page.route("**/api/v1/shifts/t1/decline-arrival", (r) => {
+    pedidos.push({ ruta: "decline-arrival", body: r.request().postDataJSON() });
+    estado.actual = { ...tarde, arrival_in_review: true, arrival_declined_at: AHORA_JUEVES.toISOString() };
+    return r.fulfill(json(turno(estado.actual)));
+  });
+  await page.goto("/shifts");
+
+  const mas = page.getByRole("button", { name: "Más acciones" }).locator("visible=true").first();
+  await mas.click();
+  await page.getByRole("button", { name: "Todavía no llegó" }).locator("visible=true").click();
+  await expect(page.getByText("Anotado. Lo revisa el equipo de Oído.")).toBeVisible();
+  await expect(
+    page
+      .getByText("Dijiste que todavía no había llegado: lo está revisando el equipo de Oído. Si llegó, tocá «Sí, llegó».")
+      .locator("visible=true")
+      .first(),
+  ).toBeVisible();
+  // Puede decir que sí, pero no repetir el «no» ni marcar la ausencia.
+  await expect(page.getByRole("button", { name: "Sí, llegó" }).locator("visible=true")).toBeVisible();
+  await mas.click();
+  await expect(page.getByRole("button", { name: "Todavía no llegó" }).locator("visible=true")).toHaveCount(0);
+  await expect(page.getByRole("button", { name: "No se presentó" }).locator("visible=true")).toHaveCount(0);
+  expect(pedidos).toEqual([{ ruta: "decline-arrival", body: null }]);
+});
+
+test("administración: si el comercio dijo que todavía no había llegado, la lista lo dice", async ({ page }) => {
+  await prepararGuardian(page, "admin", "light");
+  await page.route("**/api/v1/admin/shift-problems", (r) => r.fulfill(json([])));
+  await page.route("**/api/v1/admin/arrival-reviews", (r) =>
+    r.fulfill(json(LLEGADAS_SIN_CONFIRMAR().map((l) => ({ ...l, declined_at: l.review_since })))),
+  );
+  await page.goto("/admin/problemas");
+
+  const fila = page.getByTestId("llegada-sin-confirmar");
+  await expect(fila.getByTestId("comercio-dijo-que-no")).toHaveText(
+    /A las \d{2}:\d{2} el comercio dijo que todavía no había llegado\./,
+  );
+  await expect(fila).not.toContainText("El comercio no contestó.");
+});
+
 test("quien trabaja: el teléfono no encuentra la posición (con el permiso dado) y «Probar de nuevo» vuelve a intentar", async ({ page }) => {
   const estado = { actual: {} as Record<string, unknown> };
   const pedidos = await conTurno(page, "trabajador", "light", estado);
@@ -241,5 +303,12 @@ test("quien trabaja: en revisión, la tarjeta dice que lo mira Oído y que no es
 
   await expect(page.getByTestId("llegada-avisada").locator("visible=true")).toHaveText(
     "Avisaste que llegaste a las 11:58. Bar Lavalle no lo confirmó: lo está revisando el equipo de Oído. No te cuenta como ausencia.",
+  );
+
+  // Si el local dijo que todavía no la vio, se lo dice, y sigue sin ser una ausencia.
+  estado.actual = { ...estado.actual, arrival_declined_at: isoEnDias(0, "11:45") };
+  await page.reload();
+  await expect(page.getByTestId("llegada-avisada").locator("visible=true")).toHaveText(
+    "Avisaste que llegaste a las 11:58. Bar Lavalle dijo que todavía no te vio: lo está revisando el equipo de Oído. No te cuenta como ausencia.",
   );
 });

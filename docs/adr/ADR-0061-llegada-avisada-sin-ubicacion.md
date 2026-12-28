@@ -35,12 +35,20 @@ en la reputación de alguien que estaba trabajando, y el turno otra vez publicad
 3. **El comercio contesta con un toque.** En su panel, el botón del turno pasa a ser
    «Sí, llegó»; en «Más», «Todavía no llegó».
    - **«Sí, llegó»**: la llegada queda registrada **con la hora del aviso**, no la del
-     toque del comercio. No pregunta si fue a horario: la puntualidad de ese turno queda
-     sin dato (igual que cuando la llegada la marca el comercio sin decirlo), así que no
-     suma ni resta.
-   - **«Todavía no llegó»**: el aviso se borra, a la persona se le avisa, y el turno vuelve
-     a las reglas de siempre (puede marcar con ubicación, avisar de nuevo, y corre la
-     ausencia automática).
+     toque del comercio. No pregunta si fue a horario, ni ahí ni al cerrar el turno: la
+     puntualidad de ese turno **no suma ni resta**, haya avisado temprano o tarde. Esa
+     hora la declaró la persona; ningún teléfono la midió.
+   - **«Todavía no llegó»**, con tiempo por delante: el aviso se borra, a la persona se
+     le avisa, y el turno vuelve a las reglas de siempre (puede marcar con ubicación,
+     avisar de nuevo, y corre la ausencia automática).
+   - **«Todavía no llegó»**, sin tiempo: si faltan menos de 30 minutos para la hora de la
+     ausencia automática, si ya pasó, o si el turno ya está en revisión, el aviso **no se
+     borra**. Borrarlo le marcaría la ausencia en la pasada siguiente del reloj a alguien
+     que dijo que llegó, sin que pueda hacer nada. Queda anotado que el comercio dijo que
+     no (`arrival_declined_at`), el turno pasa a revisión (o sigue ahí) y decide la
+     administración, que ve las dos versiones. A la persona se le dice que el local dijo
+     que todavía no la vio y que no cuenta como ausencia. El comercio todavía puede decir
+     «Sí, llegó».
 4. **Mientras hay un aviso sin contestar no cae la ausencia automática.** A la hora en que
    hubiera caído, el turno pasa a **revisión de la administración**: aparece en
    `/admin/problemas` («Llegadas sin confirmar») con aviso a la administración, y a las dos
@@ -65,8 +73,16 @@ en la reputación de alguien que estaba trabajando, y el turno otra vez publicad
   Soporte.
 - **Con un aviso pendiente** no salen el recordatorio de llegada a la persona ni el
   «todavía no marcó la llegada» al comercio: ya se sabe por qué no la marcó.
-- **El comercio conserva «No se presentó»** (ADR-0007): sigue teniendo la última palabra.
-  Si la persona no está de acuerdo, le queda Soporte.
+- **Con un aviso sin contestar el comercio no puede marcar «No se presentó»** (ADR-0007)
+  de un toque: la pantalla no lo ofrece y el servidor lo rechaza. Primero contesta el
+  aviso. Si dice «Todavía no llegó» con tiempo, después puede marcar la ausencia como
+  siempre; sin tiempo, decide la administración. Así nadie queda ausente sólo por la
+  palabra de una de las dos partes después de haber dicho que llegó.
+- **El plazo de pago cuenta desde la confirmación tardía.** Si «Sí, llegó» (del comercio
+  o de la administración) llega con el turno ya terminado, el «pago a tiempo» del
+  comercio y el «todavía no cobré» de la persona corren desde ese momento, no desde el
+  fin del turno (igual criterio que [ADR-0057](./ADR-0057-hubo-un-problema-en-el-turno.md)
+  con un problema resuelto después).
 
 ## Consecuencias
 
@@ -77,7 +93,7 @@ en la reputación de alguien que estaba trabajando, y el turno otra vez publicad
 - La hora de llegada de estos turnos es la que declaró la persona, confirmada por el
   comercio. Por eso no entra en la puntualidad.
 - La administración tiene una lista más para mirar. Sin llegadas en revisión no se dibuja.
-- La base suma tres columnas en `shifts` y una en `worker_profiles` (migración `0088`),
+- La base suma cuatro columnas en `shifts` y una en `worker_profiles` (migración `0088`),
   todas con valor por omisión: la versión anterior sigue andando (ADR-0052).
 
 ## Lo que se descartó

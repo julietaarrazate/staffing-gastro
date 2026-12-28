@@ -76,7 +76,7 @@ from app.modules.shift.domain.lo_acordado import LoQueVio, con_gente_no_se_cambi
 from app.modules.shift.domain.nearby import FeedOrigin, closest_first, is_nearby, urgent_first
 from app.modules.shift.domain.mensajes import no_se_puede
 from app.modules.shift.domain.problema import SIGUE_EN_PAUSA_AL_COMERCIO
-from app.modules.shift.domain.punctuality import PASO_AVISO_AL_COMERCIO
+from app.modules.shift.domain.punctuality import NO_SHOW_GRACE_PERIOD, PASO_AVISO_AL_COMERCIO
 from app.modules.shift.domain.reconfirmacion import (
     PasoReconfirmacion,
     cancelacion_sin_peso,
@@ -128,11 +128,10 @@ _STOP_EN_ROUTE_ATTEMPTS = 3
 # regla y su porqué, en `domain/cobro.py`.
 PAYMENT_TOLERANCE = PLAZO_DE_PAGO_A_TIEMPO
 
-# Cuánto después del horario de inicio se marca la ausencia sola. Los
-# recordatorios de llegada (10 minutos antes, a la hora y 5 después) viven en
-# `shift/domain/punctuality.py`; 2 horas es tiempo de sobra para que, si
-# llegó, alguno haya surtido efecto o el comercio haya dicho «Ya llegó».
-NO_SHOW_GRACE_PERIOD = timedelta(hours=2)
+# `NO_SHOW_GRACE_PERIOD` (cuánto después del horario de inicio se marca la
+# ausencia sola) vive en `shift/domain/punctuality.py`: la usa también la
+# entidad (ADR-0061). Se importa arriba porque el reloj y las pruebas la
+# toman de este módulo.
 
 # "Va en camino": cuánto antes del inicio se le recuerda al trabajador que
 # avise al salir. Una hora y media cubre el viaje típico en AMBA (colectivo +
@@ -1043,7 +1042,13 @@ class ShiftService(
         corre para quien avisó que llegó (`Shift.auto_no_show`)."""
         shift = await self._get_owned(company_id, shift_id)
         absent_worker_profile_id = shift.worker_profile_id
-        outcome = shift.auto_no_show() if _trigger == "automatic" else shift.no_show()
+        if _trigger == "automatic":
+            outcome = shift.auto_no_show()
+        elif _trigger == "review":
+            # La decide la administración sobre una llegada avisada (ADR-0061).
+            outcome = shift.review_no_show()
+        else:
+            outcome = shift.no_show()
         updated = await self._shifts.update(shift)
         logger.info(
             "worker.no_show",

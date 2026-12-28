@@ -132,11 +132,15 @@ listados más abajo.
   [ADR-0061](../adr/ADR-0061-llegada-avisada-sin-ubicacion.md)): si «Llegué» falla
   porque el teléfono no logra ubicarse, la persona puede **avisar que llegó**. El
   aviso no es una llegada: el comercio lo confirma con «Sí, llegó» (queda la hora
-  del aviso, sin dato de puntualidad) o dice «Todavía no llegó». Con un aviso sin
-  contestar no cae la ausencia automática: a esa hora el turno pasa a la
-  administración (`/admin/problemas` → «Llegadas sin confirmar»), que dice si
-  llegó o no se presentó; si nadie lo resuelve en 7 días, se cierra solo y sin
-  efectos. Cada aviso se cuenta en la ficha de la persona, sin pesar en nada.
+  del aviso y ese turno no entra en la puntualidad, ni a favor ni en contra) o
+  dice «Todavía no llegó». Con un aviso sin contestar no cae la ausencia
+  automática ni el comercio puede marcar «No se presentó» (primero contesta el
+  aviso): a esa hora el turno pasa a la administración (`/admin/problemas` →
+  «Llegadas sin confirmar»), que dice si llegó o no se presentó; si nadie lo
+  resuelve en 7 días, se cierra solo y sin efectos. Un «Todavía no llegó» con
+  menos de 30 minutos antes de la ausencia automática (o ya en revisión) no borra
+  el aviso: queda para la administración, con lo que dijo cada parte. Cada aviso
+  se cuenta en la ficha de la persona, sin pesar en nada.
 - **La persona dice si cobró** (2026-11-27): en un turno terminado, «¿Ya
   cobraste este turno?» con «Sí, cobré» (definitivo) y «Todavía no» (una vez;
   desde que el comercio marca «pagado», o 24 h después del fin si no marcó

@@ -91,19 +91,46 @@ def test_si_llego_deja_la_llegada_a_la_hora_del_aviso_no_a_la_del_toque():
 
     assert turno.status is ShiftStatus.CHECK_IN
     assert turno.check_in_at == AHORA
-    # Avisó antes del inicio: puntual, sin que el comercio lo tenga que decir.
-    assert turno.arrival_on_time is None
-    assert turno.marked_punctuality is True
     assert turno.arrival_report_pending is False
     # Queda el registro de que entró avisando.
     assert turno.arrival_reported_at == AHORA
+    assert turno.arrival_confirmed_from_report is True
+
+
+@pytest.mark.parametrize("aviso_en", [-timedelta(minutes=10), timedelta(minutes=25)])
+def test_la_llegada_avisada_y_confirmada_no_mueve_la_puntualidad(aviso_en):
+    """La hora la declaró la persona: ni suma si avisó temprano ni resta si
+    avisó tarde, y al comercio no se le pregunta si fue a horario (ADR-0061)."""
+    turno = _turno(empieza_en=-aviso_en)
+    turno.report_arrival(AHORA)
+    turno.confirm_reported_arrival(AHORA + timedelta(minutes=3))
+
+    assert turno.arrival_on_time is None
+    assert turno.marked_punctuality is None
+    assert turno.counted_punctuality is None
+    assert turno.arrival_late_minutes is None
+    turno.status = ShiftStatus.FINALIZADO
+    assert turno.asks_arrival_at_close is False
+
+
+def test_si_despues_de_avisar_marca_con_ubicacion_la_puntualidad_se_mide():
+    turno = _turno()
+    turno.latitude, turno.longitude = -34.5875, -58.4300
+    turno.start_at = datetime.now(timezone.utc) - timedelta(minutes=25)
+    turno.end_at = turno.start_at + timedelta(hours=5)
+    turno.report_arrival()
+    turno.check_in(-34.5875, -58.4300, 20)
+
+    assert turno.arrival_confirmed_from_report is False
+    assert turno.marked_punctuality is False
+    assert turno.arrival_late_minutes in (24, 25)
 
 
 def test_todavia_no_llego_borra_el_aviso_y_no_es_una_ausencia():
     turno = _turno()
     turno.report_arrival(AHORA)
 
-    turno.decline_reported_arrival()
+    assert turno.decline_reported_arrival(AHORA + timedelta(minutes=5)) is True
 
     assert turno.status is ShiftStatus.CONFIRMADO
     assert turno.worker_profile_id is not None
@@ -111,6 +138,71 @@ def test_todavia_no_llego_borra_el_aviso_y_no_es_una_ausencia():
     assert turno.no_show_at is None
     # Puede avisar de nuevo cuando esté adentro.
     assert turno.report_arrival(AHORA + timedelta(minutes=5)) is True
+
+
+@pytest.mark.parametrize(
+    "dicho_a",
+    [
+        # Falta menos de media hora para la ausencia automática.
+        timedelta(hours=1, minutes=31),
+        # La hora de la ausencia automática ya pasó y el reloj todavía no corrió.
+        timedelta(hours=2, minutes=1),
+    ],
+)
+def test_todavia_no_llego_sin_tiempo_no_borra_el_aviso_y_lo_manda_a_revision(dicho_a):
+    """Si borrara el aviso, el reloj le marcaría la ausencia en la pasada
+    siguiente a alguien que dijo que llegó, sin que pueda hacer nada."""
+    turno = _turno(empieza_en=timedelta(0))
+    turno.report_arrival(AHORA + timedelta(minutes=2))
+    cuando = AHORA + dicho_a
+
+    assert turno.decline_reported_arrival(cuando) is False
+
+    assert turno.arrival_reported_at == AHORA + timedelta(minutes=2)
+    assert turno.arrival_in_review is True
+    assert turno.arrival_review_at == cuando
+    assert turno.arrival_declined_at == cuando
+    with pytest.raises(InvalidShiftTransitionError, match="avisó que llegó"):
+        turno.auto_no_show(AHORA + timedelta(hours=3))
+    assert turno.no_show_at is None
+    # El comercio todavía puede decir que sí.
+    turno.confirm_reported_arrival(AHORA + timedelta(hours=3))
+    assert turno.status is ShiftStatus.CHECK_IN
+
+
+def test_todavia_no_llego_con_el_turno_en_revision_lo_deja_en_revision():
+    turno = _turno(empieza_en=timedelta(0))
+    turno.report_arrival(AHORA + timedelta(minutes=2))
+    turno.send_arrival_to_review(AHORA + timedelta(hours=2))
+
+    assert turno.decline_reported_arrival(AHORA + timedelta(hours=2, minutes=10)) is False
+
+    assert turno.arrival_in_review is True
+    # La revisión empezó cuando empezó: el plazo no se corre.
+    assert turno.arrival_review_at == AHORA + timedelta(hours=2)
+    assert turno.arrival_declined_at == AHORA + timedelta(hours=2, minutes=10)
+    # Un segundo toque no cambia cuándo lo dijo.
+    turno.decline_reported_arrival(AHORA + timedelta(hours=2, minutes=20))
+    assert turno.arrival_declined_at == AHORA + timedelta(hours=2, minutes=10)
+
+
+def test_todavia_no_llego_con_justo_media_hora_por_delante_si_borra_el_aviso():
+    turno = _turno(empieza_en=timedelta(0))
+    turno.report_arrival(AHORA + timedelta(minutes=2))
+
+    assert turno.decline_reported_arrival(AHORA + timedelta(hours=1, minutes=30)) is True
+    assert turno.arrival_reported_at is None
+    assert turno.arrival_declined_at is None
+
+
+def test_un_aviso_nuevo_no_arrastra_el_no_de_antes():
+    turno = _turno()
+    turno.report_arrival(AHORA)
+    turno.arrival_declined_at = AHORA  # como si hubiera quedado de un aviso anterior
+    turno.decline_reported_arrival(AHORA + timedelta(minutes=1))
+
+    assert turno.report_arrival(AHORA + timedelta(minutes=5)) is True
+    assert turno.arrival_declined_at is None
 
 
 def test_sin_aviso_no_hay_nada_que_confirmar_ni_que_negar():
@@ -123,18 +215,56 @@ def test_sin_aviso_no_hay_nada_que_confirmar_ni_que_negar():
         turno.send_arrival_to_review(AHORA)
 
 
-def test_el_reloj_no_marca_ausente_a_quien_aviso_pero_el_comercio_si_puede():
+def test_con_un_aviso_sin_contestar_no_cae_la_ausencia_ni_del_reloj_ni_del_comercio():
     turno = _turno(empieza_en=-timedelta(minutes=20))
     turno.report_arrival(AHORA)
 
     with pytest.raises(InvalidShiftTransitionError, match="avisó que llegó"):
         turno.auto_no_show(AHORA + timedelta(hours=3))
+    # El comercio primero contesta el aviso: no la deja ausente de un toque.
+    with pytest.raises(InvalidShiftTransitionError, match="Primero contestá el aviso"):
+        turno.no_show(AHORA + timedelta(minutes=30))
     assert turno.status is ShiftStatus.CONFIRMADO
+    assert turno.no_show_at is None
 
-    # «No se presentó» sigue siendo del comercio, y se lleva el aviso.
-    turno.no_show(AHORA + timedelta(hours=3))
+    # Dijo «Todavía no llegó» a tiempo: ahí sí puede marcar la ausencia.
+    assert turno.decline_reported_arrival(AHORA + timedelta(minutes=30)) is True
+    turno.no_show(AHORA + timedelta(minutes=31))
+    assert turno.no_show_at is not None
+
+
+def test_la_ausencia_de_la_revision_solo_vale_con_el_turno_en_revision():
+    turno = _turno(empieza_en=-timedelta(minutes=20))
+    turno.report_arrival(AHORA)
+    with pytest.raises(InvalidShiftTransitionError, match="llegada en revisión"):
+        turno.review_no_show(AHORA + timedelta(hours=3))
+
+    turno.send_arrival_to_review(AHORA + timedelta(hours=2))
+    turno.review_no_show(AHORA + timedelta(hours=3))
+
     assert turno.no_show_at is not None
     assert turno.arrival_reported_at is None
+    assert turno.arrival_declined_at is None
+
+
+def test_el_plazo_de_pago_cuenta_desde_que_se_confirmo_una_llegada_avisada_tarde():
+    """Si la administración (o el comercio) confirma la llegada con el turno
+    ya terminado, hasta ese momento no figuraba como trabajado: el «pago a
+    tiempo» no puede correr desde el fin del turno."""
+    turno = _turno(empieza_en=-timedelta(minutes=20))
+    turno.report_arrival(AHORA)
+    assert turno.payment_due_from == turno.end_at
+
+    tres_dias_despues = turno.end_at + timedelta(days=3)
+    turno.send_arrival_to_review(AHORA + timedelta(hours=2))
+    turno.confirm_reported_arrival(tres_dias_despues)
+    assert turno.payment_due_from == tres_dias_despues
+
+    # Confirmada durante el turno, el plazo es el de siempre.
+    otro = _turno(empieza_en=-timedelta(minutes=20))
+    otro.report_arrival(AHORA)
+    otro.confirm_reported_arrival(AHORA + timedelta(minutes=5))
+    assert otro.payment_due_from == otro.end_at
 
 
 def test_sin_respuesta_pasa_a_revision_una_sola_vez_y_tiene_plazo():
@@ -270,6 +400,44 @@ async def test_si_llego_registra_la_llegada_a_la_hora_del_aviso(
     # Ya no hay aviso que contestar.
     de_nuevo = await client.post(f"{API}/shifts/{shift_id}/confirm-arrival", headers=employer)
     assert de_nuevo.status_code == 400
+
+
+@pytest.mark.asyncio
+async def test_un_turno_cerrado_con_llegada_avisada_no_mueve_la_puntualidad(
+    client: AsyncClient, session_factory
+):
+    """Avisó 20 minutos tarde y el comercio dijo «Sí, llegó»: el turno cuenta
+    como trabajado, pero no entra en la puntualidad ni se le pregunta al
+    comercio si llegó a horario."""
+    shift_id, employer, worker = await _turno_por_empezar(
+        client, "punt", empezo_hace=timedelta(minutes=20)
+    )
+    await _avisar(client, shift_id, worker)
+    confirmado = await client.post(f"{API}/shifts/{shift_id}/confirm-arrival", headers=employer)
+    assert confirmado.status_code == 200, confirmado.text
+    assert confirmado.json()["arrival_late_minutes"] is None
+
+    for quien, paso, cuerpo in (
+        (worker, "start-working", None),
+        (worker, "check-out", {"latitude": -34.58, "longitude": -58.43}),
+        (employer, "finish", None),
+    ):
+        kwargs = {"json": cuerpo} if cuerpo is not None else {}
+        respuesta = await client.post(f"{API}/shifts/{shift_id}/{paso}", headers=quien, **kwargs)
+        assert respuesta.status_code == 200, f"{paso}: {respuesta.text}"
+
+    detalle = (await client.get(f"{API}/shifts/{shift_id}", headers=employer)).json()
+    assert detalle["status"] == "finalizado"
+    assert detalle["asks_arrival_at_close"] is False
+    assert detalle["arrival_late_minutes"] is None
+    perfil = await _perfil_de(session_factory, shift_id)
+    assert perfil.events_completed == 1
+    assert perfil.punctuality_samples == 0
+    assert perfil.punctuality_on_time == 0
+    no_se_pregunta = await client.post(
+        f"{API}/shifts/{shift_id}/arrival-at-close", headers=employer, json={"on_time": False}
+    )
+    assert no_se_pregunta.status_code == 400
 
 
 @pytest.mark.asyncio
@@ -550,6 +718,165 @@ async def test_la_administracion_dice_que_no_se_presento_y_cuenta_la_ausencia(
     acciones = (await client.get(f"{API}/admin/actions", headers=admin)).json()
     [accion] = [a for a in acciones if a["action"] == "resolver_llegada"]
     assert accion["reason"] == "no_se_presento"
+
+
+@pytest.mark.asyncio
+async def test_todavia_no_llego_con_el_turno_en_revision_no_deja_ausente_a_nadie(
+    client: AsyncClient, session_factory, monkeypatch
+):
+    """El caso que encontró la revisión: el comercio dice «Todavía no llegó»
+    con el turno ya en revisión. Antes borraba el aviso y la pasada siguiente
+    del reloj marcaba la ausencia, recién después de decirle a la persona
+    «no te cuenta como ausencia»."""
+    shift_id, employer, worker, admin = await _en_revision(
+        client, session_factory, monkeypatch, "revno"
+    )
+    perfil_id = (await _fila(session_factory, shift_id)).worker_profile_id
+
+    respuesta = await client.post(f"{API}/shifts/{shift_id}/decline-arrival", headers=employer)
+
+    assert respuesta.status_code == 200, respuesta.text
+    cuerpo = respuesta.json()
+    assert cuerpo["status"] == "confirmado"
+    assert cuerpo["arrival_reported_at"] is not None
+    assert cuerpo["arrival_in_review"] is True
+    assert cuerpo["arrival_declined_at"] is not None
+
+    await scheduler.run_attendance_check()
+    await scheduler.run_attendance_check()
+
+    fila = await _fila(session_factory, shift_id)
+    assert fila.status == "confirmado"
+    assert fila.no_show_at is None
+    assert fila.worker_profile_id == perfil_id
+    async with session_factory() as session:
+        assert (await session.get(WorkerProfileModel, perfil_id)).no_shows == 0
+    [dicho] = [
+        a
+        for a in await _notices(client, worker, "arrival_report_answered")
+        if a["title"] == "El local dijo que todavía no te vio"
+    ]
+    assert "no te cuenta como ausencia" in dicho["message"]
+    assert "avisá de nuevo" not in dicho["message"]
+    # La administración ve las dos versiones: avisó, y el comercio dijo que no.
+    [en_revision] = (await client.get(f"{API}/admin/arrival-reviews", headers=admin)).json()
+    assert en_revision["shift_id"] == shift_id
+    assert en_revision["declined_at"] is not None
+
+    # Un segundo toque no le vuelve a avisar a la persona.
+    antes = len(await _notices(client, worker, "arrival_report_answered"))
+    await client.post(f"{API}/shifts/{shift_id}/decline-arrival", headers=employer)
+    assert len(await _notices(client, worker, "arrival_report_answered")) == antes
+    # Y la administración decide: acá, que no se presentó.
+    assert (await _resolver(client, shift_id, admin, arrived=False)).status_code == 204
+    async with session_factory() as session:
+        assert (await session.get(WorkerProfileModel, perfil_id)).no_shows == 1
+
+
+@pytest.mark.asyncio
+async def test_todavia_no_llego_pasadas_las_dos_horas_va_a_revision_no_a_ausencia(
+    client: AsyncClient, session_factory, monkeypatch
+):
+    """El comercio contesta «Todavía no llegó» justo cuando ya venció la
+    ausencia automática y el reloj todavía no pasó: el turno entra a revisión
+    en ese momento, con aviso a la administración, y el reloj no lo toca."""
+    monkeypatch.setattr(scheduler, "AsyncSessionLocal", session_factory)
+    admin = await make_admin(client, session_factory, "lleg_tarde_admin@staffya.com")
+    shift_id, employer, worker = await _turno_por_empezar(client, "tarde")
+    await _avisar(client, shift_id, worker)
+    await _mover(
+        session_factory,
+        shift_id,
+        start_at=_now() - timedelta(hours=2, minutes=5),
+        arrival_reported_at=_now() - timedelta(hours=2, minutes=10),
+        arrival_report_reminder_sent_at=_now() - timedelta(hours=2),
+    )
+    perfil_id = (await _fila(session_factory, shift_id)).worker_profile_id
+
+    respuesta = await client.post(f"{API}/shifts/{shift_id}/decline-arrival", headers=employer)
+
+    assert respuesta.status_code == 200, respuesta.text
+    assert respuesta.json()["arrival_in_review"] is True
+    await scheduler.run_attendance_check()
+    fila = await _fila(session_factory, shift_id)
+    assert fila.status == "confirmado"
+    assert fila.no_show_at is None
+    assert fila.arrival_review_at is not None
+    async with session_factory() as session:
+        assert (await session.get(WorkerProfileModel, perfil_id)).no_shows == 0
+    [en_revision] = (await client.get(f"{API}/admin/arrival-reviews", headers=admin)).json()
+    assert en_revision["declined_at"] is not None
+    # Entró a revisión por el «no» del comercio: no se le manda además el
+    # «no lo confirmaste» de cuando no contesta.
+    al_comercio = [a["title"] for a in await _notices(client, employer, "arrival_reported")]
+    assert not any(t.startswith("Falta confirmar") for t in al_comercio)
+    hoy = (await client.get(f"{API}/admin/today", headers=admin)).json()
+    assert hoy["arrival_reviews"] == 1
+
+
+@pytest.mark.asyncio
+async def test_con_un_aviso_sin_contestar_el_comercio_no_puede_marcar_no_se_presento(
+    client: AsyncClient, session_factory
+):
+    shift_id, employer, worker = await _turno_por_empezar(
+        client, "nsp", empezo_hace=timedelta(minutes=20)
+    )
+    await _avisar(client, shift_id, worker)
+
+    respuesta = await client.post(f"{API}/shifts/{shift_id}/no-show", headers=employer)
+
+    assert respuesta.status_code == 400, respuesta.text
+    assert "Primero contestá el aviso" in respuesta.json()["detail"]
+    fila = await _fila(session_factory, shift_id)
+    assert fila.status == "confirmado"
+    assert fila.no_show_at is None
+    assert (await _perfil_de(session_factory, shift_id)).no_shows == 0
+
+    # Contesta que todavía no (con tiempo por delante) y ahí sí puede.
+    await client.post(f"{API}/shifts/{shift_id}/decline-arrival", headers=employer)
+    despues = await client.post(f"{API}/shifts/{shift_id}/no-show", headers=employer)
+    assert despues.status_code == 200, despues.text
+
+
+@pytest.mark.asyncio
+async def test_si_la_persona_cancela_con_un_aviso_pendiente_el_aviso_no_pasa_al_reemplazo(
+    client: AsyncClient, session_factory
+):
+    shift_id, employer, worker = await _turno_por_empezar(client, "canc")
+    await _avisar(client, shift_id, worker)
+
+    cancelado = await client.post(f"{API}/shifts/{shift_id}/worker-cancel", headers=worker)
+
+    assert cancelado.status_code == 200, cancelado.text
+    fila = await _fila(session_factory, shift_id)
+    assert fila.worker_profile_id is None
+    assert fila.arrival_reported_at is None
+    assert fila.arrival_review_at is None
+    assert fila.arrival_declined_at is None
+    # Ya no hay aviso que contestar.
+    sin_aviso = await client.post(f"{API}/shifts/{shift_id}/confirm-arrival", headers=employer)
+    assert sin_aviso.status_code == 400
+
+
+@pytest.mark.asyncio
+async def test_si_el_comercio_cancela_con_un_aviso_pendiente_no_queda_nada_en_revision(
+    client: AsyncClient, session_factory, monkeypatch
+):
+    shift_id, employer, _worker, admin = await _en_revision(
+        client, session_factory, monkeypatch, "cancemp"
+    )
+    perfil_id = (await _fila(session_factory, shift_id)).worker_profile_id
+
+    cancelado = await client.post(f"{API}/shifts/{shift_id}/cancel", headers=employer)
+
+    assert cancelado.status_code == 200, cancelado.text
+    assert (await client.get(f"{API}/admin/arrival-reviews", headers=admin)).json() == []
+    await scheduler.run_attendance_check()
+    fila = await _fila(session_factory, shift_id)
+    assert fila.status == "cancelado"
+    assert fila.no_show_at is None
+    async with session_factory() as session:
+        assert (await session.get(WorkerProfileModel, perfil_id)).no_shows == 0
 
 
 @pytest.mark.asyncio

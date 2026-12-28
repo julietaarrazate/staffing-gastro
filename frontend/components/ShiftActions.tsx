@@ -21,7 +21,7 @@ import {
   WalletIcon,
 } from "@/components/icons";
 import { isCancellable } from "@/lib/cancelar-turno";
-import { llegadaAvisada } from "@/lib/llegada-avisada";
+import { comercioDijoQueNo, llegadaAvisada } from "@/lib/llegada-avisada";
 import { canceladoTrasLaLlegada } from "@/lib/plazos-turno";
 import { enPausa, lineaDeLaPausa } from "@/lib/problema";
 import { autoFinishPhrase, firstNameOf, nextStepFor, type PrimaryAction } from "@/lib/shift-next-step";
@@ -177,9 +177,12 @@ export default function ShiftActions({
   // La misma regla que el diálogo y el servidor (`isCancellable`): un turno que
   // ya se trabajó no se cancela, se finaliza y se paga (U081, ADR-0053).
   const canCancel = isCancellable(shift, now);
-  const canNoShow = NO_SHOW_ELIGIBLE.includes(shift.status) && puedeMarcarAusencia(shift, now);
+  // Con un aviso de llegada sin contestar (ADR-0061) no se ofrece «No se
+  // presentó»: el comercio primero contesta el aviso (el servidor lo exige).
+  const canNoShow =
+    NO_SHOW_ELIGIBLE.includes(shift.status) && puedeMarcarAusencia(shift, now) && !llegadaAvisada(shift);
   // Desde la hora de inicio, si la persona no marcó la llegada, el comercio
-  // tiene la última palabra: «Ya llegó» (acá) o «No se presentó» (en «Más»).
+  // dice qué pasó: «Ya llegó» (acá) o «No se presentó» (en «Más»).
   // La persona avisó que llegó y su teléfono no pudo ubicarse (ADR-0061): el
   // comercio contesta con un toque. Gana sobre «Ya llegó», que es para quien
   // no dijo nada y por eso pregunta si fue a horario.
@@ -369,7 +372,7 @@ export default function ShiftActions({
           <MenuLink href={`/shifts/new?duplicate=${shift.id}`}>
             <CopyIcon size={15} /> Duplicar turno
           </MenuLink>
-          {conAviso && (
+          {conAviso && !comercioDijoQueNo(shift) && (
             <MenuButton
               disabled={locked}
               onClick={() => {

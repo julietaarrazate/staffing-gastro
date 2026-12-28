@@ -167,6 +167,9 @@ class ShiftModel(Base):
     arrival_review_at: Mapped[datetime | None] = mapped_column(
         DateTime(timezone=True), nullable=True
     )
+    arrival_declined_at: Mapped[datetime | None] = mapped_column(
+        DateTime(timezone=True), nullable=True
+    )
     # ADR-0048: cuándo se sumó al uso del plan (turno completado con alguien).
     plan_usage_counted_at: Mapped[datetime | None] = mapped_column(
         DateTime(timezone=True), nullable=True

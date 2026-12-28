@@ -360,6 +360,7 @@
       {
         "address": "Thames 1234",
         "apply_commits": false,
+        "arrival_declined_at": null,
         "arrival_in_review": null,
         "arrival_late_minutes": null,
         "arrival_marked_by_company_at": null,
@@ -649,6 +650,7 @@
         "shift": {
           "address": "Thames 1234",
           "apply_commits": false,
+          "arrival_declined_at": null,
           "arrival_in_review": null,
           "arrival_late_minutes": null,
           "arrival_marked_by_company_at": null,
@@ -937,6 +939,7 @@
     "body": {
       "address": "Thames 1234",
       "apply_commits": false,
+      "arrival_declined_at": null,
       "arrival_in_review": false,
       "arrival_late_minutes": null,
       "arrival_marked_by_company_at": null,
@@ -1023,6 +1026,7 @@
     "body": {
       "address": "Thames 1234",
       "apply_commits": false,
+      "arrival_declined_at": null,
       "arrival_in_review": false,
       "arrival_late_minutes": null,
       "arrival_marked_by_company_at": null,
@@ -1127,6 +1131,7 @@
     "body": {
       "address": "Thames 1234",
       "apply_commits": false,
+      "arrival_declined_at": null,
       "arrival_in_review": false,
       "arrival_late_minutes": null,
       "arrival_marked_by_company_at": null,
@@ -1252,6 +1257,7 @@
     "body": {
       "address": "Thames 1234",
       "apply_commits": false,
+      "arrival_declined_at": null,
       "arrival_in_review": false,
       "arrival_late_minutes": null,
       "arrival_marked_by_company_at": null,
@@ -1344,6 +1350,7 @@
     "body": {
       "address": "Thames 1234",
       "apply_commits": false,
+      "arrival_declined_at": null,
       "arrival_in_review": false,
       "arrival_late_minutes": null,
       "arrival_marked_by_company_at": null,
@@ -1430,6 +1437,7 @@
     "body": {
       "address": "Thames 1234",
       "apply_commits": false,
+      "arrival_declined_at": null,
       "arrival_in_review": false,
       "arrival_late_minutes": null,
       "arrival_marked_by_company_at": null,
@@ -1522,6 +1530,7 @@
     "body": {
       "address": "Thames 1234",
       "apply_commits": false,
+      "arrival_declined_at": null,
       "arrival_in_review": false,
       "arrival_late_minutes": null,
       "arrival_marked_by_company_at": null,
@@ -1608,6 +1617,7 @@
     "body": {
       "address": "Thames 1234",
       "apply_commits": false,
+      "arrival_declined_at": null,
       "arrival_in_review": false,
       "arrival_late_minutes": null,
       "arrival_marked_by_company_at": null,
@@ -1700,6 +1710,7 @@
     "body": {
       "address": "Thames 1234",
       "apply_commits": false,
+      "arrival_declined_at": null,
       "arrival_in_review": false,
       "arrival_late_minutes": null,
       "arrival_marked_by_company_at": null,
@@ -1792,6 +1803,7 @@
     "body": {
       "address": "Thames 1234",
       "apply_commits": false,
+      "arrival_declined_at": null,
       "arrival_in_review": false,
       "arrival_late_minutes": null,
       "arrival_marked_by_company_at": null,
@@ -1878,6 +1890,7 @@
     "body": {
       "address": "Thames 1234",
       "apply_commits": false,
+      "arrival_declined_at": null,
       "arrival_in_review": null,
       "arrival_late_minutes": null,
       "arrival_marked_by_company_at": null,
@@ -1964,6 +1977,7 @@
     "body": {
       "address": "Thames 1234",
       "apply_commits": false,
+      "arrival_declined_at": null,
       "arrival_in_review": false,
       "arrival_late_minutes": null,
       "arrival_marked_by_company_at": null,
@@ -2073,6 +2087,7 @@
       {
         "address": "Thames 1234",
         "apply_commits": false,
+        "arrival_declined_at": null,
         "arrival_in_review": false,
         "arrival_late_minutes": null,
         "arrival_marked_by_company_at": null,
@@ -2161,6 +2176,7 @@
       {
         "address": "Thames 1234",
         "apply_commits": false,
+        "arrival_declined_at": null,
         "arrival_in_review": false,
         "arrival_late_minutes": null,
         "arrival_marked_by_company_at": null,
@@ -2249,6 +2265,7 @@
       {
         "address": "Thames 1234",
         "apply_commits": false,
+        "arrival_declined_at": null,
         "arrival_in_review": false,
         "arrival_late_minutes": null,
         "arrival_marked_by_company_at": null,

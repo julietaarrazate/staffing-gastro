@@ -90,7 +90,7 @@ type Pendiente = {
 /**
  * Lo que espera una decisión de la administración, de cualquier día: turnos en
  * pausa por un aviso de problema (ADR-0057) y llegadas avisadas sin ubicación
- * que el comercio no contestó (ADR-0061). Las dos se resuelven en «Problemas».
+ * que el comercio no confirmó (ADR-0061). Las dos se resuelven en «Problemas».
  */
 function loQueEspera(enPausa: number, llegadas: number): { titulo: string; porque: string; frase: string } | null {
   const total = enPausa + llegadas;
@@ -109,8 +109,8 @@ function loQueEspera(enPausa: number, llegadas: number): { titulo: string; porqu
     const titulo = llegadas === 1 ? "1 llegada sin confirmar" : `${llegadas} llegadas sin confirmar`;
     return {
       titulo,
-      porque: "Avisó que llegó y el comercio no contestó",
-      frase: `Hay ${titulo}: la persona avisó que llegó y el comercio no contestó.`,
+      porque: "Avisó que llegó y el comercio no lo confirmó",
+      frase: `Hay ${titulo}: la persona avisó que llegó y el comercio no lo confirmó.`,
     };
   }
   return {
@@ -278,7 +278,7 @@ export default function AdminTodayPage() {
   // Un turno en pausa espera a la administración (ADR-0057): va arriba de
   // todo y sólo cuando hay alguno, porque es la excepción y no un número más.
   const enPausa = inbox.openProblems ?? 0;
-  // Ídem una llegada avisada sin ubicación que el comercio no contestó (ADR-0061).
+  // Ídem una llegada avisada sin ubicación que el comercio no confirmó (ADR-0061).
   const llegadas = inbox.arrivalReviews ?? 0;
   const espera = loQueEspera(enPausa, llegadas);
   const problemas = espera && (

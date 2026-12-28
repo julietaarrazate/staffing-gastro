@@ -200,7 +200,7 @@ async def resolve_shift_problem(
 @admin_router.get(
     "/arrival-reviews",
     response_model=list[ArrivalReviewResponse],
-    summary="Llegadas avisadas sin ubicación que el comercio no contestó, de la más vieja a la más nueva",
+    summary="Llegadas avisadas sin ubicación que esperan a la administración, de la más vieja a la más nueva",
 )
 async def list_arrival_reviews(_: AdminDep, service: ServiceDep):
     respuestas: list[ArrivalReviewResponse] = []
@@ -225,6 +225,7 @@ async def list_arrival_reviews(_: AdminDep, service: ServiceDep):
                 worker_user_id=llegada.worker_user_id,
                 worker_arrival_reports=llegada.worker_arrival_reports,
                 reported_at=shift.arrival_reported_at,
+                declined_at=shift.arrival_declined_at,
                 review_since=shift.arrival_review_at,
                 closes_alone_at=shift.arrival_review_closes_at,
             )

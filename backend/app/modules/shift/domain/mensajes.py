@@ -267,6 +267,12 @@ LLEGADA_AVISADA_CON_EL_TURNO_TERMINADO = (
     "escribinos desde Soporte."
 )
 SIN_LLEGADA_EN_REVISION = "Este turno no tiene una llegada en revisión."
+# Al comercio que quiere marcar «No se presentó» con un aviso sin contestar:
+# primero dice qué pasó con el aviso.
+AUSENCIA_CON_LLEGADA_AVISADA = (
+    "Esta persona avisó que llegó. Primero contestá el aviso: «Sí, llegó» o "
+    "«Todavía no llegó»."
+)
 
 
 # --- Salida y plazo para confirmar (ADR-0053) ---------------------------------

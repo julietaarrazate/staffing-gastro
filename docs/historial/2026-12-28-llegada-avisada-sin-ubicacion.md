@@ -10,11 +10,29 @@ cartel que no ofrecía nada aparece una hoja, «No encontramos tu ubicación», 
 llegué» y «Probar de nuevo». El aviso no es una llegada: la tarjeta pasa a decir «Llegada
 avisada» y «Avisaste que llegaste a las 18:42. Falta que ‹local› lo confirme». Al comercio
 le llega el aviso y en su panel el botón del turno es «Sí, llegó» (un toque; la llegada
-queda con la hora del aviso) y en «Más», «Todavía no llegó». Mientras el aviso está sin
-contestar no cae la ausencia automática: a esa hora el turno pasa a la administración, que
+queda con la hora del aviso y ese turno no entra en la puntualidad) y en «Más», «Todavía
+no llegó». Mientras el aviso está sin contestar no cae la ausencia automática ni el
+comercio puede marcar «No se presentó»: a esa hora el turno pasa a la administración, que
 lo resuelve en `/admin/problemas` → «Llegadas sin confirmar» («Sí, llegó» / «No se
 presentó»). La ficha de la persona en administración muestra cuántas veces avisó sin
 ubicación.
+
+**Lo que encontró la revisión, y cómo quedó** (otro agente intentó romperlo antes de subir):
+
+1. «Todavía no llegó» con el turno en revisión, o pasadas las dos horas, borraba el aviso y
+   la pasada siguiente del reloj marcaba la ausencia, justo después de decirle a la persona
+   «no te cuenta como ausencia». Ahora, si faltan menos de 30 minutos para la ausencia
+   automática (o ya pasó, o está en revisión), el aviso no se borra: queda anotado que el
+   comercio dijo que no (`shifts.arrival_declined_at`) y decide la administración, que ve
+   las dos versiones.
+2. «Sí, llegó» movía la puntualidad con la hora del aviso, al revés de lo decidido. Ahora
+   esa llegada no suma ni resta (`Shift.arrival_confirmed_from_report`) y al comercio no se
+   le pregunta «¿Llegó a horario?» al cerrar.
+3. Con un aviso pendiente el comercio podía dejarla ausente de un toque con «No se
+   presentó». Ahora primero contesta el aviso (la pantalla no lo ofrece y el servidor lo
+   rechaza).
+4. Una confirmación tardía (la administración, al tercer día) dejaba al comercio fuera del
+   plazo de pago. Ahora el plazo cuenta desde la confirmación (`Shift.payment_due_from`).
 
 Lo técnico ([ADR-0061](../adr/ADR-0061-llegada-avisada-sin-ubicacion.md)):
 
@@ -45,6 +63,8 @@ local (pide algo al comercio antes de la beta) y que el silencio del comercio va
 llegada (se prefirió que decida la administración).
 
 **Queda abierto:** los plazos (10 minutos para el recordatorio, 30 de mínimo antes de la
-revisión, 7 días para el cierre solo) y que el comercio conserve «No se presentó» con un
-aviso pendiente son decisiones de quien coordina: Abril o Julieta las pueden cambiar. No
-está probado en un teléfono real sin señal.
+revisión, 7 días para el cierre solo), que el comercio no pueda marcar «No se presentó» con
+un aviso pendiente y que un «Todavía no llegó» tardío lo resuelva la administración son
+decisiones de quien coordina: Abril o Julieta las pueden cambiar. Los Términos todavía no
+nombran el aviso de llegada (va con el cambio de textos legales). No está probado en un
+teléfono real sin señal.

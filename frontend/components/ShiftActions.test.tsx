@@ -184,6 +184,42 @@ describe("ShiftActions", () => {
     expect(screen.getByRole("button", { name: "Anotando…" })).toBeDisabled();
   });
 
+  it("con un aviso de llegada sin contestar no se ofrece «No se presentó»: primero se contesta el aviso", () => {
+    const base = {
+      busy: null,
+      locked: false,
+      onRun: vi.fn(),
+      onMarkPaid: vi.fn(),
+      onNoShow: vi.fn(),
+      onCancel: vi.fn(),
+      onYaLlego: vi.fn(),
+      onLlegadaAvisada: vi.fn(),
+    };
+    // Empezó hace 20 minutos: sin aviso, «No se presentó» ya estaría.
+    const sinAviso = shift("confirmado", 20);
+    const { rerender } = render(<ShiftActions shift={sinAviso} {...base} />);
+    fireEvent.click(screen.getByRole("button", { name: "Más acciones" }));
+    expect(screen.getByRole("button", { name: /No se presentó/ })).toBeInTheDocument();
+
+    const avisado = { ...sinAviso, arrival_reported_at: new Date(Date.now() - 2 * MIN).toISOString() } as Shift;
+    rerender(<ShiftActions shift={avisado} {...base} />);
+    expect(screen.queryByRole("button", { name: /No se presentó/ })).toBeNull();
+    expect(screen.getByRole("button", { name: "Sí, llegó" })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: /Todavía no llegó/ })).toBeInTheDocument();
+
+    // Ya dijo «Todavía no llegó» y decide el equipo de Oído: no se le ofrece
+    // decirlo otra vez, pero sí confirmar si al final llegó.
+    const dijoQueNo = {
+      ...avisado,
+      arrival_in_review: true,
+      arrival_declined_at: new Date().toISOString(),
+    } as Shift;
+    rerender(<ShiftActions shift={dijoQueNo} {...base} />);
+    expect(screen.queryByRole("button", { name: /Todavía no llegó/ })).toBeNull();
+    expect(screen.queryByRole("button", { name: /No se presentó/ })).toBeNull();
+    expect(screen.getByRole("button", { name: "Sí, llegó" })).toBeInTheDocument();
+  });
+
   it("sin aviso de llegada no hay «Sí, llegó», y sin `onLlegadaAvisada` tampoco", () => {
     const base = { busy: null, locked: false, onRun: vi.fn(), onMarkPaid: vi.fn(), onNoShow: vi.fn(), onCancel: vi.fn() };
     const { rerender } = render(<ShiftActions shift={shift("confirmado", 5)} {...base} onLlegadaAvisada={vi.fn()} />);

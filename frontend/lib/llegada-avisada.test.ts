@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
+  comercioDijoQueNo,
   lineaParaElComercio,
   lineaParaLaPersona,
   llegadaAvisada,
@@ -54,5 +55,24 @@ describe("llegada avisada sin ubicación (ADR-0061)", () => {
     expect(lineaParaElComercio(turno, null)).toBe(
       "La persona avisó que llegó a las 18:42. Su teléfono no pudo ubicarse. Lo está revisando el equipo de Oído: todavía podés contestar.",
     );
+    expect(comercioDijoQueNo(turno)).toBe(false);
+  });
+
+  it("si el comercio dijo «Todavía no llegó» sin tiempo por delante, cada parte lee que decide el equipo de Oído", () => {
+    const turno = {
+      status: "confirmado" as const,
+      arrival_reported_at: AVISO,
+      arrival_in_review: true,
+      arrival_declined_at: "2026-12-28T23:45:00Z",
+    };
+    expect(comercioDijoQueNo(turno)).toBe(true);
+    expect(lineaParaLaPersona(turno, "Bar Palermo")?.resto).toBe(
+      "Bar Palermo dijo que todavía no te vio: lo está revisando el equipo de Oído. No te cuenta como ausencia.",
+    );
+    expect(lineaParaElComercio(turno, "Ana")).toBe(
+      "Ana avisó que llegó a las 18:42. Su teléfono no pudo ubicarse. Dijiste que todavía no había llegado: lo está revisando el equipo de Oído. Si llegó, tocá «Sí, llegó».",
+    );
+    // Con la llegada ya confirmada, lo que dijo antes no cuenta.
+    expect(comercioDijoQueNo({ ...turno, status: "check_in" as const })).toBe(false);
   });
 });

@@ -240,6 +240,7 @@ export const LLEGADAS_SIN_CONFIRMAR = () => [
     worker_user_id: "u0",
     worker_arrival_reports: 2,
     reported_at: haceMin(155),
+    declined_at: null,
     review_since: haceMin(30),
     closes_alone_at: haceMin(-(7 * 24 * 60 - 30)),
   },
