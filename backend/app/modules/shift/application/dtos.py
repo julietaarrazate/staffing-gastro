@@ -82,3 +82,5 @@ class EventResult:
     # A cuántas personas distintas les llegó el aviso, contando todos los
     # puestos. `None` si no se pudo saber.
     notified_count: int | None = None
+    # De esas, cuántas estaban «Disponible ahora» (ADR-0059).
+    notified_live_count: int | None = None

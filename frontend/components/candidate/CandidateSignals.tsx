@@ -21,6 +21,7 @@ import {
   PUNCTUALITY_NO_DATA,
 } from "@/lib/reputation";
 import { formatDistance, plural } from "@/lib/format";
+import { zonaDe } from "@/lib/personas-cerca";
 
 /**
  * Señales legibles de un candidato/postulante, para que el comercio vea *por
@@ -34,7 +35,10 @@ export interface CandidateSignals {
   /** Turnos que cuentan para la puntualidad (ADR-0047): el % va con 3 o más. */
   punctuality_samples?: number;
   years_experience: number;
+  /** Sólo de quien está «Disponible ahora» (ADR-0059). */
   distance_km?: number | null;
+  /** La zona que eligió al registrarse: lo que se dice de quien no está en vivo. */
+  zone?: string | null;
   // F1 (auditoría de producto 2026-08-10): insignias/nivel (ADR-0004) ya
   // calculados, ahora visibles donde el comercio decide a quién elegir.
   badges?: string[];
@@ -74,7 +78,7 @@ export function topReasons(s: CandidateSignals, max = 3): Reason[] {
   return reasons.slice(0, max);
 }
 
-export type ClaveDato = "nota" | "nuevo" | "turnos" | "distancia" | "puntual" | "oficio";
+export type ClaveDato = "nota" | "nuevo" | "turnos" | "distancia" | "zona" | "puntual" | "oficio";
 
 export interface DatoCandidato {
   clave: ClaveDato;
@@ -112,6 +116,9 @@ export function datosCandidato(s: CandidateSignals): DatoCandidato[] {
   if (s.distance_km != null) {
     const distancia = formatDistance(s.distance_km);
     datos.push({ clave: "distancia", texto: `A ${distancia}`, numero: distancia, rotulo: "de tu local" });
+  } else if (zonaDe(s)) {
+    // De quien no está «Disponible ahora» no se sabe dónde está: va su zona.
+    datos.push({ clave: "zona", texto: zonaDe(s) as string, numero: (s.zone as string).trim(), rotulo: "su zona" });
   }
   if (hasPunctuality(s)) {
     const puntual = formatPunctuality(s.punctuality_rate);
@@ -167,8 +174,10 @@ export function CandidateStatChips({
       ) : (
         !hasHistory && <StatChip onDark={onDark}>{NEW_LABEL}</StatChip>
       )}
-      {signals.distance_km != null && (
+      {signals.distance_km != null ? (
         <StatChip onDark={onDark}>{formatDistance(signals.distance_km)}</StatChip>
+      ) : (
+        zonaDe(signals) && <StatChip onDark={onDark}>{zonaDe(signals)}</StatChip>
       )}
       {hasHistory && <StatChip onDark={onDark}>{plural(signals.events_completed, "turno", "turnos")}</StatChip>}
       {hasPunctuality(signals) ? (

@@ -9,6 +9,26 @@ describe("a cuánta gente se le avisó", () => {
     expect(sinGenteCerca({ notified_count: 12 })).toBe(false);
   });
 
+  it("con el dato, separa a quien estaba disponible ahora de la gente de la zona (ADR-0059)", () => {
+    const linea = (notified_count: number, notified_live_count: number) =>
+      lineaDeAlcance({ notified_count, notified_live_count });
+    expect(linea(5, 1)).toBe("Le avisamos a 5 personas: 1 disponible ahora y 4 de la zona.");
+    expect(linea(7, 3)).toBe("Le avisamos a 7 personas: 3 disponibles ahora y 4 de la zona.");
+    // Todas de un solo grupo: se dice cuál, sin «cerca».
+    expect(linea(4, 0)).toBe("Le avisamos a 4 personas de la zona.");
+    expect(linea(1, 0)).toBe("Le avisamos a 1 persona de la zona.");
+    expect(linea(2, 2)).toBe("Le avisamos a 2 personas disponibles ahora.");
+    expect(linea(1, 1)).toBe("Le avisamos a 1 persona disponible ahora.");
+    // Nunca más disponibles que avisadas, aunque el dato venga mal.
+    expect(linea(2, 5)).toBe("Le avisamos a 2 personas disponibles ahora.");
+    // Sin nadie, lo de siempre.
+    expect(linea(0, 0)).toBe("Todavía no encontramos gente cerca para este turno.");
+  });
+
+  it("sin saber cuántas estaban disponibles ahora (turnos de antes), dice sólo el total", () => {
+    expect(lineaDeAlcance({ notified_count: 12, notified_live_count: null })).toBe("Le avisamos a 12 personas cerca.");
+  });
+
   it("si no había nadie, lo dice", () => {
     expect(lineaDeAlcance({ notified_count: 0 })).toBe("Todavía no encontramos gente cerca para este turno.");
     expect(sinGenteCerca({ notified_count: 0 })).toBe(true);

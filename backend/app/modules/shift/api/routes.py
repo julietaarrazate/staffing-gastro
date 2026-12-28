@@ -783,6 +783,7 @@ async def create_event(
         requested=result.requested,
         shifts=shifts,
         notified_count=result.notified_count,
+        notified_live_count=result.notified_live_count,
     )
     # Idempotencia (D3, auditoría de producto/UI 2026-08-09): un evento crea
     # varios turnos de una sola vez (uno por rol) — un reintento sin esto

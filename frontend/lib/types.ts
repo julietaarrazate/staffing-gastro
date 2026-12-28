@@ -265,6 +265,9 @@ export interface Shift {
    *  hora. `0`: buscó, también más lejos, y no había nadie. Sin el dato no se
    *  sabe. Sólo para el comercio dueño; qué decir lo resuelve `lib/alcance.ts`. */
   notified_count?: number | null;
+  /** De esas personas, cuántas estaban «Disponible ahora» (ADR-0059); el resto
+   *  es gente de la zona. Sin el dato (turnos de antes) se dice sólo el total. */
+  notified_live_count?: number | null;
   /** Cuándo lo marcó urgente Oído, porque empezaba pronto. `null` si no es
    *  urgente o si lo marcó el comercio. Sólo para el comercio dueño. */
   urgent_at?: string | null;
@@ -408,6 +411,8 @@ export interface EventResult {
   shifts: Shift[];
   /** A cuántas personas distintas se les avisó del evento (ver `Shift`). */
   notified_count?: number | null;
+  /** De esas, cuántas estaban «Disponible ahora» (ver `Shift`). */
+  notified_live_count?: number | null;
 }
 
 // Vista pública de un turno (sin autenticación, GET /shifts/{id}/public):
@@ -458,6 +463,10 @@ export interface CandidateMatch {
   identidad_verificada: boolean;
   /** Verificación obligatoria prendida y sin verificar: todavía no se la puede elegir. */
   falta_verificar: boolean;
+  /** ADR-0059: `distance_km` viene sólo de quien está «Disponible ahora»
+   *  (`is_live`); del resto viene la zona que eligió (`zone`). */
+  is_live?: boolean;
+  zone?: string | null;
 }
 
 export interface WorkerMapResult {
@@ -475,6 +484,9 @@ export interface WorkerMapResult {
   // perfil".
   is_live: boolean;
   position_updated_at: string | null;
+  /** ADR-0059: la zona del perfil. Quien no está en vivo viene sin
+   *  `distance_km` y se muestra por su zona («Zona: Palermo»). */
+  zone?: string | null;
   /** «Invitar a mi turno» (ADR-0046): con la verificación obligatoria no se
    *  invita a quien no verificó. Opcionales: mocks viejos no los traen. */
   identidad_verificada?: boolean;

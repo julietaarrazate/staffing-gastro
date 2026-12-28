@@ -490,10 +490,13 @@ class ShiftRepository(ABC):
         el turno."""
 
     @abstractmethod
-    async def record_notified(self, reach: Mapping[UUID, int]) -> None:
+    async def record_notified(
+        self, reach: Mapping[UUID, int], live: Mapping[UUID, int] | None = None
+    ) -> None:
         """Anota a cuántas personas les llegó el aviso de cada turno
         (`Shift.notified_count`). Queda el de la tanda que más alcanzó, desde
-        que está libre.
+        que está libre. `live` dice cuántas de esas estaban «Disponible ahora»
+        (`Shift.notified_live_count`, ADR-0059) y se guarda junto con su total.
 
         Marca de sistema, sin versión (ADR-0016): no genera conflictos."""
 

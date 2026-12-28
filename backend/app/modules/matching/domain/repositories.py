@@ -54,8 +54,13 @@ class CandidateRepository(ABC):
         skill: WorkerSkill | None = None,
         near: NearArea | None = None,
         arenero: bool | None = None,
+        incluir_inactivas: bool = False,
     ) -> list[CandidateProfile]:
         """Lista trabajadores disponibles, opcionalmente filtrados por habilidad.
+
+        Sólo quienes abrieron la app en los últimos 14 días (ADR-0059). Con
+        `incluir_inactivas` vienen todos, y `CandidateProfile.activa` dice
+        quién es quién: lo piden los avisos, que les siguen llegando.
 
         `arenero` (ADR-0049): `True` sólo cuentas de prueba, `False` sólo
         reales, `None` todas (la admin).
@@ -73,4 +78,6 @@ class CandidateRepository(ABC):
     @abstractmethod
     async def count_people(self, arenero: bool | None = None) -> list[PeopleGroup]:
         """Cuánta gente hay para avisarle, agrupada por zona y puestos. Las
-        mismas personas que `list_available` sin filtros, contadas."""
+        mismas personas que `list_available` sin filtros y con
+        `incluir_inactivas`, contadas: entra también quien no abre la app hace
+        rato, porque el aviso le sigue llegando."""

@@ -162,8 +162,15 @@ async def test_search_map_falls_back_to_profile_position_once_available_now_expi
     worker = response.json()[0]
     assert worker["is_live"] is False
     assert worker["position_updated_at"] is None
-    # Vuelve a la zona del perfil (Córdoba): lejos de Palermo otra vez.
-    assert worker["distance_km"] > 500
+    # Es de la zona otra vez, y de la zona no se dicen los metros (ADR-0059).
+    assert worker["distance_km"] is None
+    # La zona vuelve a ser la del perfil (Córdoba): a 50 km de Palermo ya no sale.
+    cerca = await client.get(
+        "/api/v1/matching/search",
+        headers=employer_headers,
+        params={"latitude": -34.6, "longitude": -58.45, "radius_km": 50},
+    )
+    assert cerca.json() == []
 
 
 async def test_top_candidates_use_the_live_position_too(client: AsyncClient):

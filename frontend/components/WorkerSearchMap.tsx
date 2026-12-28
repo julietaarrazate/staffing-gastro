@@ -6,6 +6,8 @@ import type { MapRef, ViewStateChangeEvent } from "@vis.gl/react-maplibre";
 import MapView from "@/components/map/MapView";
 import UserPuck from "@/components/map/UserPuck";
 import WorkerMarker from "@/components/map/WorkerMarker";
+import ZonaMarker from "@/components/map/ZonaMarker";
+import { enDosGrupos, zonasEnElMapa, type ZonaEnElMapa } from "@/lib/personas-cerca";
 import { fitPoints, flyToPoint } from "@/lib/map/camera";
 import { puntosDelEncuadre, type VistaDelMapa } from "@/lib/map/centro-del-mapa";
 import { WorkerMapResult } from "@/lib/types";
@@ -54,14 +56,26 @@ export default function WorkerSearchMap({
     if (event.originalEvent) personaMovioRef.current = true;
   }, []);
 
-  const located = useMemo(
-    () =>
-      workers.filter(
-        (w): w is WorkerMapResult & { latitude: number; longitude: number } =>
-          w.latitude != null && w.longitude != null
-      ),
-    [workers]
-  );
+  // En el mapa, un pin con foto es una persona que está ahí ahora («Disponible
+  // ahora»). La gente de la zona va junta, en un círculo por zona con cuántas
+  // son: de ellas se sabe qué zona eligieron, no dónde están (ADR-0059).
+  const { enVivo, zonas, located } = useMemo(() => {
+    const grupos = enDosGrupos(workers);
+    const enVivo = grupos.ahora.filter(
+      (w): w is WorkerMapResult & { latitude: number; longitude: number } =>
+        w.latitude != null && w.longitude != null
+    );
+    const zonas = zonasEnElMapa(grupos.zona);
+    // Lo que entra en el encuadre al abrir: las personas y las zonas.
+    return { enVivo, zonas, located: [...enVivo, ...zonas] };
+  }, [workers]);
+
+  const acercarAZona = useCallback((zona: ZonaEnElMapa) => {
+    const map = mapRef.current;
+    if (!map) return;
+    personaMovioRef.current = true;
+    flyToPoint(map, [zona.latitude, zona.longitude], { zoom: 14, duration: 700 });
+  }, []);
 
   // Apertura (la misma regla que `ShiftMap`): mientras se espera la referencia
   // no se mueve; con personas cerca encuadra la referencia y las más cercanas
@@ -113,7 +127,10 @@ export default function WorkerSearchMap({
           className="absolute inset-0 h-full w-full"
         >
           {vista.conPunto && <UserPuck center={vista.centro} />}
-          {located.map((worker, index) => (
+          {zonas.map((zona, index) => (
+            <ZonaMarker key={zona.clave} zona={zona} delayMs={index * 60} onClick={acercarAZona} />
+          ))}
+          {enVivo.map((worker, index) => (
             <WorkerMarker
               key={worker.profile_id}
               id={worker.profile_id}

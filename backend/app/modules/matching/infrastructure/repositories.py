@@ -7,7 +7,7 @@ livianos del dominio de matching, sin depender de sus entidades.
 import json
 from datetime import datetime, timezone
 
-from sqlalchemy import ColumnElement, String, and_, cast, func, or_, select
+from sqlalchemy import ColumnElement, String, and_, cast, exists, func, or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.dt import naive as _naive
@@ -15,13 +15,14 @@ from app.core.geo import bounding_box
 from app.modules.identity.application.services import GUEST_ACCOUNT_EMAILS
 from app.modules.identity.domain.value_objects import UserRole, UserStatus
 from app.modules.identity.infrastructure.cuentas_de_prueba import del_arenero
-from app.modules.identity.infrastructure.models import UserModel
+from app.modules.identity.infrastructure.models import RefreshSessionModel, UserModel
 from app.modules.matching.domain.entities import CandidateProfile
 from app.modules.matching.domain.repositories import (
     CandidateRepository,
     NearArea,
     PeopleGroup,
 )
+from app.modules.matching.domain.value_objects import SIN_ABRIR_LA_APP
 from app.modules.notification.infrastructure.models import PushSubscriptionModel
 from app.modules.worker.domain.entities import AVAILABLE_NOW_TTL
 from app.modules.worker.domain.value_objects import GamificationLevel, WorkerBadge, WorkerSkill
@@ -48,7 +49,30 @@ def _resolve_position(
     return model.latitude, model.longitude, False, None
 
 
-def _to_candidate(model: WorkerProfileModel, full_name: str) -> CandidateProfile:
+def _abrio_la_app(ahora: datetime) -> ColumnElement[bool]:
+    """¿La persona abrió la app en los últimos `SIN_ABRIR_LA_APP`? (ADR-0059,
+    `worker_profiles` junto con `users`).
+
+    No se guarda una «última vez activa»: se lee de lo que el ingreso ya
+    escribe. Cada vez que alguien entra, o vuelve después de un rato (el pase
+    de acceso dura 15 minutos y se renueva solo al usar la app), nace una fila
+    en `refresh_sessions`. Cerrar sesión la revoca pero no la borra, y las
+    vencidas se limpian recién a los 30 días, así que para este plazo la fila
+    más nueva siempre está.
+
+    Registrarse también es haber estado: una cuenta de menos de ese plazo
+    cuenta aunque no tenga ninguna sesión guardada."""
+    desde = ahora - SIN_ABRIR_LA_APP
+    entro = exists().where(
+        RefreshSessionModel.user_id == UserModel.id,
+        RefreshSessionModel.created_at >= desde,
+    )
+    return or_(UserModel.created_at >= desde, entro)
+
+
+def _to_candidate(
+    model: WorkerProfileModel, full_name: str, activa: bool = True
+) -> CandidateProfile:
     latitude, longitude, is_live, updated_at = _resolve_position(model)
     return CandidateProfile(
         profile_id=model.id,
@@ -71,6 +95,7 @@ def _to_candidate(model: WorkerProfileModel, full_name: str) -> CandidateProfile
         badges=tuple(WorkerBadge(b) for b in (model.badges or [])),
         level=GamificationLevel(model.level),
         city=model.city,
+        activa=activa,
     )
 
 
@@ -108,6 +133,7 @@ class SqlAlchemyCandidateRepository(CandidateRepository):
         skill: WorkerSkill | None = None,
         near: NearArea | None = None,
         arenero: bool | None = None,
+        incluir_inactivas: bool = False,
     ) -> list[CandidateProfile]:
         # P3 (docs/audits/PERFORMANCE_REPORT.md): antes se traían TODOS los
         # `worker_profiles` disponibles y se filtraba por `skill` en Python
@@ -124,11 +150,17 @@ class SqlAlchemyCandidateRepository(CandidateRepository):
         # substring libre), no matchea skills que sólo comparten prefijo
         # (p. ej. filtrar por "mozo" no matchea un skill guardado como
         # "mozo_bar").
+        activa = _abrio_la_app(datetime.now(timezone.utc))
         stmt = (
-            select(WorkerProfileModel, UserModel.full_name)
+            select(WorkerProfileModel, UserModel.full_name, activa.label("activa"))
             .join(UserModel, UserModel.id == WorkerProfileModel.user_id)
             .where(*_es_candidato(arenero))
         )
+        if not incluir_inactivas:
+            # Al comercio no se le muestra a quien no abre la app hace rato
+            # (ADR-0059). Los avisos sí la piden: le siguen llegando, y es lo
+            # que la puede traer de vuelta.
+            stmt = stmt.where(activa)
         if skill is not None:
             needle = f'%"{skill.value}"%'
             stmt = stmt.where(cast(WorkerProfileModel.skills, String).like(needle))
@@ -160,7 +192,10 @@ class SqlAlchemyCandidateRepository(CandidateRepository):
             )
         result = await self._session.execute(stmt)
         rows = result.all()
-        return [_to_candidate(model, full_name) for model, full_name in rows]
+        return [
+            _to_candidate(model, full_name, bool(activa))
+            for model, full_name, activa in rows
+        ]
 
     async def count_people(self, arenero: bool | None = None) -> list[PeopleGroup]:
         # Una fila por persona aunque tenga los avisos en dos teléfonos.

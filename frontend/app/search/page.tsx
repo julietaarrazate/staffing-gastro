@@ -13,6 +13,7 @@ import { SKILL_LABELS, WORKER_SKILLS, WorkerMapResult, WorkerSkill, type Shift }
 import { Button, EmptyState, ErrorBanner, Skeleton } from "@/components/ui";
 import { MapPinIcon, SearchIcon, UsersIcon } from "@/components/icons";
 import PersonaCerca from "@/components/employer/PersonaCerca";
+import { enDosGrupos, tituloDeGrupos } from "@/lib/personas-cerca";
 import type { InvitacionDelTurno } from "@/lib/invitaciones";
 import { familyOf } from "@/lib/panel-comercio";
 import { formatShiftStartPhrase } from "@/lib/datetime";
@@ -380,8 +381,13 @@ function SearchPageContent() {
 
   const sinLocal = origin === "sin-local";
   const placeFailed = origin === "error";
-  // El título de la pantalla: cuántas personas hay y respecto de qué (el comercio
-  // mide desde su local; el admin, desde donde está).
+  // Dos grupos (ADR-0059): de quien está «Disponible ahora» se sabe dónde
+  // está; el resto eligió una zona al registrarse.
+  const grupos = enDosGrupos(workers);
+  // El título de la pantalla: cuántas personas hay de cada grupo. Ya no dice
+  // «N personas cerca»: de la gente de la zona no se sabe si está cerca. Sin
+  // nadie, y en la vista amplia (toda la ciudad, sin punto desde donde medir),
+  // el total de siempre.
   const cerca = origin === "cerca" || origin === "aqui" ? "cerca tuyo" : origin === "amplia" ? "en Buenos Aires" : "cerca de tu local";
   const titulo = placeFailed
     ? "No pudimos ubicar tu local"
@@ -389,7 +395,9 @@ function SearchPageContent() {
     ? "Falta la ubicación de tu local"
     : loading
     ? "Buscando..."
-    : `${workers.length}${hayMas ? " o más" : ""} ${workers.length === 1 && !hayMas ? "persona" : "personas"} ${cerca}`;
+    : workers.length === 0 || origin === "amplia"
+    ? `${workers.length}${hayMas ? " o más" : ""} ${workers.length === 1 && !hayMas ? "persona" : "personas"} ${cerca}`
+    : tituloDeGrupos(grupos, hayMas);
 
   // Desde dónde se mide, dicho en pantalla (el comercio no debería adivinarlo).
   const originNote =
@@ -454,16 +462,10 @@ function SearchPageContent() {
         // redonda, nombre, nota y distancia, «Disponible ahora» en verde y los
         // rubros como chips. Toda la fila lleva a su ficha.
         <div className="grid gap-3 py-1 sm:grid-cols-2 md:grid-cols-1">
-          {/* Qué quiere decir la marca verde de la lista (ADR-0014). */}
           {invitando && (
             <p data-testid="buscar-invitando" className="px-1 text-sm font-semibold text-ink sm:col-span-2 md:col-span-1">
               Invitando para {SKILL_LABELS[invitando.position]}, {formatShiftStartPhrase(invitando.start_at)}. Tocá «Invitar» en
               quien te interese: le avisamos y, si dice que va, queda confirmado.
-            </p>
-          )}
-          {!loading && (
-            <p data-testid="buscar-disponible-ahora" className="px-1 text-xs text-ink-soft sm:col-span-2 md:col-span-1">
-              «Disponible ahora» son personas que están cerca en este momento. Al resto lo medimos desde su zona.
             </p>
           )}
           {loading ? (
@@ -473,24 +475,62 @@ function SearchPageContent() {
               <WorkerRowSkeleton />
             </>
           ) : (
-            workers.map((worker) => (
-              <PersonaCerca
-                key={worker.profile_id}
-                // En la vista amplia la API mide desde el centro de la ciudad:
-                // esa distancia no es «de vos» y no se muestra.
-                worker={origin === "amplia" ? { ...worker, distance_km: null } : worker}
-                invitar={
-                  invitando && token
-                    ? {
-                        shiftId: invitando.id,
-                        token,
-                        invitada: invitadas.has(worker.profile_id),
-                        onInvitada: (id) => setInvitadas((prev) => new Set(prev).add(id)),
+            // Primero quien está disponible ahora, con su distancia; después la
+            // gente de la zona, con la zona que eligió (ADR-0059). Cada grupo
+            // dice qué es: el comercio no tiene por qué adivinarlo.
+            (
+              [
+                {
+                  clave: "ahora",
+                  nombre: "Disponibles ahora",
+                  que: "Avisaron que pueden trabajar ya. La distancia es desde donde están en este momento.",
+                  personas: grupos.ahora,
+                },
+                {
+                  clave: "zona",
+                  nombre: "De la zona",
+                  que: "Eligieron esta zona al registrarse. No sabemos dónde están ahora.",
+                  personas: grupos.zona,
+                },
+              ] as const
+            )
+              .filter((grupo) => grupo.personas.length > 0)
+              .map((grupo, i) => (
+                <section
+                  key={grupo.clave}
+                  data-testid={`buscar-grupo-${grupo.clave}`}
+                  aria-labelledby={`buscar-grupo-${grupo.clave}-titulo`}
+                  className="contents"
+                >
+                  <div className={`px-1 sm:col-span-2 md:col-span-1 ${i > 0 ? "pt-3" : ""}`}>
+                    <h2 id={`buscar-grupo-${grupo.clave}-titulo`} className="titulo-seccion flex items-baseline gap-2">
+                      {grupo.nombre}
+                      <span className="text-sm font-semibold text-ink-soft" aria-hidden>
+                        {grupo.personas.length}
+                      </span>
+                    </h2>
+                    <p className="mt-0.5 text-xs text-ink-soft">{grupo.que}</p>
+                  </div>
+                  {grupo.personas.map((worker) => (
+                    <PersonaCerca
+                      key={worker.profile_id}
+                      // En la vista amplia la API mide desde el centro de la ciudad:
+                      // esa distancia no es «de vos» y no se muestra.
+                      worker={origin === "amplia" ? { ...worker, distance_km: null } : worker}
+                      invitar={
+                        invitando && token
+                          ? {
+                              shiftId: invitando.id,
+                              token,
+                              invitada: invitadas.has(worker.profile_id),
+                              onInvitada: (id) => setInvitadas((prev) => new Set(prev).add(id)),
+                            }
+                          : undefined
                       }
-                    : undefined
-                }
-              />
-            ))
+                    />
+                  ))}
+                </section>
+              ))
           )}
           {!loading && hayMas && (
             <Button variant="surface" fullWidth loading={cargandoMas} disabled={cargandoMas} onClick={verMas} className="sm:col-span-2 md:col-span-1">

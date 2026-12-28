@@ -355,6 +355,10 @@ class Shift:
     # se sabe, o que alguien se postuló cuando era cero. Marca de sistema, sin
     # versión: la escribe `ShiftRepository.record_notified`.
     notified_count: int | None = None
+    # De esas personas, cuántas estaban «Disponible ahora» (ADR-0059): el resto
+    # es gente de la zona, de la que no se sabe dónde está. `None` si no se
+    # sabe (avisos de antes de contarlo). Misma marca de sistema.
+    notified_live_count: int | None = None
 
     # Turno reofrecido (U080): cuándo se volvió a ofrecer un turno que se
     # reabrió con el horario ya empezado. Mientras esté, el turno se ofrece
@@ -595,6 +599,7 @@ class Shift:
         """Otra búsqueda: a cuántas personas se les avisó era de la anterior."""
         self.searching_since = now
         self.audience_changed_at = self.notified_count = None
+        self.notified_live_count = None
 
     @property
     def pasa_a_urgente(self) -> datetime | None:

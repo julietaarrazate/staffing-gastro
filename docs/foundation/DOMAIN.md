@@ -172,7 +172,12 @@ campos, estados o transiciones. Se documenta la realidad y se marca cada caso.
     manda otra tanda de avisos, pero no lo hace urgente.
   - `notified_count`: a cuántas personas les llegó el aviso desde que está libre. Cero
     es que no había a quién avisarle cuando salió; vacío, que no se sabe, o que ya
-    alguien se postuló.
+    alguien se postuló. Cuenta sólo a quien abrió la app en los últimos 14 días
+    ([ADR-0059](../adr/ADR-0059-quien-esta-ahora-y-quien-es-de-la-zona.md)): a quien
+    no, el aviso le llega pero no se la cuenta.
+  - `notified_live_count`: de esas personas, cuántas estaban «Disponible ahora». El
+    resto es gente de la zona, de la que no se sabe dónde está. Vacío en los turnos
+    de antes del 2026-12-28.
   - **Turno reofrecido (U080, [ADR-0015](../adr/ADR-0015-turno-no-cubierto.md),
     actualización 2026-11-18):** si quien tenía el turno lo deja (rechaza,
     cancela, falta) con el horario ya empezado, el turno se **reofrece como

@@ -11,9 +11,14 @@ import { blockExternalHosts, injectSession, mockEmptyNotifications, setTheme, sk
  */
 const json = (body: unknown) => ({ status: 200, contentType: "application/json", body: JSON.stringify(body) });
 const EMPLOYER = { id: "u-e", email: "e@oido.test", full_name: "Julieta Demo", role: "employer", status: "activo", is_active: true, is_verified: true };
+// Como la manda el servidor desde el ADR-0059: la gente de la zona viene sin
+// distancia y con su zona; quien está «Disponible ahora» (`enVivo`), con la suya.
 const trabajador = (id: string, nombre: string, extra: Record<string, unknown> = {}) => ({
-  profile_id: id, user_id: `u-${id}`, full_name: nombre, photo_url: null, rating: 4.6, distance_km: 1.2, latitude: -34.585, longitude: -58.43,
-  skills: ["mozo"], is_live: false, position_updated_at: null, ...extra,
+  profile_id: id, user_id: `u-${id}`, full_name: nombre, photo_url: null, rating: 4.6, distance_km: null, latitude: -34.585, longitude: -58.43,
+  skills: ["mozo"], is_live: false, position_updated_at: null, zone: "Palermo", ...extra,
+});
+const enVivo = (extra: Record<string, unknown> = {}) => ({
+  is_live: true, distance_km: 1.2, position_updated_at: new Date(Date.now() - 5 * 60_000).toISOString(), ...extra,
 });
 
 async function buscar(page: Page, theme: "light" | "dark", gente: unknown[] | null = null, ancho = 1280) {
@@ -30,7 +35,7 @@ async function buscar(page: Page, theme: "light" | "dark", gente: unknown[] | nu
   );
   await page.route("**/api/v1/matching/search**", (r) =>
     r.fulfill(json(gente ?? [
-      trabajador("w1", "Sofía Ramírez", { is_live: true, position_updated_at: new Date(Date.now() - 5 * 60_000).toISOString(), skills: ["bartender", "mozo"] }),
+      trabajador("w1", "Sofía Ramírez", enVivo({ skills: ["bartender", "mozo"] })),
       trabajador("w2", "Lucas Medina"),
     ])),
   );
@@ -54,7 +59,7 @@ for (const theme of ["light", "dark"] as const) {
     await buscar(page, theme);
     await expect(page.locator("main .estilo-suave, .estilo-suave").first()).toBeVisible();
     const panel = page.locator("aside");
-    await expect(panel.getByRole("heading", { name: "2 personas cerca de tu local" })).toBeVisible();
+    await expect(panel.getByRole("heading", { name: "1 disponible ahora, 1 de la zona" })).toBeVisible();
     await expect(panel.getByTestId("search-origin")).toContainText("Desde tu local · Honduras 5200");
 
     // Filtros: mismos controles, de vidrio; la lupa ya no es el botón con relieve.
@@ -130,9 +135,10 @@ for (const theme of ["light", "dark"] as const) {
 }
 
 test("celular: el título va sobre el mapa, la hoja con el borde de la hoja de /map y 1 sola persona", async ({ page }) => {
-  await buscar(page, "light", [trabajador("w1", "Sofía Ramírez")], 390);
+  // Disponible ahora: es quien lleva pin en el mapa (ADR-0059).
+  await buscar(page, "light", [trabajador("w1", "Sofía Ramírez", enVivo())], 390);
   const cielo = page.locator(".mapa-cielo");
-  await expect(cielo.getByRole("heading", { name: "1 persona cerca de tu local" })).toBeVisible();
+  await expect(cielo.getByRole("heading", { name: "1 disponible ahora" })).toBeVisible();
   await expect(cielo.getByRole("button", { name: "Buscar" })).toBeVisible();
   await expect(page.locator(".mapa-hoja")).toHaveCount(1);
   await expect(page.getByLabel("Ver perfil de Sofía Ramírez")).toBeVisible();
@@ -165,11 +171,14 @@ test("sin local: mismos textos, y «Completar ubicación» sin tomate", async ({
 // dos renglones y 25 personas), en tres anchos de celular.
 for (const ancho of [320, 390, 430]) {
   test(`${ancho} px: con la hoja al máximo los filtros y el título siguen a la vista`, async ({ page }) => {
-    const gente = Array.from({ length: 25 }, (_, i) => trabajador(`w${i}`, `Persona número ${i}`, { distance_km: 0.5 + i * 0.2 }));
+    // Tres disponibles ahora y 22 de la zona: el título más largo que puede salir.
+    const gente = Array.from({ length: 25 }, (_, i) =>
+      trabajador(`w${i}`, `Persona número ${i}`, i < 3 ? enVivo({ distance_km: 0.5 + i * 0.2 }) : {}),
+    );
     await buscar(page, "light", gente, ancho);
     await page.setViewportSize({ width: ancho, height: 740 });
     const cielo = page.locator(".mapa-cielo");
-    const titulo = cielo.getByRole("heading", { name: "25 personas cerca de tu local" });
+    const titulo = cielo.getByRole("heading", { name: "3 disponibles ahora, 22 de la zona" });
     await expect(titulo).toBeVisible();
     // Dos renglones: el título es más alto que una línea de 32 px.
     expect((await titulo.boundingBox())!.height).toBeGreaterThan(50);
@@ -236,7 +245,7 @@ for (const theme of ["light", "dark"] as const) {
     });
     await page.reload();
     const cielo = page.locator(".mapa-cielo");
-    await expect(cielo.getByRole("heading", { name: "2 personas cerca tuyo" })).toBeVisible();
+    await expect(cielo.getByRole("heading", { name: "2 personas de la zona" })).toBeVisible();
     await expect(cielo.getByTestId("search-origin")).toContainText("Desde donde estás ahora · Cargá la dirección del local para buscar desde ahí");
     await expect(cielo.getByRole("link", { name: "Cargá la dirección del local para buscar desde ahí" })).toHaveAttribute("href", "/profile/edit");
     await expect.poll(() => pedidos.length).toBeGreaterThan(0);
@@ -258,8 +267,8 @@ for (const theme of ["light", "dark"] as const) {
 // «Ver más personas» pide la siguiente (`offset`); al venir corta, el título
 // vuelve a ser el total exacto.
 test("con 50 resultados el título dice «50 o más» y «Ver más personas» trae el resto", async ({ page }) => {
-  const pagina1 = Array.from({ length: 50 }, (_, i) => trabajador(`w${i}`, `Persona número ${i}`, { distance_km: 0.5 + i * 0.1 }));
-  const pagina2 = Array.from({ length: 3 }, (_, i) => trabajador(`x${i}`, `Persona extra ${i}`, { distance_km: 9 + i }));
+  const pagina1 = Array.from({ length: 50 }, (_, i) => trabajador(`w${i}`, `Persona número ${i}`));
+  const pagina2 = Array.from({ length: 3 }, (_, i) => trabajador(`x${i}`, `Persona extra ${i}`));
   const pedidos: string[] = [];
   await buscar(page, "light", pagina1);
   await page.route("**/api/v1/matching/search**", (r) => {
@@ -269,9 +278,9 @@ test("con 50 resultados el título dice «50 o más» y «Ver más personas» tr
   });
   await page.goto("/search");
   const panel = page.locator("aside");
-  await expect(panel.getByRole("heading", { name: "50 o más personas cerca de tu local" })).toBeVisible();
+  await expect(panel.getByRole("heading", { name: "50 o más personas de la zona" })).toBeVisible();
   await panel.getByRole("button", { name: "Ver más personas" }).click();
-  await expect(panel.getByRole("heading", { name: "53 personas cerca de tu local" })).toBeVisible();
+  await expect(panel.getByRole("heading", { name: "53 personas de la zona" })).toBeVisible();
   await expect(panel.getByRole("button", { name: "Ver más personas" })).toHaveCount(0);
   await expect(panel.getByRole("link").filter({ hasText: "Persona extra 2" })).toBeVisible();
   expect(pedidos).toContain("50/0");

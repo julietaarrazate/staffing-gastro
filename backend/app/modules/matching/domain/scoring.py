@@ -196,6 +196,9 @@ def rank_candidates(
                 years_experience=candidate.years_experience,
                 badges=candidate.badges,
                 level=candidate.level,
+                is_live=candidate.is_live_position,
+                zone=candidate.city,
+                activa=candidate.activa,
             )
         )
     return sorted(results, key=lambda r: r.score, reverse=True)

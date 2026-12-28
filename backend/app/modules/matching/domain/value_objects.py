@@ -1,6 +1,7 @@
 """Objetos de valor del motor de matching: pesos y desglose del score."""
 
 from dataclasses import dataclass
+from datetime import timedelta
 
 # Radio del primer aviso «Turno cerca tuyo» y de los recomendados que ve el
 # comercio. Es un LÍMITE DURO: fuera de él no se avisa ni se sugiere a nadie,
@@ -13,6 +14,13 @@ DEFAULT_MAX_RADIUS_KM = 25.0
 # duro. Es además el alcance máximo de «cerca» en las listas del trabajador: el
 # feed del Inicio y del Mapa no muestra nada más lejos que esto.
 ESCALATION_RADIUS_KM = 40.0
+
+# Quién cuenta como «está» (ADR-0059): quien abrió la app en este plazo. Pasado
+# el plazo la persona deja de salir en «Buscar personas» y en «Recomendados», y
+# no se la cuenta entre los avisados. Vuelve sola apenas entra. Con menos días,
+# con poca actividad la lista se vacía; con más, vuelve a salir «cerca» gente
+# que se registró para probar y no está.
+SIN_ABRIR_LA_APP = timedelta(days=14)
 
 # Años de experiencia que ya representan el máximo puntaje en ese factor.
 EXPERIENCE_CAP_YEARS = 10

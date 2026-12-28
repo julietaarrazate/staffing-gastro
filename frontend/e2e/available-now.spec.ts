@@ -198,10 +198,16 @@ test("el comercio ve 'Disponible ahora' en /search sólo cuando está vigente", 
   const liveRow = panel.getByText("Vigente").locator("..").locator("..");
   await expect(liveRow.getByText("Disponible ahora")).toBeVisible();
   await expect(liveRow.getByText(/hace \d+ min/)).toBeVisible();
-  // Y la lista dice qué quiere decir esa marca (ADR-0043).
-  await expect(panel.getByTestId("buscar-disponible-ahora")).toHaveText(
-    "«Disponible ahora» son personas que están cerca en este momento. Al resto lo medimos desde su zona."
+  // Y la lista dice qué quiere decir cada grupo (ADR-0059): quien está
+  // disponible ahora va aparte de la gente de la zona.
+  await expect(panel.getByTestId("buscar-grupo-ahora")).toContainText(
+    "Avisaron que pueden trabajar ya. La distancia es desde donde están en este momento."
   );
+  await expect(panel.getByTestId("buscar-grupo-ahora").getByRole("link")).toHaveText(/Vigente/);
+  await expect(panel.getByTestId("buscar-grupo-zona")).toContainText(
+    "Eligieron esta zona al registrarse. No sabemos dónde están ahora."
+  );
+  await expect(panel.getByTestId("buscar-grupo-zona").getByRole("link")).toHaveText(/Zona del perfil/);
 
   const profileRow = panel.getByText("Zona del perfil").locator("..").locator("..");
   await expect(profileRow.getByText("Disponible ahora")).toHaveCount(0);

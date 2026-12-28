@@ -42,7 +42,7 @@ const delPanel = (id: string, o: Record<string, unknown> = {}) =>
 async function publicarTurno(page: Page, avisados: number | null) {
   await base(page, "employer");
   await page.route("**/api/v1/shifts", (r) => (r.request().method() === "POST" ? r.fulfill(json({ id: "s-nuevo" }, 201)) : r.continue()));
-  await page.route("**/api/v1/shifts/s-nuevo/publish", (r) => r.fulfill(json(deContrato("turno_publicar", { id: "s-nuevo", notified_count: avisados }))));
+  await page.route("**/api/v1/shifts/s-nuevo/publish", (r) => r.fulfill(json(deContrato("turno_publicar", { id: "s-nuevo", notified_count: avisados, notified_live_count: avisados ? 2 : avisados }))));
   await page.goto("/shifts/new");
   await elegirPuesto(page);
   await page.locator('input[type="datetime-local"]').first().fill(enDias(30, "20:00"));
@@ -58,7 +58,8 @@ test("publicado: dice a cuánta gente se le avisó y qué sigue", async ({ page 
   await publicarTurno(page, 12);
   const ventana = page.getByRole("dialog");
   await expect(ventana.getByText("¡Turno publicado!")).toBeVisible();
-  await expect(ventana.getByTestId("publicado-alcance")).toHaveText("Le avisamos a 12 personas cerca.");
+  // Dice cuántas estaban disponibles en ese momento y cuántas son de la zona (ADR-0059).
+  await expect(ventana.getByTestId("publicado-alcance")).toHaveText("Le avisamos a 12 personas: 2 disponibles ahora y 10 de la zona.");
   await expect(ventana.getByText("Recibís candidatos")).toBeVisible();
   await expect(ventana.getByRole("button", { name: "Compartir el turno" })).toHaveCount(0);
 });
@@ -85,13 +86,13 @@ test("un evento dice a cuánta gente se le avisó y para qué puestos no había 
     r.fulfill(json(deContrato("perfil_comercio", { address: "Honduras 5200, Palermo", city: "Palermo", latitude: -34.5875, longitude: -58.43 }))));
   await page.route("**/api/v1/shifts/events", (r) =>
     r.fulfill(json({
-      event_id: "ev-1", requested: 3, notified_count: 12,
+      event_id: "ev-1", requested: 3, notified_count: 12, notified_live_count: 3,
       shifts: [delPanel("e1", { notified_count: 12 }), delPanel("e2", { position: "bachero", notified_count: 0 }), delPanel("e3", { position: "bachero", notified_count: 0 })],
     }, 201)));
   await page.goto("/shifts/new-event");
   await hastaElUltimoPaso(page);
   await page.getByRole("button", { name: "Publicar evento" }).click();
-  await expect(page.getByTestId("evento-alcance")).toHaveText("Le avisamos a 12 personas cerca.");
+  await expect(page.getByTestId("evento-alcance")).toHaveText("Le avisamos a 12 personas: 3 disponibles ahora y 9 de la zona.");
   await expect(page.getByTestId("evento-sin-gente")).toHaveText("Todavía no encontramos gente cerca para: Bachero/a (2). Ya le avisamos al equipo de Oído.");
 });
 
@@ -101,13 +102,14 @@ for (const ancho of [390, 1280]) {
   test(`${ancho}: el panel dice a cuánta gente se le avisó mientras nadie se postula`, async ({ page }) => {
     await page.clock.setFixedTime(AHORA_JUEVES);
     await base(page, "employer", ancho);
-    await page.route("**/api/v1/shifts/me", (r) => r.fulfill(json([delPanel("s1", { notified_count: 12, published_at: a(0, "11:50") })])));
+    await page.route("**/api/v1/shifts/me", (r) => r.fulfill(json([delPanel("s1", { notified_count: 12, notified_live_count: 0, published_at: a(0, "11:50") })])));
     await page.goto("/shifts");
     const aviso = page.getByTestId(ancho < 1024 ? "panel-nadie" : "panel-protagonista");
     await expect(aviso).toContainText("Todavía nadie cantó «oído»");
-    await expect(aviso).toContainText("Le avisamos a 12 personas cerca.");
+    // Nadie estaba disponible en ese momento: no se dice que están «cerca» (ADR-0059).
+    await expect(aviso).toContainText("Le avisamos a 12 personas de la zona.");
     await expect(page.locator('[data-shift-id="s1"]')).toContainText(
-      ancho < 1024 ? "Le avisamos a 12 personas cerca." : "Buscando · le avisamos a 12 personas y todavía nadie se postuló");
+      ancho < 1024 ? "Le avisamos a 12 personas de la zona." : "Buscando · le avisamos a 12 personas y todavía nadie se postuló");
   });
 
   test(`${ancho}: sin nadie cerca, el panel lo dice y ofrece compartir en lugar de invitar`, async ({ page }) => {
@@ -174,10 +176,17 @@ test("si Recomendados no carga, Candidatos no afirma que no hay nadie cerca", as
 
 test("Candidatos con gente avisada y sin postulantes dice a cuántas personas", async ({ page }) => {
   await base(page, "employer");
-  await page.route("**/api/v1/shifts/s1", (r) => r.fulfill(json(deContrato("turno_publicado_comercio", { id: "s1", notified_count: 1 }))));
+  await page.route("**/api/v1/shifts/s1", (r) => r.fulfill(json(deContrato("turno_publicado_comercio", { id: "s1", notified_count: 1, notified_live_count: 1 }))));
   await page.goto("/shifts/s1/candidates");
   await expect(page.getByText("Todavía nadie se postuló")).toBeVisible();
-  await expect(page.getByText("Le avisamos a 1 persona cerca.", { exact: false })).toBeVisible();
+  await expect(page.getByText("Le avisamos a 1 persona disponible ahora.", { exact: false })).toBeVisible();
+});
+
+test("un turno de antes, sin el dato de quién estaba disponible, sigue diciendo sólo el total", async ({ page }) => {
+  await base(page, "employer");
+  await page.route("**/api/v1/shifts/s1", (r) => r.fulfill(json(deContrato("turno_publicado_comercio", { id: "s1", notified_count: 4, notified_live_count: null }))));
+  await page.goto("/shifts/s1/candidates");
+  await expect(page.getByText("Le avisamos a 4 personas cerca.", { exact: false })).toBeVisible();
 });
 
 // ---- Cada aviso abre su turno ----

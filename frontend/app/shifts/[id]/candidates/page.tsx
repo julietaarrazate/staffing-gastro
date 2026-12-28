@@ -678,10 +678,11 @@ function ShiftCandidatesContent() {
               )
             ) : (
               <>
-                {/* Desde dónde sale la distancia de cada persona (ADR-0014). */}
+                {/* De quién se dice la distancia (ADR-0059): sólo de quien está
+                    «Disponible ahora». Del resto va la zona que eligió. */}
                 <p data-testid="recomendados-distancia" className="mb-3 text-xs text-ink-soft">
-                  La distancia es hasta donde está cada persona en este momento si prendió
-                  «Disponible ahora»; si no, hasta su zona.
+                  La distancia se dice sólo de quien prendió «Disponible ahora»: es hasta donde está en
+                  este momento. Del resto va la zona que eligió al registrarse.
                 </p>
                 {/* El primero del matching, en la tarjeta grande; los demás,
                     en filas. */}

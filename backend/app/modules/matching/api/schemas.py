@@ -24,6 +24,10 @@ class CandidateMatchResponse(BaseModel):
     years_experience: int
     badges: list[WorkerBadge] = []
     level: GamificationLevel = GamificationLevel.BRONCE
+    # ADR-0059: `distance_km` viene sólo si `is_live` (se midió desde donde la
+    # persona está ahora). Si no, se la muestra por su zona («Zona: Palermo»).
+    is_live: bool = False
+    zone: str | None = None
     # Identidad (EPIC-001, ADR-0010): lo que el comercio ve del candidato. Se
     # enriquece en el route vía el servicio de verificación; nunca son evidencias.
     identidad_verificada: bool = False
@@ -48,6 +52,9 @@ class WorkerMapResponse(BaseModel):
     # perfil" a partir de esto, nunca de la hora en que llegó la respuesta.
     is_live: bool = False
     position_updated_at: datetime | None = None
+    # ADR-0059: la zona del perfil. Sin `is_live`, `distance_km` va vacía y la
+    # persona se muestra por su zona, en el grupo «De la zona».
+    zone: str | None = None
     # «Invitar a mi turno» (ADR-0046): con la verificación obligatoria
     # prendida no se puede invitar a quien no verificó su identidad.
     identidad_verificada: bool = False

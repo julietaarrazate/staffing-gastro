@@ -360,6 +360,16 @@ listados más abajo.
   falta verificar (`eligible_applicants_count`), empuja a invitar cuando
   nadie se postuló y avisa una vez si nadie aceptó. No abre el CV ni
   descuenta del plan. Eventos con varios puestos: fase 2.
+- **Quién está ahora y quién es de la zona** (2026-12-28, ADR-0059): de una
+  persona sólo se sabe dónde está si prendió «Disponible ahora». «Buscar
+  personas» va en dos grupos: «Disponibles ahora», con su distancia, y «De la
+  zona», con la zona que eligieron al registrarse y sin metros. En el mapa, un
+  pin con foto es alguien que está ahí ahora; la gente de la zona va junta, en
+  un círculo con cuántas son por zona. En «Recomendados», «A 600 m de tu
+  local» sale sólo de quien está disponible ahora; del resto, «Zona: Palermo».
+  Quien no abre la app hace 14 días deja de salir y de contarse (el aviso le
+  llega igual, y vuelve sola cuando entra). Al publicar, el comercio lee «Le
+  avisamos a 5 personas: 1 disponible ahora y 4 de la zona».
 - **A cuánta gente le llegó, y avisos que no gritan** (2026-12-24, ADR-0054): el
   comercio lee «Le avisamos a 12 personas cerca» o «Todavía no encontramos gente cerca
   para este turno» (con «Compartir el turno» y, pasado un rato, «Buscar de nuevo») al
