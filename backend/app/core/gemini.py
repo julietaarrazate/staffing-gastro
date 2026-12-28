@@ -710,47 +710,64 @@ _TRANSCRIPT_MAX_CHARS = 6000
 # Un mail, o una tira larga de dígitos (teléfono, CUIT, CBU, DNI): datos que no
 # hacen falta para tomar el criterio de una respuesta.
 _MAIL = re.compile(r"[\w.+-]+@[\w-]+(?:\.[\w-]+)+")
+# Los guiones con que se escribe un número: el común, el largo que pone solo el
+# teclado del teléfono, el que no deja cortar la línea y el signo menos.
+_GUION = "\\-‐‑‒–—−"
 # La tira, con los separadores con que la gente escribe un teléfono, un
-# documento o una cuenta: espacio, punto, paréntesis, barra y guiones (también
-# el largo, que pone solo el teclado del teléfono).
-_TIRA = re.compile(r"\+?\(?\d[\d\s().\-–—/]*\d")
+# documento o una cuenta: espacio, punto, paréntesis, barra, guiones, y la coma
+# sólo entre dos cifras («30,111,222»; «15000, 20000» son dos números).
+_TIRA = re.compile(rf"\+?\(?\d(?:[\d\s()./{_GUION}]|,(?=\d))*\d")
 # Desde siete dígitos: un DNI viejo escrito sin puntos.
 _TIRA_DIGITOS_MINIMOS = 7
 _FECHA_ISO = re.compile(r"(\d{4})-(\d{1,2})-(\d{1,2})")
 _FECHA = re.compile(r"(\d{1,2})[/-](\d{1,2})(?:[/-](\d{2}|\d{4}))?")
-_HORA = re.compile(r"(\d{1,2})\.(\d{2})")
-_GUIONES = frozenset("-–—")
+_HORA = re.compile(rf"(\d{{1,2}})\.(\d{{2}})(?:[{_GUION}](\d{{1,2}})\.(\d{{2}}))?")
+# Un monto: con puntos (o comas) de miles, o corrido de hasta nueve cifras.
+_MONTO = re.compile(r"(?:\d{1,3}(?:[.,]\d{3})+|\d{1,9})(?:,\d{1,2})?")
 _PLATA_ANTES = re.compile(r"(?:\$|\bars|\busd|u\$s)\s*$", re.IGNORECASE)
-_PLATA_DESPUES = re.compile(r"\s*(?:pesos|ars\b|usd\b|d[oó]lares|mil\b|millones)", re.IGNORECASE)
+_PLATA_DESPUES = re.compile(r"\s*(?:pesos|ars\b|usd\b|d[oó]lares)", re.IGNORECASE)
 
 
 def _es_fecha_u_hora(pedazo: str) -> bool:
-    """«2026-12-28», «28/12», «28/12/2026», «20.00» o el guion suelto de
-    «20.00 - 02.00»: con eso se cuenta un turno, y no es de nadie."""
-    if pedazo in _GUIONES:
+    """«2026-12-28», «28/12», «28/12/2026», «20.00», «20.00-02.00» o el guion
+    suelto de «20.00 - 02.00»: con eso se cuenta un turno, y no es de nadie."""
+    if len(pedazo) == 1 and pedazo in _GUION.replace("\\", ""):
         return True
     if m := _FECHA_ISO.fullmatch(pedazo):
         return 1 <= int(m[2]) <= 12 and 1 <= int(m[3]) <= 31
     if m := _FECHA.fullmatch(pedazo):
         return 1 <= int(m[1]) <= 31 and 1 <= int(m[2]) <= 12
     if m := _HORA.fullmatch(pedazo):
-        return int(m[1]) <= 24 and int(m[2]) <= 59
+        horas = [int(m[1]), int(m[3] or 0)]
+        minutos = [int(m[2]), int(m[4] or 0)]
+        return max(horas) <= 24 and max(minutos) <= 59
     return False
 
 
 def _tapar_tira(m: re.Match[str]) -> str:
-    tira = m.group(0)
-    if sum(c.isdigit() for c in tira) < _TIRA_DIGITOS_MINIMOS:
-        return tira
-    if all(_es_fecha_u_hora(pedazo) for pedazo in tira.split()):
-        return tira
-    # Un monto dicho como monto («$ 1.500.000», «1.500.000 pesos») queda: es lo
-    # que se reclama. Sin esa marca no se distingue de un documento, y se tapa.
+    """Decide sobre una tira de dígitos. Las fechas y los horarios de las
+    puntas quedan, y también un monto dicho como monto («$ 1.500.000»,
+    «1.500.000 pesos»): es lo que se reclama. Lo que sobra en el medio se tapa
+    si junta siete dígitos o más. Un número largo sin marca de plata no se
+    distingue de un documento, y se tapa."""
+    partes = re.split(r"(\s+)", m.group(0))  # pedazos y, en los impares, sus espacios
+    desde, hasta = 0, len(partes)
     antes = m.string[max(0, m.start() - 6) : m.start()]
     despues = m.string[m.end() : m.end() + 12]
-    if _PLATA_ANTES.search(antes) or _PLATA_DESPUES.match(despues):
-        return tira
-    return "[dato]"
+    if _PLATA_ANTES.search(antes) and _MONTO.fullmatch(partes[0]):
+        desde = 2
+    while desde < hasta and _es_fecha_u_hora(partes[desde]):
+        desde += 2
+    if desde < hasta and _PLATA_DESPUES.match(despues) and _MONTO.fullmatch(partes[hasta - 1]):
+        hasta -= 2
+    while desde < hasta and _es_fecha_u_hora(partes[hasta - 1]):
+        hasta -= 2
+    if desde >= hasta:
+        return m.group(0)
+    medio = "".join(partes[desde:hasta])
+    if sum(c.isdigit() for c in medio) < _TIRA_DIGITOS_MINIMOS:
+        return m.group(0)
+    return "".join(partes[:desde]) + "[dato]" + "".join(partes[hasta:])
 
 
 def _sin_datos_personales(texto: str) -> str:

@@ -575,3 +575,44 @@ async def test_seguir_borra_la_pregunta_que_el_reloj_anoto_en_el_mismo_instante(
             )
         ).scalar_one()
         assert model.available_now_asked_at is None
+
+
+async def test_guardar_el_perfil_no_devuelve_una_posicion_que_el_reloj_ya_borro(
+    client: AsyncClient, session_factory: async_sessionmaker[AsyncSession]
+):
+    """Ella edita su perfil; el servidor lo lee con «Disponible ahora» prendido
+    y, antes de guardar, el reloj lo apaga por vencido. Guardar el perfil no
+    tiene que volver a escribir la posición que se acaba de borrar."""
+    headers = await _worker_with_profile(
+        client, "disp28@staffya.com", latitude=-34.58, longitude=-58.43
+    )
+    await client.post(
+        "/api/v1/workers/me/available-now",
+        headers=headers,
+        json={"latitude": -34.61, "longitude": -58.40},
+    )
+
+    async with session_factory() as sesion_de_ella, session_factory() as sesion_del_reloj:
+        de_ella = SqlAlchemyWorkerProfileRepository(sesion_de_ella)
+        del_reloj = SqlAlchemyWorkerProfileRepository(sesion_del_reloj)
+        user = await SqlAlchemyUserRepository(sesion_de_ella).get_by_email("disp28@staffya.com")
+        perfil = await de_ella.get_by_user_id(user.id)
+        assert perfil.available_now_until is not None
+
+        assert await del_reloj.expire_available_now(perfil.id, perfil.available_now_until)
+
+        perfil.bio = "Diez años de salón."
+        guardado = await de_ella.update(perfil)
+
+    assert guardado.bio == "Diez años de salón."
+    assert guardado.available_now_until is None
+    assert guardado.available_now_latitude is None
+    async with session_factory() as session:
+        model = (
+            await session.execute(
+                select(WorkerProfileModel).where(WorkerProfileModel.user_id == user.id)
+            )
+        ).scalar_one()
+        assert model.available_now_until is None
+        assert model.available_now_latitude is None
+        assert model.available_now_longitude is None

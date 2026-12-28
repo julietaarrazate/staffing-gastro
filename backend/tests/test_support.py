@@ -682,6 +682,13 @@ async def test_la_consulta_viaja_a_la_ia_sin_mails_ni_numeros(
         "CUIT 20-30111222-7",
         "CBU 0000003100012345678901",
         "escribime a ana.perez@mail.com",
+        # Una palabra de plata al lado no vuelve monto a un teléfono.
+        "Mi cel es 11 4567-8901 mil gracias",
+        "30111222 millones de gracias",
+        "CBU 0000003100012345678901 pesos",
+        # Guion que no deja cortar la línea, y comas en vez de puntos.
+        "llamame al 4567‑8901",
+        "DNI 30,111,222",
     ],
 )
 async def test_tapa_los_datos_personales_como_la_gente_los_escribe(texto: str):
@@ -702,6 +709,11 @@ async def test_tapa_los_datos_personales_como_la_gente_los_escribe(texto: str):
         "El turno fue el 2026-12-28",
         "El turno fue el 28/12/2026 de 20.00 - 02.00",
         "Trabajé el 28/12 de 20.00 a 02.00 y me pagaron 15.000",
+        "El turno fue el 28/12/2026 20:00",
+        "El turno fue el 2026-12-28 20:00",
+        "De 20.00-02.00, sin corte",
+        "Me deben 15000, 20000 y 30000",
+        "Me deben 1.500.000 pesos mil gracias",
     ],
 )
 async def test_no_tapa_las_fechas_los_horarios_ni_los_montos(texto: str):
@@ -710,6 +722,21 @@ async def test_no_tapa_las_fechas_los_horarios_ni_los_montos(texto: str):
     from app.core.gemini import _sin_datos_personales
 
     assert _sin_datos_personales(texto) == texto
+
+
+@pytest.mark.parametrize(
+    ("texto", "queda"),
+    [
+        # El monto queda y el teléfono que viene pegado, no.
+        ("me pagaron $ 15000 11 4567 8901", "me pagaron $ 15000 [dato]"),
+        ("el 28/12 llamé al 11 4567-8901", "el 28/12 llamé al [dato]"),
+        ("28/12 - 11 4567 8901", "28/12 - [dato]"),
+    ],
+)
+async def test_tapa_el_dato_y_deja_la_fecha_o_el_monto_que_tiene_al_lado(texto: str, queda: str):
+    from app.core.gemini import _sin_datos_personales
+
+    assert _sin_datos_personales(texto) == queda
 
 
 async def test_la_consulta_de_una_cuenta_eliminada_no_sale_de_ejemplo(

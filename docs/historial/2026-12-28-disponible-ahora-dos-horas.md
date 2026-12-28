@@ -34,4 +34,8 @@ la pregunta; y prender, seguir y apagar a mano escriben sus cuatro datos en una 
 instrucción. Además, el aviso al teléfono vivía 30 minutos y podía llegar con una hora
 que ya había pasado: ahora vive 10, menos que lo que falta para que se apague. Tres
 pruebas nuevas; dos fallan con el código de antes y la tercera es un resguardo (ese
-orden ya salía bien y lo dice su comentario).
+orden ya salía bien y lo dice su comentario). En la segunda vuelta de la revisión salió
+uno más: guardar el perfil (la foto, la presentación) volvía a escribir «Disponible
+ahora» con una copia leída un instante antes, y podía devolver una posición que el reloj
+acababa de borrar. Ahora esos cuatro datos los escriben sólo quien prende o apaga y el
+reloj; con su prueba, que falla con el código de antes.

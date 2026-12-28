@@ -95,10 +95,10 @@ def _apply_editable_fields(model: WorkerProfileModel, profile: WorkerProfile) ->
     model.cv_format = cv_file.format if cv_file else None
     model.cv_delivery_type = cv_file.delivery_type if cv_file else None
     model.is_available = profile.is_available
-    model.available_now_latitude = profile.available_now_latitude
-    model.available_now_longitude = profile.available_now_longitude
-    model.available_now_until = profile.available_now_until
-    model.available_now_asked_at = profile.available_now_asked_at
+    # «Disponible ahora» no va acá: lo escriben `save_available_now` (la
+    # persona) y `expire_available_now`/`claim_available_now_ask` (el reloj).
+    # Guardando el perfil con una copia leída un instante antes, volvía una
+    # posición que el reloj acababa de borrar o se perdía la pregunta anotada.
 
 
 class SqlAlchemyWorkerProfileRepository(WorkerProfileRepository):
