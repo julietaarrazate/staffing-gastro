@@ -47,6 +47,7 @@ from app.modules.shift.domain.problema import (
 )
 from app.modules.shift.domain.salida import SalidaMarcadaPor
 from app.modules.shift.domain.schedule import mismo_instante
+from app.modules.shift.domain.urgente import VENTANA_URGENTE
 from app.modules.shift.domain.value_objects import (
     COMMITTED_STATUSES,
     COMPLETED_STATUSES,
@@ -406,6 +407,11 @@ def _utc_naive(value: datetime) -> datetime:
 
 # Aviso corto: el turno empieza dentro de las 24 h de haberse publicado.
 SHORT_NOTICE_MINUTES = 24 * 60
+# «Pedido para ya»: publicado a 6 horas o menos de su inicio, o sea, urgente
+# desde que nació (la misma ventana del carril urgente). No entra el que se
+# publicó con días y quedó urgente después por no cubrirse: su reloj «desde
+# que se publicó» mediría otra cosa.
+URGENT_NOTICE_MINUTES = VENTANA_URGENTE.total_seconds() / 60
 
 
 # Marcas de la reconfirmación (ADR-0031, P3): las únicas columnas que
@@ -1482,6 +1488,7 @@ class SqlAlchemyShiftRepository(ShiftRepository):
         dialect = self._session.get_bind().dialect.name
         minutes = _minutes_between(dialect, published, confirmed)
         notice_minutes = _minutes_between(dialect, published, ShiftModel.start_at)
+        ahora = _en_utc(datetime.now(timezone.utc))
         in_windows = [(published >= start) & (published < end) for start, end in windows]
         columns = []
         for i, in_window in enumerate(in_windows):
@@ -1492,6 +1499,19 @@ class SqlAlchemyShiftRepository(ShiftRepository):
             counted = in_window & _counts_for_coverage()
             covered = counted & confirmed.is_not(None)
             short_notice = covered & (notice_minutes <= SHORT_NOTICE_MINUTES)
+            # Pedidos para ya: todos, cubiertos o no. Si el porcentaje se saca
+            # sólo sobre los cubiertos, un turno que nadie tomó no lo baja.
+            para_ya = counted & (notice_minutes <= URGENT_NOTICE_MINUTES)
+            para_ya_cubierto = para_ya & confirmed.is_not(None)
+            columns += [
+                func.sum(case((para_ya, 1), else_=0)).label(f"{key}_ya"),
+                func.sum(case((para_ya_cubierto & (minutes <= 10), 1), else_=0)).label(f"{key}_ya_10"),
+                func.sum(case((para_ya_cubierto & (minutes <= 30), 1), else_=0)).label(f"{key}_ya_30"),
+                func.sum(case((para_ya_cubierto & (minutes <= 60), 1), else_=0)).label(f"{key}_ya_60"),
+                func.sum(
+                    case((para_ya & confirmed.is_(None) & (ShiftModel.start_at <= ahora), 1), else_=0)
+                ).label(f"{key}_ya_sin"),
+            ]
             columns += [
                 func.sum(case((counted, 1), else_=0)).label(f"{key}_published"),
                 func.sum(case((covered, 1), else_=0)).label(f"{key}_covered"),
@@ -1556,6 +1576,11 @@ class SqlAlchemyShiftRepository(ShiftRepository):
                 fulfilled=getattr(row, f"{key}_fulfilled") or 0,
                 active_companies=getattr(row, f"{key}_companies") or 0,
                 companies_with_covered=getattr(row, f"{key}_companies_covered") or 0,
+                urgent_published=getattr(row, f"{key}_ya") or 0,
+                urgent_covered_in_10=getattr(row, f"{key}_ya_10") or 0,
+                urgent_covered_in_30=getattr(row, f"{key}_ya_30") or 0,
+                urgent_covered_in_60=getattr(row, f"{key}_ya_60") or 0,
+                urgent_not_covered=getattr(row, f"{key}_ya_sin") or 0,
             )
 
         return [_stats(i) for i in range(len(windows))]

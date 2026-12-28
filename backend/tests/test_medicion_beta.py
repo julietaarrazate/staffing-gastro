@@ -164,6 +164,65 @@ async def test_confirmar_por_la_api_cubre_el_turno(client, session_factory):
     assert despues["covered_under_10_min_pct"] == pytest.approx(100.0)
 
 
+# --- Pedidos para ya: la promesa se mide sobre todos, no sólo los cubiertos ----
+
+
+async def test_los_pedidos_para_ya_se_cuentan_todos_tambien_los_que_nadie_tomo(client, session_factory):
+    """Repaso de la lógica (LOG3, 2026-12-28). «Cubierto en menos de 10 min»
+    se sacaba sobre los cubiertos y mezclaba los urgentes con los publicados
+    para la semana siguiente: un pedido para ya que nadie tomó no lo bajaba."""
+    admin = await _make_admin(client, session_factory, "mb_ya_admin@test.com")
+    bar = await _employer(client, "mb_ya_emp@test.com", "Bar Ya")
+    cur = _inside_current_window()
+
+    # Cinco pedidos para ya (menos de 6 h de anticipación): confirmados a los
+    # 4, 25 y 50 minutos, uno a las 3 horas y uno que nadie tomó.
+    for minutos in (4, 25, 50, 180):
+        turno = await _published_shift(client, bar)
+        await _cubrir(session_factory, turno, published=cur, minutes=minutos, notice_hours=5)
+    nadie = await _published_shift(client, bar)
+    await _set(
+        session_factory, nadie, published_at=cur,
+        start_at=cur + timedelta(hours=2), end_at=cur + timedelta(hours=8),
+    )
+    # Y uno para dentro de tres días, cubierto en 2 minutos: no es «para ya».
+    programado = await _published_shift(client, bar)
+    await _cubrir(session_factory, programado, published=cur, minutes=2, notice_hours=72)
+
+    current = (await _period(client, admin))["current"]
+    assert current["urgent_published"] == 5
+    assert current["urgent_covered_in_10"] == 1
+    assert current["urgent_covered_in_30"] == 2
+    assert current["urgent_covered_in_60"] == 3
+    assert current["urgent_not_covered"] == 1
+    # Uno de cinco, no «uno de cuatro cubiertos» ni «dos de cinco cubiertos».
+    assert current["urgent_covered_in_10_pct"] == pytest.approx(20.0)
+    # La cuenta de antes sigue igual, para comparar: 2 de 5 cubiertos.
+    assert current["covered_under_10_min_pct"] == pytest.approx(40.0)
+
+
+async def test_un_pedido_para_ya_que_todavia_no_empezo_no_cuenta_como_sin_cubrir(client, session_factory):
+    admin = await _make_admin(client, session_factory, "mb_ya2_admin@test.com")
+    bar = await _employer(client, "mb_ya2_emp@test.com", "Bar Ya 2")
+    ahora = datetime.now(UTC)
+    turno = await _published_shift(client, bar)
+    await _set(
+        session_factory, turno, published_at=ahora - timedelta(minutes=20),
+        start_at=ahora + timedelta(hours=2), end_at=ahora + timedelta(hours=8),
+    )
+    current = (await _period(client, admin))["current"]
+    assert current["urgent_published"] == 1
+    assert current["urgent_not_covered"] == 0
+    assert current["urgent_covered_in_10_pct"] == pytest.approx(0.0)
+
+
+async def test_sin_pedidos_para_ya_no_hay_porcentaje(client, session_factory):
+    admin = await _make_admin(client, session_factory, "mb_ya3_admin@test.com")
+    current = (await _period(client, admin))["current"]
+    assert current["urgent_published"] == 0
+    assert current["urgent_covered_in_10_pct"] is None
+
+
 # --- Mediana, aviso corto, cumplidos, locales --------------------------------
 
 

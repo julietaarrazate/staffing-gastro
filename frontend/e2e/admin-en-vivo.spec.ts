@@ -166,6 +166,14 @@ function period(days: number) {
       fulfilled_pct: 89,
       active_companies: days === 7 ? 5 : 12,
       companies_with_covered: days === 7 ? 4 : 10,
+      // Pedidos para ya (menos de 6 h): en 7 días, 1 de 5 en 10 minutos; en
+      // 30 días, ninguno.
+      urgent_published: days === 7 ? 5 : 0,
+      urgent_covered_in_10: days === 7 ? 1 : 0,
+      urgent_covered_in_30: days === 7 ? 2 : 0,
+      urgent_covered_in_60: days === 7 ? 3 : 0,
+      urgent_not_covered: days === 7 ? 1 : 0,
+      urgent_covered_in_10_pct: days === 7 ? 20 : null,
     },
     previous: {
       start: iso(prevStart),
@@ -183,6 +191,12 @@ function period(days: number) {
       fulfilled_pct: 83,
       active_companies: days === 7 ? 4 : 12,
       companies_with_covered: days === 7 ? 3 : 10,
+      urgent_published: days === 7 ? 4 : 0,
+      urgent_covered_in_10: days === 7 ? 2 : 0,
+      urgent_covered_in_30: days === 7 ? 3 : 0,
+      urgent_covered_in_60: days === 7 ? 3 : 0,
+      urgent_not_covered: days === 7 ? 1 : 0,
+      urgent_covered_in_10_pct: days === 7 ? 50 : null,
     },
   };
 }
@@ -444,6 +458,26 @@ test("Métricas compara el período con el anterior y cambia a 30 días", async 
   await expect(card("Postulaciones")).toContainText("↑ desde 0");
   await expect(card("Turnos publicados")).toContainText("= igual");
   await expect(page.getByText("Hoy, sin comparación por período.")).toBeVisible();
+});
+
+test("Métricas cuenta los pedidos para ya sobre todos, también los que nadie tomó", async ({ page }) => {
+  // Repaso de la lógica (LOG3, 2026-12-28): «en menos de 10 min» se sacaba
+  // sólo sobre los cubiertos. Esta tarjeta dice de cuántos pedidos se habla.
+  await mockAdmin(page);
+  await page.goto("/admin/metricas");
+
+  const card = (label: string) => page.getByText(label, { exact: true }).first().locator("..");
+  const tarjeta = card("Pedidos para ya, confirmados en 10 min");
+  await expect(tarjeta).toContainText("20");
+  await expect(tarjeta).toContainText("1 de 5 · en 30 min: 2 · en 60 min: 3 · sin cubrir: 1");
+  // Bajar de 50 % a 20 % es malo (rojo).
+  await expect(tarjeta.getByText("↓ 60 %")).toHaveClass(/text-danger-text/);
+
+  // Sin pedidos para ya en el período no inventa un porcentaje.
+  await page.getByRole("button", { name: "Últimos 30 días" }).click();
+  await expect(page.getByText("contra los 30 días anteriores.")).toBeVisible();
+  await expect(tarjeta).toContainText("sin pedidos para ya en el período");
+  await expect(tarjeta).not.toContainText("%");
 });
 
 test("En el celular, la tabla de semanas guarda sus palabras enteras y se corre de costado", async ({ page }) => {

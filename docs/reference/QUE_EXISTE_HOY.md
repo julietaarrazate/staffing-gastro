@@ -501,7 +501,10 @@ listados más abajo.
   MRR y **cuentas de prueba** (trabajador/comercio) creables desde ahí.
   «Métricas» compara los últimos 7 o 30 días con el período anterior, muestra
   las altas por origen (el código del link o, sin código, la red) y rol (#650) y la **serie semanal** de lunes a domingo
-  con CSV para el reporte y el deck (M7, #677). Las
+  con CSV para el reporte y el deck (M7, #677). **Pedidos para ya** (2026-12-28):
+  de los turnos publicados a 6 horas o menos de su inicio, cuántos quedaron
+  confirmados en 10, 30 y 60 minutos y cuántos no se cubrieron; el porcentaje
+  es sobre todos los pedidos, no sólo sobre los cubiertos. Las
   cuentas sintéticas se excluyen de las métricas a propósito, y de las de
   cobertura también los turnos que vencieron con la cuenta del comercio
   suspendida (ADR-0024, actualización 2026-11-18). En la ficha de

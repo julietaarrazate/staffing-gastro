@@ -1084,6 +1084,16 @@ export interface PeriodSummary {
   /** Cubiertos de un turno que empezaba dentro de las 24 h de publicado. */
   short_notice_covered: number;
   short_notice_under_10_min_pct: number | null;
+  /** Pedidos para ya: publicados con menos de 6 horas de anticipación. Los
+   *  `urgent_covered_in_*` son los confirmados dentro de 10, 30 y 60 minutos
+   *  (cada uno incluye al anterior); el porcentaje es sobre TODOS los pedidos,
+   *  también los que nadie tomó. Opcionales: un servidor anterior no los manda. */
+  urgent_published?: number;
+  urgent_covered_in_10?: number;
+  urgent_covered_in_30?: number;
+  urgent_covered_in_60?: number;
+  urgent_not_covered?: number;
+  urgent_covered_in_10_pct?: number | null;
   /** Cubiertos con check-in en el local. */
   fulfilled: number;
   fulfilled_pct: number | null;
@@ -1131,6 +1141,16 @@ export interface WeekSummary {
   signups_workers: number;
   signups_companies: number;
   signups_by_origin: SignupsByOrigin[];
+  /** Pedidos para ya: publicados con menos de 6 horas de anticipación. Los
+   *  `urgent_covered_in_*` son los confirmados dentro de 10, 30 y 60 minutos
+   *  (cada uno incluye al anterior); el porcentaje es sobre TODOS los pedidos,
+   *  también los que nadie tomó. Opcionales: un servidor anterior no los manda. */
+  urgent_published?: number;
+  urgent_covered_in_10?: number;
+  urgent_covered_in_30?: number;
+  urgent_covered_in_60?: number;
+  urgent_not_covered?: number;
+  urgent_covered_in_10_pct?: number | null;
 }
 
 /** Serie semanal M7: de la semana más vieja a la de hoy. */

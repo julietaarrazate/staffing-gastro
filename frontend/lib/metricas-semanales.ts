@@ -50,6 +50,25 @@ export function altasDelOrigen(
 
 const numero = (n: number | null) => (n === null ? "" : String(Math.round(n * 10) / 10));
 
+/** El renglón chico de la tarjeta «Pedidos para ya»: de cuántos se habla y
+ *  cómo terminó el resto. Sin pedidos, lo dice (el número grande va en «—»). */
+export function detalleDePedidosParaYa(s: {
+  urgent_published?: number;
+  urgent_covered_in_10?: number;
+  urgent_covered_in_30?: number;
+  urgent_covered_in_60?: number;
+  urgent_not_covered?: number;
+}): string {
+  const pedidos = s.urgent_published ?? 0;
+  if (pedidos === 0) return "sin pedidos para ya en el período";
+  return [
+    `${s.urgent_covered_in_10 ?? 0} de ${pedidos}`,
+    `en 30 min: ${s.urgent_covered_in_30 ?? 0}`,
+    `en 60 min: ${s.urgent_covered_in_60 ?? 0}`,
+    `sin cubrir: ${s.urgent_not_covered ?? 0}`,
+  ].join(" · ");
+}
+
 /** Una fila por semana, de la más vieja a la más nueva (como la quiere un
  *  gráfico), con una columna por origen y rol al final. */
 export function serieACsv(semanas: WeekSummary[]): string {
@@ -65,6 +84,12 @@ export function serieACsv(semanas: WeekSummary[]): string {
     "mediana hasta confirmar (min)",
     "cubiertos con aviso corto",
     "aviso corto en menos de 10 min %",
+    "pedidos para ya",
+    "para ya confirmados en 10 min",
+    "para ya confirmados en 30 min",
+    "para ya confirmados en 60 min",
+    "para ya sin cubrir",
+    "para ya confirmados en 10 min %",
     "locales activos",
     "locales con un turno cubierto",
     "altas trabajadores",
@@ -85,6 +110,12 @@ export function serieACsv(semanas: WeekSummary[]): string {
     numero(s.median_minutes_to_cover),
     String(s.short_notice_covered),
     numero(s.short_notice_under_10_min_pct),
+    String(s.urgent_published ?? 0),
+    String(s.urgent_covered_in_10 ?? 0),
+    String(s.urgent_covered_in_30 ?? 0),
+    String(s.urgent_covered_in_60 ?? 0),
+    String(s.urgent_not_covered ?? 0),
+    numero(s.urgent_covered_in_10_pct ?? null),
     String(s.active_companies),
     String(s.companies_with_covered),
     String(s.signups_workers),
