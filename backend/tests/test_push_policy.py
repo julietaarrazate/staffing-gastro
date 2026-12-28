@@ -70,7 +70,13 @@ def test_aviso_sobre_un_turno_vence_a_las_12_horas_con_urgencia_alta(tipo: Notif
 
 
 @pytest.mark.parametrize(
-    "tipo", [_N.WORKER_EN_ROUTE, _N.CHECKIN_REMINDER, _N.DEPARTURE_REMINDER]
+    "tipo",
+    [
+        _N.WORKER_EN_ROUTE,
+        _N.CHECKIN_REMINDER,
+        _N.DEPARTURE_REMINDER,
+        _N.AVAILABLE_NOW_EXPIRING,
+    ],
 )
 def test_aviso_que_solo_vale_en_el_momento_vence_a_los_30_minutos(tipo: NotificationType):
     politica = push_policy_for(tipo)

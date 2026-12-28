@@ -4,7 +4,9 @@ matching) no dependa de dónde vive sino de dónde está buscando en este
 momento.
 
 Tres decisiones de Julieta, tomadas antes de escribir código:
-1. Ventana de 4 horas (`AVAILABLE_NOW_TTL`) desde que se prende.
+1. Ventana corta (`AVAILABLE_NOW_TTL`) desde que se prende. Eran 4 horas;
+   desde el ADR-0062 (Abril, 2026-12-28) son 2, y 15 minutos antes de
+   apagarse se le pregunta a la persona si sigue.
 2. El pin desplazado (S4, `fuzz_point`) también aplica al admin — mismo
    endpoint que el comercio, sin excepción.
 3. Sólo corrige la distancia — nunca sube al trabajador en el ranking del
@@ -12,7 +14,7 @@ Tres decisiones de Julieta, tomadas antes de escribir código:
 
 Mismo patrón que test_scheduler.py/test_shift_not_covered.py: manipulación
 directa de la fila en la base (vía `session_factory`) para simular el
-vencimiento del TTL sin esperar 4 horas reales.
+vencimiento del TTL sin esperar las horas reales.
 """
 
 from datetime import datetime, timedelta, timezone
@@ -23,15 +25,26 @@ from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
 from app.modules.identity.infrastructure.repositories import SqlAlchemyUserRepository
+from app.modules.notification.domain.value_objects import (
+    NotificationType,
+    deep_link_for,
+)
 from app.modules.shift.application import scheduler
 from app.modules.worker.infrastructure.models import WorkerProfileModel
+from app.modules.worker.infrastructure.repositories import SqlAlchemyWorkerProfileRepository
 from tests.conftest import auth_headers
 
 pytestmark = pytest.mark.asyncio
 
 # Apagado o vencido: ni estado ni posición (la posición sólo viaja a su dueña
 # mientras sigue vigente, ADR-0043).
-APAGADO = {"active": False, "until": None, "latitude": None, "longitude": None}
+APAGADO = {
+    "active": False,
+    "until": None,
+    "ask_from": None,
+    "latitude": None,
+    "longitude": None,
+}
 
 
 async def _worker_with_profile(
@@ -62,6 +75,25 @@ async def _expire_available_now(
         model = (await session.execute(stmt)).scalar_one()
         model.available_now_until = datetime.now(timezone.utc) - timedelta(minutes=1)
         await session.commit()
+
+
+async def _vence_en(
+    session_factory: async_sessionmaker[AsyncSession], email: str, falta: timedelta
+) -> None:
+    """Deja `available_now_until` a `falta` de ahora, directo en la base."""
+    async with session_factory() as session:
+        users = SqlAlchemyUserRepository(session)
+        user = await users.get_by_email(email)
+        stmt = select(WorkerProfileModel).where(WorkerProfileModel.user_id == user.id)
+        model = (await session.execute(stmt)).scalar_one()
+        model.available_now_until = datetime.now(timezone.utc) + falta
+        await session.commit()
+
+
+async def _preguntas(client: AsyncClient, headers: dict) -> list[dict]:
+    """Los avisos «¿Seguís disponible?» que recibió la persona."""
+    avisos = (await client.get("/api/v1/notifications", headers=headers)).json()
+    return [a for a in avisos if a["type"] == "available_now_expiring"]
 
 
 async def test_available_now_starts_off(client: AsyncClient):
@@ -255,3 +287,181 @@ async def test_available_now_cleanup_expires_it_and_reports_next_deadline(
     )
     assert still_active_status.json()["active"] is True
     assert next_deadline is not None
+
+
+# --- ADR-0062: dos horas, y pregunta antes de apagarse ---------------------
+
+
+async def test_dura_dos_horas_y_dice_desde_cuando_pregunta(client: AsyncClient):
+    headers = await _worker_with_profile(
+        client, "disp20@staffya.com", latitude=-34.58, longitude=-58.43
+    )
+    antes = datetime.now(timezone.utc)
+    on = await client.post(
+        "/api/v1/workers/me/available-now",
+        headers=headers,
+        json={"latitude": -34.6, "longitude": -58.45},
+    )
+    body = on.json()
+    hasta = datetime.fromisoformat(body["until"])
+    if hasta.tzinfo is None:
+        hasta = hasta.replace(tzinfo=timezone.utc)
+    assert timedelta(hours=2) - timedelta(minutes=1) < hasta - antes
+    assert hasta - antes < timedelta(hours=2) + timedelta(minutes=1)
+    # La pantalla pregunta «¿Seguís disponible?» en los últimos 15 minutos.
+    desde = datetime.fromisoformat(body["ask_from"])
+    if desde.tzinfo is None:
+        desde = desde.replace(tzinfo=timezone.utc)
+    assert hasta - desde == timedelta(minutes=15)
+
+
+async def test_recien_prendido_no_pregunta_y_el_reloj_se_despierta_para_preguntar(
+    client: AsyncClient, session_factory: async_sessionmaker[AsyncSession], monkeypatch
+):
+    monkeypatch.setattr(scheduler, "AsyncSessionLocal", session_factory)
+    headers = await _worker_with_profile(
+        client, "disp21@staffya.com", latitude=-34.58, longitude=-58.43
+    )
+    on = await client.post(
+        "/api/v1/workers/me/available-now",
+        headers=headers,
+        json={"latitude": -34.58, "longitude": -58.43},
+    )
+    hasta = datetime.fromisoformat(on.json()["until"]).replace(tzinfo=None)
+
+    proxima = await scheduler.run_available_now_cleanup()
+
+    assert await _preguntas(client, headers) == []
+    # No espera al vencimiento: se despierta 15 minutos antes, para preguntar.
+    assert proxima is not None
+    assert abs(proxima - (hasta - timedelta(minutes=15))) < timedelta(seconds=2)
+
+
+async def test_quince_minutos_antes_pregunta_si_sigue_una_sola_vez(
+    client: AsyncClient, session_factory: async_sessionmaker[AsyncSession], monkeypatch
+):
+    monkeypatch.setattr(scheduler, "AsyncSessionLocal", session_factory)
+    headers = await _worker_with_profile(
+        client, "disp22@staffya.com", latitude=-34.58, longitude=-58.43
+    )
+    await client.post(
+        "/api/v1/workers/me/available-now",
+        headers=headers,
+        json={"latitude": -34.58, "longitude": -58.43},
+    )
+    await _vence_en(session_factory, "disp22@staffya.com", timedelta(minutes=10))
+
+    proxima = await scheduler.run_available_now_cleanup()
+    await scheduler.run_available_now_cleanup()
+
+    preguntas = await _preguntas(client, headers)
+    assert len(preguntas) == 1
+    assert preguntas[0]["title"] == "¿Seguís disponible?"
+    assert "Tocá para seguir 2 horas más" in preguntas[0]["message"]
+    # Tocar el aviso abre el Perfil, donde está la tarjeta que pregunta.
+    assert deep_link_for(NotificationType.AVAILABLE_NOW_EXPIRING) == "/profile"
+    # Sigue prendido: preguntar no lo apaga. Lo próximo es el vencimiento.
+    estado = (await client.get("/api/v1/workers/me/available-now", headers=headers)).json()
+    assert estado["active"] is True
+    assert proxima is not None
+    assert proxima > datetime.now(timezone.utc).replace(tzinfo=None)
+
+
+async def test_seguir_toma_la_posicion_de_ese_momento_y_vuelve_a_preguntar(
+    client: AsyncClient, session_factory: async_sessionmaker[AsyncSession], monkeypatch
+):
+    monkeypatch.setattr(scheduler, "AsyncSessionLocal", session_factory)
+    headers = await _worker_with_profile(
+        client, "disp23@staffya.com", latitude=-34.58, longitude=-58.43
+    )
+    await client.post(
+        "/api/v1/workers/me/available-now",
+        headers=headers,
+        json={"latitude": -34.58, "longitude": -58.43},
+    )
+    await _vence_en(session_factory, "disp23@staffya.com", timedelta(minutes=10))
+    await scheduler.run_available_now_cleanup()
+    assert len(await _preguntas(client, headers)) == 1
+
+    # «Sí, 2 horas más»: es volver a prenderlo, desde donde está ahora.
+    antes = datetime.now(timezone.utc)
+    sigue = await client.post(
+        "/api/v1/workers/me/available-now",
+        headers=headers,
+        json={"latitude": -34.70, "longitude": -58.30},
+    )
+    body = sigue.json()
+    assert (body["latitude"], body["longitude"]) == (-34.70, -58.30)
+    hasta = datetime.fromisoformat(body["until"])
+    if hasta.tzinfo is None:
+        hasta = hasta.replace(tzinfo=timezone.utc)
+    assert hasta - antes > timedelta(hours=1, minutes=59)
+
+    # En la ventana nueva no se le pregunta hasta que falten 15 minutos…
+    await scheduler.run_available_now_cleanup()
+    assert len(await _preguntas(client, headers)) == 1
+    # …y entonces sí, otra vez.
+    await _vence_en(session_factory, "disp23@staffya.com", timedelta(minutes=10))
+    await scheduler.run_available_now_cleanup()
+    assert len(await _preguntas(client, headers)) == 2
+
+
+async def test_no_pregunta_a_quien_lo_apago_o_lo_renovo_mientras_tanto(
+    client: AsyncClient, session_factory: async_sessionmaker[AsyncSession]
+):
+    """El reloj lista a la persona y, antes de preguntarle, ella elige seguir:
+    la copia que tiene el reloj quedó vieja y no tiene que preguntar ni pisar
+    lo que ella acaba de guardar."""
+    headers = await _worker_with_profile(
+        client, "disp24@staffya.com", latitude=-34.58, longitude=-58.43
+    )
+    await client.post(
+        "/api/v1/workers/me/available-now",
+        headers=headers,
+        json={"latitude": -34.58, "longitude": -58.43},
+    )
+    await _vence_en(session_factory, "disp24@staffya.com", timedelta(minutes=10))
+
+    async with session_factory() as session:
+        workers = SqlAlchemyWorkerProfileRepository(session)
+        (vieja,) = await workers.list_with_available_now_set()
+
+        renovado = await client.post(
+            "/api/v1/workers/me/available-now",
+            headers=headers,
+            json={"latitude": -34.70, "longitude": -58.30},
+        )
+        await scheduler._preguntar_si_sigue_disponible(session, workers, vieja)
+
+    assert await _preguntas(client, headers) == []
+    estado = (await client.get("/api/v1/workers/me/available-now", headers=headers)).json()
+    assert estado["until"] == renovado.json()["until"]
+    assert (estado["latitude"], estado["longitude"]) == (-34.70, -58.30)
+
+
+async def test_apagado_o_vencido_no_queda_anotada_la_pregunta(
+    client: AsyncClient, session_factory: async_sessionmaker[AsyncSession], monkeypatch
+):
+    monkeypatch.setattr(scheduler, "AsyncSessionLocal", session_factory)
+    headers = await _worker_with_profile(
+        client, "disp25@staffya.com", latitude=-34.58, longitude=-58.43
+    )
+    await client.post(
+        "/api/v1/workers/me/available-now",
+        headers=headers,
+        json={"latitude": -34.58, "longitude": -58.43},
+    )
+    await _vence_en(session_factory, "disp25@staffya.com", timedelta(minutes=10))
+    await scheduler.run_available_now_cleanup()
+    await _expire_available_now(session_factory, "disp25@staffya.com")
+    await scheduler.run_available_now_cleanup()
+
+    async with session_factory() as session:
+        users = SqlAlchemyUserRepository(session)
+        user = await users.get_by_email("disp25@staffya.com")
+        stmt = select(WorkerProfileModel).where(WorkerProfileModel.user_id == user.id)
+        model = (await session.execute(stmt)).scalar_one()
+        assert model.available_now_until is None
+        assert model.available_now_asked_at is None
+    # Vencido no se pregunta de nuevo.
+    assert len(await _preguntas(client, headers)) == 1

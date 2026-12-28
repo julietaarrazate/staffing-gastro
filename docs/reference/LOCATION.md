@@ -67,8 +67,11 @@ perfil (ciudad/barrio como texto + latitud/longitud opcionales).
   ahora", después el perfil); para eso el estado
   (`GET /workers/me/available-now`) le devuelve a su dueña, y sólo a ella, el
   punto que compartió.
-- **"Disponible ahora" vence solo.** Dura 4 horas (`AVAILABLE_NOW_TTL`,
-  `worker/domain/entities.py`) o hasta apagarlo. El vencimiento es del
+- **"Disponible ahora" vence solo.** Dura 2 horas (`AVAILABLE_NOW_TTL`,
+  `worker/domain/entities.py`; eran 4 hasta el ADR-0062) o hasta apagarlo.
+  Quince minutos antes le pregunta a la persona «¿Seguís disponible?»: si
+  toca «Sí, 2 horas más» se toma su posición de ese momento; si no
+  contesta, se apaga. El vencimiento es del
   dominio (`WorkerProfile.is_available_now` y `available_now_position`):
   pasada la hora la posición deja de usarse en el aviso, los recomendados, el
   mapa del comercio y el feed, aunque todavía esté guardada; el scheduler la

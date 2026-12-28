@@ -58,6 +58,7 @@ def _to_entity(model: WorkerProfileModel) -> WorkerProfile:
         available_now_latitude=model.available_now_latitude,
         available_now_longitude=model.available_now_longitude,
         available_now_until=model.available_now_until,
+        available_now_asked_at=model.available_now_asked_at,
         rating=model.rating,
         events_completed=model.events_completed,
         punctuality_rate=model.punctuality_rate,
@@ -97,6 +98,7 @@ def _apply_editable_fields(model: WorkerProfileModel, profile: WorkerProfile) ->
     model.available_now_latitude = profile.available_now_latitude
     model.available_now_longitude = profile.available_now_longitude
     model.available_now_until = profile.available_now_until
+    model.available_now_asked_at = profile.available_now_asked_at
 
 
 class SqlAlchemyWorkerProfileRepository(WorkerProfileRepository):
@@ -287,6 +289,24 @@ class SqlAlchemyWorkerProfileRepository(WorkerProfileRepository):
             .values(arrival_reports=WorkerProfileModel.arrival_reports + 1)
         )
         await self._session.commit()
+
+    async def claim_available_now_ask(
+        self, profile_id: UUID, until: datetime, asked_at: datetime
+    ) -> bool:
+        # UPDATE con condición: si la persona lo apagó o eligió seguir entre
+        # que la pasada la listó y este momento, `until` ya no coincide y no
+        # se le pregunta; y dos pasadas a la vez preguntan una sola vez.
+        result = await self._session.execute(
+            update(WorkerProfileModel)
+            .where(
+                WorkerProfileModel.id == profile_id,
+                WorkerProfileModel.available_now_until == until,
+                WorkerProfileModel.available_now_asked_at.is_(None),
+            )
+            .values(available_now_asked_at=asked_at)
+        )
+        await self._session.commit()
+        return result.rowcount == 1
 
     async def list_with_available_now_set(self) -> list[WorkerProfile]:
         stmt = select(WorkerProfileModel).where(

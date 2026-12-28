@@ -114,6 +114,9 @@ _RULES: dict[NotificationType, PushPolicy] = {
     _N.ARRIVAL_REPORTED: _ACCION_SOBRE_TURNO,
     _N.ARRIVAL_REPORT_ANSWERED: _ACCION_SOBRE_TURNO,
     _N.DEPARTURE_REMINDER: _AVISO_DEL_MOMENTO,
+    # «¿Seguís disponible?» (ADR-0062): sale 15 minutos antes de que se apague
+    # «Disponible ahora»; más tarde ya se apagó.
+    _N.AVAILABLE_NOW_EXPIRING: _AVISO_DEL_MOMENTO,
 }
 
 # Caen en `DEFAULT_PUSH_POLICY` a propósito (pagos, reseñas, verificación,

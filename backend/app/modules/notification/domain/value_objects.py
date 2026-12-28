@@ -93,6 +93,9 @@ class NotificationType(str, Enum):
     # dijo que todavía no, o lo está revisando Oído).
     ARRIVAL_REPORTED = "arrival_reported"
     ARRIVAL_REPORT_ANSWERED = "arrival_report_answered"
+    # «Disponible ahora» (ADR-0062): a la persona, un rato antes de que se
+    # apague solo, para que elija seguir.
+    AVAILABLE_NOW_EXPIRING = "available_now_expiring"
     # "Va en camino": al trabajador, un rato antes del turno, para que avise
     # cuando sale; y al comercio, una sola vez, cuando el trabajador salió.
     DEPARTURE_REMINDER = "departure_reminder"
@@ -151,6 +154,8 @@ _DEEP_LINKS: dict[NotificationType, str] = {
     NotificationType.CHECKIN_REMINDER: "/my-shifts",
     NotificationType.ARRIVAL_MARKED_BY_COMPANY: "/my-shifts",
     NotificationType.ARRIVAL_REPORT_ANSWERED: "/my-shifts",
+    # La tarjeta de «Disponible ahora» está en el Perfil: ahí elige seguir.
+    NotificationType.AVAILABLE_NOW_EXPIRING: "/profile",
     NotificationType.CONFIRM_REMINDER: "/my-shifts",
     NotificationType.CHECK_OUT_REMINDER: "/my-shifts",
     NotificationType.CHECK_OUT_MARKED: "/my-shifts",

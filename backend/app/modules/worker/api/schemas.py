@@ -152,6 +152,9 @@ class AvailableNowResponse(BaseModel):
 
     active: bool
     until: datetime | None = None
+    # ADR-0062: desde cuándo la pantalla pregunta «¿Seguís disponible?» (los
+    # últimos minutos de la ventana). La regla vive en el servidor.
+    ask_from: datetime | None = None
     latitude: float | None = None
     longitude: float | None = None
 

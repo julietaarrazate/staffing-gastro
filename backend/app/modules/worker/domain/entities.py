@@ -17,11 +17,16 @@ from app.modules.worker.domain.value_objects import (
     WorkerSkill,
 )
 
-# ADR-0014: cuánto dura "Disponible ahora" desde que se prende. Decisión de
-# Julieta: alcanza para una sesión de búsqueda real (no un trayecto puntual,
-# como el de "va en camino" — EN_ROUTE_WINDOW en shift/domain/entities.py) sin
-# acercarse a quedar prendido "todo el día" por olvido.
-AVAILABLE_NOW_TTL = timedelta(hours=4)
+# Cuánto dura "Disponible ahora" desde que se prende o desde que la persona
+# elige seguir. Eran 4 horas (ADR-0014); desde el ADR-0062 son 2: con esos
+# metros el comercio decide a quién llamar para un turno urgente, y una
+# posición de hace cuatro horas ya no dice dónde está la persona.
+AVAILABLE_NOW_TTL = timedelta(hours=2)
+
+# ADR-0062: cuánto antes de apagarse se le pregunta «¿Seguís disponible?».
+# Antes se apagaba sin avisar y la persona dejaba de salir como disponible
+# aunque siguiera libre.
+AVAILABLE_NOW_ASK_BEFORE = timedelta(minutes=15)
 
 
 @dataclass
@@ -64,6 +69,10 @@ class WorkerProfile:
     available_now_latitude: float | None = None
     available_now_longitude: float | None = None
     available_now_until: datetime | None = None
+    # ADR-0062: cuándo se le preguntó «¿Seguís disponible?» en esta ventana.
+    # Sirve para preguntar una sola vez: se vacía al prender, al seguir y al
+    # apagar.
+    available_now_asked_at: datetime | None = None
 
     # --- Métricas (gestionadas por el sistema) ---
     rating: float = 0.0
@@ -151,10 +160,32 @@ class WorkerProfile:
             return None
         return (self.available_now_latitude, self.available_now_longitude)
 
+    @property
+    def available_now_ask_from(self) -> datetime | None:
+        """Desde cuándo se le pregunta «¿Seguís disponible?» (ADR-0062): los
+        últimos `AVAILABLE_NOW_ASK_BEFORE` de la ventana. `None` si está
+        apagado o venció."""
+        if not self.is_available_now or self.available_now_until is None:
+            return None
+        return self.available_now_until - AVAILABLE_NOW_ASK_BEFORE
+
+    def available_now_ask_is_due(self, now: datetime) -> bool:
+        """¿Toca preguntarle ahora si sigue? Sí en los últimos
+        `AVAILABLE_NOW_ASK_BEFORE` de la ventana, y una sola vez."""
+        if self.available_now_until is None or self.available_now_asked_at is not None:
+            return False
+        hasta = _naive(self.available_now_until)
+        return hasta - AVAILABLE_NOW_ASK_BEFORE <= _naive(now) < hasta
+
+    def mark_available_now_asked(self, now: datetime) -> None:
+        self.available_now_asked_at = now
+
     def go_available_now(self, latitude: float, longitude: float) -> None:
         """Prende "Disponible ahora": captura ESTA posición, vigente por
         `AVAILABLE_NOW_TTL` o hasta apagarlo. No acumula historial — cada
         activación pisa a la anterior, igual que `Shift.report_en_route_location`.
+        Seguir («Sí, 2 horas más», ADR-0062) es volver a prenderlo: la
+        persona lo toca y se toma la posición de ese momento.
 
         Sin guard sobre `is_available`: si está en `False`, `search_workers`
         y el matching ya lo excluyen antes de llegar a usar esta posición
@@ -163,6 +194,7 @@ class WorkerProfile:
         self.available_now_latitude = latitude
         self.available_now_longitude = longitude
         self.available_now_until = datetime.now(timezone.utc) + AVAILABLE_NOW_TTL
+        self.available_now_asked_at = None
 
     def stop_available_now(self) -> None:
         """Apaga "Disponible ahora" ya sea a mano, por vencimiento del TTL
@@ -171,3 +203,4 @@ class WorkerProfile:
         self.available_now_latitude = None
         self.available_now_longitude = None
         self.available_now_until = None
+        self.available_now_asked_at = None

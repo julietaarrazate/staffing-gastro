@@ -43,7 +43,8 @@ Antes de tocar algo, leé lo relevante. No dupliques info: referenciá.
   (el "match" del mapa y el aviso de pago fuera de mercado al comercio) ·
   0013 verificación del comercio (constancia de AFIP; por qué NO es
   `cuit_verificado` y por qué no se guarda el número) · 0014 "Disponible
-  ahora" (el trabajador prende su posición real por 4h para que el comercio
+  ahora" (el trabajador prende su posición real por un rato —2h desde el
+  0062, que además pregunta antes de apagarse— para que el comercio
   mida la distancia desde ahí y no desde su domicilio; el pin en el mapa
   siempre va desplazado — `fuzz_point`, TECH_DEBT.md S4; lo extiende el 0043:
   el feed de quien trabaja también mide desde ahí) ·
@@ -68,6 +69,10 @@ Antes de tocar algo, leé lo relevante. No dupliques info: referenciá.
   14 días sin abrir la app ·
   0060 orden de los postulantes de un turno urgente (gente del local, después
   quien no faltó) y persona nueva con calificación neutra (completa el 0031) ·
+  0061 llegada avisada: quien no logra ubicarse avisa que llegó y el comercio
+  lo confirma; si no contesta, decide la administración ·
+  0062 «Disponible ahora» dura dos horas y pregunta antes de apagarse
+  (modifica el 0014) ·
   0015 turno "no cubierto" (estado nuevo para un turno asignado que nadie
   confirma, o publicado que nadie toma, cuyo horario ya pasó — sin impacto
   de reputación, ventana de gracia según `urgent`) · 0016 bloqueo optimista

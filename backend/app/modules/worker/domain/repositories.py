@@ -144,6 +144,16 @@ class WorkerProfileRepository(ABC):
         """
 
     @abstractmethod
+    async def claim_available_now_ask(
+        self, profile_id: UUID, until: datetime, asked_at: datetime
+    ) -> bool:
+        """Anota que se le preguntó «¿Seguís disponible?» (ADR-0062) y dice si
+        le toca a quien llama mandar la pregunta. `True` una sola vez por
+        ventana: sólo si «Disponible ahora» sigue venciendo en `until` (la
+        persona no lo apagó ni lo renovó mientras tanto) y todavía no se le
+        había preguntado. Toca un solo dato: no pisa el resto del perfil."""
+
+    @abstractmethod
     async def list_with_available_now_set(self) -> list[WorkerProfile]:
         """Perfiles con "Disponible ahora" (ADR-0014) alguna vez prendido y
         todavía no limpiado — sea que siga vigente o que ya haya vencido su
