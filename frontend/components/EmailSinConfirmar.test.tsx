@@ -142,6 +142,82 @@ describe("EmailSinConfirmar", () => {
     expect(screen.getByRole("button", { name: "Reenviar mail" })).toBeEnabled();
   });
 
+  // Con la sesión el servidor dice qué pasó con el pedido (X13): «Lo pedimos»
+  // sale sólo si de verdad hay un mail saliendo.
+  it("si ya salió uno hace poco no dice «Lo pedimos»: dice desde cuándo se puede pedir otro", async () => {
+    conCuenta();
+    post.mockResolvedValue({ outcome: "too_soon", retry_at: "2026-12-28T17:35:00Z" });
+    render(<EmailSinConfirmar />);
+    fireEvent.click(screen.getByRole("button", { name: "Reenviar mail" }));
+    await waitFor(() =>
+      expect(screen.getByTestId("banda-email-aviso")).toHaveTextContent(
+        "Ya te mandamos uno hace unos minutos. Revisá tu correo y el spam; podés pedir otro a las 14:35."
+      )
+    );
+    expect(screen.queryByTestId("banda-email-pedido")).toBeNull();
+    expect(screen.getByRole("button", { name: "Reenviar mail" })).toBeEnabled();
+  });
+
+  it("con el tope del día lo dice, con el día y la hora en que se libera", async () => {
+    conCuenta();
+    vi.useFakeTimers({ toFake: ["Date"], now: new Date("2026-12-28T15:00:00Z") });
+    post.mockResolvedValue({ outcome: "daily_cap", retry_at: "2026-12-29T13:20:00Z" });
+    render(<EmailSinConfirmar />);
+    fireEvent.click(screen.getByRole("button", { name: "Reenviar mail" }));
+    await waitFor(() =>
+      expect(screen.getByTestId("banda-email-aviso")).toHaveTextContent(
+        "Ya pediste varios mails hoy. Buscá el último en tu correo y en el spam. Podés pedir otro mañana a las 10:20."
+      )
+    );
+    expect(screen.queryByTestId("banda-email-pedido")).toBeNull();
+    vi.useRealTimers();
+  });
+
+  it("si el email ya estaba confirmado lo dice y relee la cuenta", async () => {
+    const refreshUser = vi.fn(() => Promise.resolve());
+    conCuenta();
+    authState.current.refreshUser = refreshUser;
+    post.mockResolvedValue({ outcome: "already_verified", retry_at: null });
+    render(<EmailSinConfirmar />);
+    fireEvent.click(screen.getByRole("button", { name: "Reenviar mail" }));
+    await waitFor(() =>
+      expect(screen.getByTestId("banda-email-aviso")).toHaveTextContent("Tu email ya está confirmado.")
+    );
+    expect(refreshUser).toHaveBeenCalled();
+    expect(screen.queryByTestId("banda-email-pedido")).toBeNull();
+  });
+
+  it("si el servidor no tiene a quién mandarle, no dice «Lo pedimos»", async () => {
+    conCuenta();
+    post.mockResolvedValue({ outcome: "unavailable", retry_at: null });
+    render(<EmailSinConfirmar />);
+    fireEvent.click(screen.getByRole("button", { name: "Reenviar mail" }));
+    await waitFor(() => expect(screen.getByRole("alert")).toHaveTextContent("No pudimos pedir el mail"));
+    expect(screen.queryByTestId("banda-email-pedido")).toBeNull();
+  });
+
+  it("con el mail saliendo dice «Lo pedimos», igual que con un servidor que todavía no avisa", async () => {
+    conCuenta();
+    post.mockResolvedValue({ outcome: "sending", retry_at: null });
+    render(<EmailSinConfirmar />);
+    fireEvent.click(screen.getByRole("button", { name: "Reenviar mail" }));
+    await waitFor(() => expect(screen.getByTestId("banda-email-pedido")).toHaveTextContent("Lo pedimos."));
+    expect(screen.queryByTestId("banda-email-aviso")).toBeNull();
+  });
+
+  it("el cartel que frena dice lo mismo si ya salió uno hace poco", async () => {
+    conCuenta();
+    post.mockResolvedValue({ outcome: "too_soon", retry_at: "2026-12-28T17:35:00Z" });
+    render(<EmailSinConfirmar />);
+    act(() => freno.handler?.());
+    const botones = screen.getAllByRole("button", { name: "Reenviar mail" });
+    fireEvent.click(botones[botones.length - 1]);
+    await waitFor(() =>
+      expect(screen.getByTestId("aviso-email-aviso")).toHaveTextContent("podés pedir otro a las 14:35")
+    );
+    expect(screen.queryByTestId("aviso-email-pedido")).toBeNull();
+  });
+
   it("no va en la portada, el acceso, la bienvenida ni las páginas públicas", () => {
     conCuenta();
     for (const fuera of ["/", "/login", "/bienvenida", "/verificar-email", "/terminos", "/turno/abc"]) {

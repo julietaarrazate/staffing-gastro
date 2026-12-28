@@ -192,3 +192,43 @@ for (const tema of ["light", "dark"] as const) {
     await expect(aviso).toHaveCount(0);
   });
 }
+
+// Con la sesión el servidor dice qué pasó con el pedido (auditoría previa a
+// la beta, X13): si un freno no dejó salir nada, la banda no dice «Lo
+// pedimos»; dice desde cuándo se puede pedir otro y deja el botón.
+for (const tema of ["light", "dark"] as const) {
+  test(`si ya salió un mail hace poco, la banda lo dice con la hora y no afirma «Lo pedimos» (${tema})`, async ({ page }) => {
+    await setTheme(page, tema);
+    await preparar(page, ANA);
+    await page.route("**/api/v1/auth/me/resend-verification", (r) =>
+      r.fulfill(json({ outcome: "too_soon", retry_at: "2026-12-28T17:35:00Z" }, 202))
+    );
+
+    await page.goto("/feed");
+    const banda = page.getByTestId("banda-email-sin-confirmar");
+    await banda.getByRole("button", { name: "Reenviar mail" }).click();
+    await expect(page.getByTestId("banda-email-aviso")).toHaveText(
+      "Ya te mandamos uno hace unos minutos. Revisá tu correo y el spam; podés pedir otro a las 14:35."
+    );
+    await expect(page.getByTestId("banda-email-pedido")).toHaveCount(0);
+    await expect(banda.getByRole("button", { name: "Reenviar mail" })).toBeEnabled();
+    // No ensancha la página en el celular.
+    expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(390);
+    await page.screenshot({ path: `test-results/banda-hace-poco-${tema}.png` });
+  });
+}
+
+test("con el tope del día la banda dice cuándo se libera", async ({ page }) => {
+  await preparar(page, ANA);
+  const liberado = new Date(Date.now() + 20 * 3_600_000).toISOString();
+  await page.route("**/api/v1/auth/me/resend-verification", (r) =>
+    r.fulfill(json({ outcome: "daily_cap", retry_at: liberado }, 202))
+  );
+
+  await page.goto("/feed");
+  await page.getByTestId("banda-email-sin-confirmar").getByRole("button", { name: "Reenviar mail" }).click();
+  await expect(page.getByTestId("banda-email-aviso")).toContainText(
+    /Ya pediste varios mails hoy\. Buscá el último en tu correo y en el spam\. Podés pedir otro (hoy|mañana) a las \d\d:\d\d\./
+  );
+  await expect(page.getByTestId("banda-email-pedido")).toHaveCount(0);
+});

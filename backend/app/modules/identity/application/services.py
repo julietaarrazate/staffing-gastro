@@ -8,14 +8,16 @@ import hashlib
 import logging
 import secrets
 from collections.abc import Callable
-from dataclasses import replace
+from dataclasses import dataclass, replace
 from datetime import date, datetime, timedelta, timezone
+from enum import Enum
 from typing import NoReturn
 from uuid import UUID, uuid4
 
 import jwt
 
 from app.core.config import settings
+from app.core.dt import naive as _naive
 from app.core.tz import hoy_art, now_art
 from app.core.security import (
     ACCESS_TOKEN,
@@ -194,6 +196,43 @@ EMAIL_VERIFICATION_RESEND_WINDOW = timedelta(minutes=5)
 # que es de todos; mismo criterio que `PASSWORD_RESET_MAX_PER_DAY`.
 EMAIL_VERIFICATION_MAX_PER_DAY = 5
 EMAIL_VERIFICATION_DAY = timedelta(hours=24)
+
+
+class ResendVerificationOutcome(str, Enum):
+    """Qué pasó con un pedido de reenvío del mail de confirmación. Sólo se le
+    cuenta a quien lo pide con su sesión (es su propia cuenta); la ruta sin
+    sesión contesta siempre lo mismo.
+
+    - `SENDING`: se creó un enlace nuevo y el mail está saliendo.
+    - `TOO_SOON`: ya hay uno de hace menos de `EMAIL_VERIFICATION_RESEND_WINDOW`.
+    - `DAILY_CAP`: se llegó a `EMAIL_VERIFICATION_MAX_PER_DAY` en 24 horas.
+    - `ALREADY_VERIFIED`: la cuenta ya está confirmada.
+    - `UNAVAILABLE`: no hay a quién mandarle (la cuenta no existe o su
+      dirección es de la casa) o el servicio no tiene con qué.
+    """
+
+    SENDING = "sending"
+    TOO_SOON = "too_soon"
+    DAILY_CAP = "daily_cap"
+    ALREADY_VERIFIED = "already_verified"
+    UNAVAILABLE = "unavailable"
+
+
+@dataclass(frozen=True)
+class ResendVerificationResult:
+    outcome: ResendVerificationOutcome
+    # Desde cuándo se puede pedir otro (sólo con `TOO_SOON` y `DAILY_CAP`).
+    retry_at: datetime | None = None
+
+
+def _desde(creado: datetime | None, espera: timedelta) -> datetime | None:
+    """El instante en que se cumple `espera` desde `creado`, en UTC. SQLite
+    devuelve las fechas sin zona: se toman como UTC (`app.core.dt`)."""
+    if creado is None:
+        return None
+    if creado.tzinfo is None:
+        creado = creado.replace(tzinfo=timezone.utc)
+    return creado.astimezone(timezone.utc) + espera
 
 # Claim de los tokens emitidos por un login que pasó por la verificación en
 # dos pasos (o por su alta). Va en el access y en el refresh, así sobrevive a
@@ -1321,20 +1360,25 @@ class IdentityService:
                 "No se pudo enviar el email de bienvenida a %s", user.id
             )
 
-    async def resend_verification_email(self, email: str) -> None:
-        """Reenvía el email de verificación (anti-enumeración, igual que
-        `request_password_reset`): nunca revela si el email existe o si ya
-        estaba verificado, y respeta los mismos dos frenos silenciosos: la
-        espera de `EMAIL_VERIFICATION_RESEND_WINDOW` desde el último enlace y
-        el tope de `EMAIL_VERIFICATION_MAX_PER_DAY` enlaces en 24 horas (los
-        dos, con los pedidos de una misma cuenta en fila: `tomar_turno`). A una
-        cuenta de la casa (`is_reserved_email`) no se le manda nada: su
-        dirección no existe."""
+    async def resend_verification_email(self, email: str) -> ResendVerificationResult:
+        """Reenvía el email de verificación y devuelve qué pasó. Respeta dos
+        frenos: la espera de `EMAIL_VERIFICATION_RESEND_WINDOW` desde el
+        último enlace y el tope de `EMAIL_VERIFICATION_MAX_PER_DAY` enlaces
+        en 24 horas (los dos, con los pedidos de una misma cuenta en fila:
+        `tomar_turno`). A una cuenta de la casa (`is_reserved_email`) no se
+        le manda nada: su dirección no existe.
+
+        El resultado es para quien pide con su sesión. La ruta sin sesión no
+        lo muestra (anti-enumeración, igual que `request_password_reset`):
+        nunca revela si el email existe, si ya estaba verificado ni cuándo
+        se le mandó un mail."""
         if self._verification_tokens is None or is_reserved_email(email):
-            return
+            return ResendVerificationResult(ResendVerificationOutcome.UNAVAILABLE)
         user = await self._users.get_by_email(email)
-        if user is None or user.is_verified:
-            return
+        if user is None:
+            return ResendVerificationResult(ResendVerificationOutcome.UNAVAILABLE)
+        if user.is_verified:
+            return ResendVerificationResult(ResendVerificationOutcome.ALREADY_VERIFIED)
 
         # De a un pedido por cuenta: dos a la vez contaban los mismos enlaces
         # y pasaban los dos. El turno se suelta solo cuando el enlace nuevo
@@ -1346,7 +1390,10 @@ class IdentityService:
             if latest is not None and latest.created_within(
                 EMAIL_VERIFICATION_RESEND_WINDOW, now
             ):
-                return
+                return ResendVerificationResult(
+                    ResendVerificationOutcome.TOO_SOON,
+                    _desde(latest.created_at, EMAIL_VERIFICATION_RESEND_WINDOW),
+                )
             recientes = await self._verification_tokens.list_latest_for_user(
                 user.id, EMAIL_VERIFICATION_MAX_PER_DAY
             )
@@ -1354,8 +1401,18 @@ class IdentityService:
                 t.created_within(EMAIL_VERIFICATION_DAY, now) for t in recientes
             ):
                 logger.warning("email_verification.tope_diario user_id=%s", user.id)
-                return
+                # Hay lugar de nuevo cuando el más viejo de la cuenta cumple un día.
+                mas_viejo = min(
+                    (t.created_at for t in recientes if t.created_at is not None),
+                    key=_naive,
+                    default=None,
+                )
+                return ResendVerificationResult(
+                    ResendVerificationOutcome.DAILY_CAP,
+                    _desde(mas_viejo, EMAIL_VERIFICATION_DAY),
+                )
             await self._send_verification_email(user)
+            return ResendVerificationResult(ResendVerificationOutcome.SENDING)
         finally:
             await self._verification_tokens.soltar_turno()
 

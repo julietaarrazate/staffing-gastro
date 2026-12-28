@@ -37,7 +37,7 @@ Rutas relativas al prefijo del módulo (todas bajo `/api/v1`).
 | POST | `/logout` | Revoca la sesión de la cookie de renovación y borra las cookies (204) |
 | GET | `/me` | Usuario autenticado |
 | POST | `/resend-verification` | Reenvía el mail para confirmar el email a la dirección del cuerpo. Sin sesión (formulario de `/verificar-email`): pide el control de robot (`X-Turnstile-Token`) y contesta siempre 202 con el mismo cuerpo. No manda nada si ya salió un enlace hace menos de 5 minutos o si la cuenta lleva 5 enlaces en 24 horas |
-| POST | `/me/resend-verification` | Lo mismo para quien ya entró (la banda de adentro y la bienvenida): sin cuerpo, lo manda a la dirección de la sesión; sin control de robot y con los mismos dos frenos. Anda con los términos pendientes. Si falla, la pantalla lo dice (no «Lo pedimos») |
+| POST | `/me/resend-verification` | Lo mismo para quien ya entró (la banda de adentro y la bienvenida): sin cuerpo, lo manda a la dirección de la sesión; sin control de robot y con los mismos dos frenos. Anda con los términos pendientes. A diferencia de la ruta sin sesión, contesta qué pasó: `outcome` (`sending`, `too_soon`, `daily_cap`, `already_verified`, `unavailable`) y, con los dos frenos, `retry_at` (desde cuándo se puede pedir otro). La pantalla dice «Lo pedimos» sólo con `sending`; con un freno dice cuándo se puede volver a pedir, y si falla lo dice |
 
 ### `worker` — `/workers`
 | Método | Ruta | Qué hace |

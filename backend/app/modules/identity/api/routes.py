@@ -39,6 +39,7 @@ from app.modules.identity.api.schemas import (
     RecoveryCodesResponse,
     RegisterRequest,
     ResendVerificationRequest,
+    ResendMyVerificationResponse,
     ResendVerificationResponse,
     ResetPasswordRequest,
     SessionResponse,
@@ -736,7 +737,7 @@ async def resend_verification(
 
 @router.post(
     "/me/resend-verification",
-    response_model=ResendVerificationResponse,
+    response_model=ResendMyVerificationResponse,
     status_code=status.HTTP_202_ACCEPTED,
     summary="Reenviar el email de verificación de la cuenta que entró",
     dependencies=[Depends(_resend_verification_rate_limit)],
@@ -744,15 +745,20 @@ async def resend_verification(
 async def resend_my_verification(
     current_user: Annotated[User, Depends(get_current_user_allow_pending_terms)],
     service: MailLaterServiceDep,
-) -> ResendVerificationResponse:
+) -> ResendMyVerificationResponse:
     """El mismo reenvío para quien ya entró (la banda de adentro de la app y
     la bienvenida): va a la dirección de la sesión y a ninguna otra, así que
-    no pide el control de robot. Mismos frenos por cuenta y la misma
-    respuesta que `resend_verification`. Anda con los términos pendientes:
-    la banda se ve también en las pantallas que el freno deja abiertas, y
-    confirmar el mail es poner la cuenta en regla, no usar el servicio."""
-    await service.resend_verification_email(current_user.email)
-    return ResendVerificationResponse()
+    no pide el control de robot. Mismos frenos por cuenta que
+    `resend_verification`, pero acá se contesta qué pasó: es la cuenta
+    propia, y decir «lo pedimos» cuando un freno no dejó salir nada dejaba a
+    la persona esperando un mail que no iba a llegar. Anda con los términos
+    pendientes: la banda se ve también en las pantallas que el freno deja
+    abiertas, y confirmar el mail es poner la cuenta en regla, no usar el
+    servicio."""
+    result = await service.resend_verification_email(current_user.email)
+    return ResendMyVerificationResponse(
+        outcome=result.outcome.value, retry_at=result.retry_at
+    )
 
 
 # --- Verificación en dos pasos de las cuentas admin (ADR-0023) ---------------

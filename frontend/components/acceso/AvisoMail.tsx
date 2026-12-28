@@ -11,7 +11,7 @@ import { REENVIO_FALLO, useReenviarMail } from "@/lib/use-reenviar-mail";
  * y pedirlo de nuevo, con la sesión: `lib/use-reenviar-mail.ts`).
  */
 export default function AvisoMail({ email }: { email: string }) {
-  const { enviando, pedido, limitado, fallo, reenviar } = useReenviarMail();
+  const { enviando, pedido, aviso, limitado, fallo, reenviar } = useReenviarMail();
 
   return (
     <div
@@ -36,6 +36,11 @@ export default function AvisoMail({ email }: { email: string }) {
         >
           {enviando ? "Pidiendo…" : "Pedir el mail de nuevo"}
         </button>
+      )}
+      {aviso && (
+        <p data-testid="aviso-mail-aviso" className="mt-1 font-medium text-ink">
+          {aviso}
+        </p>
       )}
       {(limitado || fallo) && (
         <p role="alert" className="mt-1 text-danger-text">

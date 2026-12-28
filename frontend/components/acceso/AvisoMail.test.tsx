@@ -45,6 +45,19 @@ describe("AvisoMail", () => {
     expect(screen.getByRole("button", { name: "Pedir el mail de nuevo" })).toBeEnabled();
   });
 
+  it("si ya salió uno hace poco no dice «Lo pedimos»: dice desde cuándo se puede pedir otro", async () => {
+    post.mockResolvedValue({ outcome: "too_soon", retry_at: "2026-12-28T17:35:00Z" });
+    render(<AvisoMail email="ana@correo.com" />);
+    fireEvent.click(screen.getByRole("button", { name: "Pedir el mail de nuevo" }));
+    await waitFor(() =>
+      expect(screen.getByTestId("aviso-mail-aviso")).toHaveTextContent(
+        "Ya te mandamos uno hace unos minutos. Revisá tu correo y el spam; podés pedir otro a las 14:35."
+      )
+    );
+    expect(screen.queryByTestId("aviso-mail-pedido")).toBeNull();
+    expect(screen.getByRole("button", { name: "Pedir el mail de nuevo" })).toBeEnabled();
+  });
+
   it("si el límite de intentos corta, lo dice y deja volver a probar", async () => {
     post.mockRejectedValue(new Error("429"));
     limitado = true;

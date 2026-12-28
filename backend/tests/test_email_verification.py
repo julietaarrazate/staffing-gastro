@@ -399,3 +399,102 @@ async def test_reenviar_desde_adentro_respeta_el_mismo_tope(
     res = await client.post("/api/v1/auth/me/resend-verification", headers=headers)
     assert res.status_code == 202
     assert len(fake_email_sender.sent) == tope
+
+
+# --- Con la sesión, el reenvío dice qué pasó (auditoría previa a la beta, X13) ---
+
+
+def _faltan(body: dict) -> timedelta:
+    return datetime.fromisoformat(body["retry_at"]) - datetime.now(timezone.utc)
+
+
+async def test_reenviar_desde_adentro_dice_si_es_muy_pronto_y_desde_cuando_se_puede(
+    client: AsyncClient,
+    fake_email_sender: FakeEmailSender,
+    session_factory: async_sessionmaker[AsyncSession],
+):
+    """La banda decía «Lo pedimos» aunque el pedido no mandara nada. Con la
+    sesión no hay nada que esconder: es la cuenta propia."""
+    await register_user(client, email="verdad@staffya.com")
+    sesion = await login(client, "verdad@staffya.com")
+    headers = {"Authorization": f"Bearer {sesion['access_token']}"}
+
+    # Recién registrada: el mail del alta salió hace segundos.
+    res = await client.post("/api/v1/auth/me/resend-verification", headers=headers)
+    assert res.status_code == 202
+    body = res.json()
+    assert body["outcome"] == "too_soon"
+    assert timedelta(minutes=4) < _faltan(body) <= identity_services.EMAIL_VERIFICATION_RESEND_WINDOW
+    assert len(fake_email_sender.sent) == 1
+
+    await _envejecer_enlaces(session_factory, timedelta(minutes=10))
+    res = await client.post("/api/v1/auth/me/resend-verification", headers=headers)
+    assert res.status_code == 202
+    body = res.json()
+    assert body["outcome"] == "sending"
+    assert body["retry_at"] is None
+    assert len(fake_email_sender.sent) == 2
+
+
+async def test_reenviar_desde_adentro_dice_cuando_se_llego_al_tope_del_dia(
+    client: AsyncClient,
+    fake_email_sender: FakeEmailSender,
+    session_factory: async_sessionmaker[AsyncSession],
+):
+    tope = identity_services.EMAIL_VERIFICATION_MAX_PER_DAY
+    await register_user(client, email="verdad_tope@staffya.com")
+    sesion = await login(client, "verdad_tope@staffya.com")
+    headers = {"Authorization": f"Bearer {sesion['access_token']}"}
+    for _ in range(tope - 1):
+        await _envejecer_enlaces(session_factory, timedelta(minutes=10))
+        res = await client.post("/api/v1/auth/me/resend-verification", headers=headers)
+        assert res.json()["outcome"] == "sending"
+
+    await _envejecer_enlaces(session_factory, timedelta(minutes=10))
+    res = await client.post("/api/v1/auth/me/resend-verification", headers=headers)
+    assert res.status_code == 202
+    body = res.json()
+    assert body["outcome"] == "daily_cap"
+    # Se libera cuando el más viejo de los cinco cumple 24 horas: el del alta,
+    # que las corridas de arriba envejecieron 50 minutos.
+    assert timedelta(hours=23) < _faltan(body) < identity_services.EMAIL_VERIFICATION_DAY
+    assert len(fake_email_sender.sent) == tope
+
+
+async def test_reenviar_desde_adentro_con_el_mail_ya_confirmado_lo_dice(
+    client: AsyncClient, fake_email_sender: FakeEmailSender
+):
+    await register_user(client, email="verdad_lista@staffya.com")
+    token = _extract_token(fake_email_sender.sent[0].html)
+    await client.post("/api/v1/auth/verify-email", json={"token": token})
+    sesion = await login(client, "verdad_lista@staffya.com")
+    headers = {"Authorization": f"Bearer {sesion['access_token']}"}
+    enviados = len(fake_email_sender.sent)
+
+    res = await client.post("/api/v1/auth/me/resend-verification", headers=headers)
+    assert res.status_code == 202
+    assert res.json()["outcome"] == "already_verified"
+    assert len(fake_email_sender.sent) == enviados
+
+
+async def test_reenviar_sin_sesion_sigue_contestando_siempre_lo_mismo(
+    client: AsyncClient,
+    fake_email_sender: FakeEmailSender,
+    session_factory: async_sessionmaker[AsyncSession],
+):
+    """Sin sesión no se sabe quién pregunta: la respuesta no puede decir si la
+    cuenta existe, si está confirmada ni cuándo se le mandó un mail."""
+    await register_user(client, email="verdad_afuera@staffya.com")
+    cuerpos = []
+    for email in ("verdad_afuera@staffya.com", "no_existe@staffya.com"):
+        res = await client.post("/api/v1/auth/resend-verification", json={"email": email})
+        assert res.status_code == 202
+        cuerpos.append(res.json())
+    await _envejecer_enlaces(session_factory, timedelta(minutes=10))
+    res = await client.post(
+        "/api/v1/auth/resend-verification", json={"email": "verdad_afuera@staffya.com"}
+    )
+    cuerpos.append(res.json())
+    assert len(fake_email_sender.sent) == 2
+    assert all(c == cuerpos[0] for c in cuerpos)
+    assert set(cuerpos[0]) == {"message"}

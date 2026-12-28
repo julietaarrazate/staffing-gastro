@@ -100,7 +100,7 @@ export default function EmailSinConfirmar() {
 }
 
 function Banda({ user }: { user: User }) {
-  const { enviando, pedido, limitado, fallo, reenviar } = useReenviarMail();
+  const { enviando, pedido, aviso, limitado, fallo, reenviar } = useReenviarMail();
   return (
     <div
       role="status"
@@ -130,6 +130,11 @@ function Banda({ user }: { user: User }) {
             {enviando ? "Pidiendo…" : "Reenviar mail"}
           </Button>
         )}
+        {aviso && (
+          <p data-testid="banda-email-aviso" className="basis-full font-medium text-ink-soft">
+            {aviso}
+          </p>
+        )}
         {(limitado || fallo) && (
           <p role="alert" className="basis-full text-danger-text">
             {limitado ? RATE_LIMITED_MESSAGE : REENVIO_FALLO}
@@ -141,7 +146,7 @@ function Banda({ user }: { user: User }) {
 }
 
 function AvisoFrenado({ user, onClose }: { user: User; onClose: () => void }) {
-  const { enviando, pedido, limitado, fallo, reenviar } = useReenviarMail();
+  const { enviando, pedido, aviso, limitado, fallo, reenviar } = useReenviarMail();
   return (
     <div data-testid="aviso-email-sin-confirmar">
       <p className="text-sm text-ink-soft">
@@ -151,6 +156,11 @@ function AvisoFrenado({ user, onClose }: { user: User; onClose: () => void }) {
       {pedido && (
         <p data-testid="aviso-email-pedido" className="mt-3 text-sm font-medium text-ink">
           {PEDIDO}
+        </p>
+      )}
+      {aviso && (
+        <p data-testid="aviso-email-aviso" className="mt-3 text-sm font-medium text-ink">
+          {aviso}
         </p>
       )}
       {(limitado || fallo) && (
