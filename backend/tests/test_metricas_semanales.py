@@ -142,6 +142,11 @@ async def test_cada_turno_cuenta_en_la_semana_en_que_se_publico(
     # Publicado con 24 h de aviso (`_payload` empieza mañana): no es aviso corto.
     assert s0["short_notice_covered"] == 0
     assert s0["short_notice_under_10_min_pct"] is None
+    # Los pedidos para ya también vienen por semana (LOG3).
+    assert s0["urgent_published"] == 0
+    assert s0["urgent_not_covered"] == 0
+    assert s0["urgent_withdrawn"] == 0
+    assert s0["urgent_covered_in_10_pct"] is None
 
     assert (s1["shifts_published"], s1["shifts_covered"], s1["fulfilled"]) == (1, 1, 0)
     assert s1["fulfilled_pct"] == pytest.approx(0.0)

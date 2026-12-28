@@ -348,6 +348,11 @@ listados más abajo.
   siempre; una pantalla vieja recibe un aviso y vuelve a preguntar. La
   pregunta aclara que, si después no puede ir, cuenta como una cancelación. Con la
   regla apagada, todo igual.
+- **Orden de quienes se postulan a un turno urgente** (2026-12-28, ADR-0060):
+  primero la favorita del local o quien ya trabajó ahí, después quien no tiene
+  ausencias y después el historial. En el puntaje de avisos y recomendados una
+  persona nueva vale neutro en calificación (antes, «cero estrellas»), y en un
+  urgente pesan los turnos hechos en ese puesto en vez de los años declarados.
 - **Invitar a un turno** (2026-12-20, [ADR-0046](../adr/ADR-0046-invitar-a-un-turno.md)):
   el comercio invita persona por persona desde la ficha («Invitar a un
   turno»), desde Buscar con `?turno=` y desde «Recomendados» (al lado de
@@ -496,7 +501,10 @@ listados más abajo.
   MRR y **cuentas de prueba** (trabajador/comercio) creables desde ahí.
   «Métricas» compara los últimos 7 o 30 días con el período anterior, muestra
   las altas por origen (el código del link o, sin código, la red) y rol (#650) y la **serie semanal** de lunes a domingo
-  con CSV para el reporte y el deck (M7, #677). Las
+  con CSV para el reporte y el deck (M7, #677). **Pedidos para ya** (2026-12-28):
+  de los turnos publicados a 6 horas o menos de su inicio, cuántos quedaron
+  confirmados en 10, 30 y 60 minutos y cuántos no se cubrieron; el porcentaje
+  es sobre todos los pedidos, no sólo sobre los cubiertos. Las
   cuentas sintéticas se excluyen de las métricas a propósito, y de las de
   cobertura también los turnos que vencieron con la cuenta del comercio
   suspendida (ADR-0024, actualización 2026-11-18). En la ficha de

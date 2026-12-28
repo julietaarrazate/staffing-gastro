@@ -165,22 +165,51 @@ def test_sin_compromisos_el_cumplimiento_es_neutro():
     assert cumplimiento(_senales(turnos_hechos=3, cancelaciones=1, puntualidad=1.0)) == 0.75
 
 
-# --- Dominio: carril urgente (el orden de antes de P2) ------------------------
+# --- Dominio: carril urgente (ADR-0060) ---------------------------------------
 
 
-def test_en_el_urgente_sigue_el_orden_de_antes():
+def test_en_el_urgente_van_primero_la_gente_del_local_y_quien_nunca_falto():
+    """Hasta el 2026-12-28 el urgente no miraba ni la confianza del local ni
+    las ausencias: quien había faltado, con buena calificación, iba primera."""
     personas = {
-        "favorita_sin_turnos": _senales(es_favorito=True),
         "con_ausencia_bien_valorada": _senales(
             ausencias=1, turnos_hechos=10, puntualidad=0.9, calificacion=4.9
         ),
         "con_turnos": _senales(turnos_hechos=4, puntualidad=1.0, calificacion=4.5),
+        "favorita_sin_turnos": _senales(es_favorito=True),
     }
     assert _orden(personas, urgente=True) == [
-        "con_ausencia_bien_valorada",
-        "con_turnos",
         "favorita_sin_turnos",
+        "con_turnos",
+        "con_ausencia_bien_valorada",
     ]
+
+
+def test_en_el_urgente_quien_ya_trabajo_en_el_local_vale_como_la_favorita():
+    personas = {
+        "desconocida_impecable": _senales(turnos_hechos=30, puntualidad=1.0, calificacion=5.0),
+        "trabajo_aca": _senales(trabajo_aca=True, turnos_hechos=1, puntualidad=1.0, calificacion=4.0),
+    }
+    assert _orden(personas, urgente=True) == ["trabajo_aca", "desconocida_impecable"]
+
+
+def test_en_el_urgente_la_ausencia_tambien_baja_a_la_gente_del_local():
+    personas = {
+        "favorita_que_falto": _senales(es_favorito=True, ausencias=1, turnos_hechos=8, calificacion=4.9),
+        "favorita_nueva": _senales(es_favorito=True),
+        "desconocida": _senales(turnos_hechos=8, puntualidad=1.0, calificacion=4.9),
+    }
+    # La confianza del local manda; adentro de cada grupo, quien no faltó.
+    assert _orden(personas, urgente=True) == ["favorita_nueva", "favorita_que_falto", "desconocida"]
+
+
+def test_en_el_urgente_a_igual_confianza_y_ausencias_sigue_el_historial_de_siempre():
+    personas = {
+        "sin_turnos": _senales(calificacion=5.0),
+        "pocos_turnos_mejor_nota": _senales(turnos_hechos=2, puntualidad=0.8, calificacion=4.9),
+        "muchos_turnos": _senales(turnos_hechos=20, puntualidad=1.0, calificacion=4.5),
+    }
+    assert _orden(personas, urgente=True) == ["pocos_turnos_mejor_nota", "muchos_turnos", "sin_turnos"]
 
 
 def test_que_turno_va_por_el_carril_urgente():
@@ -371,7 +400,7 @@ async def test_postulantes_de_un_turno_programado_llegan_en_el_orden_del_adr(
 
 
 @pytest.mark.asyncio
-async def test_el_mismo_turno_ya_urgente_usa_el_orden_de_antes(
+async def test_el_mismo_turno_ya_urgente_tambien_pone_primero_a_la_favorita_y_baja_a_quien_falto(
     client: AsyncClient, session_factory, monkeypatch
 ):
     comercio = await _comercio(client, "orden_emp2@staffya.com")
@@ -380,18 +409,25 @@ async def test_el_mismo_turno_ya_urgente_usa_el_orden_de_antes(
     await _historial(
         session_factory, con_turnos_id, events_completed=5, rating=4.5, punctuality_rate=1.0
     )
+    # Faltó una vez, y tiene más turnos y mejor nota que nadie.
+    falto, falto_id = await _persona(client, "orden_falto2@staffya.com")
+    await _historial(
+        session_factory, falto_id, events_completed=30, rating=4.9, punctuality_rate=1.0, no_shows=1
+    )
     await client.put(f"/api/v1/favorites/{favorita_id}", headers=comercio)
     shift_id = await _turno(client, comercio)
-    for persona in (favorita, con_turnos):
+    for persona in (falto, con_turnos, favorita):
         await client.post(f"/api/v1/applications/shifts/{shift_id}", headers=persona)
 
     _reloj(monkeypatch, RELOJ_PROGRAMADO)
     programado = await _postulantes(client, comercio, shift_id)
-    assert [f["worker_profile_id"] for f in programado] == [favorita_id, con_turnos_id]
+    assert [f["worker_profile_id"] for f in programado] == [favorita_id, con_turnos_id, falto_id]
 
+    # Hasta el 2026-12-28, ya urgente, la lista se daba vuelta: primero quien
+    # faltó (por su nota) y la favorita, al final (ADR-0060).
     _reloj(monkeypatch, RELOJ_URGENTE)
     urgente = await _postulantes(client, comercio, shift_id)
-    assert [f["worker_profile_id"] for f in urgente] == [con_turnos_id, favorita_id]
+    assert [f["worker_profile_id"] for f in urgente] == [favorita_id, con_turnos_id, falto_id]
 
 
 @pytest.mark.asyncio
@@ -418,6 +454,33 @@ async def test_recomendados_de_un_programado_no_premian_la_cercania(
     assert await recomendados() == [cerca_id, lejos_id]
     _reloj(monkeypatch, RELOJ_PROGRAMADO)
     assert await recomendados() == [lejos_id, cerca_id]
+
+
+@pytest.mark.asyncio
+async def test_el_aviso_de_un_urgente_va_a_quien_hizo_turnos_en_el_puesto_antes_que_a_quien_declara_anios(
+    client: AsyncClient, session_factory, monkeypatch
+):
+    """ADR-0060. Con lugar para un solo aviso, dos personas en el mismo lugar:
+    una dice tener 10 años de experiencia y la otra terminó 5 turnos de mozo en
+    este local. Hasta el 2026-12-28 el aviso iba a la que declaraba años."""
+    from app.modules.shift.application.services import ShiftService
+
+    comercio = await _comercio(client, "orden_emp5@staffya.com")
+    declara, _ = await _persona(client, "orden_declara@staffya.com", years_experience=10)
+    hizo, hizo_id = await _persona(client, "orden_hizo@staffya.com", years_experience=0)
+    for _ in range(5):
+        await _turno_terminado(client, session_factory, comercio, hizo_id)
+
+    async def avisos(headers: dict) -> int:
+        recibidas = await client.get("/api/v1/notifications", headers=headers)
+        return len(recibidas.json())
+
+    antes = {"declara": await avisos(declara), "hizo": await avisos(hizo)}
+    monkeypatch.setattr(ShiftService, "NEARBY_NOTIFICATION_LIMIT", 1)
+    ya = datetime.now(timezone.utc) + timedelta(hours=2)
+    await _turno(client, comercio, start_at=ya.isoformat(), end_at=(ya + timedelta(hours=6)).isoformat())
+    assert await avisos(hizo) == antes["hizo"] + 1
+    assert await avisos(declara) == antes["declara"]
 
 
 @pytest.mark.asyncio

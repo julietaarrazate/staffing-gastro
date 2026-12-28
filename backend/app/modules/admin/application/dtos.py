@@ -376,6 +376,15 @@ class PeriodSummary:
     fulfilled_pct: float | None = None
     active_companies: int = 0
     companies_with_covered: int = 0
+    # Pedidos para ya (publicados con menos de 6 h): ver `ShiftPeriodStats`.
+    # El porcentaje es sobre todos los pedidos, no sólo sobre los cubiertos.
+    urgent_published: int = 0
+    urgent_covered_in_10: int = 0
+    urgent_covered_in_30: int = 0
+    urgent_covered_in_60: int = 0
+    urgent_not_covered: int = 0
+    urgent_withdrawn: int = 0
+    urgent_covered_in_10_pct: float | None = None
 
 
 @dataclass(frozen=True)
@@ -458,6 +467,14 @@ class WeekSummary:
     companies_with_covered: int
     # Altas de la semana por origen y rol, como en «Métricas».
     signups_by_origin: list[SignupsByOrigin] = field(default_factory=list)
+    # Pedidos para ya de la semana: ver `PeriodSummary`.
+    urgent_published: int = 0
+    urgent_covered_in_10: int = 0
+    urgent_covered_in_30: int = 0
+    urgent_covered_in_60: int = 0
+    urgent_not_covered: int = 0
+    urgent_withdrawn: int = 0
+    urgent_covered_in_10_pct: float | None = None
 
     @property
     def signups_workers(self) -> int:

@@ -156,7 +156,8 @@ nuevos. Los horarios del scheduler se calculan con `now_art()`.
 
 Lo que el ADR dejaba sin número, como quedó en el código:
 
-- **Los postulantes de un turno urgente** conservan el orden de antes de P2
+- *(Desde el 2026-12-28 lo define [ADR-0060](./ADR-0060-orden-del-urgente-y-persona-nueva.md).)*
+  **Los postulantes de un turno urgente** conservan el orden de antes de P2
   (primero quien tiene turnos hechos; después calificación, puntualidad y
   cantidad), ahora también desde el backend. El carril se decide al pedir la
   lista: un programado pasa a urgente cuando le faltan menos de 6 horas.

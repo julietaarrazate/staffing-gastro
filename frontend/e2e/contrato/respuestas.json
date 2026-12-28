@@ -131,7 +131,7 @@
         "created_at": "2026-11-01T12:00:00+00:00",
         "id": "notification-3",
         "link": "/my-shifts?turno=shift-1",
-        "message": "Bar Palermo te eligió para el jueves 31/12, de 17:00 a 00:00. Paga $70.000. Falta que digas «¡oído!»: confirmá que vas, tenés hasta las 06:49 del domingo 28/12.",
+        "message": "Bar Palermo te eligió para el jueves 31/12, de 17:00 a 00:00. Paga $70.000. Falta que digas «¡oído!»: confirmá que vas, tenés hasta las 08:53 del domingo 28/12.",
         "read": false,
         "title": "Te eligieron para Mozo/a",
         "type": "shift_assigned"
@@ -499,7 +499,14 @@
           ],
           "signups_companies": 3,
           "signups_workers": 4,
-          "start": "2026-11-01T12:00:00+00:00"
+          "start": "2026-11-01T12:00:00+00:00",
+          "urgent_covered_in_10": 1,
+          "urgent_covered_in_10_pct": 100.0,
+          "urgent_covered_in_30": 1,
+          "urgent_covered_in_60": 1,
+          "urgent_not_covered": 0,
+          "urgent_published": 1,
+          "urgent_withdrawn": 0
         }
       ]
     },

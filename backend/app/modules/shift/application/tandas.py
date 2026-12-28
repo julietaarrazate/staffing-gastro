@@ -8,7 +8,7 @@ del dominio: cuándo toca cada tanda, en `tandas_de_avisos.py`; qué es urgente,
 
 import logging
 from collections import Counter
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from datetime import datetime, timezone
 from uuid import UUID
 
@@ -19,7 +19,12 @@ from app.modules.application.domain.value_objects import ApplicationStatus
 from app.modules.matching.domain.entities import MatchResult, ShiftRequirement
 from app.modules.matching.domain.repositories import NearArea
 from app.modules.matching.domain.scoring import DEFAULT_MAX_RADIUS_KM, rank_candidates
-from app.modules.matching.domain.value_objects import ESCALATION_RADIUS_KM, SIN_ABRIR_LA_APP
+from app.modules.matching.domain.value_objects import (
+    DEFAULT_WEIGHTS,
+    ESCALATION_RADIUS_KM,
+    SIN_ABRIR_LA_APP,
+    URGENTE_WEIGHTS,
+)
 from app.modules.notification.domain.admin_alerts import AdminAlert, AdminAlertKind
 from app.modules.notification.domain.entities import Notification
 from app.modules.notification.domain.value_objects import NotificationType
@@ -28,6 +33,7 @@ from app.modules.shift.application.zones import measuring_zone
 from app.modules.shift.domain.cupo_de_avisos import PARTE_PARA_NUEVOS, repartir_cupo
 from app.modules.shift.domain.entities import Shift
 from app.modules.shift.domain.tandas_de_avisos import SEPARACION_ENTRE_TANDAS
+from app.modules.shift.domain.urgente import empieza_pronto
 
 logger = logging.getLogger(__name__)
 
@@ -452,6 +458,22 @@ class TandasMixin:
                 "shift.unplaced",
                 extra={"shift_id": str(shift.id), "company_id": str(shift.company_id)},
             )
+        # En un turno urgente (ADR-0060) el orden de a quién avisarle mira los
+        # turnos que la persona terminó en ese puesto, no los años que declara.
+        weights = DEFAULT_WEIGHTS
+        if available and (shift.urgent or empieza_pronto(shift.start_at, _ahora())):
+            weights = URGENTE_WEIGHTS
+            terminados = await self._shifts.count_finished_by_workers(
+                [c.profile_id for c in available],
+                position=shift.position,
+                company_id=shift.company_id,
+            )
+            available = [
+                replace(c, turnos_en_el_puesto=terminados[c.profile_id].en_el_puesto)
+                if c.profile_id in terminados
+                else c
+                for c in available
+            ]
         ranked = rank_candidates(
             available,
             ShiftRequirement(
@@ -460,6 +482,7 @@ class TandasMixin:
                 longitude=zone.longitude,
                 city=zone.city,
             ),
+            weights,
             max_radius_km=radio,
         )
         postulaciones = await self._applications.list_by_shift(shift.id)

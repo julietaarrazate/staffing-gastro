@@ -409,6 +409,13 @@ class PeriodSummaryResponse(BaseModel):
     median_minutes_to_cover: float | None = None
     short_notice_covered: int = 0
     short_notice_under_10_min_pct: float | None = None
+    urgent_published: int = 0
+    urgent_covered_in_10: int = 0
+    urgent_covered_in_30: int = 0
+    urgent_covered_in_60: int = 0
+    urgent_not_covered: int = 0
+    urgent_withdrawn: int = 0
+    urgent_covered_in_10_pct: float | None = None
     fulfilled: int = 0
     fulfilled_pct: float | None = None
     active_companies: int = 0
@@ -452,6 +459,13 @@ class WeekSummaryResponse(BaseModel):
     median_minutes_to_cover: float | None = None
     short_notice_covered: int
     short_notice_under_10_min_pct: float | None = None
+    urgent_published: int = 0
+    urgent_covered_in_10: int = 0
+    urgent_covered_in_30: int = 0
+    urgent_covered_in_60: int = 0
+    urgent_not_covered: int = 0
+    urgent_withdrawn: int = 0
+    urgent_covered_in_10_pct: float | None = None
     active_companies: int
     companies_with_covered: int
     signups_workers: int

@@ -22,6 +22,7 @@ import EmbudoAltas from "@/components/admin/EmbudoAltas";
 import GentePorZona from "@/components/admin/GentePorZona";
 import SerieSemanal from "@/components/admin/SerieSemanal";
 import { formatArs, plural } from "@/lib/format";
+import { detalleDePedidosParaYa } from "@/lib/metricas-semanales";
 import BloqueAdmin, { CifrasPapel, TARJETA_PAPEL } from "@/components/admin/BloqueAdmin";
 import { TarjetaAdmin } from "@/components/admin/CompuAdmin";
 import { useEsCompu } from "@/lib/use-es-compu";
@@ -94,7 +95,7 @@ function PeriodSection({ token }: { token: string | null }) {
     />
   );
   const tarjetas = !cur || !prev ? (
-    !error && Array.from({ length: 7 }, (_, i) => <StatCardSkeleton key={i} span={i < 4 ? "admin-c3" : "admin-c4"} />)
+    !error && Array.from({ length: 8 }, (_, i) => <StatCardSkeleton key={i} span="admin-c3" />)
   ) : (
           <>
             <DeltaStatCard
@@ -139,8 +140,21 @@ function PeriodSection({ token }: { token: string | null }) {
                   : `promedio ${minutes(cur.avg_minutes_to_cover)}`
               }
             />
+            {/* La promesa, medida sobre todos los pedidos para ya (también los
+                que nadie tomó), no sólo sobre los cubiertos. */}
             <DeltaStatCard
-              span="admin-c4"
+              span="admin-c3"
+              label="Pedidos para ya, confirmados en 10 min"
+              value={pct(cur.urgent_covered_in_10_pct ?? null)}
+              previous={pct(prev.urgent_covered_in_10_pct ?? null)}
+              delta={periodDelta(
+                cur.urgent_covered_in_10_pct ?? null,
+                prev.urgent_covered_in_10_pct ?? null
+              )}
+              caption={detalleDePedidosParaYa(cur)}
+            />
+            <DeltaStatCard
+              span="admin-c3"
               label="Con menos de 24 h de aviso, en menos de 10 min"
               value={pct(cur.short_notice_under_10_min_pct)}
               previous={pct(prev.short_notice_under_10_min_pct)}
@@ -153,7 +167,7 @@ function PeriodSection({ token }: { token: string | null }) {
               } con aviso corto`}
             />
             <DeltaStatCard
-              span="admin-c4"
+              span="admin-c3"
               label="Cumplidos"
               value={pct(cur.fulfilled_pct)}
               previous={pct(prev.fulfilled_pct)}
@@ -161,7 +175,7 @@ function PeriodSection({ token }: { token: string | null }) {
               caption={`${cur.fulfilled} de ${plural(cur.shifts_covered, "cubierto", "cubiertos")} con llegada al local`}
             />
             <DeltaStatCard
-              span="admin-c4"
+              span="admin-c3"
               label="Postulaciones"
               value={String(cur.applications)}
               previous={String(prev.applications)}
@@ -172,8 +186,8 @@ function PeriodSection({ token }: { token: string | null }) {
   const cortes = "Los días se cortan a la medianoche de Argentina.";
 
   if (compu) {
-    // ADR-0033: el período como un encabezado de sección con su selector, siete
-    // indicadores (4 + 3) y la tabla de altas por origen.
+    // ADR-0033: el período como un encabezado de sección con su selector, ocho
+    // indicadores (4 + 4) y la tabla de altas por origen.
     return (
       <div className="contents">
         <div className="admin-seccion-compu">
