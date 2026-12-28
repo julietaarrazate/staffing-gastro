@@ -303,6 +303,15 @@ cd frontend && npm run build && npx playwright test e2e/zz-captura.spec.ts
   cada corrida ve todas las ramas. Usá strings legibles
   (`"abrir-ticket-reintento"`, como el resto del repo) y, si ya se pusheó,
   rehacé la rama propia sin ese commit y pusheá con `--force-with-lease`.
+- **Antes de subir, corré gitleaks sobre lo tuyo** (2026-12-28, cortó el #991 con el PR ya
+  listo): el mismo binario que usa `security.yml` se baja del release de GitHub y
+  `gitleaks detect --source . --log-opts="origin/main..HEAD" --redact -v` tarda segundos.
+  Ese día tomó una contraseña inventada de un test del servidor **con guiones pero terminada
+  en números**; sin números pasa. **GitGuardian** (otro control, de terceros, que no lee
+  `.gitleaks.toml`) marcó en una prueba de pantalla un `password:` seguido de un literal que
+  mezcla mayúsculas y números; con minúsculas y guiones no lo marca. Sus avisos se cierran en
+  su panel (lo hace Julieta o Abril), pero rehacer la rama con el literal legible deja el
+  control en verde.
 - **La plantilla de PR** está en `.github/pull_request_template.md` (desde el
   2026-10-03; antes no había, y cada sesión la buscaba).
 - **Con el PR en draft las pruebas completas no corren (2026-12-11).** Sólo
