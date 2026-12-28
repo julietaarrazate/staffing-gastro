@@ -27,6 +27,29 @@ PASO_AVISO_AL_COMERCIO = 2
 # avisa al comercio, que puede decir «Ya llegó» o «No se presentó».
 RECORDATORIO_AL_REEMPLAZO = timedelta(minutes=20)
 
+# Cuánto después de la hora en que se la espera se marca la ausencia sola
+# (ADR-0008). Los recordatorios de llegada (10 minutos antes, a la hora y 5
+# después) van antes; 2 horas es tiempo de sobra para que, si llegó, alguno
+# haya surtido efecto o el comercio haya dicho «Ya llegó».
+NO_SHOW_GRACE_PERIOD = timedelta(hours=2)
+
+# Llegada avisada sin ubicación (ADR-0061): la persona avisó que llegó porque
+# su teléfono no pudo ubicarse, y falta que el comercio diga si es así.
+# - Si no contestó, se le recuerda una vez, a este rato del aviso.
+# - Si a la hora de la ausencia automática sigue sin contestar, el turno pasa
+#   a revisión de la administración en vez de quedar como ausencia; nunca
+#   antes de este otro rato desde el aviso, para que el comercio haya tenido
+#   tiempo de verlo.
+# - Si el comercio dice «Todavía no llegó» con menos de ese mismo rato por
+#   delante antes de la ausencia automática (o ya en revisión), el aviso no se
+#   borra: a la persona no le quedaría tiempo de marcar la llegada o avisar
+#   de nuevo, así que decide la administración con las dos versiones.
+# - Si nadie lo resuelve, se cierra solo sin efectos para ninguna de las dos
+#   partes (ADR-0053: nada queda esperando para siempre).
+RECORDATORIO_DE_LLEGADA_AVISADA = timedelta(minutes=10)
+ESPERA_MINIMA_ANTES_DE_REVISAR = timedelta(minutes=30)
+PLAZO_PARA_REVISAR_LA_LLEGADA = timedelta(days=7)
+
 
 def arrived_on_time(check_in_at: datetime | None, start_at: datetime) -> bool:
     """Puntual = marcó hasta 5 min después del inicio; antes, siempre.
@@ -45,6 +68,7 @@ def punctuality_of(
     taken_after_start: bool,
     arrival_on_time: bool | None = None,
     arrival_on_time_at_close: bool | None = None,
+    arrival_from_report: bool = False,
 ) -> bool | None:
     """Qué le suma este turno a la puntualidad de quien lo trabajó: `True`
     (puntual), `False` (tarde) o `None` (no la mueve).
@@ -60,10 +84,15 @@ def punctuality_of(
     (`arrival_on_time_at_close`, ADR-0047) manda sobre todo lo demás: se pide
     cuando no hubo llegada marcada o cuando la marcada quedó tarde.
 
+    Una llegada avisada sin ubicación que confirmó el comercio o la
+    administración (`arrival_from_report`, ADR-0061) tampoco la mueve: la
+    hora es la que declaró la persona, no una que el teléfono haya medido, y
+    al comercio no se le pregunta si fue a horario.
+
     Es el único lugar que lo decide. Si más adelante se quiere medir «llegó
     hasta X minutos después de confirmar», se cambia acá.
     """
-    if taken_after_start:
+    if taken_after_start or arrival_from_report:
         return None
     # La palabra del comercio al cerrar reemplaza al dato de la llegada.
     if arrival_on_time_at_close is not None:

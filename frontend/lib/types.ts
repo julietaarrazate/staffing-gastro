@@ -219,6 +219,18 @@ export interface Shift {
    *  («Ya llegó») y qué dijo, a horario (`true`) o tarde (`false`). */
   arrival_marked_by_company_at?: string | null;
   arrival_on_time?: boolean | null;
+  /** Llegada avisada sin ubicación (ADR-0061, sólo para las partes): cuándo
+   *  avisó la persona que llegó y si, por falta de respuesta del comercio, lo
+   *  está revisando el equipo de Oído. Ver `lib/llegada-avisada.ts`. */
+  arrival_reported_at?: string | null;
+  arrival_in_review?: boolean | null;
+  /** El comercio dijo «Todavía no llegó» cuando ya no quedaba tiempo para
+   *  borrar el aviso sin dejarla ausente: decide el equipo de Oído. */
+  arrival_declined_at?: string | null;
+  /** Hasta cuándo el comercio no puede marcar «No se presentó» porque acaba
+   *  de decir «Todavía no llegó»: el rato que tiene la persona para marcar la
+   *  llegada o avisar de nuevo. */
+  no_show_blocked_until?: string | null;
   /** ADR-0047 (sólo para las partes): lo que respondió el comercio a «¿Llegó
    *  a horario?» al cerrar sin llegada marcada, y si todavía le toca. */
   arrival_on_time_at_close?: boolean | null;
@@ -615,6 +627,29 @@ export interface ShiftProblem {
   closes_alone_at: string;
 }
 
+/** Una llegada avisada sin ubicación que espera a la administración
+ *  (`GET /admin/arrival-reviews`, ADR-0061): el comercio no contestó, o dijo
+ *  «Todavía no llegó» sin tiempo por delante. */
+export interface ArrivalReview {
+  shift_id: string;
+  title: string | null;
+  position: WorkerSkill;
+  start_at: string;
+  end_at: string;
+  status: ShiftStatus;
+  company_name: string | null;
+  company_user_id: string | null;
+  worker_name: string | null;
+  worker_user_id: string | null;
+  /** Cuántas veces esa persona avisó sin ubicación, contando ésta. */
+  worker_arrival_reports: number;
+  reported_at: string;
+  /** Cuándo el comercio dijo «Todavía no llegó». Vacío = no contestó. */
+  declined_at?: string | null;
+  review_since: string;
+  closes_alone_at: string;
+}
+
 export type NotificationType =
   | "shift_assigned"
   | "shift_confirmed"
@@ -652,6 +687,8 @@ export type NotificationType =
   | "checkin_reminder"
   | "worker_not_checked_in"
   | "arrival_marked_by_company"
+  | "arrival_reported"
+  | "arrival_report_answered"
   | "departure_reminder"
   | "reconfirm_request"
   | "worker_not_reconfirmed"
@@ -831,6 +868,8 @@ export interface AdminWorkerSummary {
   punctuality_samples?: number;
   cancellations: number;
   no_shows: number;
+  /** Cuántas veces avisó que llegó sin ubicación (ADR-0061). Un servidor anterior no lo manda. */
+  arrival_reports?: number;
   level: string;
 }
 
@@ -1068,6 +1107,8 @@ export interface AdminTodayCounts {
   no_shows_today: number;
   /** Turnos en pausa por un aviso de problema (ADR-0057). Un servidor anterior no lo manda. */
   open_problems?: number;
+  /** Llegadas avisadas sin ubicación que el comercio no contestó (ADR-0061). Ídem. */
+  arrival_reviews?: number;
 }
 
 export interface PeriodSummary {

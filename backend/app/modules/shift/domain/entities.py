@@ -41,11 +41,16 @@ from app.modules.shift.domain.lo_acordado import (
     LoQueVio,
 )
 from app.modules.shift.domain.mensajes import (
+    AUSENCIA_CON_LLEGADA_AVISADA,
     CIERRE_ADMIN_CAMBIO,
     CIERRE_ADMIN_CIERRE_DEL_COMERCIO,
     CIERRE_ADMIN_NINGUNA_SUSPENDIDA,
     CIERRE_ADMIN_SALIDA_DEL_TRABAJADOR,
+    LLEGADA_AVISADA_CON_EL_TURNO_TERMINADO,
+    LLEGADA_AVISADA_SIN_RESPUESTA,
     SALIDA_ANTES_SIN_UBICACION,
+    SIN_AVISO_DE_LLEGADA,
+    SIN_LLEGADA_EN_REVISION,
     TODAVIA_EN_PLAZO,
     YA_NO_SE_PUEDE_OFRECER,
     cierre_admin_antes_del_inicio,
@@ -68,7 +73,13 @@ from app.modules.shift.domain.problema import (
     QuienAviso,
     ResultadoDeProblema,
 )
-from app.modules.shift.domain.punctuality import minutes_late, punctuality_of
+from app.modules.shift.domain.punctuality import (
+    ESPERA_MINIMA_ANTES_DE_REVISAR,
+    NO_SHOW_GRACE_PERIOD,
+    PLAZO_PARA_REVISAR_LA_LLEGADA,
+    minutes_late,
+    punctuality_of,
+)
 from app.modules.shift.domain.salida import SALIDA_SOLA, SalidaMarcadaPor
 from app.modules.shift.domain.schedule import mismo_instante
 from app.modules.shift.domain.tandas_de_avisos import proxima_tanda
@@ -276,6 +287,21 @@ class Shift:
     # horario?» junto con la reseña. `None` = no respondió: el turno no cuenta
     # para la puntualidad.
     arrival_on_time_at_close: bool | None = None
+    # Llegada avisada sin ubicación (ADR-0061): el teléfono de la persona no
+    # pudo ubicarse y avisó que llegó. No es una llegada hasta que el comercio
+    # la confirma («Sí, llegó»: queda con la hora del aviso). Después,
+    # `arrival_reported_at` queda como registro de que entró así.
+    # `arrival_report_reminder_sent_at`: se le recordó al comercio.
+    # `arrival_review_at`: pasó a revisión de la administración, en vez de
+    # quedar como ausencia automática.
+    # `arrival_declined_at`: cuándo el comercio dijo «Todavía no llegó». Con
+    # el aviso todavía puesto (no quedaba tiempo para borrarlo sin dejarla
+    # ausente), la administración lo ve al decidir. Con el aviso borrado,
+    # marca el rato en que el comercio no puede poner «No se presentó».
+    arrival_reported_at: datetime | None = None
+    arrival_report_reminder_sent_at: datetime | None = None
+    arrival_review_at: datetime | None = None
+    arrival_declined_at: datetime | None = None
     # Uso del plan (ADR-0048): cuándo se sumó este turno al contador del plan
     # del comercio (al cerrarse con alguien que lo trabajó). Marca de sistema,
     # sin versión: el UPDATE condicional hace que se cuente una sola vez.
@@ -791,6 +817,7 @@ class Shift:
         self.checkin_reminder_step = 0
         self.arrival_marked_by_company_at = None
         self.arrival_on_time = None
+        self._clear_arrival_report()
         self.reconfirm_24h_sent_at = None
         self.reconfirm_3h_sent_at = None
         self.reconfirmed_at = None
@@ -931,6 +958,23 @@ class Shift:
             raise InvalidShiftTransitionError(no_se_puede("liberar", self.status))
         return self._reopen(now)
 
+    def auto_no_show(self, now: datetime | None = None) -> Reapertura:
+        """La ausencia que marca el reloj, sin que nadie la decida. No corre
+        para quien avisó que llegó sin ubicación (ADR-0061): de ésa responde
+        el comercio o, si no contesta, la administración."""
+        if self.arrival_report_pending:
+            raise InvalidShiftTransitionError(LLEGADA_AVISADA_SIN_RESPUESTA)
+        return self.no_show(now)
+
+    def review_no_show(self, now: datetime | None = None) -> Reapertura:
+        """La ausencia que decide la administración al revisar una llegada
+        avisada que nadie confirmó (ADR-0061). Es la única que cae con un
+        aviso pendiente: la persona dijo que llegó y alguien miró el caso."""
+        if not self.arrival_in_review:
+            raise InvalidShiftTransitionError(SIN_LLEGADA_EN_REVISION)
+        self._clear_arrival_report()
+        return self.no_show(now)
+
     def no_show(self, now: datetime | None = None) -> Reapertura:
         """CONFIRMADO/EN_CAMINO → BUSCANDO_PERSONAL: el comercio marca que el
         trabajador asignado no se presentó (ADR-0007).
@@ -956,7 +1000,21 @@ class Shift:
             raise InvalidShiftTransitionError(
                 no_se_puede("no_se_presento", self.status)
             )
+        if self.arrival_report_pending:
+            # Avisó que llegó (ADR-0061): es su palabra contra la del comercio.
+            # El comercio primero contesta el aviso.
+            raise InvalidShiftTransitionError(AUSENCIA_CON_LLEGADA_AVISADA)
         now = now or datetime.now(timezone.utc)
+        espera = self.no_show_blocked_until
+        if espera is not None and _naive(now) < _naive(espera):
+            # Recién le dijo «Todavía no llegó» y a la persona se le avisó
+            # «marcá tu llegada o avisá de nuevo»: se le da ese rato. Sin
+            # esto, dos toques seguidos del comercio la dejaban ausente.
+            raise InvalidShiftTransitionError(
+                "Le acabamos de avisar que todavía no la viste llegar. Podés marcar "
+                f"que no se presentó {format_desde_art(espera, now)}, si no marca la "
+                "llegada ni avisa de nuevo."
+            )
         habilitado = _naive(self.expected_from) + NO_SHOW_EARLIEST_AFTER_START
         if _naive(now) < habilitado:
             desde = (
@@ -1146,6 +1204,19 @@ class Shift:
                 no_se_puede("llegada", self.status)
             )
         now = datetime.now(timezone.utc)
+        self._ensure_arrival_can_be_marked(now)
+        self._ensure_at_venue(latitude, longitude, "la llegada", accuracy_m=accuracy_m)
+        self.status = ShiftStatus.CHECK_IN
+        self.check_in_latitude = latitude
+        self.check_in_longitude = longitude
+        self.check_in_at = now
+        if self.is_reoffered:
+            self.prorated_pay_amount = self._prorated_from(now)
+        self._clear_en_route()
+
+    def _ensure_arrival_can_be_marked(self, now: datetime) -> None:
+        """Desde cuándo y hasta cuándo la persona puede decir que llegó, con
+        ubicación (`check_in`) o sin ella (`report_arrival`)."""
         habilitado = _naive(self.start_at) - EARLY_CHECKIN_WINDOW
         if _naive(now) < habilitado:
             raise InvalidShiftTransitionError(
@@ -1160,14 +1231,158 @@ class Shift:
             raise InvalidShiftTransitionError(
                 "Este turno ya terminó: no se puede marcar la llegada."
             )
-        self._ensure_at_venue(latitude, longitude, "la llegada", accuracy_m=accuracy_m)
+
+    # --- Llegada avisada sin ubicación (ADR-0061) --------------------------
+
+    @property
+    def arrival_report_pending(self) -> bool:
+        """¿La persona avisó que llegó, sin ubicación, y falta que el comercio
+        diga si es así? Sólo antes de la llegada: una vez marcada, por el
+        camino que sea, el aviso ya no espera nada."""
+        return self.arrival_reported_at is not None and self.status in (
+            ShiftStatus.CONFIRMADO,
+            ShiftStatus.EN_CAMINO,
+        )
+
+    @property
+    def arrival_in_review(self) -> bool:
+        """¿El aviso de llegada lo está revisando la administración? El
+        comercio no lo contestó a tiempo y, en vez de la ausencia automática,
+        el turno espera a que alguien diga qué pasó."""
+        return self.arrival_report_pending and self.arrival_review_at is not None
+
+    @property
+    def arrival_review_closes_at(self) -> datetime | None:
+        """Cuándo se cierra solo un aviso en revisión que nadie resolvió."""
+        if not self.arrival_in_review:
+            return None
+        assert self.arrival_review_at is not None
+        return self.arrival_review_at + PLAZO_PARA_REVISAR_LA_LLEGADA
+
+    @property
+    def arrival_confirmed_from_report(self) -> bool:
+        """¿La llegada de este turno es un aviso sin ubicación que confirmó el
+        comercio («Sí, llegó») o la administración? Esa llegada no entra en
+        la puntualidad: la hora la declaró la persona. Si después de avisar
+        marcó con ubicación, o el comercio dijo «Ya llegó» a horario o tarde,
+        vale esa otra marca y esto es `False`."""
+        return (
+            self.arrival_reported_at is not None
+            and self.arrival_marked_by_company_at is not None
+            and self.arrival_on_time is None
+        )
+
+    @property
+    def no_show_blocked_until(self) -> datetime | None:
+        """Hasta cuándo el comercio no puede marcar «No se presentó» porque
+        acaba de decir «Todavía no llegó» a un aviso (que se borró): el rato
+        que tiene la persona para marcar la llegada o avisar de nuevo. `None`
+        si no hubo un «no» así. La ausencia automática no puede caer adentro
+        de ese rato: el aviso sólo se borra con ese margen por delante."""
+        if self.arrival_reported_at is not None or self.arrival_declined_at is None:
+            return None
+        return self.arrival_declined_at + ESPERA_MINIMA_ANTES_DE_REVISAR
+
+    @property
+    def automatic_absence_at(self) -> datetime:
+        """Cuándo el reloj marca la ausencia si nadie hizo nada (ADR-0008)."""
+        return self.expected_from + NO_SHOW_GRACE_PERIOD
+
+    def _clear_arrival_report(self) -> None:
+        self.arrival_reported_at = None
+        self.arrival_report_reminder_sent_at = None
+        self.arrival_review_at = None
+        self.arrival_declined_at = None
+
+    def report_arrival(self, now: datetime | None = None) -> bool:
+        """La persona avisa que llegó porque su teléfono no pudo ubicarse
+        (adentro del local, en un subsuelo, con el permiso apagado). Antes no
+        tenía cómo decirlo y a las dos horas quedaba como ausente.
+
+        El aviso **no es una llegada**: el turno sigue como estaba hasta que
+        el comercio lo confirma (`confirm_reported_arrival`) o dice que
+        todavía no (`decline_reported_arrival`). Vale desde que se habilita
+        «Marcar llegada» y hasta que el turno termina. Devuelve `False`, sin tocar nada, si ya había
+        avisado: un reintento no le manda otro aviso al comercio."""
+        if self.status not in (ShiftStatus.CONFIRMADO, ShiftStatus.EN_CAMINO):
+            raise InvalidShiftTransitionError(no_se_puede("llegada", self.status))
+        now = now or datetime.now(timezone.utc)
+        self._ensure_arrival_can_be_marked(now)
+        if _naive(now) >= _naive(self.end_at):
+            # Sin ubicación que lo respalde, un aviso con el turno terminado
+            # no dice nada: lo que haya pasado se habla por Soporte.
+            raise InvalidShiftTransitionError(LLEGADA_AVISADA_CON_EL_TURNO_TERMINADO)
+        if self.arrival_reported_at is not None:
+            return False
+        self.arrival_reported_at = now
+        self.arrival_report_reminder_sent_at = None
+        self.arrival_review_at = None
+        self.arrival_declined_at = None
+        return True
+
+    def confirm_reported_arrival(self, now: datetime | None = None) -> None:
+        """CONFIRMADO/EN_CAMINO → CHECK_IN: el comercio (o la administración,
+        si quedó en revisión) confirma que la persona que avisó sí llegó.
+
+        La llegada queda con **la hora del aviso**, no con la del toque del
+        comercio, y **no entra en la puntualidad** ni a favor ni en contra
+        (`arrival_confirmed_from_report`): esa hora la declaró la persona,
+        ningún teléfono la midió. Por eso acá no se le pregunta al comercio
+        si fue a horario, ni ahora ni al cerrar (a diferencia de
+        `company_check_in`, donde da su palabra)."""
+        if not self.arrival_report_pending:
+            raise InvalidShiftTransitionError(SIN_AVISO_DE_LLEGADA)
+        assert self.arrival_reported_at is not None
+        now = now or datetime.now(timezone.utc)
         self.status = ShiftStatus.CHECK_IN
-        self.check_in_latitude = latitude
-        self.check_in_longitude = longitude
-        self.check_in_at = now
+        self.check_in_at = self.arrival_reported_at
+        self.arrival_marked_by_company_at = now
         if self.is_reoffered:
-            self.prorated_pay_amount = self._prorated_from(now)
+            self.prorated_pay_amount = self._prorated_from(self.arrival_reported_at)
         self._clear_en_route()
+
+    def decline_reported_arrival(self, now: datetime | None = None) -> bool:
+        """«Todavía no llegó»: el comercio dice que la persona que avisó no
+        está. No es una ausencia. Devuelve `True` si el aviso se borró.
+
+        **Con tiempo por delante**, el aviso se borra y el turno sigue como si
+        no lo hubiera dado: la persona puede marcar la llegada o avisar de
+        nuevo, y si no hace nada corre la ausencia de siempre. Queda anotado
+        cuándo lo dijo (`arrival_declined_at`): durante ese rato el comercio
+        no puede marcar «No se presentó» (`no_show_blocked_until`).
+
+        **Sin tiempo** (faltan menos de `ESPERA_MINIMA_ANTES_DE_REVISAR` para
+        la ausencia automática o para el fin del turno, después del cual ya
+        no se puede avisar; ya pasaron; o el turno ya está en revisión)
+        borrarlo sería marcarle la ausencia a alguien que dijo que llegó, sin
+        que pueda hacer nada. Ahí el aviso queda, con la respuesta del
+        comercio anotada (`arrival_declined_at`), y decide la administración
+        con las dos versiones."""
+        if not self.arrival_report_pending:
+            raise InvalidShiftTransitionError(SIN_AVISO_DE_LLEGADA)
+        now = now or datetime.now(timezone.utc)
+        limite = min(_naive(self.automatic_absence_at), _naive(self.end_at))
+        queda_tiempo = _naive(now) + ESPERA_MINIMA_ANTES_DE_REVISAR <= limite
+        if self.arrival_review_at is None and queda_tiempo:
+            self._clear_arrival_report()
+            self.arrival_declined_at = now
+            return True
+        if self.arrival_declined_at is None:
+            self.arrival_declined_at = now
+        if self.arrival_review_at is None:
+            self.arrival_review_at = now
+        return False
+
+    def send_arrival_to_review(self, now: datetime | None = None) -> bool:
+        """El comercio no contestó el aviso y llegó la hora de la ausencia
+        automática: en vez de contarle una ausencia a quien avisó, el turno
+        pasa a revisión de la administración. Devuelve `False` si ya estaba."""
+        if not self.arrival_report_pending:
+            raise InvalidShiftTransitionError(SIN_AVISO_DE_LLEGADA)
+        if self.arrival_review_at is not None:
+            return False
+        self.arrival_review_at = now or datetime.now(timezone.utc)
+        return True
 
     def company_check_in(self, on_time: bool, now: datetime | None = None) -> None:
         """CONFIRMADO/EN_CAMINO → CHECK_IN: el comercio dice que la persona ya
@@ -1204,7 +1419,11 @@ class Shift:
         cerrar: a horario, tarde o `None` (no se marcó, o no se le mide la
         puntualidad, U080)."""
         return punctuality_of(
-            self.check_in_at, self.start_at, self.taken_after_start, self.arrival_on_time
+            self.check_in_at,
+            self.start_at,
+            self.taken_after_start,
+            self.arrival_on_time,
+            arrival_from_report=self.arrival_confirmed_from_report,
         )
 
     @property
@@ -1217,14 +1436,16 @@ class Shift:
             self.taken_after_start,
             self.arrival_on_time,
             self.arrival_on_time_at_close,
+            arrival_from_report=self.arrival_confirmed_from_report,
         )
 
     @property
     def arrival_late_minutes(self) -> int | None:
-        """Minutos tarde de la llegada que marcó la persona (no el comercio:
-        su «Ya llegó» dice a horario o tarde, no cuándo). `None` si no quedó
-        tarde."""
-        if self.arrival_on_time is not None:
+        """Minutos tarde de la llegada que marcó la persona con ubicación (no
+        el comercio: su «Ya llegó» dice a horario o tarde, no cuándo; ni un
+        aviso sin ubicación confirmado: esa hora la declaró ella, ADR-0061).
+        `None` si no quedó tarde."""
+        if self.arrival_on_time is not None or self.arrival_confirmed_from_report:
             return None
         return minutes_late(self.check_in_at, self.start_at)
 
@@ -1236,13 +1457,16 @@ class Shift:
         cuando la persona la marcó tarde (ADR-0047). Si la marcó a horario no
         se pregunta; si la marcó el comercio con «Ya llegó», ya dio su
         palabra. Al reemplazo de un turno reofrecido no se le mide la
-        puntualidad (U080): no se pregunta."""
+        puntualidad (U080): no se pregunta. Tampoco por una llegada avisada
+        sin ubicación que alguien confirmó (ADR-0061): no entra en la
+        puntualidad."""
         if (
             self.status not in COMPLETED_STATUSES
             or self.worker_profile_id is None
             or self.arrival_on_time_at_close is not None
             or self.arrival_on_time is not None
             or self.taken_after_start
+            or self.arrival_confirmed_from_report
         ):
             return False
         return self.marked_punctuality is not True
@@ -1560,12 +1784,23 @@ class Shift:
         """Desde cuándo corren los plazos del pago («pago a tiempo» del
         comercio y «todavía no cobré» de la persona): el fin del turno o, si
         hubo un aviso de problema que se resolvió después, la resolución.
-        Mientras el aviso estuvo abierto nadie sabía si había algo que pagar."""
+        Mientras el aviso estuvo abierto nadie sabía si había algo que pagar.
+        Igual con una llegada avisada confirmada con el turno ya terminado."""
+        desde = self.end_at
         if self.problem_resolved_at is not None and _naive(
             self.problem_resolved_at
-        ) > _naive(self.end_at):
-            return self.problem_resolved_at
-        return self.end_at
+        ) > _naive(desde):
+            desde = self.problem_resolved_at
+        # Lo mismo con una llegada avisada (ADR-0061) que el comercio o la
+        # administración confirmaron con el turno ya terminado: hasta ese
+        # momento el turno no figuraba como trabajado.
+        if (
+            self.arrival_reported_at is not None
+            and self.arrival_marked_by_company_at is not None
+            and _naive(self.arrival_marked_by_company_at) > _naive(desde)
+        ):
+            desde = self.arrival_marked_by_company_at
+        return desde
 
     def auto_finish(self) -> None:
         """CHECK_OUT → FINALIZADO sin el comercio (decisión 24): el turno

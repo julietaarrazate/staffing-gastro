@@ -109,6 +109,10 @@ _RULES: dict[NotificationType, PushPolicy] = {
     _N.CHECKIN_REMINDER: _AVISO_DEL_MOMENTO,
     _N.WORKER_NOT_CHECKED_IN: _AVISO_DEL_MOMENTO,
     _N.ARRIVAL_MARKED_BY_COMPANY: _ACCION_SOBRE_TURNO,
+    # Llegada avisada sin ubicación (ADR-0061): piden contestar o cuentan qué
+    # pasó con el aviso. Sirven aunque lleguen más tarde.
+    _N.ARRIVAL_REPORTED: _ACCION_SOBRE_TURNO,
+    _N.ARRIVAL_REPORT_ANSWERED: _ACCION_SOBRE_TURNO,
     _N.DEPARTURE_REMINDER: _AVISO_DEL_MOMENTO,
 }
 

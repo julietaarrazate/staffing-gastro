@@ -87,13 +87,57 @@ type Pendiente = {
  * todo, el turno en pausa; lo que está en cero se resume en UNA línea (sólo con
  * lo que cargó: lo que falló sigue como renglón, «No pudimos cargar»).
  */
-function BloqueHoy({ pendientes, loaded, enPausa }: { pendientes: Pendiente[]; loaded: boolean; enPausa: number }) {
+/**
+ * Lo que espera una decisión de la administración, de cualquier día: turnos en
+ * pausa por un aviso de problema (ADR-0057) y llegadas avisadas sin ubicación
+ * que el comercio no confirmó (ADR-0061). Las dos se resuelven en «Problemas».
+ */
+function loQueEspera(enPausa: number, llegadas: number): { titulo: string; porque: string; frase: string } | null {
+  const total = enPausa + llegadas;
+  if (total === 0) return null;
+  if (llegadas === 0) {
+    return {
+      titulo: enPausa === 1 ? "1 turno en pausa" : `${enPausa} turnos en pausa`,
+      porque: "Avisaron un problema",
+      frase:
+        enPausa === 1
+          ? "Hay 1 turno en pausa porque avisaron un problema."
+          : `Hay ${enPausa} turnos en pausa porque avisaron un problema.`,
+    };
+  }
+  if (enPausa === 0) {
+    const titulo = llegadas === 1 ? "1 llegada sin confirmar" : `${llegadas} llegadas sin confirmar`;
+    return {
+      titulo,
+      porque: "Avisó que llegó y el comercio no lo confirmó",
+      frase: `Hay ${titulo}: la persona avisó que llegó y el comercio no lo confirmó.`,
+    };
+  }
+  return {
+    titulo: `${total} turnos esperan tu decisión`,
+    porque: "Problemas avisados y llegadas sin confirmar",
+    frase: `Hay ${total} turnos que esperan tu decisión: problemas avisados y llegadas sin confirmar.`,
+  };
+}
+
+function BloqueHoy({
+  pendientes,
+  loaded,
+  enPausa,
+  llegadas,
+}: {
+  pendientes: Pendiente[];
+  loaded: boolean;
+  enPausa: number;
+  llegadas: number;
+}) {
+  const espera = loQueEspera(enPausa, llegadas);
   const filas = pendientes.filter((p) => p.n === null || p.n > 0);
   const ceros = pendientes.filter((p) => p.n === 0).map((p) => p.cero);
   const linea = ceros.length ? `${ceros.join(", ")}.`.replace(/^./, (c) => c.toUpperCase()) : null;
-  const todoAlDia = filas.length === 0 && enPausa === 0 && ceros.length === pendientes.length;
+  const todoAlDia = filas.length === 0 && espera === null && ceros.length === pendientes.length;
   const [urgentes, ausencias] = pendientes;
-  const apura = (urgentes.n ?? 0) + (ausencias.n ?? 0) + enPausa > 0;
+  const apura = (urgentes.n ?? 0) + (ausencias.n ?? 0) + enPausa + llegadas > 0;
   const fecha = new Date().toLocaleDateString("es-AR", { weekday: "long", day: "numeric", month: "long", timeZone: ART });
   return (
     <BloqueAdmin
@@ -118,16 +162,16 @@ function BloqueHoy({ pendientes, loaded, enPausa }: { pendientes: Pendiente[]; l
         <section aria-label="Pendientes">
           {loaded ? (
             <>
-              {enPausa > 0 && (
+              {espera && (
                 <div data-testid="problemas-en-turnos" className="flex min-h-[72px] flex-wrap items-center gap-3 px-1 py-2.5">
                   <CuadroPapel>
                     <AlertTriangleIcon size={19} />
                   </CuadroPapel>
                   <p className="min-w-[8rem] flex-1 text-ink">
                     <span className="block text-fila font-bold leading-snug">
-                      {enPausa === 1 ? "1 turno en pausa" : `${enPausa} turnos en pausa`}
+                      {espera.titulo}
                     </span>{" "}
-                    <span className="block text-xs leading-snug text-ink-soft">Avisaron un problema</span>
+                    <span className="block text-xs leading-snug text-ink-soft">{espera.porque}</span>
                   </p>
                   <Link
                     href="/admin/problemas"
@@ -138,7 +182,7 @@ function BloqueHoy({ pendientes, loaded, enPausa }: { pendientes: Pendiente[]; l
                 </div>
               )}
               {filas.length > 0 && (
-                <ul className={`divide-y divide-line ${enPausa > 0 ? "border-t border-line" : ""}`}>
+                <ul className={`divide-y divide-line ${espera ? "border-t border-line" : ""}`}>
                   {filas.map((p) => (
                     <Renglon
                       key={p.href}
@@ -162,7 +206,7 @@ function BloqueHoy({ pendientes, loaded, enPausa }: { pendientes: Pendiente[]; l
               )}
               {linea && (
                 <p
-                  className={`px-1 py-3 text-sm font-medium text-ink-soft ${filas.length || enPausa ? "border-t border-line" : ""}`}
+                  className={`px-1 py-3 text-sm font-medium text-ink-soft ${filas.length || espera ? "border-t border-line" : ""}`}
                   data-testid="hoy-ceros"
                 >
                   {todoAlDia ? "Todo al día. " : ""}
@@ -234,16 +278,17 @@ export default function AdminTodayPage() {
   // Un turno en pausa espera a la administración (ADR-0057): va arriba de
   // todo y sólo cuando hay alguno, porque es la excepción y no un número más.
   const enPausa = inbox.openProblems ?? 0;
-  const problemas = enPausa > 0 && (
+  // Ídem una llegada avisada sin ubicación que el comercio no confirmó (ADR-0061).
+  const llegadas = inbox.arrivalReviews ?? 0;
+  const espera = loQueEspera(enPausa, llegadas);
+  const problemas = espera && (
     <p
       className="tarjeta-compu admin-c12 flex items-start gap-2 text-sm font-semibold text-ink"
       data-testid="problemas-en-turnos"
     >
       <AlertTriangleIcon size={16} className="mt-0.5 shrink-0" aria-hidden />
       <span>
-        {enPausa === 1
-          ? "Hay 1 turno en pausa porque avisaron un problema."
-          : `Hay ${enPausa} turnos en pausa porque avisaron un problema.`}{" "}
+        {espera.frase}{" "}
         <Link href="/admin/problemas" className="underline underline-offset-2">
           Resolver
         </Link>
@@ -419,7 +464,7 @@ export default function AdminTodayPage() {
       {encabezado}
       <AvisosApagados />
       {avisoInbox && <div className="mb-3">{avisoInbox}</div>}
-      <BloqueHoy pendientes={pendientes} loaded={loaded} enPausa={enPausa} />
+      <BloqueHoy pendientes={pendientes} loaded={loaded} enPausa={enPausa} llegadas={llegadas} />
       {celular && <Secciones />}
       <HoyEnNumeros token={token} />
       {promesa}

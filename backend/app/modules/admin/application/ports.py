@@ -50,6 +50,8 @@ ACTION_RENAME = "corregir_nombre"
 ACTION_CLOSE_SHIFT = "cerrar_turno"
 # «Hubo un problema» (ADR-0057): la admin cerró el aviso con un resultado.
 ACTION_RESOLVE_PROBLEM = "resolver_problema"
+# Llegada avisada sin ubicación (ADR-0061): la admin dijo si la persona llegó.
+ACTION_RESOLVE_ARRIVAL = "resolver_llegada"
 ACTION_SET_COMMITMENT = "registrar_compromiso"
 ACTION_CLEAR_COMMITMENT = "borrar_compromiso"
 # La admin cerró sus demás sesiones desde Ajustes (`POST /auth/sessions/revoke-others`).

@@ -676,4 +676,4 @@ async def test_hoy_en_numeros_no_pisa_lo_urgente(client, session_factory):
     """`/admin/today` sigue igual: los números nuevos van aparte."""
     admin = await _admin(client, session_factory, "hn_urg@test.com")
     body = (await client.get("/api/v1/admin/today", headers=admin)).json()
-    assert set(body) == {"urgent_uncovered", "no_shows_today", "open_problems"}
+    assert set(body) == {"urgent_uncovered", "no_shows_today", "open_problems", "arrival_reviews"}

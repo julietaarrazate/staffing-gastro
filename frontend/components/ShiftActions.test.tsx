@@ -150,6 +150,100 @@ describe("ShiftActions", () => {
     expect(onYaLlego).toHaveBeenCalledExactlyOnceWith(false);
   });
 
+  it("avisó que llegó sin ubicación: «Sí, llegó» con un toque y «Todavía no llegó» en «Más» (ADR-0061)", () => {
+    const onLlegadaAvisada = vi.fn();
+    const onYaLlego = vi.fn();
+    const avisado = {
+      ...shift("confirmado", 5),
+      arrival_reported_at: new Date(Date.now() - 2 * MIN).toISOString(),
+    } as Shift;
+    const base = {
+      busy: null,
+      locked: false,
+      onRun: vi.fn(),
+      onMarkPaid: vi.fn(),
+      onNoShow: vi.fn(),
+      onCancel: vi.fn(),
+      onYaLlego,
+      onLlegadaAvisada,
+    };
+    const { rerender } = render(<ShiftActions shift={avisado} {...base} />);
+    // Gana sobre «Ya llegó»: la hora ya la dio el aviso, no hay nada que preguntar.
+    expect(screen.queryByRole("button", { name: "Ya llegó" })).toBeNull();
+    expect(screen.queryByText(/todavía no marcó la llegada/i)).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: "Sí, llegó" }));
+    expect(onLlegadaAvisada).toHaveBeenCalledExactlyOnceWith(true);
+    expect(onYaLlego).not.toHaveBeenCalled();
+
+    fireEvent.click(screen.getByRole("button", { name: "Más acciones" }));
+    fireEvent.click(screen.getByRole("button", { name: /Todavía no llegó/ }));
+    expect(onLlegadaAvisada).toHaveBeenLastCalledWith(false);
+
+    // Mientras se anota, lo dice y no acepta otro toque.
+    rerender(<ShiftActions shift={avisado} {...base} busy="turno-1:siLlego" locked />);
+    expect(screen.getByRole("button", { name: "Anotando…" })).toBeDisabled();
+  });
+
+  it("con un aviso de llegada sin contestar no se ofrece «No se presentó»: primero se contesta el aviso", () => {
+    const base = {
+      busy: null,
+      locked: false,
+      onRun: vi.fn(),
+      onMarkPaid: vi.fn(),
+      onNoShow: vi.fn(),
+      onCancel: vi.fn(),
+      onYaLlego: vi.fn(),
+      onLlegadaAvisada: vi.fn(),
+    };
+    // Empezó hace 20 minutos: sin aviso, «No se presentó» ya estaría.
+    const sinAviso = shift("confirmado", 20);
+    const { rerender } = render(<ShiftActions shift={sinAviso} {...base} />);
+    fireEvent.click(screen.getByRole("button", { name: "Más acciones" }));
+    expect(screen.getByRole("button", { name: /No se presentó/ })).toBeInTheDocument();
+
+    const avisado = { ...sinAviso, arrival_reported_at: new Date(Date.now() - 2 * MIN).toISOString() } as Shift;
+    rerender(<ShiftActions shift={avisado} {...base} />);
+    expect(screen.queryByRole("button", { name: /No se presentó/ })).toBeNull();
+    expect(screen.getByRole("button", { name: "Sí, llegó" })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: /Todavía no llegó/ })).toBeInTheDocument();
+
+    // Ya dijo «Todavía no llegó» y decide el equipo de Oído: no se le ofrece
+    // decirlo otra vez, pero sí confirmar si al final llegó.
+    const dijoQueNo = {
+      ...avisado,
+      arrival_in_review: true,
+      arrival_declined_at: new Date().toISOString(),
+    } as Shift;
+    rerender(<ShiftActions shift={dijoQueNo} {...base} />);
+    expect(screen.queryByRole("button", { name: /Todavía no llegó/ })).toBeNull();
+    expect(screen.queryByRole("button", { name: /No se presentó/ })).toBeNull();
+    expect(screen.getByRole("button", { name: "Sí, llegó" })).toBeInTheDocument();
+
+    // Dijo «Todavía no llegó» con tiempo: el aviso se borró y a la persona se
+    // le dieron 30 minutos. En ese rato tampoco se ofrece «No se presentó»
+    // (antes, dos toques seguidos la dejaban ausente).
+    const reciénDijoQueNo = {
+      ...sinAviso,
+      arrival_declined_at: new Date().toISOString(),
+      no_show_blocked_until: new Date(Date.now() + 29 * MIN).toISOString(),
+    } as Shift;
+    rerender(<ShiftActions shift={reciénDijoQueNo} {...base} />);
+    expect(screen.queryByRole("button", { name: /No se presentó/ })).toBeNull();
+    // Pasado el rato, vuelve.
+    const pasoElRato = { ...reciénDijoQueNo, no_show_blocked_until: new Date(Date.now() - MIN).toISOString() } as Shift;
+    rerender(<ShiftActions shift={pasoElRato} {...base} />);
+    expect(screen.getByRole("button", { name: /No se presentó/ })).toBeInTheDocument();
+  });
+
+  it("sin aviso de llegada no hay «Sí, llegó», y sin `onLlegadaAvisada` tampoco", () => {
+    const base = { busy: null, locked: false, onRun: vi.fn(), onMarkPaid: vi.fn(), onNoShow: vi.fn(), onCancel: vi.fn() };
+    const { rerender } = render(<ShiftActions shift={shift("confirmado", 5)} {...base} onLlegadaAvisada={vi.fn()} />);
+    expect(screen.queryByRole("button", { name: "Sí, llegó" })).toBeNull();
+    const avisado = { ...shift("confirmado", 5), arrival_reported_at: new Date().toISOString() } as Shift;
+    rerender(<ShiftActions shift={avisado} {...base} />);
+    expect(screen.queryByRole("button", { name: "Sí, llegó" })).toBeNull();
+  });
+
   it("sin `onYaLlego` (otras pantallas) la opción no se ofrece", () => {
     setup("confirmado", { startedMinutesAgo: 30 });
     expect(screen.queryByRole("button", { name: "Ya llegó" })).toBeNull();

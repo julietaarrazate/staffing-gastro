@@ -1233,6 +1233,44 @@ async def company_check_in(
 
 
 @router.post(
+    "/{shift_id}/confirm-arrival",
+    response_model=ShiftResponse,
+    summary="«Sí, llegó»: el comercio confirma la llegada que la persona avisó sin ubicación",
+)
+async def confirm_reported_arrival(
+    shift_id: UUID, company_id: CompanyIdDep, service: ServiceDep, recorder: RecorderDep
+):
+    try:
+        shift = await service.confirm_reported_arrival(company_id, shift_id)
+    except ShiftNotFoundError as exc:
+        raise _not_found() from exc
+    except InvalidShiftTransitionError as exc:
+        raise _bad_request(str(exc)) from exc
+    response = ShiftResponse.model_validate(shift)
+    await recorder.save(status.HTTP_200_OK, response.model_dump(mode="json"))
+    return response
+
+
+@router.post(
+    "/{shift_id}/decline-arrival",
+    response_model=ShiftResponse,
+    summary="«Todavía no llegó»: el comercio dice que quien avisó que llegó no está",
+)
+async def decline_reported_arrival(
+    shift_id: UUID, company_id: CompanyIdDep, service: ServiceDep, recorder: RecorderDep
+):
+    try:
+        shift = await service.decline_reported_arrival(company_id, shift_id)
+    except ShiftNotFoundError as exc:
+        raise _not_found() from exc
+    except InvalidShiftTransitionError as exc:
+        raise _bad_request(str(exc)) from exc
+    response = ShiftResponse.model_validate(shift)
+    await recorder.save(status.HTTP_200_OK, response.model_dump(mode="json"))
+    return response
+
+
+@router.post(
     "/{shift_id}/company-check-out",
     response_model=ShiftResponse,
     summary="«Ya se fue»: el comercio marca la salida de quien no la marcó",
@@ -1352,6 +1390,28 @@ async def check_in(
     except (ShiftNotFoundError, ShiftNotAssignedToWorkerError) as exc:
         raise _not_found() from exc
     except (InvalidShiftTransitionError, WorkerTooFarFromShiftError) as exc:
+        raise _bad_request(str(exc)) from exc
+    response = for_worker(ShiftResponse.model_validate(shift), worker_profile_id)
+    await recorder.save(status.HTTP_200_OK, response.model_dump(mode="json"))
+    return response
+
+
+@router.post(
+    "/{shift_id}/report-arrival",
+    response_model=ShiftResponse,
+    summary="«Avisar que llegué»: el teléfono no pudo ubicarse (trabajador)",
+)
+async def report_arrival(
+    shift_id: UUID,
+    worker_profile_id: WorkerProfileIdDep,
+    service: ServiceDep,
+    recorder: RecorderDep,
+):
+    try:
+        shift = await service.report_arrival(worker_profile_id, shift_id)
+    except (ShiftNotFoundError, ShiftNotAssignedToWorkerError) as exc:
+        raise _not_found() from exc
+    except InvalidShiftTransitionError as exc:
         raise _bad_request(str(exc)) from exc
     response = for_worker(ShiftResponse.model_validate(shift), worker_profile_id)
     await recorder.save(status.HTTP_200_OK, response.model_dump(mode="json"))

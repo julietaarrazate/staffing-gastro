@@ -18,6 +18,9 @@ const BY_TYPE: Record<NotificationType, string> = {
   checkin_reminder: "/my-shifts",
   arrival_marked_by_company: "/my-shifts",
   worker_not_checked_in: "/shifts",
+  // ADR-0061. Llegada avisada sin ubicación: cada aviso trae su turno.
+  arrival_reported: "/shifts",
+  arrival_report_answered: "/my-shifts",
   departure_reminder: "/my-shifts",
   applied_shift_changed: "/my-shifts",
   // Novedad de la app: cada aviso trae su link (perfil o publicar turno).

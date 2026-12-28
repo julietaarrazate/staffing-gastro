@@ -80,6 +80,10 @@ class WorkerProfileModel(Base):
         Integer, nullable=False, default=0, server_default="0"
     )
     no_shows: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
+    # ADR-0061: avisos de llegada sin ubicación. Sólo lo ve la administración.
+    arrival_reports: Mapped[int] = mapped_column(
+        Integer, nullable=False, default=0, server_default="0"
+    )
     badges: Mapped[list] = mapped_column(JSON, nullable=False, default=list)
     level: Mapped[str] = mapped_column(
         String(20), nullable=False, default=GamificationLevel.BRONCE.value

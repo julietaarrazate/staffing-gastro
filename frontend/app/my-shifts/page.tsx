@@ -26,7 +26,8 @@ import { canceladoTrasLaLlegada, faltaLaSalida, limiteParaConfirmar } from "@/li
 import { avisoPostulacion, textoPostularse, useConfirmarPuedoIr } from "@/components/worker/ConfirmarPuedoIr";
 import { SKILL_LABELS, STATUS_LABELS, Shift, ShiftApplication, WorkerProfile } from "@/lib/types";
 import { formatPayCompact } from "@/lib/pay";
-import { type Posicion, getCurrentPosition } from "@/lib/geolocation";
+import { type Posicion, faltaElPermiso, getCurrentPosition } from "@/lib/geolocation";
+import { lineaParaLaPersona, llegadaAvisada } from "@/lib/llegada-avisada";
 import { medir } from "@/lib/analitica";
 import {
   getStoredLocation,
@@ -52,6 +53,7 @@ import {
   Modal,
   NubesCielo,
   SegmentedControl,
+  Sheet,
   useToast,
 } from "@/components/ui";
 import {
@@ -230,6 +232,20 @@ function MatchesContent() {
   // cartel para que el texto no cambie mientras se cierra.
   const [lastConAviso, setLastConAviso] = useState(false);
 
+  // Llegada sin ubicación (ADR-0061): la hoja que se abre cuando «Llegué» no
+  // logra ubicar el teléfono. `ultimaSinUbicacion` conserva el texto mientras
+  // la hoja se cierra.
+  const [sinUbicacion, setSinUbicacion] = useState<{ id: string; local: string | null; permiso: boolean } | null>(
+    null,
+  );
+  const [ultimaSinUbicacion, setUltimaSinUbicacion] = useState<{ local: string | null; permiso: boolean }>({
+    local: null,
+    permiso: false,
+  });
+  useEffect(() => {
+    if (sinUbicacion) setUltimaSinUbicacion({ local: sinUbicacion.local, permiso: sinUbicacion.permiso });
+  }, [sinUbicacion]);
+
   function pedirConfirmacion(id: string, path: "reject" | "worker-cancel" | "check-out") {
     void tapGuard.run(() => {
       setLastConfirmPath(path);
@@ -373,6 +389,7 @@ function MatchesContent() {
       tapGuard.locked ||
       confirmWithdrawId !== null ||
       confirmAction !== null ||
+      sinUbicacion !== null ||
       justConfirmedId !== null ||
       compareOpen,
   });
@@ -406,6 +423,14 @@ function MatchesContent() {
           recordar(key, posicion);
           body = posicion;
         } catch (err) {
+          // Llegada sin ubicación (ADR-0061): quien ya está en el local y no
+          // logra ubicarse puede avisar que llegó. Sólo acá, después de
+          // intentarlo: no se ofrece de entrada. Si ya avisó, no hay otra hoja.
+          const turno = shifts.find((s) => s.id === id);
+          if (path === "check-in" && turno && !llegadaAvisada(turno)) {
+            setSinUbicacion({ id, local: turno.company_name ?? null, permiso: faltaElPermiso(err) });
+            return;
+          }
           // Para resolverlo hay que ir a los permisos del navegador o salir a
           // donde haya señal: el aviso queda más tiempo a la vista.
           toast(err instanceof Error ? err.message : "No pudimos acceder a tu ubicación.", "error", 8000);
@@ -423,6 +448,9 @@ function MatchesContent() {
       }
       if (path === "reconfirm") {
         toast("Tu disponibilidad quedó actualizada. El comercio ya puede ver tu respuesta.", "success");
+      }
+      if (path === "report-arrival") {
+        toast("Listo: le avisamos al local que llegaste. Falta que lo confirme.", "success", 6000);
       }
       // Silenciosa: sin esqueleto. Con él se desarmaba la lista entera y se
       // perdía la reseña a medio escribir de otro turno. Pero si falla se
@@ -683,18 +711,28 @@ function MatchesContent() {
     // salida) — el paso "Salir hacia el turno" no sumaba nada real y bajaba la
     // adhesión (gente que sí llegaba pero se olvidaba de tocarlo). "Llegué"
     // marca la ubicación real directo.
+    // Llegada avisada sin ubicación (ADR-0061): ya dijo que llegó y espera al
+    // local. Lo que le queda es probar de nuevo con ubicación, sin apuro: va
+    // quieto, no es la acción del momento.
+    const avisada = llegadaAvisada(shift);
+    const avisoDeLlegada = lineaParaLaPersona(shift, shift.company_name ?? null);
+    const llegadaAvisadaNota = avisoDeLlegada && (
+      <p data-testid="llegada-avisada" className="mb-2 text-sm text-ink-soft">
+        <b className="font-bold text-ink">{avisoDeLlegada.fuerte}</b> {avisoDeLlegada.resto}
+      </p>
+    );
     const llegue = shift.status === "confirmado" && (
       <Button
         size={size}
-        {...accion(fase === "llegada")}
+        {...accion(fase === "llegada" && !avisada)}
         onClick={() => void tapGuard.run(() => act(shift.id, "check-in", true))}
         leftIcon={<MapPinIcon size={16} />}
         loading={busy === `${shift.id}:check-in`}
-        disabled={busy !== null || tapGuard.locked || fase !== "llegada"}
+        disabled={busy !== null || tapGuard.locked || (fase !== "llegada" && !avisada)}
         // El porqué del «Llegué» apagado es `seHabilita`, debajo de la fila.
-        aria-describedby={fase !== "llegada" ? `llegue-motivo-${shift.id}` : undefined}
+        aria-describedby={fase !== "llegada" && !avisada ? `llegue-motivo-${shift.id}` : undefined}
       >
-        Llegué
+        {avisada ? "Probar con ubicación" : "Llegué"}
       </Button>
     );
     const cancelar = shift.status === "confirmado" && (
@@ -717,13 +755,13 @@ function MatchesContent() {
     const marcarLlegada = shift.status === "en_camino" && (
       <Button
         size={size}
-        {...accion()}
+        {...accion(!avisada)}
         onClick={() => void tapGuard.run(() => act(shift.id, "check-in", true))}
         leftIcon={<MapPinIcon size={16} />}
         loading={busy === `${shift.id}:check-in`}
         disabled={busy !== null || tapGuard.locked}
       >
-        Marcar llegada
+        {avisada ? "Probar con ubicación" : "Marcar llegada"}
       </Button>
     );
     // Llegó temprano: la salida no tiene sentido antes de que empiece el turno
@@ -753,7 +791,7 @@ function MatchesContent() {
         Marcar salida
       </Button>
     );
-    const seHabilita = shift.status === "confirmado" && fase !== "llegada" && (
+    const seHabilita = shift.status === "confirmado" && fase !== "llegada" && !avisada && (
       <p id={`llegue-motivo-${shift.id}`} className="mt-2 text-xs text-ink-soft">
         «Llegué» se habilita 30 min antes del turno.
       </p>
@@ -761,8 +799,8 @@ function MatchesContent() {
     // "Va en camino": debajo de "Llegué" y sólo con el turno confirmado. El
     // backend además exige estar dentro de las 2h previas al inicio, así que en
     // un turno de mañana el botón devuelve el error explicando desde cuándo se
-    // puede.
-    const enCamino = shift.status === "confirmado" && (
+    // puede. Si ya avisó que llegó (ADR-0061) no se ofrece: no está viajando.
+    const enCamino = shift.status === "confirmado" && !avisada && (
       <EnRouteToggle
         shiftId={shift.id}
         token={token}
@@ -830,6 +868,7 @@ function MatchesContent() {
       avisos: (
         <>
           {conReloj}
+          {llegadaAvisadaNota}
           {reconfirmar}
           {seHabilita}
           {llegadaMarcada}
@@ -873,6 +912,7 @@ function MatchesContent() {
                 2026-12-20, TRAB-02). Antes y después queda abajo. */}
             {fase === "en_camino" && enCamino}
             {conReloj}
+            {llegadaAvisadaNota}
             <div className="flex flex-wrap gap-2">
               {chatear}
               {confirmarYRechazar}
@@ -1214,6 +1254,57 @@ function MatchesContent() {
           </Button>
         </div>
       </Modal>
+
+      {/* Llegada sin ubicación (ADR-0061): el teléfono no logró ubicarse. Quien
+          ya está en el local avisa que llegó y el local lo confirma. */}
+      <Sheet
+        open={sinUbicacion !== null}
+        onClose={() => setSinUbicacion(null)}
+        title="No encontramos tu ubicación"
+      >
+        <div className="px-3.5 pb-3">
+          <p className="text-sm text-ink-soft">
+            Si ya estás en {ultimaSinUbicacion.local ?? "el local"}, avisá que llegaste. El local lo confirma desde
+            su panel.
+          </p>
+          {ultimaSinUbicacion.permiso && (
+            <p className="mt-2 text-caption text-ink-soft">
+              Para marcarla con ubicación, activá el permiso de ubicación de tu teléfono y probá de nuevo.
+            </p>
+          )}
+          <div className="mt-4 flex flex-col gap-2">
+            <Button
+              fullWidth
+              disabled={tapGuard.locked}
+              onClick={() => {
+                if (!sinUbicacion) return;
+                const { id } = sinUbicacion;
+                void tapGuard.run(async () => {
+                  setSinUbicacion(null);
+                  await act(id, "report-arrival");
+                });
+              }}
+            >
+              Avisar que llegué
+            </Button>
+            <Button
+              fullWidth
+              variant="surface"
+              disabled={tapGuard.locked}
+              onClick={() => {
+                if (!sinUbicacion) return;
+                const { id } = sinUbicacion;
+                void tapGuard.run(async () => {
+                  setSinUbicacion(null);
+                  await act(id, "check-in", true);
+                });
+              }}
+            >
+              Probar de nuevo
+            </Button>
+          </div>
+        </div>
+      </Sheet>
 
       {/* "Turno cubierto" (ART_DIRECTION.md §10.4): antes confirmar un turno
           asignado no daba ningún feedback de éxito. */}

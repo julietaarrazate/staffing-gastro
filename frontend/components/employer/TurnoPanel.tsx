@@ -1,7 +1,8 @@
 "use client";
 
+import { rotuloDeEstado } from "@/lib/llegada-avisada";
 import dynamic from "next/dynamic";
-import { SKILL_LABELS, STATUS_LABELS, Shift } from "@/lib/types";
+import { SKILL_LABELS, Shift } from "@/lib/types";
 import { SKILL_ACCENT } from "@/lib/skill-style";
 import { Badge, PortadaCielo, SinFoto } from "@/components/ui";
 import { CalendarPlusIcon, CheckIcon, FlameIcon, ShieldIcon } from "@/components/icons";
@@ -105,7 +106,7 @@ export default function TurnoPanel({
         <div className="flex shrink-0 flex-col items-end gap-0.5 pt-0.5">
           <p className={`inline-flex items-center gap-1 text-caption font-bold ${CLASE_TONO[tono]}`}>
             {tono === "verde" && <CheckIcon size={14} aria-hidden />}
-            <span data-testid="shift-status">{STATUS_LABELS[shift.status]}</span>
+            <span data-testid="shift-status">{rotuloDeEstado(shift, "comercio")}</span>
           </p>
           <p className="text-fila font-extrabold tracking-tight text-ink">
             <span className="sr-only">Pago: </span>

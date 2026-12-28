@@ -477,6 +477,7 @@ class AdminService:
                     punctuality_samples=profile.punctuality_samples,
                     cancellations=profile.cancellations,
                     no_shows=profile.no_shows,
+                    arrival_reports=profile.arrival_reports,
                     level=profile.level.value,
                 )
                 worker_profile_id = profile.id
@@ -817,6 +818,7 @@ class AdminService:
             urgent_uncovered=counts.urgent_uncovered,
             no_shows_today=counts.no_shows_today,
             open_problems=counts.open_problems,
+            arrival_reviews=counts.arrival_reviews,
         )
 
     async def get_today_numbers(self, *, now: datetime | None = None) -> TodayNumbers:

@@ -157,6 +157,9 @@ class ShiftTodayCounts:
     # Turnos en pausa por un aviso de problema sin resolver (ADR-0057). No es
     # «de hoy»: cuenta todos los abiertos, porque esperan a la administración.
     open_problems: int = 0
+    # Llegadas avisadas sin ubicación que el comercio no contestó (ADR-0061):
+    # también esperan a la administración, de cualquier día.
+    arrival_reviews: int = 0
 
 
 class ShiftRepository(ABC):
@@ -452,6 +455,12 @@ class ShiftRepository(ABC):
         chequeos— para recordarle al comercio que lo cierre o cerrarlo solo.
         Sin los que tienen un aviso de problema abierto: están en pausa
         (ADR-0057)."""
+
+    @abstractmethod
+    async def list_with_arrival_in_review(self) -> list[Shift]:
+        """Turnos con una llegada avisada sin ubicación que el comercio no
+        contestó y pasó a revisión (ADR-0061), del más viejo al más nuevo, sin
+        paginar: los lee la administración para resolverlos."""
 
     @abstractmethod
     async def list_with_open_problem(self) -> list[Shift]:

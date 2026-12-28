@@ -40,6 +40,7 @@ from app.modules.notification.domain.repositories import NotificationRepository
 from app.modules.notification.domain.value_objects import NotificationType
 from app.modules.shift.application.dtos import EventData, EventResult, ShiftData
 from app.modules.shift.application.invitaciones import InvitacionesMixin
+from app.modules.shift.application.llegada_avisada import LlegadaAvisadaMixin
 from app.modules.shift.application.plazos import PlazosMixin
 from app.modules.shift.application.problemas import ProblemasMixin
 from app.modules.shift.application.scheduler_signal import notify_scheduler
@@ -75,7 +76,7 @@ from app.modules.shift.domain.lo_acordado import LoQueVio, con_gente_no_se_cambi
 from app.modules.shift.domain.nearby import FeedOrigin, closest_first, is_nearby, urgent_first
 from app.modules.shift.domain.mensajes import no_se_puede
 from app.modules.shift.domain.problema import SIGUE_EN_PAUSA_AL_COMERCIO
-from app.modules.shift.domain.punctuality import PASO_AVISO_AL_COMERCIO
+from app.modules.shift.domain.punctuality import NO_SHOW_GRACE_PERIOD, PASO_AVISO_AL_COMERCIO
 from app.modules.shift.domain.reconfirmacion import (
     PasoReconfirmacion,
     cancelacion_sin_peso,
@@ -127,11 +128,10 @@ _STOP_EN_ROUTE_ATTEMPTS = 3
 # regla y su porqué, en `domain/cobro.py`.
 PAYMENT_TOLERANCE = PLAZO_DE_PAGO_A_TIEMPO
 
-# Cuánto después del horario de inicio se marca la ausencia sola. Los
-# recordatorios de llegada (10 minutos antes, a la hora y 5 después) viven en
-# `shift/domain/punctuality.py`; 2 horas es tiempo de sobra para que, si
-# llegó, alguno haya surtido efecto o el comercio haya dicho «Ya llegó».
-NO_SHOW_GRACE_PERIOD = timedelta(hours=2)
+# `NO_SHOW_GRACE_PERIOD` (cuánto después del horario de inicio se marca la
+# ausencia sola) vive en `shift/domain/punctuality.py`: la usa también la
+# entidad (ADR-0061). Se importa arriba porque el reloj y las pruebas la
+# toman de este módulo.
 
 # "Va en camino": cuánto antes del inicio se le recuerda al trabajador que
 # avise al salir. Una hora y media cubre el viaje típico en AMBA (colectivo +
@@ -212,6 +212,7 @@ def _hora(moment: datetime) -> str:
 
 class ShiftService(
     InvitacionesMixin,
+    LlegadaAvisadaMixin,
     PlazosMixin,
     ProblemasMixin,
     TandasMixin,
@@ -603,6 +604,7 @@ class ShiftService(
         left_worker_profile_id: UUID | None,
         motivo: MotivoDesasignacion | None,
         automatic: bool = False,
+        por_revision: bool = False,
     ) -> None:
         """Segunda mitad: **un** aviso al comercio que dice qué pasó y qué
         sigue y, a quienes están cerca, que el turno está libre: si se reofreció,
@@ -624,6 +626,7 @@ class ShiftService(
             left_worker_profile_id=left_worker_profile_id,
             motivo=motivo,
             automatic=automatic,
+            por_revision=por_revision,
         )
         if outcome is Reapertura.REOFRECIDO:
             await self._notify_reoffer(updated)
@@ -638,6 +641,7 @@ class ShiftService(
         left_worker_profile_id: UUID | None,
         motivo: MotivoDesasignacion | None,
         automatic: bool,
+        por_revision: bool = False,
     ) -> None:
         """El aviso al comercio cuando quien tenía su turno lo dejó. Uno
         solo por reapertura, con qué pasó y qué sigue.
@@ -651,7 +655,15 @@ class ShiftService(
 
         if motivo is MotivoDesasignacion.AUSENCIA:
             quien = await self._worker_name(left_worker_profile_id) or "la persona confirmada"
-            if automatic:
+            if por_revision:
+                # Avisó que llegó sin ubicación, el comercio no contestó y lo
+                # resolvió la administración (ADR-0061).
+                paso = (
+                    f"Revisamos el aviso de llegada de {quien} a \"{turno}\": "
+                    "no se presentó."
+                )
+                titulo = "Revisamos una llegada sin confirmar"
+            elif automatic:
                 paso = f"No registramos la llegada de {quien} a \"{turno}\"."
                 titulo = "No registramos la llegada a tu turno"
             else:
@@ -1022,12 +1034,21 @@ class ShiftService(
         `last_no_show_worker_profile_id`) y notifica al trabajador para que
         pueda ver/disputar el evento.
 
-        `_trigger` distingue en el log de negocio si lo marcó el comercio
-        (default, endpoint real) o el scheduler (`auto_mark_no_show`) — no
-        es parte del contrato público, sólo etiqueta el evento."""
+        `_trigger` distingue quién lo marcó: el comercio (default, endpoint
+        real), el scheduler (`"automatic"`, `auto_mark_no_show`) o la
+        administración al revisar una llegada avisada que el comercio no
+        contestó (`"review"`, ADR-0061). No es parte del contrato público:
+        etiqueta el evento y elige el texto de los avisos. La del reloj no
+        corre para quien avisó que llegó (`Shift.auto_no_show`)."""
         shift = await self._get_owned(company_id, shift_id)
         absent_worker_profile_id = shift.worker_profile_id
-        outcome = shift.no_show()
+        if _trigger == "automatic":
+            outcome = shift.auto_no_show()
+        elif _trigger == "review":
+            # La decide la administración sobre una llegada avisada (ADR-0061).
+            outcome = shift.review_no_show()
+        else:
+            outcome = shift.no_show()
         updated = await self._shifts.update(shift)
         logger.info(
             "worker.no_show",
@@ -1059,6 +1080,12 @@ class ShiftService(
                     f"No registramos tu llegada al turno \"{nombre}\" y quedó "
                     "como ausencia. Si fue un error, escribinos desde Soporte."
                 )
+            elif _trigger == "review":
+                title = "Revisamos tu aviso de llegada"
+                message = (
+                    f"Revisamos tu aviso de llegada al turno \"{nombre}\" y quedó "
+                    "como ausencia. Si fue un error, escribinos desde Soporte."
+                )
             else:
                 title = "Te marcaron como no presentado"
                 message = (
@@ -1084,6 +1111,7 @@ class ShiftService(
             left_worker_profile_id=absent_worker_profile_id,
             motivo=MotivoDesasignacion.AUSENCIA,
             automatic=_trigger == "automatic",
+            por_revision=_trigger == "review",
         )
         return updated
 
@@ -1110,6 +1138,11 @@ class ShiftService(
         ):
             return shift
         if shift.checkin_reminder_step >= paso:
+            return shift
+        # Ya avisó que llegó (ADR-0061): no se le pide que marque, ni se le
+        # dice al comercio que no marcó. Sin guardar el paso: si el comercio
+        # dice «Todavía no llegó», los recordatorios siguen donde estaban.
+        if shift.arrival_report_pending:
             return shift
         avisar_al_comercio = (
             paso >= PASO_AVISO_AL_COMERCIO
@@ -2519,7 +2552,7 @@ class ShiftService(
             # El pago registrado después de `PAYMENT_TOLERANCE` desde el fin
             # cuenta como tardío (`_was_paid_on_time`): se dice antes de que
             # pase, con la fecha (Julieta, 2026-11-18).
-            paid_on_time_until = updated.end_at + PAYMENT_TOLERANCE
+            paid_on_time_until = updated.payment_due_from + PAYMENT_TOLERANCE
             if _naive(now) < _naive(paid_on_time_until):
                 pago = (
                     "Para que cuente como pago a tiempo, registralo hasta "

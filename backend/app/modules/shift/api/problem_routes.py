@@ -24,7 +24,9 @@ from app.modules.identity.domain.entities import User
 from app.modules.identity.domain.value_objects import UserRole
 from app.modules.shift.api.dependencies import get_shift_service
 from app.modules.shift.api.schemas import (
+    ArrivalReviewResponse,
     ReportProblemRequest,
+    ResolveArrivalReviewRequest,
     ResolveProblemRequest,
     ShiftProblemResponse,
     ShiftResponse,
@@ -186,4 +188,79 @@ async def resolve_shift_problem(
         # Lo que quedó anotado en el turno, que no siempre es lo elegido: si
         # ya se había cerrado por otro camino, sólo se cierra la marca.
         (shift.problem_resolution or payload.resolution).value,
+    )
+
+
+# --- Llegadas avisadas sin ubicación, en revisión (ADR-0061) ----------------
+#
+# Acá y no en un archivo aparte: es la misma pantalla de la administración
+# («Problemas») y la misma idea, un turno que espera que alguien lo destrabe.
+
+
+@admin_router.get(
+    "/arrival-reviews",
+    response_model=list[ArrivalReviewResponse],
+    summary="Llegadas avisadas sin ubicación que esperan a la administración, de la más vieja a la más nueva",
+)
+async def list_arrival_reviews(_: AdminDep, service: ServiceDep):
+    respuestas: list[ArrivalReviewResponse] = []
+    for llegada in await service.list_arrivals_in_review():
+        shift = llegada.shift
+        assert (
+            shift.arrival_reported_at is not None
+            and shift.arrival_review_at is not None
+            and shift.arrival_review_closes_at is not None
+        )
+        respuestas.append(
+            ArrivalReviewResponse(
+                shift_id=shift.id,
+                title=shift.title,
+                position=shift.position,
+                start_at=shift.start_at,
+                end_at=shift.end_at,
+                status=shift.status,
+                company_name=llegada.company_name,
+                company_user_id=llegada.company_user_id,
+                worker_name=llegada.worker_name,
+                worker_user_id=llegada.worker_user_id,
+                worker_arrival_reports=llegada.worker_arrival_reports,
+                reported_at=shift.arrival_reported_at,
+                declined_at=shift.arrival_declined_at,
+                review_since=shift.arrival_review_at,
+                closes_alone_at=shift.arrival_review_closes_at,
+            )
+        )
+    return respuestas
+
+
+@admin_router.post(
+    "/arrival-reviews/{shift_id}/resolve",
+    status_code=status.HTTP_204_NO_CONTENT,
+    summary="Decir si llegó la persona que avisó sin ubicación y el comercio no contestó",
+)
+async def resolve_arrival_review(
+    shift_id: UUID,
+    payload: ResolveArrivalReviewRequest,
+    admin: AdminDep,
+    service: ServiceDep,
+    audit: Annotated[AdminActionLog, Depends(get_admin_action_log)],
+):
+    try:
+        await service.resolve_arrival_review(shift_id, arrived=payload.arrived)
+    except ShiftNotFoundError as exc:
+        raise _not_found() from exc
+    except InvalidShiftTransitionError as exc:
+        raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail=str(exc)) from exc
+    except ShiftConcurrentModificationError as exc:
+        raise HTTPException(
+            status_code=status.HTTP_409_CONFLICT,
+            detail="El turno cambió mientras lo resolvías. Volvé a mirarlo.",
+        ) from exc
+    await anotar_sin_frenar(
+        audit,
+        admin.id,
+        registro.ACTION_RESOLVE_ARRIVAL,
+        registro.TARGET_SHIFT,
+        shift_id,
+        "llego" if payload.arrived else "no_se_presento",
     )

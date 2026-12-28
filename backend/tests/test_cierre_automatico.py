@@ -214,6 +214,32 @@ async def test_late_reminder_says_the_real_checkout_date_in_argentine_time(
     )
 
 
+async def test_late_reminder_counts_the_payment_from_a_late_confirmed_arrival(
+    client, session_factory, monkeypatch
+):
+    """Llegada avisada sin ubicación (ADR-0061) que se confirmó con el turno
+    ya terminado: el plazo de pago corre desde la confirmación, así que el
+    recordatorio no le dice al comercio «ya cuenta como pago tardío» por un
+    turno que hasta hace un rato no figuraba como trabajado."""
+    monkeypatch.setattr(scheduler, "AsyncSessionLocal", session_factory)
+    shift_id, employer, _worker, checked_out = await _checked_out_shift(
+        client, session_factory, "fin_avisada", out_ago=timedelta(hours=60)
+    )
+    confirmada = _now() - timedelta(hours=2)
+    async with session_factory() as session:
+        model = await session.get(ShiftModel, UUID(shift_id))
+        model.arrival_reported_at = model.check_in_at
+        model.arrival_marked_by_company_at = confirmada
+        await session.commit()
+
+    await scheduler.run_finish_check()
+
+    [aviso] = await _notices(client, employer, "shift_finish_reminder")
+    assert "ya cuenta como pago tardío" not in aviso["message"]
+    pago_hasta = format_inicio_art(confirmada + PAYMENT_TOLERANCE)
+    assert f"Para que cuente como pago a tiempo, registralo hasta {pago_hasta}." in aviso["message"]
+
+
 async def test_two_passes_at_once_send_a_single_reminder(client, session_factory):
     """Dos pasadas a la vez (cada una con su sesión, y las dos con el turno
     leído antes de que la otra lo marque): un solo aviso. Lo corta el UPDATE

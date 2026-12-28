@@ -87,6 +87,12 @@ class NotificationType(str, Enum):
     WORKER_NOT_CHECKED_IN = "worker_not_checked_in"
     # A la persona, cuando el comercio marcó su llegada por ella.
     ARRIVAL_MARKED_BY_COMPANY = "arrival_marked_by_company"
+    # Llegada avisada sin ubicación (ADR-0061). Al comercio: la persona avisó
+    # que llegó y falta que lo confirme (el aviso, su recordatorio y el pase a
+    # revisión). A la persona: qué pasó con su aviso (el local lo confirmó,
+    # dijo que todavía no, o lo está revisando Oído).
+    ARRIVAL_REPORTED = "arrival_reported"
+    ARRIVAL_REPORT_ANSWERED = "arrival_report_answered"
     # "Va en camino": al trabajador, un rato antes del turno, para que avise
     # cuando sale; y al comercio, una sola vez, cuando el trabajador salió.
     DEPARTURE_REMINDER = "departure_reminder"
@@ -144,6 +150,7 @@ _DEEP_LINKS: dict[NotificationType, str] = {
     NotificationType.SHIFT_CANCELLED: "/my-shifts",
     NotificationType.CHECKIN_REMINDER: "/my-shifts",
     NotificationType.ARRIVAL_MARKED_BY_COMPANY: "/my-shifts",
+    NotificationType.ARRIVAL_REPORT_ANSWERED: "/my-shifts",
     NotificationType.CONFIRM_REMINDER: "/my-shifts",
     NotificationType.CHECK_OUT_REMINDER: "/my-shifts",
     NotificationType.CHECK_OUT_MARKED: "/my-shifts",
@@ -177,6 +184,7 @@ _DEEP_LINKS: dict[NotificationType, str] = {
     NotificationType.SHIFT_REOPENED: "/shifts",
     NotificationType.WORKER_EN_ROUTE: "/shifts",
     NotificationType.WORKER_NOT_CHECKED_IN: "/shifts",
+    NotificationType.ARRIVAL_REPORTED: "/shifts",
     NotificationType.WORKER_NOT_CHECKED_OUT: "/shifts",
     NotificationType.WORKER_NOT_RECONFIRMED: "/shifts",
     NotificationType.WORKER_CONFIRMED_PAID: "/shifts",
