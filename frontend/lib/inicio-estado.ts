@@ -18,7 +18,11 @@ import { SKILL_LABELS, type Shift, type ShiftApplication, type ShiftStatus } fro
  *                         `hoy-mas-tarde`, que puede esperar; un turno sin confirmar
  *                         nunca dice «Hoy trabajás».
  *   `con-error`         → el feed no cargó (el vacío de abajo es el cartel de error)
- *   `con-turnos`        → hay turnos para mostrar → «Hay turno a la vuelta»
+ *   `con-turnos`        → hay turnos para mostrar. El título dice lo que se
+ *                         midió (`tituloConTurnos`): «Hay turno a la vuelta» sólo
+ *                         si el más cercano está a menos de 3 km; más lejos,
+ *                         «Hay turno a 12 km»; y si no hay desde dónde medir,
+ *                         «Hay turnos abiertos».
  *   `tranquilo`         → no hay ninguno          → «Todo tranquilo por ahora»
  */
 
@@ -65,7 +69,9 @@ export type InicioEstado =
   /** La eligieron: `cuando` es «hoy a las 20:00» y `hasta`, «las 15:30». */
   | { tipo: "te-eligieron"; turno: TurnoDeHoy; cuando: string; hasta: string }
   | { tipo: "con-error" }
-  | { tipo: "con-turnos" }
+  /** `distanciaKm`: a cuánto está el turno más cercano de los que se muestran;
+   *  `null` si no se pudo medir (sin zona ni ubicación, o turnos sin punto). */
+  | { tipo: "con-turnos"; distanciaKm: number | null }
   | { tipo: "tranquilo" };
 
 /** Los cuatro del turno de hoy: los únicos con «Tu turno de hoy» en la compu. */
@@ -80,6 +86,9 @@ export interface InicioEntrada {
   postulaciones: readonly Pick<ShiftApplication, "status" | "shift">[];
   /** Cuántos turnos del feed se van a mostrar. */
   turnosParaMostrar: number;
+  /** A cuántos km está el más cercano de esos turnos, medido desde donde se
+   *  miden las tarjetas; `null` si no se puede medir. */
+  distanciaKm?: number | null;
   ahora: Date;
   cargando: boolean;
   /** El feed no cargó. */
@@ -179,5 +188,19 @@ export function decidirInicio(entrada: InicioEntrada): InicioEstado {
   }
   if (shift) return { tipo: "hoy-mas-tarde", turno: datosDelTurno(shift) };
   if (entrada.conError) return { tipo: "con-error" };
-  return entrada.turnosParaMostrar > 0 ? { tipo: "con-turnos" } : { tipo: "tranquilo" };
+  return entrada.turnosParaMostrar > 0
+    ? { tipo: "con-turnos", distanciaKm: entrada.distanciaKm ?? null }
+    : { tipo: "tranquilo" };
+}
+
+/** Hasta cuántos km un turno está «a la vuelta». Más lejos se dice a cuánto:
+ *  el Inicio muestra turnos hasta 40 km y «a la vuelta» no es verdad a 30
+ *  (repaso de geolocalización, 2026-12-28). */
+export const A_LA_VUELTA_KM = 3;
+
+/** Los dos renglones del título cuando hay turnos para mostrar. */
+export function tituloConTurnos(distanciaKm: number | null): [string, string] {
+  if (distanciaKm == null || !Number.isFinite(distanciaKm)) return ["Hay turnos", "abiertos"];
+  if (distanciaKm < A_LA_VUELTA_KM) return ["Hay turno", "a la vuelta"];
+  return ["Hay turno", `a ${Math.round(distanciaKm)} km`];
 }

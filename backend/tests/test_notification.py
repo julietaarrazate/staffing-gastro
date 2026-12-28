@@ -479,5 +479,7 @@ async def test_new_shift_nearby_says_when_and_how_much(client: AsyncClient):
     cerca = [n for n in body if n["type"] == "new_shift_nearby"]
     assert len(cerca) == 1
     assert cerca[0]["title"].startswith("Mozo/a el domingo 30/06 a las ")
-    assert cerca[0]["title"].endswith(", cerca tuyo")
+    # Ni el turno ni la persona tienen punto: entró por la ciudad, y sin
+    # distancia medida no se dice «cerca tuyo» (test_cerca_solo_si_es_cerca.py).
+    assert cerca[0]["title"].endswith(", en tu zona")
     assert cerca[0]["message"] == "Bar Palermo paga $70.000 por 7 horas. Si te sirve, postulate."

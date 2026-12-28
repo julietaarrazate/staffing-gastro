@@ -651,6 +651,13 @@ function WorkerFeedPanel() {
     }
     return sortedShifts;
   }, [shifts, origin, assistantSearch, assistantDate]);
+  // A cuánto está el más cercano de los que se muestran: el título dice «a la
+  // vuelta» sólo si es verdad (lib/inicio-estado.ts). Los urgentes van primero
+  // aunque estén más lejos, así que no alcanza con mirar el primero.
+  const distanciaAlMasCercano = useMemo(() => {
+    const medidas = visibleShifts.map((s) => distanceOf(s, origin)).filter((d): d is number => d !== null);
+    return medidas.length > 0 ? Math.min(...medidas) : null;
+  }, [visibleShifts, origin]);
   const diaPedido = assistantDate ? formatShiftDayLong(`${assistantDate}T12:00:00-03:00`) : null;
   const heroShift = visibleShifts[0];
   const restShifts = useMemo(() => visibleShifts.slice(1), [visibleShifts]);
@@ -726,6 +733,7 @@ function WorkerFeedPanel() {
   const estado = decidirInicio({
     postulaciones: applications ?? [],
     turnosParaMostrar: visibleShifts.length,
+    distanciaKm: distanciaAlMasCercano,
     ahora,
     cargando: loading || (applications === null && !error),
     conError: !!error,
