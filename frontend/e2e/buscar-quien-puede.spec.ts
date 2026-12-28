@@ -1,4 +1,4 @@
-import { test, expect, type Page } from "@playwright/test";
+import { test, expect, type Locator, type Page } from "@playwright/test";
 import { blockExternalHosts, injectSession, mockEmptyNotifications, setTheme, skipSplash } from "./mocks";
 
 /**
@@ -65,6 +65,13 @@ for (const tema of ["light", "dark"] as const) {
     const aviso = page.getByTestId("buscar-sin-confirmar").first();
     await expect(aviso).toContainText("Confirmá tu email para buscar personas");
     await expect(aviso).toContainText("pedilo de nuevo con «Reenviar mail», acá arriba");
+    // La hoja arranca desplegada: el aviso se lee sin arrastrarla.
+    await expect(
+      page.getByRole("heading", { name: "Confirmá tu email para buscar personas" })
+    ).toBeInViewport({ ratio: 1 });
+    await expect(page.getByText("pedilo de nuevo con «Reenviar mail», acá arriba").locator("visible=true")).toBeInViewport({
+      ratio: 1,
+    });
     // La banda de arriba es la que tiene el botón.
     await expect(
       page.getByTestId("banda-email-sin-confirmar").getByRole("button", { name: "Reenviar mail" })
@@ -112,6 +119,8 @@ for (const tema of ["light", "dark"] as const) {
 
     await expect(page.getByRole("heading", { level: 1, name: "Falta el perfil de tu local" })).toBeAttached();
     await expect(page.getByTestId("buscar-sin-perfil").first()).toContainText("Primero creá el perfil de tu local");
+    // La hoja arranca desplegada: el botón se ve y se toca sin arrastrarla.
+    await expect(page.getByRole("button", { name: "Crear el perfil", exact: true })).toBeInViewport({ ratio: 1 });
     // No es un error para reintentar.
     await expect(page.getByText("No pudimos cargar la ubicación de tu local.")).toHaveCount(0);
     await expect(page.getByRole("button", { name: "Reintentar" })).toHaveCount(0);
@@ -137,3 +146,63 @@ test("si el perfil del local no se pudo cargar (no es que falte), se sigue pudie
   await expect(page.getByTestId("buscar-sin-perfil")).toHaveCount(0);
   expect(busquedas).toEqual([]);
 });
+
+/**
+ * En un teléfono bajo la hoja queda corta. El aviso y su botón tienen que
+ * verse enteros por encima de la barra de abajo, sin arrastrar ni deslizar.
+ * `toBeInViewport` no ve lo que tapa la barra flotante: además se compara con
+ * el borde de arriba de la píldora. Lo pidió la revisión del cambio.
+ */
+async function enteroYPorEncimaDeLaBarra(page: Page, pieza: Locator) {
+  await expect(pieza).toBeInViewport({ ratio: 1 });
+  await expect(async () => {
+    const caja = await pieza.boundingBox();
+    const barra = await page.locator(".barra-app-pildora").boundingBox();
+    expect(caja).not.toBeNull();
+    expect(barra).not.toBeNull();
+    expect(caja!.y + caja!.height).toBeLessThanOrEqual(barra!.y);
+  }).toPass({ timeout: 4000 });
+}
+
+for (const [ancho, alto] of [
+  [360, 640],
+  [375, 667],
+] as const) {
+  test.describe(`en un teléfono bajo (${ancho}×${alto})`, () => {
+    test.use({ viewport: { width: ancho, height: alto } });
+
+    test("sin confirmar el mail, el aviso se lee entero por encima de la barra", async ({ page }) => {
+      await preparar(page, DUENIO);
+      await page.route("**/api/v1/companies/me/profile", (r) => r.fulfill(json(LOCAL)));
+
+      await page.goto("/search");
+
+      await enteroYPorEncimaDeLaBarra(
+        page,
+        page.getByRole("heading", { name: "Confirmá tu email para buscar personas" })
+      );
+      await enteroYPorEncimaDeLaBarra(
+        page,
+        page.getByText("pedilo de nuevo con «Reenviar mail», acá arriba").locator("visible=true")
+      );
+      if (process.env.CAPTURAS_MAIL) {
+        await page.screenshot({ path: `${process.env.CAPTURAS_MAIL}/buscar-sin-confirmar-${ancho}x${alto}.png` });
+      }
+    });
+
+    test("sin el perfil del local, «Crear el perfil» se ve entero por encima de la barra", async ({ page }) => {
+      await preparar(page, { ...DUENIO, is_verified: true, email_confirmation_required: false });
+      await page.route("**/api/v1/companies/me/profile", (r) =>
+        r.fulfill(json({ detail: "Perfil de comercio no encontrado" }, 404))
+      );
+
+      await page.goto("/search");
+
+      await enteroYPorEncimaDeLaBarra(page, page.getByRole("heading", { name: "Primero creá el perfil de tu local" }));
+      await enteroYPorEncimaDeLaBarra(page, page.getByRole("button", { name: "Crear el perfil", exact: true }));
+      if (process.env.CAPTURAS_MAIL) {
+        await page.screenshot({ path: `${process.env.CAPTURAS_MAIL}/buscar-sin-perfil-${ancho}x${alto}.png` });
+      }
+    });
+  });
+}

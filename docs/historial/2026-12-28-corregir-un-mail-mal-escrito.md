@@ -40,7 +40,10 @@ mismo lugar y la app no tenía dónde corregirla. Esa persona no podía postular
   automático vuelva a probar la buena si el mail no salió.
 - **Límite conocido:** dos correcciones de la misma cuenta que lleguen a la vez podrían pasar por
   uno el tope de 5 enlaces por día (el turno se suelta antes de guardar el enlace nuevo). Las
-  correcciones tienen además su propio tope de 3 por día.
+  correcciones tienen además su propio tope de 3 por día. Y como el tope de recuperación cuenta por
+  dirección, una cuenta sin confirmar que va y vuelve entre dos direcciones puede mandarle a una
+  misma casilla más de 5 mails de recuperación en el día (lo acotan las 3 correcciones por día y
+  los 5 minutos entre mails).
 - **Con los términos pendientes también se puede corregir:** la banda se ve en esas pantallas, igual
   que «Reenviar mail» (`test_freno_terminos_excepciones.py`).
 - **Lo que se dijo del pedido anterior se borra al corregir:** si antes había tocado «Reenviar

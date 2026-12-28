@@ -19,6 +19,12 @@ apellido, foto y zona se encuentra a alguien fuera de la app.
   («Falta el perfil de tu local», «Crear el perfil»). Antes veía «No pudimos cargar la ubicación
   de tu local» con «Reintentar», que no arreglaba nada: `useCompanyPlace`
   (`frontend/lib/company-place.ts`) ahora separa «no tiene perfil» (404) de «falló el pedido».
+- **En esos dos casos la hoja de abajo arranca desplegada** (`BottomSheet`, con `abierta`): lo que
+  trae no es una lista sino un aviso con algo que hacer, y asomando 140 px no se leía ni se
+  llegaba al botón «Crear el perfil» sin arrastrarla. Con lista, sigue asomando como siempre.
+  En un teléfono bajo (360×640, 375×667) la hoja queda corta: ahí el aviso va sin el dibujo y
+  pegado arriba, para que el texto y el botón entren por encima de la barra (lo midió la revisión
+  del cambio; la prueba lo exige contra el borde de la barra, no sólo contra la ventana).
 - **La ficha de alguien con quien no hubo trato pide lo mismo** (`get_profile`, en
   `worker/api/routes.py`). Se decide antes de buscar el perfil: la respuesta es la misma exista o
   no ese id.

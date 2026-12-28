@@ -474,10 +474,14 @@ function SearchPageContent() {
     </div>
   ) : null;
 
+  // Sin mail confirmado o sin perfil del local no hay lista que asomar: la hoja
+  // trae un aviso con algo que hacer, y arranca desplegada para que se lea.
+  const hojaConAviso = !placeFailed && (sinConfirmar || sinPerfil);
+
   const workerList = (
     <>
       {placeFailed ? null : sinConfirmar ? (
-        <div className="buscar-vacio" data-testid="buscar-sin-confirmar">
+        <div className="buscar-vacio buscar-aviso" data-testid="buscar-sin-confirmar">
           <EmptyState
             icon={<UsersIcon size={28} />}
             title="Confirmá tu email para buscar personas"
@@ -485,7 +489,7 @@ function SearchPageContent() {
           />
         </div>
       ) : sinPerfil ? (
-        <div className="buscar-vacio" data-testid="buscar-sin-perfil">
+        <div className="buscar-vacio buscar-aviso" data-testid="buscar-sin-perfil">
           <EmptyState
             icon={<UsersIcon size={28} />}
             title="Primero creá el perfil de tu local"
@@ -647,7 +651,9 @@ function SearchPageContent() {
 
         {/* La hoja: sólo mobile — en desktop la lista vive en el panel. */}
         <div className="md:hidden">
-          <BottomSheet>{workerList}</BottomSheet>
+          <BottomSheet key={hojaConAviso ? "aviso" : "lista"} abierta={hojaConAviso}>
+            {workerList}
+          </BottomSheet>
         </div>
       </div>
     </div>
