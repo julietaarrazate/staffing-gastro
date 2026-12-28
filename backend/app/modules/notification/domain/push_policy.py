@@ -61,6 +61,11 @@ _INVITACION = PushPolicy(ttl_seconds=1 * _HOUR, urgency=PushUrgency.HIGH)
 
 _AVISO_DEL_MOMENTO = PushPolicy(ttl_seconds=30 * _MINUTE, urgency=PushUrgency.HIGH)
 
+# «¿Seguís disponible?» (ADR-0062) sale 15 minutos antes de que se apague
+# «Disponible ahora»: el push vive menos que eso. Con 30 minutos, un teléfono
+# que recuperaba la señal lo recibía con «se apaga a las 21:00» a las 21:10.
+_PREGUNTA_DISPONIBLE = PushPolicy(ttl_seconds=10 * _MINUTE, urgency=PushUrgency.HIGH)
+
 _N = NotificationType
 
 _RULES: dict[NotificationType, PushPolicy] = {
@@ -114,6 +119,8 @@ _RULES: dict[NotificationType, PushPolicy] = {
     _N.ARRIVAL_REPORTED: _ACCION_SOBRE_TURNO,
     _N.ARRIVAL_REPORT_ANSWERED: _ACCION_SOBRE_TURNO,
     _N.DEPARTURE_REMINDER: _AVISO_DEL_MOMENTO,
+    # «¿Seguís disponible?» (ADR-0062): más tarde ya se apagó.
+    _N.AVAILABLE_NOW_EXPIRING: _PREGUNTA_DISPONIBLE,
 }
 
 # Caen en `DEFAULT_PUSH_POLICY` a propósito (pagos, reseñas, verificación,

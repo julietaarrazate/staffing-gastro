@@ -509,6 +509,9 @@ export interface WorkerMapResult {
 export interface AvailableNowStatus {
   active: boolean;
   until: string | null;
+  /** ADR-0062: desde cuándo la tarjeta pregunta «¿Seguís disponible?» (los
+   * últimos minutos de la ventana). Lo decide el servidor. */
+  ask_from?: string | null;
   /** La posición que la persona compartió al prenderlo, sólo mientras sigue
    * vigente (ADR-0043): su Inicio y su Mapa miden desde ahí. Es de ella para
    * ella; ninguna respuesta que vea un comercio la trae. */
@@ -689,6 +692,7 @@ export type NotificationType =
   | "arrival_marked_by_company"
   | "arrival_reported"
   | "arrival_report_answered"
+  | "available_now_expiring"
   | "departure_reminder"
   | "reconfirm_request"
   | "worker_not_reconfirmed"

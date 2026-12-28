@@ -116,6 +116,7 @@ class WorkerAccountData(AccountDataSection, AccountDataEraser):
                 available_now_latitude=None,
                 available_now_longitude=None,
                 available_now_until=None,
+                available_now_asked_at=None,
                 rating=0.0,
                 events_completed=0,
                 punctuality_rate=0.0,

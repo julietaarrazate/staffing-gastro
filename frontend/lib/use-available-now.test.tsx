@@ -44,6 +44,45 @@ describe("useAvailableNow", () => {
     expect(get).toHaveBeenCalledTimes(1); // apagarlo no necesita un pedido
   });
 
+  it("en los últimos minutos pasa a preguntar si sigue, sin pedirle nada al servidor", async () => {
+    // ADR-0062: 2 horas, y el servidor dice desde cuándo se pregunta.
+    get.mockResolvedValue({
+      active: true,
+      until: hasta(2 * 3600_000),
+      ask_from: hasta(105 * 60_000),
+    });
+    const { result } = renderHook(() => useAvailableNow("tok"));
+    await act(async () => {});
+    expect(result.current.asking).toBe(false);
+
+    await act(() => vi.advanceTimersByTimeAsync(104 * 60_000));
+    expect(result.current.asking).toBe(false);
+
+    await act(() => vi.advanceTimersByTimeAsync(61_000));
+    expect(result.current.asking).toBe(true);
+    expect(result.current.active).toBe(true);
+    expect(get).toHaveBeenCalledTimes(1);
+
+    // Si nadie contesta, a la hora se apaga y deja de preguntar.
+    await act(() => vi.advanceTimersByTimeAsync(15 * 60_000));
+    expect(result.current.active).toBe(false);
+    expect(result.current.asking).toBe(false);
+  });
+
+  it("si al abrir la app ya está en los últimos minutos, pregunta de entrada", async () => {
+    get.mockResolvedValue({ active: true, until: hasta(5 * 60_000), ask_from: hasta(-10 * 60_000) });
+    const { result } = renderHook(() => useAvailableNow("tok"));
+    await act(async () => {});
+    expect(result.current.asking).toBe(true);
+  });
+
+  it("apagado, o con un servidor que todavía no manda desde cuándo, no pregunta", async () => {
+    get.mockResolvedValue({ active: true, until: hasta(5 * 60_000) });
+    const { result } = renderHook(() => useAvailableNow("tok"));
+    await act(async () => {});
+    expect(result.current.asking).toBe(false);
+  });
+
   it("si ya venció al leerlo, queda apagado", async () => {
     get.mockResolvedValue({ active: true, until: hasta(-1000) });
     const { result } = renderHook(() => useAvailableNow("tok"));

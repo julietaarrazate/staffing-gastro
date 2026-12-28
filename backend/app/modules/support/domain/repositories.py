@@ -1,6 +1,7 @@
 """Puertos de los repositorios de soporte."""
 
 from abc import ABC, abstractmethod
+from datetime import datetime
 from uuid import UUID
 
 from app.modules.support.domain.entities import (
@@ -61,11 +62,18 @@ class SupportMessageRepository(ABC):
 
     @abstractmethod
     async def list_resolved_cases(
-        self, category: TicketCategory, *, exclude_ticket_id: UUID, limit: int
+        self,
+        category: TicketCategory,
+        *,
+        exclude_ticket_id: UUID,
+        limit: int,
+        since: datetime,
     ) -> list[ResolvedCase]:
         """Los últimos tickets CERRADOS de esa categoría que el equipo
         contestó, como precedentes: la primera consulta de la persona y la
-        última respuesta de soporte. Más recientes primero."""
+        última respuesta de soporte. Más recientes primero. Sólo los que se
+        movieron desde `since`, y nunca los de una cuenta eliminada: quien se
+        fue no sigue saliendo en los ejemplos."""
 
 
 class ReferenceLookup(ABC):

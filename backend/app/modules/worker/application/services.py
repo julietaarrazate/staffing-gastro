@@ -199,7 +199,7 @@ class WorkerProfileService:
         if profile is None:
             raise WorkerProfileNotFoundError(str(user_id))
         profile.go_available_now(latitude, longitude)
-        updated = await self._profiles.update(profile)
+        updated = await self._profiles.save_available_now(profile)
         # Fecha nueva para el reloj: borrar esta posición cuando venza
         # (`run_available_now_cleanup`). Si duerme, no se entera y la posición
         # queda guardada más de lo que dice `/privacidad`.
@@ -214,7 +214,7 @@ class WorkerProfileService:
         if profile is None:
             return
         profile.stop_available_now()
-        await self._profiles.update(profile)
+        await self._profiles.save_available_now(profile)
 
     async def get_my_earnings_summary(self, user_id: UUID) -> WorkerEarningsSummary:
         profile = await self._profiles.get_by_user_id(user_id)

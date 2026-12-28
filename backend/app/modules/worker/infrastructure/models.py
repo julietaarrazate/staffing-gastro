@@ -58,6 +58,10 @@ class WorkerProfileModel(Base):
     available_now_until: Mapped[datetime | None] = mapped_column(
         DateTime(timezone=True), nullable=True
     )
+    # ADR-0062: cuándo se le preguntó «¿Seguís disponible?» en esta ventana.
+    available_now_asked_at: Mapped[datetime | None] = mapped_column(
+        DateTime(timezone=True), nullable=True
+    )
 
     # --- Métricas ---
     rating: Mapped[float] = mapped_column(Float, nullable=False, default=0.0)

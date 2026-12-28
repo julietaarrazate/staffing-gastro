@@ -52,7 +52,10 @@ listados más abajo.
   Passkeys (WebAuthn, "huella/PIN") queda **diseñado en detalle pero sin
   construir** (Feature 3 del mismo doc).
 - **Alta de local desde el mapa** (ADR-0006): geocoder Nominatim/OSM gratis +
-  pin arrastrable como fuente de verdad de lat/lng.
+  pin arrastrable como fuente de verdad de lat/lng. Desde el 2026-12-28 se busca
+  al tocar «Buscar» (no mientras se escribe), salen hasta tres direcciones con su
+  barrio y, por ahora, sólo de Capital; fuera de CABA se usa la ubicación actual
+  o la carga a mano.
 - **Suscripciones Fase 1** al comercio (ADR-0005; sin plan gratis desde
   ADR-0020): planes inicial ($9.900)/básico/pro,
   pantalla "Mi plan", gating de publicación por tope mensual de **turnos
@@ -334,8 +337,12 @@ listados más abajo.
   —una sola captura, no un seguimiento— para que el comercio (mapa y
   matching de un turno) mida la distancia desde ahí y no desde su domicilio.
   Desde el 2026-12-19 (ADR-0043) su Inicio y su Mapa también miden desde ahí:
-  ve los turnos de donde está, no los de su domicilio. Dura 4h
-  (`AVAILABLE_NOW_TTL`) o hasta apagarlo, y al vencer la posición deja de
+  ve los turnos de donde está, no los de su domicilio. Dura 2h
+  (`AVAILABLE_NOW_TTL`; eran 4 hasta el ADR-0062, 2026-12-28) o hasta
+  apagarlo. Quince minutos antes de apagarse le pregunta «¿Seguís
+  disponible?», con un aviso al teléfono y en la misma tarjeta del Perfil:
+  «Sí, 2 horas más» toma la posición de ese momento, las veces que quiera;
+  si no contesta, se apaga sola. Al vencer la posición deja de
   usarse en todos lados (aviso, recomendados, mapa del comercio y feed). El
   Inicio lo explica en una línea y, prendido, dice hasta qué hora; el
   comercio lee en Buscar y en Recomendados qué quiere decir. El pin que ve el comercio

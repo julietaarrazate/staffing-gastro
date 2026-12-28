@@ -3,8 +3,9 @@ import { LEGAL_OWNER } from "@/lib/legal";
 
 /**
  * Textos y ejemplos de la landing «Pase». Las personas, los locales y los
- * pagos son de ejemplo (inventados). La página lo dice una sola vez, en el
- * pie (Julieta, 2026-12-27); desde el 2026-12-21 no lo decía.
+ * pagos son de ejemplo (inventados). La página no lo dice: Abril sacó el aviso
+ * el 2026-12-21, Julieta lo volvió a poner en el pie el 2026-12-27 y Abril lo
+ * sacó de nuevo el 2026-12-28 («no va»).
  */
 
 /** Los puestos que pasan por el título. */

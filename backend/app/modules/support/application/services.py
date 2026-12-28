@@ -1,6 +1,7 @@
 """Casos de uso del módulo support (tickets de soporte usuario ↔ Oído)."""
 
 import logging
+from datetime import datetime, timedelta, timezone
 from uuid import UUID
 
 from app.core.tz import now_art
@@ -136,12 +137,19 @@ class SupportService:
 
     # Cuántos casos ya resueltos acompañan a una sugerencia de respuesta.
     PRECEDENTES = 4
+    # Hasta cuándo un caso cerrado sirve de ejemplo. Los ejemplos salen del
+    # servidor hacia la IA con el texto de otra persona: pasado este plazo ya
+    # no salen, y los de una cuenta eliminada no salen nunca.
+    PRECEDENTES_VIGENCIA = timedelta(days=90)
 
     async def precedents_for(self, ticket: SupportTicket) -> list[ResolvedCase]:
         """La memoria del soporte: cómo contestó el equipo los últimos casos
         cerrados de la misma categoría. Sólo admin (lo exige la capa API)."""
         return await self._messages.list_resolved_cases(
-            ticket.category, exclude_ticket_id=ticket.id, limit=self.PRECEDENTES
+            ticket.category,
+            exclude_ticket_id=ticket.id,
+            limit=self.PRECEDENTES,
+            since=datetime.now(timezone.utc) - self.PRECEDENTES_VIGENCIA,
         )
 
     async def list_my_tickets(

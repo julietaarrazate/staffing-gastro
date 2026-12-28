@@ -40,10 +40,17 @@ test("un comercio nuevo carga nombre y ubicación, y termina en su panel", async
       headers: { "Access-Control-Allow-Origin": "*" },
       body: JSON.stringify([
         {
-          display_name: "Av. Corrientes 1234, Balvanera, CABA, Argentina",
+          display_name: "1234, Avenida Corrientes, Balvanera, Comuna 3, Buenos Aires, Argentina",
           lat: "-34.6045",
           lon: "-58.3872",
-          address: { suburb: "Balvanera", city: "CABA" },
+          address: {
+            road: "Avenida Corrientes",
+            house_number: "1234",
+            suburb: "Balvanera",
+            city: "Buenos Aires",
+            state: "Ciudad Autónoma de Buenos Aires",
+            "ISO3166-2-lvl4": "AR-C",
+          },
         },
       ]),
     })
@@ -96,8 +103,13 @@ test("un comercio nuevo carga nombre y ubicación, y termina en su panel", async
 
   const searchInput = page.getByPlaceholder("Buscá la dirección de tu local");
   await searchInput.fill("Av. Corrientes 1234");
-  await expect(page.getByText("Av. Corrientes 1234, Balvanera, CABA")).toBeVisible();
-  await page.getByText("Av. Corrientes 1234, Balvanera, CABA").click();
+  // Se busca al tocar «Buscar», no mientras se escribe (2026-12-28).
+  await page.getByRole("button", { name: "Buscar", exact: true }).click();
+  const resultado = page
+    .getByRole("list", { name: "Direcciones encontradas" })
+    .getByRole("button", { name: /Avenida Corrientes 1234/ });
+  await expect(resultado).toContainText("Balvanera, CABA");
+  await resultado.click();
 
   await expect(terminar).toBeEnabled();
   await terminar.click();

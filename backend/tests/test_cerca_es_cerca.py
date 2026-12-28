@@ -653,7 +653,7 @@ async def _prender_disponible_ahora(
 async def _vencer_disponible_ahora(
     session_factory: async_sessionmaker[AsyncSession], client: AsyncClient, headers: dict
 ) -> None:
-    """Empuja el vencimiento al pasado en la base, sin esperar las 4 horas y
+    """Empuja el vencimiento al pasado en la base, sin esperar las 2 horas y
     SIN correr la limpieza: la posición vencida sigue guardada, que es el
     caso que importa (nadie puede leerla aunque todavía esté)."""
     me = await client.get("/api/v1/workers/me/profile", headers=headers)
@@ -752,6 +752,7 @@ async def test_al_vencer_disponible_ahora_la_posicion_no_se_usa_en_ningun_lado(
     assert status.json() == {
         "active": False,
         "until": None,
+        "ask_from": None,
         "latitude": None,
         "longitude": None,
     }

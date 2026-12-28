@@ -192,6 +192,7 @@ def _available_now_response(profile: WorkerProfile) -> AvailableNowResponse:
     return AvailableNowResponse(
         active=profile.is_available_now,
         until=profile.available_now_until if profile.is_available_now else None,
+        ask_from=profile.available_now_ask_from,
         latitude=position[0] if position else None,
         longitude=position[1] if position else None,
     )

@@ -27,12 +27,14 @@ Diez chequeos independientes (más los que entran de afuera), un solo loop:
 6. **Cierre (ADR-0008, decisión 24):** turnos CHECK_OUT que el comercio no
    cerró — a las 24 h de la salida se le recuerda una vez; a las 72 h Oído
    lo cierra solo (`run_finish_check`).
-7. **"Disponible ahora" (ADR-0014):** perfiles de trabajador con esa posición
-   prendida cuyo TTL ya venció — se apaga sola (`WorkerProfile.stop_available_now`).
-   No es una regla de negocio, es minimización de datos: `is_available_now`
-   ya la trata como vencida en cuanto pasa el TTL (el matching/mapa nunca la
-   usan de más), este chequeo sólo borra la posición de la base en vez de
-   dejarla ahí sin uso indefinidamente.
+7. **"Disponible ahora" (ADR-0014 y ADR-0062):** perfiles de trabajador con
+   esa posición prendida. Quince minutos antes de que venza se le pregunta a
+   la persona «¿Seguís disponible?», una sola vez; cuando el TTL venció, se
+   apaga sola (`WorkerProfile.stop_available_now`). Apagarla no es una regla
+   de negocio, es minimización de datos: `is_available_now` ya la trata como
+   vencida en cuanto pasa el TTL (el matching/mapa nunca la usan de más),
+   este chequeo sólo borra la posición de la base en vez de dejarla ahí sin
+   uso indefinidamente.
 8. **Retención (2026-10-23):** borra las sesiones de refresh vencidas hace
    más de `REFRESH_SESSION_RETENTION` y las notificaciones **leídas** de más
    de `READ_NOTIFICATION_RETENTION`. Como mucho una vez cada
@@ -108,6 +110,7 @@ from uuid import UUID
 from app.core.config import settings
 from app.core.database import AsyncSessionLocal
 from app.core.dt import naive as _naive
+from app.core.tz import format_duracion, to_art
 from app.modules.shift.application.scheduler_signal import (
     latir,
     notify_scheduler,
@@ -127,6 +130,8 @@ from app.modules.favorite.infrastructure.repositories import SqlAlchemyFavoriteR
 from app.modules.matching.infrastructure.repositories import (
     SqlAlchemyCandidateRepository,
 )
+from app.modules.notification.domain.entities import Notification
+from app.modules.notification.domain.value_objects import NotificationType
 from app.modules.notification.infrastructure.admin_alerts import SqlAlchemyAdminAlerts
 from app.modules.notification.infrastructure.null_email_sender import NullEmailSender
 from app.modules.notification.infrastructure.repositories import (
@@ -168,6 +173,11 @@ from app.modules.subscription.infrastructure.expiry_job import (
 )
 from app.modules.subscription.infrastructure.repositories import (
     SqlAlchemySubscriptionRepository,
+)
+from app.modules.worker.domain.entities import (
+    AVAILABLE_NOW_ASK_BEFORE,
+    AVAILABLE_NOW_TTL,
+    WorkerProfile,
 )
 from app.modules.worker.infrastructure.repositories import (
     SqlAlchemyWorkerProfileRepository,
@@ -669,15 +679,59 @@ async def run_problem_check() -> datetime | None:
         return next_deadline
 
 
-async def run_available_now_cleanup() -> datetime | None:
-    """Una pasada de limpieza de "Disponible ahora" (ADR-0014). Público para
-    poder testearlo sin el loop.
+async def _preguntar_si_sigue_disponible(
+    session, workers: SqlAlchemyWorkerProfileRepository, profile: WorkerProfile
+) -> None:
+    """«¿Seguís disponible?» (ADR-0062), una sola vez por ventana. Primero se
+    anota que se preguntó, con un UPDATE que sólo pasa si la persona no lo
+    apagó ni lo renovó mientras tanto; recién después sale el aviso. Si el
+    aviso falla no se repite: se apaga sola, como antes de este cambio."""
+    hasta = profile.available_now_until
+    if hasta is None:
+        return
+    if not await workers.claim_available_now_ask(
+        profile.id, hasta, datetime.now(timezone.utc)
+    ):
+        return
+    await SqlAlchemyNotificationRepository(session).add(
+        Notification(
+            user_id=profile.user_id,
+            type=NotificationType.AVAILABLE_NOW_EXPIRING,
+            title="¿Seguís disponible?",
+            message=(
+                f"«Disponible ahora» se apaga a las {to_art(hasta):%H:%M}. "
+                f"Tocá para seguir {format_duracion(AVAILABLE_NOW_TTL)} más."
+            ),
+        )
+    )
 
-    Devuelve la próxima deadline de vencimiento FUTURA (el `available_now_until`
-    más temprano entre los perfiles todavía vigentes), o `None`. Minimización
-    de datos, no una regla de negocio: `WorkerProfile.is_available_now` ya
-    trata como apagado a quien venció, esto sólo borra la posición vieja de
-    la base en vez de dejarla ahí sin uso."""
+
+async def _apagar_lo_vencido(
+    workers: SqlAlchemyWorkerProfileRepository, profile: WorkerProfile
+) -> None:
+    """Borra la posición de quien venció. Con condición: la pasada decide
+    sobre una copia, y si la persona tocó «Sí, 2 horas más» después de que la
+    listaran, apagar con esa copia le borraba la ventana recién prendida
+    mientras su pantalla decía «disponible hasta las X». Si ya no vence a esa
+    hora no se toca nada: prender despierta al reloj, y la pasada siguiente
+    decide con lo nuevo."""
+    hasta = profile.available_now_until
+    if hasta is not None:
+        await workers.expire_available_now(profile.id, hasta)
+
+
+async def run_available_now_cleanup() -> datetime | None:
+    """Una pasada de "Disponible ahora" (ADR-0014 y ADR-0062). Público para
+    poder testearlo sin el loop. Hace dos cosas:
+
+    - **Apaga lo vencido.** Minimización de datos, no una regla de negocio:
+      `WorkerProfile.is_available_now` ya trata como apagado a quien venció,
+      esto sólo borra la posición vieja de la base en vez de dejarla ahí.
+    - **Pregunta antes de apagar.** En los últimos `AVAILABLE_NOW_ASK_BEFORE`
+      le manda «¿Seguís disponible?» a la persona, una sola vez por ventana.
+
+    Devuelve la próxima fecha FUTURA en la que hay algo para hacer (la
+    pregunta de quien todavía no la recibió, o el vencimiento), o `None`."""
     async with AsyncSessionLocal() as session:
         workers = SqlAlchemyWorkerProfileRepository(session)
         now = _naive(datetime.now(timezone.utc))
@@ -686,10 +740,23 @@ async def run_available_now_cleanup() -> datetime | None:
         for profile in profiles:
             deadline: datetime | None = _naive(profile.available_now_until)
             if now >= deadline:
-                profile.stop_available_now()
                 deadline = await _act(
-                    session, lambda _id, profile=profile: workers.update(profile), profile.id
+                    session,
+                    lambda _id, profile=profile: _apagar_lo_vencido(workers, profile),
+                    profile.id,
                 )
+            elif profile.available_now_ask_is_due(now):
+                reintento = await _act(
+                    session,
+                    lambda _id, profile=profile: _preguntar_si_sigue_disponible(
+                        session, workers, profile
+                    ),
+                    profile.id,
+                )
+                deadline = _earlier(deadline, reintento)
+            elif profile.available_now_asked_at is None:
+                # Todavía no toca preguntar: despertarse para eso.
+                deadline = deadline - AVAILABLE_NOW_ASK_BEFORE
             next_deadline = _earlier(next_deadline, deadline)
         return next_deadline
 

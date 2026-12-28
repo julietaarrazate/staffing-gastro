@@ -58,6 +58,7 @@ def _to_entity(model: WorkerProfileModel) -> WorkerProfile:
         available_now_latitude=model.available_now_latitude,
         available_now_longitude=model.available_now_longitude,
         available_now_until=model.available_now_until,
+        available_now_asked_at=model.available_now_asked_at,
         rating=model.rating,
         events_completed=model.events_completed,
         punctuality_rate=model.punctuality_rate,
@@ -94,9 +95,10 @@ def _apply_editable_fields(model: WorkerProfileModel, profile: WorkerProfile) ->
     model.cv_format = cv_file.format if cv_file else None
     model.cv_delivery_type = cv_file.delivery_type if cv_file else None
     model.is_available = profile.is_available
-    model.available_now_latitude = profile.available_now_latitude
-    model.available_now_longitude = profile.available_now_longitude
-    model.available_now_until = profile.available_now_until
+    # «Disponible ahora» no va acá: lo escriben `save_available_now` (la
+    # persona) y `expire_available_now`/`claim_available_now_ask` (el reloj).
+    # Guardando el perfil con una copia leída un instante antes, volvía una
+    # posición que el reloj acababa de borrar o se perdía la pregunta anotada.
 
 
 class SqlAlchemyWorkerProfileRepository(WorkerProfileRepository):
@@ -287,6 +289,63 @@ class SqlAlchemyWorkerProfileRepository(WorkerProfileRepository):
             .values(arrival_reports=WorkerProfileModel.arrival_reports + 1)
         )
         await self._session.commit()
+
+    async def claim_available_now_ask(
+        self, profile_id: UUID, until: datetime, asked_at: datetime
+    ) -> bool:
+        # UPDATE con condición: si la persona lo apagó o eligió seguir entre
+        # que la pasada la listó y este momento, `until` ya no coincide y no
+        # se le pregunta; y dos pasadas a la vez preguntan una sola vez.
+        result = await self._session.execute(
+            update(WorkerProfileModel)
+            .where(
+                WorkerProfileModel.id == profile_id,
+                WorkerProfileModel.available_now_until == until,
+                WorkerProfileModel.available_now_asked_at.is_(None),
+            )
+            .values(available_now_asked_at=asked_at)
+        )
+        await self._session.commit()
+        return result.rowcount == 1
+
+    async def save_available_now(self, profile: WorkerProfile) -> WorkerProfile:
+        # UPDATE explícito y no `update(profile)`: guardando el modelo, un dato
+        # que quedó igual a como se leyó no se escribe, y la pregunta que el
+        # reloj anotó mientras tanto sobrevivía en la ventana nueva.
+        await self._session.execute(
+            update(WorkerProfileModel)
+            .where(WorkerProfileModel.id == profile.id)
+            .values(
+                available_now_latitude=profile.available_now_latitude,
+                available_now_longitude=profile.available_now_longitude,
+                available_now_until=profile.available_now_until,
+                available_now_asked_at=profile.available_now_asked_at,
+            )
+        )
+        await self._session.commit()
+        model = await self._session.get(
+            WorkerProfileModel, profile.id, populate_existing=True
+        )
+        if model is None:
+            raise ValueError("El perfil no existe")
+        return _to_entity(model)
+
+    async def expire_available_now(self, profile_id: UUID, until: datetime) -> bool:
+        result = await self._session.execute(
+            update(WorkerProfileModel)
+            .where(
+                WorkerProfileModel.id == profile_id,
+                WorkerProfileModel.available_now_until == until,
+            )
+            .values(
+                available_now_latitude=None,
+                available_now_longitude=None,
+                available_now_until=None,
+                available_now_asked_at=None,
+            )
+        )
+        await self._session.commit()
+        return result.rowcount == 1
 
     async def list_with_available_now_set(self) -> list[WorkerProfile]:
         stmt = select(WorkerProfileModel).where(
