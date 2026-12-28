@@ -30,7 +30,7 @@ afterEach(() => vi.unstubAllGlobals());
 describe("getCurrentPosition", () => {
   it("con el GPS andando entrega la posición al primer intento, con precisión alta", async () => {
     const pedidos = ponerGps([{ ok: [-34.58, -58.43] }]);
-    await expect(getCurrentPosition()).resolves.toEqual({ latitude: -34.58, longitude: -58.43 });
+    await expect(getCurrentPosition()).resolves.toEqual({ latitude: -34.58, longitude: -58.43, accuracy: 15 });
     expect(pedidos).toHaveLength(1);
     expect(pedidos[0].enableHighAccuracy).toBe(true);
   });
@@ -43,7 +43,7 @@ describe("getCurrentPosition", () => {
 
   it("sin señal prueba una segunda vez, sin exigir precisión alta y aceptando una posición de hace un minuto", async () => {
     const pedidos = ponerGps([{ falla: 2 }, { ok: [-34.58, -58.43] }]);
-    await expect(getCurrentPosition()).resolves.toEqual({ latitude: -34.58, longitude: -58.43 });
+    await expect(getCurrentPosition()).resolves.toEqual({ latitude: -34.58, longitude: -58.43, accuracy: 15 });
     expect(pedidos).toHaveLength(2);
     expect(pedidos[1].enableHighAccuracy).toBe(false);
     expect(pedidos[1].maximumAge).toBe(60_000);
@@ -51,7 +51,7 @@ describe("getCurrentPosition", () => {
 
   it("si se agota el tiempo también prueba una segunda vez", async () => {
     const pedidos = ponerGps([{ falla: 3 }, { ok: [-34.58, -58.43] }]);
-    await expect(getCurrentPosition()).resolves.toEqual({ latitude: -34.58, longitude: -58.43 });
+    await expect(getCurrentPosition()).resolves.toEqual({ latitude: -34.58, longitude: -58.43, accuracy: 15 });
     expect(pedidos).toHaveLength(2);
   });
 
@@ -71,12 +71,22 @@ describe("getCurrentPosition", () => {
 
   it("la segunda vez acepta la posición por wifi, con 60 metros de error", async () => {
     ponerGps([{ falla: 2 }, { ok: [-34.58, -58.43], errorM: 60 }]);
+    await expect(getCurrentPosition()).resolves.toEqual({ latitude: -34.58, longitude: -58.43, accuracy: 60 });
+  });
+
+  it("entrega el error que informa el teléfono, en metros enteros (se suma al radio de la llegada)", async () => {
+    ponerGps([{ ok: [-34.58, -58.43], errorM: 47.6 }]);
+    await expect(getCurrentPosition()).resolves.toEqual({ latitude: -34.58, longitude: -58.43, accuracy: 48 });
+  });
+
+  it("si el teléfono no informa el error, la posición va sin él", async () => {
+    ponerGps([{ ok: [-34.58, -58.43], errorM: Number.NaN }]);
     await expect(getCurrentPosition()).resolves.toEqual({ latitude: -34.58, longitude: -58.43 });
   });
 
   it("la primera vez la posición vale con el error que traiga, como hasta ahora (una compu no tiene GPS)", async () => {
     const pedidos = ponerGps([{ ok: [-34.58, -58.43], errorM: 1500 }]);
-    await expect(getCurrentPosition()).resolves.toEqual({ latitude: -34.58, longitude: -58.43 });
+    await expect(getCurrentPosition()).resolves.toEqual({ latitude: -34.58, longitude: -58.43, accuracy: 1500 });
     expect(pedidos).toHaveLength(1);
   });
 

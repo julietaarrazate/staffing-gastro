@@ -106,6 +106,12 @@ EARLY_CHECKIN_WINDOW = timedelta(minutes=30)
 # del lugar de verdad (prueba de Julieta, 2026-12-27).
 CHECK_RADIUS_KM = 0.3
 
+# El teléfono dice, con cada posición, cuántos metros de error puede tener.
+# Adentro de un local suele ser de 50 a 200: quien está en la puerta puede
+# figurar a 350 m. Ese margen se suma al radio, hasta este tope (decisión de
+# Abril, 2026-12-28): más que eso ya no es «estar en el local».
+CHECK_ACCURACY_MARGIN_MAX_KM = 0.3
+
 # "Va en camino" (2026-09): cuánto antes del turno el trabajador puede empezar
 # a compartir dónde está, para que el comercio vea que está llegando (pedido de
 # Julieta: "que muestre la ruta del trabajador yendo al local, eso genera
@@ -1098,23 +1104,34 @@ class Shift:
         return not es_centro_de_zona(self.latitude, self.longitude)
 
     def _ensure_at_venue(
-        self, latitude: float, longitude: float, action: str, *, que_hacer: str = ""
+        self,
+        latitude: float,
+        longitude: float,
+        action: str,
+        *,
+        accuracy_m: float | None = None,
+        que_hacer: str = "",
     ) -> None:
         """Rechaza la marca si la posición está a más de `CHECK_RADIUS_KM` del
         local. Sin coordenadas en el turno, o con sólo el barrio (ver
         `has_exact_location`), no hay contra qué medir: se acepta, para que
         nadie figure ausente estando en el lugar.
+        `accuracy_m`: el error que el teléfono informa para esa posición, en
+        metros; se suma al radio hasta `CHECK_ACCURACY_MARGIN_MAX_KM`.
         `que_hacer` es una frase más para el mensaje, si hay otra salida."""
         if not self.has_exact_location:
             return
         distance_km = haversine_km(latitude, longitude, self.latitude, self.longitude)
-        if distance_km is None or distance_km <= CHECK_RADIUS_KM:
+        margen_km = min(max(accuracy_m or 0.0, 0.0) / 1000, CHECK_ACCURACY_MARGIN_MAX_KM)
+        if distance_km is None or distance_km <= CHECK_RADIUS_KM + margen_km:
             return
         meters = round(distance_km * 1000)
         texto = f"Tenés que estar en el local para marcar {action} (estás a {meters} metros)."
         raise WorkerTooFarFromShiftError(f"{texto} {que_hacer}".rstrip())
 
-    def check_in(self, latitude: float, longitude: float) -> None:
+    def check_in(
+        self, latitude: float, longitude: float, accuracy_m: float | None = None
+    ) -> None:
         """CONFIRMADO/EN_CAMINO → CHECK_IN: el trabajador llega y marca su
         ubicación.
 
@@ -1143,7 +1160,7 @@ class Shift:
             raise InvalidShiftTransitionError(
                 "Este turno ya terminó: no se puede marcar la llegada."
             )
-        self._ensure_at_venue(latitude, longitude, "la llegada")
+        self._ensure_at_venue(latitude, longitude, "la llegada", accuracy_m=accuracy_m)
         self.status = ShiftStatus.CHECK_IN
         self.check_in_latitude = latitude
         self.check_in_longitude = longitude
@@ -1268,6 +1285,8 @@ class Shift:
         latitude: float | None = None,
         longitude: float | None = None,
         now: datetime | None = None,
+        *,
+        accuracy_m: float | None = None,
     ) -> None:
         """CHECK_IN/TRABAJANDO → CHECK_OUT: el trabajador termina y marca la
         salida. ADR-0008: mismo criterio que `check_in()`, directo desde
@@ -1297,6 +1316,7 @@ class Shift:
                 latitude,
                 longitude,
                 "la salida",
+                accuracy_m=accuracy_m,
                 que_hacer=salida_desde_cualquier_lado(format_inicio_art(self.end_at, now)),
             )
         self._mark_check_out(now, latitude=latitude, longitude=longitude)

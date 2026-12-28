@@ -2426,11 +2426,17 @@ class ShiftService(
         )
 
     async def check_in(
-        self, worker_profile_id: UUID, shift_id: UUID, latitude: float, longitude: float
+        self,
+        worker_profile_id: UUID,
+        shift_id: UUID,
+        latitude: float,
+        longitude: float,
+        accuracy_m: float | None = None,
     ) -> Shift:
-        """El trabajador marca su llegada al turno con su ubicación."""
+        """El trabajador marca su llegada al turno con su ubicación y el error
+        que el teléfono informa para ella (`Shift._ensure_at_venue`)."""
         shift = await self._get_assigned_to(worker_profile_id, shift_id)
-        shift.check_in(latitude, longitude)
+        shift.check_in(latitude, longitude, accuracy_m)
         updated = await self._shifts.update(shift)
         # Plazo nuevo: el aviso de marcar la salida (ADR-0053).
         notify_scheduler()
@@ -2448,11 +2454,12 @@ class ShiftService(
         shift_id: UUID,
         latitude: float | None = None,
         longitude: float | None = None,
+        accuracy_m: float | None = None,
     ) -> Shift:
         """El trabajador marca el fin del turno: con su ubicación si todavía no
         terminó el horario; después, desde donde esté (`Shift.check_out`)."""
         shift = await self._get_assigned_to(worker_profile_id, shift_id)
-        shift.check_out(latitude, longitude)
+        shift.check_out(latitude, longitude, accuracy_m=accuracy_m)
         updated = await self._shifts.update(shift)
         nombre = await self._worker_name(worker_profile_id) or "La persona elegida"
         # En pausa por un aviso de problema no se le pide cerrarlo: no puede.

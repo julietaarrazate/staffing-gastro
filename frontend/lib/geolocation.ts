@@ -25,7 +25,11 @@ const MENSAJE_PERMISO = "No pudimos acceder a tu ubicación. Activá los permiso
 const MENSAJE_SIN_SENAL =
   "No encontramos tu ubicación. Probá de nuevo cerca de una ventana o al aire libre.";
 
-type Posicion = { latitude: number; longitude: number };
+/** `accuracy`: el error que el teléfono informa para esa posición, en metros
+ *  enteros, si lo dice. Al marcar la llegada el servidor lo suma al radio del
+ *  local, con tope: adentro de un local el teléfono se ubica con 50 a 200 m de
+ *  error y quien está en la puerta figuraba «lejos». */
+export type Posicion = { latitude: number; longitude: number; accuracy?: number };
 
 function pedir(opciones: PositionOptions, errorMaximoM?: number): Promise<Posicion> {
   return new Promise((resolve, reject) => {
@@ -39,6 +43,9 @@ function pedir(opciones: PositionOptions, errorMaximoM?: number): Promise<Posici
         resolve({
           latitude: position.coords.latitude,
           longitude: position.coords.longitude,
+          ...(typeof errorM === "number" && Number.isFinite(errorM) && errorM >= 0
+            ? { accuracy: Math.round(errorM) }
+            : {}),
         });
       },
       (error) => reject(error),
