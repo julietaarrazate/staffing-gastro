@@ -21,6 +21,8 @@ const BY_TYPE: Record<NotificationType, string> = {
   // ADR-0061. Llegada avisada sin ubicación: cada aviso trae su turno.
   arrival_reported: "/shifts",
   arrival_report_answered: "/my-shifts",
+  // ADR-0062. «¿Seguís disponible?»: la tarjeta que pregunta está en el Perfil.
+  available_now_expiring: "/profile",
   departure_reminder: "/my-shifts",
   applied_shift_changed: "/my-shifts",
   // Novedad de la app: cada aviso trae su link (perfil o publicar turno).

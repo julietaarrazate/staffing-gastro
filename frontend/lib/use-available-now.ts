@@ -2,9 +2,14 @@
 
 /**
  * "Disponible ahora" (ADR-0014): el trabajador prende su posición real por
- * una ventana corta (`AVAILABLE_NOW_TTL`, 4h en el backend), para que el
- * comercio mida la distancia desde dónde está buscando AHORA y no desde su
- * domicilio. Desde el ADR-0043 su Inicio y su Mapa también miden desde ahí.
+ * una ventana corta (`AVAILABLE_NOW_TTL`, 2h en el backend desde el ADR-0062),
+ * para que el comercio mida la distancia desde dónde está buscando AHORA y no
+ * desde su domicilio. Desde el ADR-0043 su Inicio y su Mapa también miden
+ * desde ahí.
+ *
+ * ADR-0062: en los últimos minutos de la ventana (`ask_from`, lo dice el
+ * servidor) la tarjeta pregunta «¿Seguís disponible?». Seguir es `start()` otra
+ * vez: lo toca la persona y se toma la posición de ese momento.
  *
  * Distinto de `useEnRouteSharing` ("va en camino") en lo esencial:
  * - **Una sola captura, no seguimiento.** `start()` pide la posición UNA
@@ -36,6 +41,8 @@ export interface AvailableNow {
   active: boolean;
   /** ISO de cuándo vence, para mostrar "hasta las 22:30". */
   until: string | null;
+  /** `true` en los últimos minutos de la ventana: toca preguntar si sigue. */
+  asking: boolean;
   /** La posición compartida, mientras sigue vigente (ADR-0043): desde ahí
    * miden el Inicio y el Mapa. `null` apagado o vencido. */
   origin: [number, number] | null;
@@ -96,6 +103,21 @@ export function useAvailableNow(token: string | null): AvailableNow {
     return () => clearTimeout(timer);
   }, [until]);
 
+  // Cuándo empieza a preguntar «¿Seguís disponible?». El reloj propio (`ahora`)
+  // se mueve sólo desde un timer o al volver a primer plano, nunca en el cuerpo
+  // de un efecto; si queda atrasado, lo peor es que tarde en preguntar.
+  const askFrom = status.active ? (status.ask_from ?? null) : null;
+  const [ahora, setAhora] = useState(() => Date.now());
+  useEffect(() => {
+    if (!askFrom) return;
+    const desde = Date.parse(askFrom);
+    if (Number.isNaN(desde)) return;
+    const falta = Math.max(0, desde - Date.now());
+    const timer = setTimeout(() => setAhora(Date.now()), Math.min(falta, 2 ** 31 - 1));
+    return () => clearTimeout(timer);
+  }, [askFrom]);
+  const asking = askFrom !== null && ahora >= Date.parse(askFrom);
+
   // Al volver a primer plano: los timers de una pestaña oculta se frenan (o la
   // PWA estuvo suspendida) y el servidor pudo haberlo apagado o prendido desde
   // otro lado. Se compara con la hora y se vuelve a pedir el estado real.
@@ -103,6 +125,7 @@ export function useAvailableNow(token: string | null): AvailableNow {
     if (!token) return;
     function onVisible() {
       if (document.visibilityState !== "visible") return;
+      setAhora(Date.now());
       setStatus((prev) =>
         prev.until && Date.parse(prev.until) <= Date.now() ? { active: false, until: null } : prev
       );
@@ -157,5 +180,14 @@ export function useAvailableNow(token: string | null): AvailableNow {
     [lat, lng]
   );
 
-  return { active: status.active, until: status.until, origin, loading, error, start, stop };
+  return {
+    active: status.active,
+    until: status.until,
+    asking,
+    origin,
+    loading,
+    error,
+    start,
+    stop,
+  };
 }

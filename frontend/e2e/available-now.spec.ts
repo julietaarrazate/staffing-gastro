@@ -1,5 +1,5 @@
 import { test, expect, type Page } from "@playwright/test";
-import { blockExternalHosts, injectSession, mockEmptyNotifications } from "./mocks";
+import { blockExternalHosts, injectSession, mockEmptyNotifications, setTheme } from "./mocks";
 
 /**
  * "Disponible ahora" (ADR-0014): el trabajador prende una posición vigente
@@ -12,7 +12,7 @@ import { blockExternalHosts, injectSession, mockEmptyNotifications } from "./moc
  */
 
 // Vence en el futuro: una hora ya pasada se muestra apagada (el reloj local).
-const hastaDentroDe4Horas = () => new Date(Date.now() + 4 * 3600_000).toISOString();
+const hastaDentroDe2Horas = () => new Date(Date.now() + 2 * 3600_000).toISOString();
 
 const WORKER_SESSION = {
   id: "user-1",
@@ -91,7 +91,7 @@ test("el trabajador prende y apaga 'Disponible ahora' desde su perfil", async ({
       await route.fulfill({
         status: 200,
         contentType: "application/json",
-        body: JSON.stringify({ active, until: active ? hastaDentroDe4Horas() : null }),
+        body: JSON.stringify({ active, until: active ? hastaDentroDe2Horas() : null }),
       });
     } else if (method === "POST") {
       postedBody = route.request().postDataJSON();
@@ -99,7 +99,7 @@ test("el trabajador prende y apaga 'Disponible ahora' desde su perfil", async ({
       await route.fulfill({
         status: 200,
         contentType: "application/json",
-        body: JSON.stringify({ active: true, until: hastaDentroDe4Horas() }),
+        body: JSON.stringify({ active: true, until: hastaDentroDe2Horas() }),
       });
     } else if (method === "DELETE") {
       active = false;
@@ -119,6 +119,75 @@ test("el trabajador prende y apaga 'Disponible ahora' desde su perfil", async ({
 
   await page.getByRole("button", { name: "Dejar de compartir" }).click();
   await expect(page.getByText("Avisá que estás disponible ahora")).toBeVisible();
+});
+
+/**
+ * ADR-0062: dura 2 horas y, en los últimos minutos, la tarjeta pregunta si
+ * sigue. «Sí, 2 horas más» vuelve a prenderlo con la posición de ese momento.
+ */
+for (const tema of ["light", "dark"] as const) {
+  test(`cerca del final pregunta «¿Seguís disponible?» y seguir toma la posición de ahora (${tema})`, async ({
+    page,
+    context,
+  }) => {
+    await context.grantPermissions(["geolocation"]);
+    await context.setGeolocation({ latitude: -34.61, longitude: -58.42 });
+
+    await setTheme(page, tema);
+    await injectSession(page);
+    await blockExternalHosts(page);
+    await mockEmptyNotifications(page);
+    await mockWorkerProfileScreen(page);
+
+    const enMinutos = (min: number) => new Date(Date.now() + min * 60_000).toISOString();
+    // Le quedan 10 minutos: el servidor ya dice que toca preguntar.
+    let estado = { active: true, until: enMinutos(10), ask_from: enMinutos(-5) };
+    const enviados: unknown[] = [];
+    await page.route("**/api/v1/workers/me/available-now", async (route) => {
+      const method = route.request().method();
+      if (method === "POST") {
+        enviados.push(route.request().postDataJSON());
+        estado = { active: true, until: enMinutos(120), ask_from: enMinutos(105) };
+      }
+      await route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify(estado) });
+    });
+
+    await page.goto("/profile");
+
+    await expect(page.getByText("¿Seguís disponible?", { exact: true })).toBeVisible();
+    await expect(page.getByText(/Se apaga a las \d{2}:\d{2}\. Si seguís, tomamos tu posición de ahora/)).toBeVisible();
+    // La otra salida sigue a la vista.
+    await expect(page.getByRole("button", { name: "Dejar de compartir" })).toBeVisible();
+    if (process.env.CAPTURAS_DIR) {
+      await page.screenshot({ path: `${process.env.CAPTURAS_DIR}/disponible-pregunta-${tema}-390.png`, fullPage: true });
+    }
+
+    await page.getByRole("button", { name: "Sí, 2 horas más" }).click();
+
+    // Vuelve al estado prendido de siempre, con dos horas por delante.
+    await expect(page.getByText("Estás disponible ahora", { exact: true })).toBeVisible();
+    await expect(page.getByRole("button", { name: "Sí, 2 horas más" })).toHaveCount(0);
+    expect(enviados).toEqual([{ latitude: -34.61, longitude: -58.42 }]);
+  });
+}
+
+test("apagado, dice que dura dos horas y que antes de apagarse pregunta", async ({ page }) => {
+  await injectSession(page);
+  await blockExternalHosts(page);
+  await mockEmptyNotifications(page);
+  await mockWorkerProfileScreen(page);
+  await page.route("**/api/v1/workers/me/available-now", (route) =>
+    route.fulfill({
+      status: 200,
+      contentType: "application/json",
+      body: JSON.stringify({ active: false, until: null, ask_from: null }),
+    })
+  );
+
+  await page.goto("/profile");
+  await expect(
+    page.getByText("Se apaga solo a las 2 horas, o cuando quieras; un rato antes te preguntamos si seguís.")
+  ).toBeVisible();
 });
 
 const EMPLOYER_SESSION = {
