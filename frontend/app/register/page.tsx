@@ -11,6 +11,8 @@ import { Button, TextField } from "@/components/ui";
 import PantallaAcceso from "@/components/acceso/pase/PantallaAccesoPase";
 import { medir } from "@/lib/analitica";
 import AceptoTerminos from "@/components/acceso/AceptoTerminos";
+import SugerenciaDeMail from "@/components/acceso/SugerenciaDeMail";
+import { sugerenciaDeMail } from "@/lib/mail-mal-escrito";
 import TurnstileWidget, { TurnstileTemprano } from "@/components/TurnstileWidget";
 import { TURNSTILE_SITE_KEY } from "@/lib/turnstile";
 import { useEsperaServidorOcupado } from "@/lib/use-espera-servidor-ocupado";
@@ -60,6 +62,9 @@ function RegisterForm() {
   // U101: `AAAA-MM-DD`. Oído es sólo para mayores de 18; no se muestra a nadie.
   const [birthDate, setBirthDate] = useState("");
   const [email, setEmail] = useState("");
+  // «¿Quisiste decir …@gmail.com?»: se mira al salir del campo, no mientras
+  // se escribe, y se va apenas la persona vuelve a tocar la dirección.
+  const [sugerencia, setSugerencia] = useState<string | null>(null);
   const [password, setPassword] = useState("");
   // Si la dirección no trae el rol, se pregunta (y la pregunta queda a la
   // vista después de elegir, para que las teclas no se muevan).
@@ -186,16 +191,31 @@ function RegisterForm() {
                 </p>
               )}
             </div>
-            <TextField
-              type="email"
-              name="email"
-              autoComplete="email"
-              label="Email"
-              value={email}
-              onChange={setEmail}
-              placeholder="tu@email.com"
-              required
-            />
+            <div>
+              <TextField
+                type="email"
+                name="email"
+                autoComplete="email"
+                label="Email"
+                value={email}
+                onChange={(valor) => {
+                  setEmail(valor);
+                  setSugerencia(null);
+                }}
+                onBlur={() => setSugerencia(sugerenciaDeMail(email))}
+                placeholder="tu@email.com"
+                required
+              />
+              {sugerencia && (
+                <SugerenciaDeMail
+                  sugerencia={sugerencia}
+                  alCorregir={() => {
+                    setEmail(sugerencia);
+                    setSugerencia(null);
+                  }}
+                />
+              )}
+            </div>
             <div>
               <TextField
                 type="password"

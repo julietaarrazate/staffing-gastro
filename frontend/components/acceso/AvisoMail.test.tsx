@@ -3,6 +3,29 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import AvisoMail from "./AvisoMail";
 
 vi.mock("@/lib/auth-context", () => ({ useAuth: () => ({ token: "sesion" }) }));
+// La hoja se prueba aparte (`CorregirEmail.test.tsx`): acá alcanza con saber
+// que se abre con la dirección de la cuenta y qué pasa cuando avisa.
+vi.mock("@/components/CorregirEmail", () => ({
+  default: ({
+    open,
+    emailActual,
+    alCorregir,
+  }: {
+    open: boolean;
+    emailActual: string;
+    alCorregir: (c: { email: string; mailSalio: boolean }) => void;
+  }) =>
+    open ? (
+      <div role="dialog" aria-label="Corregí tu email" data-email={emailActual}>
+        <button type="button" onClick={() => alCorregir({ email: "ana@gmail.com", mailSalio: true })}>
+          hoja: salió
+        </button>
+        <button type="button" onClick={() => alCorregir({ email: "ana@gmail.com", mailSalio: false })}>
+          hoja: no salió
+        </button>
+      </div>
+    ) : null,
+}));
 const post = vi.fn();
 let limitado = false;
 vi.mock("@/lib/api", () => ({
@@ -77,5 +100,42 @@ describe("AvisoMail", () => {
     await waitFor(() => expect(screen.getByRole("alert")).toHaveTextContent("Demasiados intentos"));
     expect(screen.queryByTestId("aviso-mail-pedido")).toBeNull();
     expect(screen.getByRole("button", { name: "Pedir el mail de nuevo" })).toBeEnabled();
+  });
+
+  it("«Corregir la dirección» abre la hoja con la dirección del alta", () => {
+    render(<AvisoMail email="ana@correo.com" />);
+    expect(screen.queryByRole("dialog")).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: "Corregir la dirección" }));
+    expect(screen.getByRole("dialog", { name: "Corregí tu email" })).toHaveAttribute(
+      "data-email",
+      "ana@correo.com"
+    );
+    // Las dos salidas siguen a la vista: pedirlo de nuevo y corregir.
+    expect(screen.getByRole("button", { name: "Pedir el mail de nuevo" })).toBeInTheDocument();
+  });
+
+  it("corregida la dirección, cierra la hoja y dice que el mail salió a la nueva", () => {
+    render(<AvisoMail email="ana@correo.com" />);
+    fireEvent.click(screen.getByRole("button", { name: "Corregir la dirección" }));
+    fireEvent.click(screen.getByRole("button", { name: "hoja: salió" }));
+    expect(screen.queryByRole("dialog")).toBeNull();
+    expect(screen.getByTestId("aviso-mail-corregido")).toHaveTextContent("Listo. Salió a la dirección nueva.");
+  });
+
+  it("si el mail a la dirección nueva no pudo salir, no dice «salió»", () => {
+    render(<AvisoMail email="ana@correo.com" />);
+    fireEvent.click(screen.getByRole("button", { name: "Corregir la dirección" }));
+    fireEvent.click(screen.getByRole("button", { name: "hoja: no salió" }));
+    const aviso = screen.getByTestId("aviso-mail-corregido");
+    expect(aviso).toHaveTextContent("el mail no pudo salir");
+    expect(aviso).not.toHaveTextContent("Listo. Salió");
+  });
+
+  it("con el mail ya confirmado no ofrece corregir la dirección", async () => {
+    post.mockResolvedValue({ outcome: "already_verified" });
+    render(<AvisoMail email="ana@correo.com" />);
+    fireEvent.click(screen.getByRole("button", { name: "Pedir el mail de nuevo" }));
+    await waitFor(() => expect(screen.getByTestId("aviso-mail-aviso")).toBeInTheDocument());
+    expect(screen.queryByRole("button", { name: "Corregir la dirección" })).toBeNull();
   });
 });

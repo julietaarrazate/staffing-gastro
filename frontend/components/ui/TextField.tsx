@@ -11,6 +11,7 @@ export default function TextField({
   name,
   value,
   onChange,
+  onBlur,
   type = "text",
   autoComplete,
   placeholder,
@@ -34,6 +35,9 @@ export default function TextField({
   name?: string;
   value: string | number;
   onChange: (value: string) => void;
+  /** Al salir del campo: para revisar lo escrito recién cuando la persona
+   *  terminó (la sugerencia de un mail mal escrito), no mientras tipea. */
+  onBlur?: () => void;
   type?: string;
   /** Pista de autocompletado (`"email"`, `"current-password"`,
    *  `"new-password"`, `"name"`, etc.) — sin esto el navegador y los
@@ -81,6 +85,7 @@ export default function TextField({
           aria-label={ariaLabel}
           value={value}
           onChange={(e) => onChange(e.target.value)}
+          onBlur={onBlur}
           placeholder={placeholder}
           required={required}
           inputMode={inputMode}

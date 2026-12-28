@@ -207,7 +207,7 @@ _email_correction_per_day = RateLimiter(
     max_attempts=3,
     window_seconds=86_400,
     name="email_correction_per_day",
-    exceeded_message="Hoy ya corregiste tu dirección tres veces. Probá de nuevo mañana.",
+    exceeded_message="Hoy ya corregiste tu dirección 3 veces.",
 )
 # Verificación en dos pasos (ADR-0023): el paso del código del login, igual
 # que el login por IP. Además del tope por desafío y por cuenta, que viven en

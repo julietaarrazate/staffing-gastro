@@ -47,6 +47,29 @@ vi.mock("@/components/ui", () => ({
     </button>
   ),
 }));
+// La hoja se prueba aparte (`CorregirEmail.test.tsx`): acá alcanza con saber
+// que se abre con la dirección de la cuenta y qué pasa cuando avisa.
+vi.mock("@/components/CorregirEmail", () => ({
+  default: ({
+    open,
+    emailActual,
+    alCorregir,
+  }: {
+    open: boolean;
+    emailActual: string;
+    alCorregir: (c: { email: string; mailSalio: boolean }) => void;
+  }) =>
+    open ? (
+      <div role="dialog" aria-label="Corregí tu email" data-email={emailActual}>
+        <button type="button" onClick={() => alCorregir({ email: "ana@gmail.com", mailSalio: true })}>
+          hoja: salió
+        </button>
+        <button type="button" onClick={() => alCorregir({ email: "ana@gmail.com", mailSalio: false })}>
+          hoja: no salió
+        </button>
+      </div>
+    ) : null,
+}));
 
 import EmailSinConfirmar from "./EmailSinConfirmar";
 
@@ -246,6 +269,50 @@ describe("EmailSinConfirmar", () => {
     await waitFor(() => expect(screen.getByTestId("aviso-email-pedido")).toBeInTheDocument());
     fireEvent.click(screen.getByRole("button", { name: "Cerrar" }));
     expect(screen.queryByRole("dialog")).toBeNull();
+  });
+
+  it("la dirección de la banda se toca para corregirla y abre la hoja con esa dirección", () => {
+    conCuenta();
+    render(<EmailSinConfirmar />);
+    expect(screen.queryByRole("dialog")).toBeNull();
+    const direccion = screen.getByRole("button", { name: "Corregir la dirección ana@correo.com" });
+    // Va adentro de la frase: la banda no suma un botón ni un renglón.
+    expect(screen.getByTestId("banda-email-sin-confirmar")).toContainElement(direccion);
+    expect(direccion).toHaveTextContent("ana@correo.com");
+    fireEvent.click(direccion);
+    expect(screen.getByRole("dialog", { name: "Corregí tu email" })).toHaveAttribute(
+      "data-email",
+      "ana@correo.com"
+    );
+  });
+
+  it("corregida la dirección, la hoja se cierra y la banda dice que el mail salió a la nueva", () => {
+    conCuenta();
+    render(<EmailSinConfirmar />);
+    fireEvent.click(screen.getByRole("button", { name: "Corregir la dirección ana@correo.com" }));
+    fireEvent.click(screen.getByRole("button", { name: "hoja: salió" }));
+    expect(screen.queryByRole("dialog")).toBeNull();
+    expect(screen.getByTestId("banda-email-corregido")).toHaveTextContent("Listo. Salió a la dirección nueva.");
+  });
+
+  it("si el mail a la dirección nueva no pudo salir, la banda no dice «salió»", () => {
+    conCuenta();
+    render(<EmailSinConfirmar />);
+    fireEvent.click(screen.getByRole("button", { name: "Corregir la dirección ana@correo.com" }));
+    fireEvent.click(screen.getByRole("button", { name: "hoja: no salió" }));
+    const aviso = screen.getByTestId("banda-email-corregido");
+    expect(aviso).toHaveTextContent("el mail no pudo salir. Pedilo de nuevo en un rato.");
+    expect(aviso).not.toHaveTextContent("Listo. Salió");
+  });
+
+  it("el cartel que frena también ofrece corregir la dirección: se va el cartel y sube la hoja", () => {
+    conCuenta();
+    render(<EmailSinConfirmar />);
+    act(() => freno.handler?.());
+    expect(screen.getByRole("dialog", { name: "Confirmá tu email" })).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "Corregir la dirección" }));
+    expect(screen.queryByRole("dialog", { name: "Confirmá tu email" })).toBeNull();
+    expect(screen.getByRole("dialog", { name: "Corregí tu email" })).toBeInTheDocument();
   });
 
   it("al volver a la pestaña relee la cuenta (por si confirmó desde el mail)", () => {
