@@ -342,6 +342,11 @@ async def test_top_candidates_score_does_not_leak_the_real_distance():
         async def busy_worker_ids(self, worker_profile_ids, shift):
             return set()
 
+        async def count_finished_by_workers(self, worker_profile_ids, *, position, company_id):
+            # Desde el ADR-0060 el carril urgente también cuenta los turnos
+            # hechos en el puesto. Acá nadie tiene: no cambia lo que se prueba.
+            return {}
+
     class _Candidates:
         async def list_available(self, position, near=None, arenero=None):
             return [candidate]
