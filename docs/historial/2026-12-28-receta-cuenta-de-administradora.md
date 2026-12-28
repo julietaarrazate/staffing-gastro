@@ -1,4 +1,4 @@
-# Receta: cortarle el acceso a una cuenta de administradora (#PR)
+# Receta: cortarle el acceso a una cuenta de administradora (#982)
 
 **Pedido:** Abril (2026-12-27): seguir la auditoría antes de la beta y arreglar hoy lo que se
 pueda. Es el M8 de la lista privada (repaso de Administración).

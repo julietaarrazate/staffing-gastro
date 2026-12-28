@@ -1,4 +1,4 @@
-# Dos avisos a la administración ya no quedan por dados si el mail no salió (#PR)
+# Dos avisos a la administración ya no quedan por dados si el mail no salió (#982)
 
 **Pedido:** Abril (2026-12-27): seguir la auditoría antes de la beta y arreglar hoy lo que se
 pueda. Lo encontró el repaso de tareas de fondo de ese día (hallazgo T1 de la lista privada).

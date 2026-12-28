@@ -1,4 +1,4 @@
-# Dos altas del mismo perfil a la vez contestan «ya existe» (#PR)
+# Dos altas del mismo perfil a la vez contestan «ya existe» (#982)
 
 **Pedido:** Abril (2026-12-27): seguir la auditoría antes de la beta y arreglar hoy lo que se
 pueda. Era una sospecha del repaso de «Quien trabaja» (W11 de la lista privada); se comprobó.

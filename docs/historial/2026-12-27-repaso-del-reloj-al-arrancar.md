@@ -1,4 +1,4 @@
-# El reloj repasa a los 3 minutos de arrancar: un turno publicado durante un cambio de versión no queda sin avisos (#PR)
+# El reloj repasa a los 3 minutos de arrancar: un turno publicado durante un cambio de versión no queda sin avisos (#982)
 
 **Pedido:** Abril (2026-12-27): seguir la auditoría antes de la beta y arreglar hoy lo que se
 pueda. Lo encontró el repaso de tareas de fondo de ese día (hallazgo T2 de la lista privada).

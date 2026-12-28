@@ -1,4 +1,4 @@
-# Las reseñas públicas ya no dicen quién las escribió ni de qué turno son (#PR)
+# Las reseñas públicas ya no dicen quién las escribió ni de qué turno son (#982)
 
 **Pedido:** Abril (2026-12-27): seguir la auditoría antes de la beta y arreglar hoy lo que se
 pueda. Es el S1 de la lista privada (repaso de soporte, reseñas y avisos, del 28/12).

@@ -1,4 +1,4 @@
-# Un evento no se duplica, el chat avisa que cerró, el Panel no espera de más, quién puede administrar y registros con sus datos (#PR)
+# Un evento no se duplica, el chat avisa que cerró, el Panel no espera de más, quién puede administrar y registros con sus datos (#982)
 
 **Pedido:** Abril (2026-12-27), siguiendo la lista de arreglos de la auditoría antes de la beta
 («que un turno no confunda ni trabe a nadie»). Es el segundo PR del día.

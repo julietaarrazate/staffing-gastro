@@ -1,4 +1,4 @@
-# El alta con Google desde un mismo wifi ya no se traba a la sexta persona (#PR)
+# El alta con Google desde un mismo wifi ya no se traba a la sexta persona (#982)
 
 **Pedido:** Abril (2026-12-27): seguir la auditoría antes de la beta y arreglar hoy lo que se
 pueda. Lo encontró el repaso de Acceso de ese día (hallazgo X7 de la lista privada).

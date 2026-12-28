@@ -1,4 +1,4 @@
-# El aviso de vencimientos deja de insistir al tercer fallo del día (#PR)
+# El aviso de vencimientos deja de insistir al tercer fallo del día (#982)
 
 **Pedido:** Abril (2026-12-27): seguir la auditoría antes de la beta y arreglar hoy lo que se
 pueda. Sale de la revisión del arreglo de los avisos a la administración del mismo día.

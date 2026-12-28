@@ -1,4 +1,4 @@
-# Una cuenta eliminada no rompe «Personas» del panel (#PR)
+# Una cuenta eliminada no rompe «Personas» del panel (#982)
 
 **Pedido:** Abril (2026-12-27): seguir la auditoría antes de la beta y arreglar hoy lo que se
 pueda. Lo encontró el repaso de Administración (E6 de la lista privada) y se comprobó con una

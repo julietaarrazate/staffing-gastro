@@ -1,4 +1,4 @@
-# Un carácter nulo pegado en un texto ya no da error del servidor (#PR)
+# Un carácter nulo pegado en un texto ya no da error del servidor (#982)
 
 **Pedido:** Abril (2026-12-27): seguir la auditoría antes de la beta y arreglar hoy lo que se
 pueda. Es el S12 de la lista privada (repaso de soporte, reseñas y avisos), que estaba «sin

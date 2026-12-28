@@ -1,4 +1,4 @@
-# «Reenviar mail» dice qué pasó: ya no contesta «Lo pedimos» cuando no salió nada (#PR)
+# «Reenviar mail» dice qué pasó: ya no contesta «Lo pedimos» cuando no salió nada (#982)
 
 **Pedido:** Abril (2026-12-27): seguir la auditoría antes de la beta y arreglar hoy lo que se
 pueda. Es el X13 de la lista privada (repaso de Acceso).

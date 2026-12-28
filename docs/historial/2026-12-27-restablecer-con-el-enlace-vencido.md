@@ -1,4 +1,4 @@
-# Restablecer la contraseña: con el enlace vencido o sin enlace, la pantalla dice qué hacer (#PR)
+# Restablecer la contraseña: con el enlace vencido o sin enlace, la pantalla dice qué hacer (#982)
 
 **Pedido:** Abril (2026-12-27): seguir la auditoría antes de la beta y arreglar hoy lo que se
 pueda. Lo encontró el repaso de Acceso de ese día (hallazgo X3 de la lista privada).

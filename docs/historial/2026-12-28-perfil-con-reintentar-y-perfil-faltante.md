@@ -1,4 +1,4 @@
-# «Perfil»: si falla la carga se puede reintentar, y quien no tiene perfil ve cómo completarlo (#PR)
+# «Perfil»: si falla la carga se puede reintentar, y quien no tiene perfil ve cómo completarlo (#982)
 
 **Pedido:** Abril (2026-12-27): seguir la auditoría antes de la beta y arreglar hoy lo que se
 pueda. Es el W9 de la lista privada (repaso de «Quien trabaja»).

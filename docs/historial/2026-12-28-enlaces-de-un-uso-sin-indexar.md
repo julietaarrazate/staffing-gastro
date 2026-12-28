@@ -1,4 +1,4 @@
-# «Nueva contraseña» y «Confirmar email» tienen su título y no se indexan (#PR)
+# «Nueva contraseña» y «Confirmar email» tienen su título y no se indexan (#982)
 
 **Pedido:** Abril (2026-12-27): seguir la auditoría antes de la beta y arreglar hoy lo que se
 pueda. Es el P10 de la lista privada (repaso de la web pública, del 28/12).

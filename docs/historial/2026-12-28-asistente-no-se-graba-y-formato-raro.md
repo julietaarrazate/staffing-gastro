@@ -1,4 +1,4 @@
-# El asistente: la conversación no se graba, y una respuesta rara de la IA ya no da error (#PR)
+# El asistente: la conversación no se graba, y una respuesta rara de la IA ya no da error (#982)
 
 **Pedido:** Abril (2026-12-27): seguir la auditoría antes de la beta y arreglar hoy lo que se
 pueda. Son el IA2 y parte del IA11 de la lista privada (repaso de los asistentes de IA, del 28/12).

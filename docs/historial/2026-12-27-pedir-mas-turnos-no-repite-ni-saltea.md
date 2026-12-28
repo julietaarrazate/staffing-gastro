@@ -1,4 +1,4 @@
-# Pedir más turnos no repite ni saltea puestos de un evento (#PR)
+# Pedir más turnos no repite ni saltea puestos de un evento (#982)
 
 **Pedido:** Abril (2026-12-27): seguir la auditoría antes de la beta y arreglar hoy lo que se
 pueda. Es la parte del servidor del hallazgo W3 del repaso de «Quien trabaja» (lista privada).

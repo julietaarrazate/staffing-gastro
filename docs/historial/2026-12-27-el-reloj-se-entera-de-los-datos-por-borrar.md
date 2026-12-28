@@ -1,4 +1,4 @@
-# El reloj se entera cuando hay datos personales por borrar (#PR)
+# El reloj se entera cuando hay datos personales por borrar (#982)
 
 **Pedido:** Abril (2026-12-27): seguir la auditoría antes de la beta y arreglar hoy lo que se
 pueda. Los dos primeros puntos los encontró el repaso de tareas de fondo de ese día (hallazgo T5

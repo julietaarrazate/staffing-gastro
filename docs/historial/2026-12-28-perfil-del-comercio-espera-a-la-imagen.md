@@ -1,4 +1,4 @@
-# El perfil del comercio espera a que suba la imagen, y «Perfil guardado» se va con el primer cambio (#PR)
+# El perfil del comercio espera a que suba la imagen, y «Perfil guardado» se va con el primer cambio (#982)
 
 **Pedido:** Abril (2026-12-27): seguir la auditoría antes de la beta y arreglar hoy lo que se
 pueda. Es el L6 de la lista privada (repaso de «El comercio»).

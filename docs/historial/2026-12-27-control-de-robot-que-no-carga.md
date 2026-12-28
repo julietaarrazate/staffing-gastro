@@ -1,4 +1,4 @@
-# Si el control de robot no carga, la pantalla lo dice y deja reintentar (#PR)
+# Si el control de robot no carga, la pantalla lo dice y deja reintentar (#982)
 
 **Pedido:** Abril (2026-12-27): seguir la auditoría antes de la beta y arreglar hoy lo que se
 pueda. Lo encontró el repaso de Acceso de ese día (hallazgo X6 de la lista privada).

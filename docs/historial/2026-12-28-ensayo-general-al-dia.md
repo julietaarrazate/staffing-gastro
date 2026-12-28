@@ -1,4 +1,4 @@
-# El ensayo general de punta a punta, puesto al día con las reglas de diciembre (#PR)
+# El ensayo general de punta a punta, puesto al día con las reglas de diciembre (#982)
 
 **Pedido:** Abril (2026-12-27): seguir la auditoría antes de la beta. Es el A12 de la lista
 privada: «ponerlo al día y correrlo entero antes de abrir; cada rojo se justifica con su decisión

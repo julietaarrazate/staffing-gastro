@@ -1,4 +1,4 @@
-# El reenvío del mail de confirmación tiene tope por día y control de robot (#PR)
+# El reenvío del mail de confirmación tiene tope por día y control de robot (#982)
 
 **Pedido:** Abril (2026-12-27): seguir la auditoría antes de la beta y arreglar hoy lo que se
 pueda. Lo encontró el repaso de Acceso de ese día (hallazgo X2 de la lista privada).

@@ -1,4 +1,4 @@
-# Soporte ya no muestra «Nuevo» un instante antes de «Hacer una consulta» (#PR)
+# Soporte ya no muestra «Nuevo» un instante antes de «Hacer una consulta» (#982)
 
 **Pedido:** Abril (2026-12-27): seguir la auditoría antes de la beta y arreglar hoy lo que se
 pueda. Es el S13 de la lista privada: se vio en el ensayo general del 28/12.
