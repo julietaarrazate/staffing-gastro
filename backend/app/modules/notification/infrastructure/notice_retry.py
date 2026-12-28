@@ -21,7 +21,8 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.modules.notification.infrastructure.models import DailyNoticeModel
 
 # Intentos fallidos por aviso y por día (de Argentina). Con dos admins y los
-# dos avisos que usan este tope son una docena de lugares del cupo por día. El
+# tres avisos que usan este tope (cupos, identidades por revisar y
+# vencimientos) son 18 lugares del cupo por día. El
 # cupo de mails cuenta por día UTC (corta a las 21 de Argentina): si los
 # primeros fallos caen de 21 a 24, ese día UTC puede sumar algunos más.
 MAX_FAILED_ATTEMPTS_PER_DAY = 3

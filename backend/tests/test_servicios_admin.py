@@ -630,6 +630,57 @@ async def test_si_el_mail_no_sale_no_queda_como_avisado(session_factory):
     assert len(sender.sent) == 1
 
 
+async def test_tras_tres_fallos_el_aviso_de_vencimientos_queda_para_manana(session_factory):
+    """Un mail que no puede salir (una dirección mal escrita, el remitente mal
+    configurado) no se reintenta cada hora todo el día: cada intento ocupa un
+    lugar del cupo de mails, que es el de las confirmaciones."""
+    sender = FakeEmailSender(provider_down=True)
+    await _cargar(session_factory, "Dominio", HOY + timedelta(days=7))
+    manana = datetime(2026, 12, 20, 12, 0)
+
+    proximas = [
+        await run_expiration_notices(
+            email_sender=sender, sessions=session_factory, now=A_LAS_10 + timedelta(hours=n)
+        )
+        for n in range(3)
+    ]
+    assert proximas == [datetime(2026, 12, 19, 14, 0), datetime(2026, 12, 19, 15, 0), manana]
+    intentos = sender.down_attempts
+
+    # Un proceso recién arrancado, el mismo día y con el proveedor de vuelta,
+    # tampoco insiste: el tope está anotado en la base.
+    sender.provider_down = False
+    assert await _pasada(session_factory, sender, A_LAS_10 + timedelta(hours=3)) == manana
+    assert sender.sent == [] and sender.down_attempts == intentos
+
+    # Al día siguiente el aviso sigue correspondiendo y sale.
+    await _pasada(session_factory, sender, A_LAS_10 + timedelta(days=1))
+    assert [m.subject for m in sender.sent] == ["Oído: Dominio vence en 6 días"]
+
+
+async def test_lo_que_vence_hoy_se_sigue_intentando_pasado_el_tope(session_factory):
+    """Lo que vence hoy no puede esperar a mañana: mañana ya no avisa."""
+    sender = FakeEmailSender(provider_down=True)
+    await _cargar(session_factory, "Dominio", HOY)
+    await _cargar(session_factory, "Hosting", HOY + timedelta(days=7))
+    manana = datetime(2026, 12, 20, 12, 0)
+
+    proximas = [
+        await run_expiration_notices(
+            email_sender=sender, sessions=session_factory, now=A_LAS_10 + timedelta(hours=n)
+        )
+        for n in range(4)
+    ]
+    assert proximas == [datetime(2026, 12, 19, 14 + n, 0) for n in range(4)]
+
+    # Vuelve el proveedor: sale lo de hoy; lo que puede esperar, mañana.
+    sender.provider_down = False
+    assert await _pasada(session_factory, sender, A_LAS_10 + timedelta(hours=4)) == manana
+    assert [m.subject for m in sender.sent] == ["Oído: Dominio vence hoy"]
+    await _pasada(session_factory, sender, A_LAS_10 + timedelta(days=1))
+    assert [m.subject for m in sender.sent][1:] == ["Oído: Hosting vence en 6 días"]
+
+
 async def test_una_lectura_que_falla_se_reintenta_al_minuto(session_factory):
     veces = 0
 

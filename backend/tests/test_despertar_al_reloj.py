@@ -2,7 +2,7 @@
 (auditoría previa a la beta, 2026-12-27).
 
 El reloj interno duerme hasta la próxima fecha que conoce, y como mucho 6
-horas. Tres cosas le dejaban una fecha nueva sin avisarle, y las tres son
+horas. Cuatro cosas le dejaban una fecha nueva sin avisarle, y las cuatro son
 datos personales:
 
 - Prender «Disponible ahora»: la posición tiene que borrarse a las 4 horas
