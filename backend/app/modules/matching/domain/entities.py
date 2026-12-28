@@ -57,6 +57,10 @@ class CandidateProfile:
     turnos_en_el_puesto: int = 0
     # ADR-0047: cuántos turnos cuentan para la puntualidad.
     punctuality_samples: int = 0
+    # ADR-0059: abrió la app en los últimos `SIN_ABRIR_LA_APP`. El repositorio
+    # sólo trae a quien no lo hizo si se le pide (los avisos): al comercio no
+    # se le muestra ni se le cuenta.
+    activa: bool = True
 
 
 @dataclass(frozen=True)
@@ -94,6 +98,13 @@ class MatchResult:
     level: GamificationLevel = GamificationLevel.BRONCE
     # ADR-0047: cuántos turnos cuentan para la puntualidad.
     punctuality_samples: int = 0
+    # ADR-0059: `is_live` es que la distancia se midió desde donde la persona
+    # está ahora («Disponible ahora» vigente). Si no, se midió desde la zona
+    # que eligió al registrarse (`zone`): sirve para ordenar y para el radio,
+    # y al comercio se le dice la zona, no los metros.
+    is_live: bool = False
+    zone: str | None = None
+    activa: bool = True
 
 
 @dataclass(frozen=True)
@@ -114,3 +125,6 @@ class WorkerMapResult:
     # ("hace X min" / "zona del perfil") a partir de esto.
     is_live: bool = False
     position_updated_at: datetime | None = None
+    # ADR-0059: la zona del perfil. A quien no está en vivo se lo muestra por
+    # su zona («Zona: Palermo») y sin distancia (`distance_km` va vacía).
+    zone: str | None = None

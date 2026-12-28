@@ -395,7 +395,11 @@ class ShiftService(
         # Nueva deadline para el scheduler: ver `publish_shift`.
         notify_scheduler()
         return EventResult(
-            event_id=event_id, requested=len(created), shifts=created, notified_count=avisados
+            event_id=event_id,
+            requested=len(created),
+            shifts=created,
+            notified_count=avisados.personas if avisados is not None else None,
+            notified_live_count=avisados.en_vivo if avisados is not None else None,
         )
 
     async def update_shift(

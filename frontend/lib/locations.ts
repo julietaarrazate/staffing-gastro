@@ -150,3 +150,11 @@ export const PROVINCES: Province[] = [
     localities: [{ name: "Paraná", lat: -31.7319, lng: -60.5238 }],
   },
 ];
+
+/** La provincia como se guarda en la zona de un perfil: «Palermo, CABA»,
+ *  «Tandil, Buenos Aires», «Rosario, Santa Fe». */
+export function shortProvince(name: string): string {
+  if (name.startsWith("Ciudad Autónoma")) return "CABA";
+  if (name.startsWith("Buenos Aires")) return "Buenos Aires";
+  return name;
+}

@@ -77,6 +77,19 @@ describe("datosCandidato: los datos en pocas palabras (tarjeta y filas de Candid
     ]);
   });
 
+  it("de quien no está disponible ahora va la zona, no los metros (ADR-0059)", () => {
+    const datos = datosCandidato({ ...base, events_completed: 0, distance_km: null, zone: "Villa Crespo" });
+    const zona = datos.find((d) => d.clave === "zona");
+    expect(zona).toMatchObject({ texto: "Zona: Villa Crespo", numero: "Villa Crespo", rotulo: "su zona" });
+    expect(datos.some((d) => d.clave === "distancia")).toBe(false);
+    // Con distancia (está disponible ahora) manda la distancia.
+    const enVivo = datosCandidato({ ...base, distance_km: 0.6, zone: "Villa Crespo" });
+    expect(enVivo.map((d) => d.clave)).toContain("distancia");
+    expect(enVivo.map((d) => d.clave)).not.toContain("zona");
+    // Sin zona cargada no se inventa nada.
+    expect(datosCandidato({ ...base, distance_km: null, zone: " " }).some((d) => d.clave === "zona")).toBe(false);
+  });
+
   it("un solo turno va en singular", () => {
     const turno = datosCandidato({ ...base, events_completed: 1 }).find((d) => d.clave === "turnos");
     expect(turno).toMatchObject({ texto: "1 turno", rotulo: "turno hecho" });

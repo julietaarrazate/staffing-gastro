@@ -156,9 +156,9 @@ test("en Recomendados, el primero es la «Recomendación de Oído» y los demás
   await expect(destacada).toContainText("Recomendación de Oído");
   await expect(destacada).toContainText("Mateo Sugerido");
   await expect(destacada.locator("dl")).toContainText("de tu local800 m");
-  // Desde dónde sale esa distancia (ADR-0043).
-  await expect(page.getByTestId("recomendados-distancia")).toContainText(
-    "hasta donde está cada persona en este momento si prendió «Disponible ahora»; si no, hasta su zona"
+  // De quién se dice la distancia (ADR-0059).
+  await expect(page.getByTestId("recomendados-distancia")).toHaveText(
+    "La distancia se dice sólo de quien prendió «Disponible ahora»: es hasta donde está en este momento. Del resto va la zona que eligió al registrarse."
   );
   await expect(page.getByRole("heading", { level: 2, name: "También te recomendamos" })).toBeVisible();
   await expect(page.locator("[data-fila-candidato]")).toContainText("Ana Torres");

@@ -199,9 +199,14 @@ alta guarda un borrador y el reintento es el camino normal del asistente.
   comercios / 14 turnos / 14 trabajadores — muy por debajo del default de 50).
   Si el volumen real lo pide, un envelope de paginación (con `total` y/o
   cursor) es un cambio de contrato aparte, a versionar.
-- **Excepción — `/matching/search`:** el orden final es por distancia
+- **Excepción — `/matching/search`:** el orden final es primero quien está
+  «Disponible ahora» y después la gente de la zona, cada grupo por distancia
   (Haversine en Python; no hay PostGIS todavía), calculada después de traer
-  los candidatos filtrados por SQL. Ahí `limit`/`offset` se aplican **después**
+  los candidatos filtrados por SQL. `distance_km` sale sólo cuando `is_live`
+  es verdadero; a la gente de la zona se la muestra por `zone` (ADR-0059), y
+  en la búsqueda viene además sin `latitude` ni `longitude`.
+  Lo mismo con la distancia en `/shifts/{id}/candidates`. Ninguno de los dos trae a quien no
+  abre la app hace 14 días. Ahí `limit`/`offset` se aplican **después**
   de ordenar (slice en Python), porque paginar antes de ordenar por distancia
   devolvería una página con los trabajadores equivocados. Documentado en
   `matching/application/services.py`.

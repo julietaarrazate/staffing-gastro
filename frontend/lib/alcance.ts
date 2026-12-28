@@ -10,8 +10,13 @@ import { SKILL_LABELS, type EventResult } from "@/lib/types";
  *
  * El número es de cuando salió el aviso, que puede haber sido hace días. Por eso
  * la frase cuenta lo que pasó («no encontramos») y no cómo está la zona ahora.
+ *
+ * Desde el 2026-12-28 (ADR-0059) el servidor dice además cuántas de esas
+ * personas estaban «Disponible ahora» (`notified_live_count`): de esas se sabe
+ * dónde estaban; el resto eligió la zona al registrarse. Con el dato la frase
+ * lo separa; sin él (turnos de antes) dice sólo el total, como siempre.
  */
-type ConAlcance = { notified_count?: number | null } | null | undefined;
+type ConAlcance = { notified_count?: number | null; notified_live_count?: number | null } | null | undefined;
 
 /** Lo que sigue cuando no hay nadie cerca. Es cierto: el servidor le avisa a la
  *  administración en el momento de publicar. Lo que ayuda es que el turno circule. */
@@ -26,12 +31,25 @@ const cuantas = (n: number) => (n === 1 ? "1 persona" : `${n} personas`);
 /** Lo mismo, como título. */
 export const SIN_GENTE_CERCA = "Todavía no encontramos gente cerca para este turno";
 
-/** «Le avisamos a 12 personas cerca.», «Todavía no encontramos gente cerca para este turno.» o `null`. */
+/**
+ * «Le avisamos a 5 personas: 1 disponible ahora y 4 de la zona.», «Todavía no
+ * encontramos gente cerca para este turno.» o `null`. Sin saber cuántas
+ * estaban disponibles ahora, «Le avisamos a 12 personas cerca.».
+ */
 export function lineaDeAlcance(turno: ConAlcance): string | null {
   const personas = turno?.notified_count;
   if (personas == null) return null;
   if (personas === 0) return `${SIN_GENTE_CERCA}.`;
-  return `Le avisamos a ${cuantas(personas)} cerca.`;
+  const ahora = turno?.notified_live_count;
+  if (ahora == null) return `Le avisamos a ${cuantas(personas)} cerca.`;
+  // Nunca más que el total: los dos números son de la misma tanda.
+  const disponibles = Math.min(Math.max(ahora, 0), personas);
+  const deLaZona = personas - disponibles;
+  if (disponibles === 0) return `Le avisamos a ${cuantas(personas)} de la zona.`;
+  if (deLaZona === 0) {
+    return `Le avisamos a ${cuantas(personas)} ${personas === 1 ? "disponible" : "disponibles"} ahora.`;
+  }
+  return `Le avisamos a ${cuantas(personas)}: ${disponibles} ${disponibles === 1 ? "disponible" : "disponibles"} ahora y ${deLaZona} de la zona.`;
 }
 
 /** Lo mismo adentro de la línea «Buscando · …» de un turno sin postulantes. */

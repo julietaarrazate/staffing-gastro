@@ -197,6 +197,8 @@ def _to_entity(model: ShiftModel) -> Shift:
         audience_changed_at=model.audience_changed_at,
         urgent_at=model.urgent_at,
         notified_count=model.notified_count,
+        notified_live_count=model.notified_live_count,
+        notified_dormant_count=model.notified_dormant_count,
         reoffered_at=model.reoffered_at,
         confirmed_at=model.confirmed_at,
         prorated_pay_amount=model.prorated_pay_amount,
@@ -289,6 +291,8 @@ def _apply_fields(model: ShiftModel, shift: Shift) -> None:
     # les avisó se cuenta de nuevo, la haya empezado quien la haya empezado.
     if not mismo_instante(model.searching_since, shift.searching_since):
         model.notified_count = None
+        model.notified_live_count = None
+        model.notified_dormant_count = None
     model.searching_since = shift.searching_since
     model.audience_changed_at = shift.audience_changed_at
     model.urgent_at = shift.urgent_at
@@ -930,7 +934,11 @@ class SqlAlchemyShiftRepository(ShiftRepository):
         return result.rowcount == 1
 
     async def forget_notices(self, shift_id: UUID, *, wide_too: bool) -> None:
-        olvidar = {"notified_count": None} | ({"escalated_at": None} if wide_too else {})
+        olvidar = {
+            "notified_count": None,
+            "notified_live_count": None,
+            "notified_dormant_count": None,
+        } | ({"escalated_at": None} if wide_too else {})
         await self._session.execute(
             update(ShiftModel)
             .where(ShiftModel.id == shift_id)
@@ -939,11 +947,17 @@ class SqlAlchemyShiftRepository(ShiftRepository):
         )
         await self._session.commit()
 
-    async def record_notified(self, reach: Mapping[UUID, int]) -> None:
-        por_alcance: dict[int, list[UUID]] = {}
+    async def record_notified(
+        self,
+        reach: Mapping[UUID, int],
+        live: Mapping[UUID, int] | None = None,
+        dormant: Mapping[UUID, int] | None = None,
+    ) -> None:
+        por_alcance: dict[tuple[int, int | None], list[UUID]] = {}
         for shift_id, personas in reach.items():
-            por_alcance.setdefault(personas, []).append(shift_id)
-        for personas, shift_ids in por_alcance.items():
+            en_vivo = live.get(shift_id) if live is not None else None
+            por_alcance.setdefault((personas, en_vivo), []).append(shift_id)
+        for (personas, en_vivo), shift_ids in por_alcance.items():
             for tanda in chunks(shift_ids):
                 await self._session.execute(
                     update(ShiftModel)
@@ -954,7 +968,28 @@ class SqlAlchemyShiftRepository(ShiftRepository):
                             ShiftModel.notified_count < personas,
                         ),
                     )
-                    .values(notified_count=personas)
+                    # Los dos números son de la misma tanda: la que más alcanzó.
+                    .values(notified_count=personas, notified_live_count=en_vivo)
+                    .execution_options(synchronize_session=False)
+                )
+        # A quien no abre la app hace rato no se la cuenta, pero el aviso le
+        # salió: queda el mayor, suba o no el total de arriba.
+        por_dormidas: dict[int, list[UUID]] = {}
+        for shift_id, dormidas in (dormant or {}).items():
+            if dormidas > 0:
+                por_dormidas.setdefault(dormidas, []).append(shift_id)
+        for dormidas, shift_ids in por_dormidas.items():
+            for tanda in chunks(shift_ids):
+                await self._session.execute(
+                    update(ShiftModel)
+                    .where(
+                        ShiftModel.id.in_(tanda),
+                        or_(
+                            ShiftModel.notified_dormant_count.is_(None),
+                            ShiftModel.notified_dormant_count < dormidas,
+                        ),
+                    )
+                    .values(notified_dormant_count=dormidas)
                     .execution_options(synchronize_session=False)
                 )
         await self._session.commit()

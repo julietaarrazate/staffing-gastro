@@ -166,6 +166,8 @@ class ShiftResponse(BaseModel):
     # `urgent_at`, con `urgent` prendido, dice que la marca la puso Oído porque
     # faltaba poco. Las dos, sólo para el comercio dueño y admin.
     notified_count: int | None = None
+    # De esas, cuántas estaban «Disponible ahora» (ADR-0059). `None`: no se sabe.
+    notified_live_count: int | None = None
     urgent_at: datetime | None = None
     first_assigned_at: datetime | None = None
     created_at: datetime | None = None
@@ -334,7 +336,7 @@ WORKER_DATA_FIELDS = (
 
 
 # Lo que es sólo del comercio: ni siquiera quien tiene el turno lo ve.
-EMPLOYER_FIELDS = ("notified_count", "urgent_at")
+EMPLOYER_FIELDS = ("notified_count", "notified_live_count", "urgent_at")
 
 
 def without_worker_data(response: ShiftResponse) -> ShiftResponse:
@@ -486,6 +488,8 @@ class EventResponse(BaseModel):
     # A cuántas personas distintas les llegó (cada puesto trae las suyas, y una
     # misma persona puede servir para dos). `None` si no se pudo saber.
     notified_count: int | None = None
+    # De esas, cuántas estaban «Disponible ahora» (ADR-0059).
+    notified_live_count: int | None = None
 
 
 class ShiftPublicResponse(BaseModel):

@@ -355,6 +355,14 @@ class Shift:
     # se sabe, o que alguien se postuló cuando era cero. Marca de sistema, sin
     # versión: la escribe `ShiftRepository.record_notified`.
     notified_count: int | None = None
+    # De esas personas, cuántas estaban «Disponible ahora» (ADR-0059): el resto
+    # es gente de la zona, de la que no se sabe dónde está. `None` si no se
+    # sabe (avisos de antes de contarlo). Misma marca de sistema.
+    notified_live_count: int | None = None
+    # A cuántas personas que no abren la app hace rato les llegó también el
+    # aviso (ADR-0059). No se cuentan ni se le dicen al comercio; se guarda para
+    # saber que el aviso salió: a ellas tampoco se les repite en cada edición.
+    notified_dormant_count: int | None = None
 
     # Turno reofrecido (U080): cuándo se volvió a ofrecer un turno que se
     # reabrió con el horario ya empezado. Mientras esté, el turno se ofrece
@@ -583,10 +591,12 @@ class Shift:
         La primera vez desde que está libre, sí: suele ser un error recién
         publicado, o que se bajó alguien y ahora hace falta otra cosa, y cada
         minuto cuenta. También si a nadie le había llegado, porque no hay a quién
-        cansar. Si no, lo hace el reloj a los 8 minutos del último cambio: ir y
-        volver entre dos puestos no puede mandarle un aviso por cambio a la misma
-        gente."""
-        en_el_momento = self.audience_changed_at is None or self.notified_count == 0
+        cansar: a nadie de verdad, tampoco a quien no abre la app hace rato, que
+        recibe el aviso aunque no se la cuente (ADR-0059). Si no, lo hace el
+        reloj a los 8 minutos del último cambio: ir y volver entre dos puestos
+        no puede mandarle un aviso por cambio a la misma gente."""
+        a_nadie = self.notified_count == 0 and not self.notified_dormant_count
+        en_el_momento = self.audience_changed_at is None or a_nadie
         self._buscar_de_nuevo(now)
         self.audience_changed_at = now
         return en_el_momento
@@ -595,6 +605,7 @@ class Shift:
         """Otra búsqueda: a cuántas personas se les avisó era de la anterior."""
         self.searching_since = now
         self.audience_changed_at = self.notified_count = None
+        self.notified_live_count = self.notified_dormant_count = None
 
     @property
     def pasa_a_urgente(self) -> datetime | None:

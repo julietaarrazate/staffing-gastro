@@ -156,8 +156,10 @@ test("Buscar trabajadores: la persona nueva no muestra estrellas ni 0,0", async 
   await page.route("**/api/v1/matching/search**", (r) =>
     r.fulfill(
       json([
-        { profile_id: "wp-nueva", user_id: "u1", full_name: "Nueva Sinhistoria", photo_url: null, rating: 0, distance_km: 0.8, latitude: -34.6, longitude: -58.38, skills: ["mozo"], is_live: false, position_updated_at: null },
-        { profile_id: "wp-vet", user_id: "u2", full_name: "Vera Veterana", photo_url: null, rating: 4.6, distance_km: 1.2, latitude: -34.61, longitude: -58.39, skills: ["mozo"], is_live: false, position_updated_at: null },
+        // Como las manda el servidor (ADR-0059): quien está «Disponible ahora» trae su
+        // distancia; la gente de la zona, sólo su zona.
+        { profile_id: "wp-nueva", user_id: "u1", full_name: "Nueva Sinhistoria", photo_url: null, rating: 0, distance_km: 0.8, latitude: -34.6, longitude: -58.38, skills: ["mozo"], is_live: true, position_updated_at: new Date().toISOString(), zone: "Palermo, CABA" },
+        { profile_id: "wp-vet", user_id: "u2", full_name: "Vera Veterana", photo_url: null, rating: 4.6, distance_km: null, latitude: null, longitude: null, skills: ["mozo"], is_live: false, position_updated_at: null, zone: "Palermo, CABA" },
       ])
     )
   );

@@ -92,7 +92,10 @@ async def test_ranking_orders_by_score_desc(client: AsyncClient):
     candidates = response.json()
     assert len(candidates) == 2
     assert candidates[0]["score"] > candidates[1]["score"]
-    assert candidates[0]["distance_km"] < candidates[1]["distance_km"]
+    # Las dos son de la zona (ninguna está «Disponible ahora»): la distancia a
+    # su zona ordena y puntúa, pero no se dice (ADR-0059).
+    assert [c["distance_km"] for c in candidates] == [None, None]
+    assert [c["is_live"] for c in candidates] == [False, False]
 
 
 async def test_candidates_expose_badges_and_level(client: AsyncClient):
@@ -160,7 +163,9 @@ async def test_search_workers_filters_by_skill_and_radius(client: AsyncClient):
     assert response.status_code == 200
     results = response.json()
     assert len(results) == 1
-    assert results[0]["distance_km"] < 1
+    # De la zona: entra por radio, pero sus metros no se dicen (ADR-0059).
+    assert results[0]["is_live"] is False
+    assert results[0]["distance_km"] is None
 
 
 async def test_search_workers_without_filters_returns_all_available(client: AsyncClient):
@@ -179,8 +184,15 @@ async def test_search_map_never_returns_the_workers_exact_coordinates(
     """TECH_DEBT.md S4 / ADR-0014 §3: el mapa del comercio no puede dibujar un
     pin sobre el domicilio real de nadie que no le haya dado ningún turno."""
     employer_headers = await _employer_with_company(client, "emp_fuzz@staffya.com")
-    await _worker_profile(
+    worker_headers = await _worker_profile(
         client, "w_fuzz@staffya.com", skills=["mozo"], latitude=-34.58, longitude=-58.43
+    )
+    # «Disponible ahora»: es de quien se dice la distancia (ADR-0059), así que
+    # es donde importa que no salga del punto real.
+    await client.post(
+        "/api/v1/workers/me/available-now",
+        headers=worker_headers,
+        json={"latitude": -34.58, "longitude": -58.43},
     )
 
     response = await client.get(
@@ -285,6 +297,8 @@ async def test_top_candidates_score_does_not_leak_the_real_distance():
         is_available=True,
         latitude=home[0],
         longitude=home[1],
+        # «Disponible ahora»: es de quien se muestra la distancia (ADR-0059).
+        is_live_position=True,
     )
     pin = fuzz_point(*home, str(candidate.profile_id))
     # Dos turnos sobre la recta pin→domicilio, a ~2,03 km del pin: uno del

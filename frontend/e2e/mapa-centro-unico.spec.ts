@@ -48,8 +48,17 @@ function turno(id: string, companyName: string, latitude: number, longitude: num
 // Uno en Palermo y otro en San Telmo: los dos dentro de 15 km del centro.
 const TURNOS = [turno("t-palermo", "Bar Palermo", -34.582, -58.43), turno("t-telmo", "Bar San Telmo", -34.6212, -58.3731)];
 
+// Como las manda el servidor (ADR-0059): quien está «Disponible ahora» trae su
+// distancia y su punto; la gente de la zona, sólo su zona.
 const PERSONAS = [
-  { profile_id: "wp-1", user_id: "u-1", full_name: "Juan Perez", photo_url: null, rating: 4.5, distance_km: 1.2, latitude: -34.6, longitude: -58.44, skills: ["mozo"] },
+  {
+    profile_id: "wp-1", user_id: "u-1", full_name: "Juan Perez", photo_url: null, rating: 4.5, distance_km: 1.2, latitude: -34.6, longitude: -58.44,
+    skills: ["mozo"], is_live: true, position_updated_at: new Date().toISOString(), zone: "Caballito, CABA",
+  },
+  {
+    profile_id: "wp-2", user_id: "u-2", full_name: "Ana Zona", photo_url: null, rating: 4.2, distance_km: null, latitude: null, longitude: null,
+    skills: ["mozo"], is_live: false, position_updated_at: null, zone: "Palermo, CABA",
+  },
 ];
 
 const json = (body: unknown) => ({ status: 200, contentType: "application/json", body: JSON.stringify(body) });

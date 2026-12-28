@@ -94,7 +94,7 @@ test("el root del documento y la lista del bottom sheet de /search contienen el 
   // viewport mobile del test el panel desktop está `hidden`, así que filtramos
   // por el que efectivamente se ve.
   await expect(
-    page.getByRole("heading", { name: /personas? cerca/ }).filter({ visible: true })
+    page.getByRole("heading", { name: "1 persona de la zona" }).filter({ visible: true })
   ).toBeVisible();
 
   const htmlOverscroll = await page.evaluate(

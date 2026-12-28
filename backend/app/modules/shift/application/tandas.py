@@ -8,6 +8,7 @@ del dominio: cuándo toca cada tanda, en `tandas_de_avisos.py`; qué es urgente,
 
 import logging
 from collections import Counter
+from dataclasses import dataclass
 from datetime import datetime, timezone
 from uuid import UUID
 
@@ -18,7 +19,7 @@ from app.modules.application.domain.value_objects import ApplicationStatus
 from app.modules.matching.domain.entities import MatchResult, ShiftRequirement
 from app.modules.matching.domain.repositories import NearArea
 from app.modules.matching.domain.scoring import DEFAULT_MAX_RADIUS_KM, rank_candidates
-from app.modules.matching.domain.value_objects import ESCALATION_RADIUS_KM
+from app.modules.matching.domain.value_objects import ESCALATION_RADIUS_KM, SIN_ABRIR_LA_APP
 from app.modules.notification.domain.admin_alerts import AdminAlert, AdminAlertKind
 from app.modules.notification.domain.entities import Notification
 from app.modules.notification.domain.value_objects import NotificationType
@@ -40,6 +41,22 @@ def _ahora() -> datetime:
 # El dato antes que el adjetivo (voz de la app, 2026-11-28): qué puesto, cuándo,
 # quién y cuánto paga. El día va siempre con la fecha: el aviso queda guardado y
 # un «hoy» leído mañana diría otro día.
+
+
+@dataclass(frozen=True)
+class Avisados:
+    """A cuántas personas distintas se les contó un aviso (las que abrieron la
+    app en los últimos 14 días) y cuántas de ellas estaban «Disponible ahora»
+    (ADR-0059)."""
+
+    personas: int
+    en_vivo: int
+
+
+def _las_que_estan(cerca: "list[MatchResult] | None") -> "list[MatchResult]":
+    """De las personas a las que les sale el aviso, las que abrieron la app en
+    los últimos 14 días (ADR-0059): las que se le cuentan al comercio."""
+    return [m for m in cerca or [] if m.activa]
 
 
 def _cierre(urgente: bool) -> str:
@@ -122,7 +139,7 @@ class TandasMixin:
 
     # --- Avisar ---------------------------------------------------------------
 
-    async def _avisar_publicacion(self, shifts: list[Shift]) -> int | None:
+    async def _avisar_publicacion(self, shifts: list[Shift]) -> Avisados | None:
         """La primera tanda: un turno suelto o los puestos de un evento recién
         publicados, a quienes están más cerca. Deja en cada uno a cuánta gente
         le llegó (`notified_count`), que es lo que lee el comercio, y devuelve a
@@ -144,12 +161,18 @@ class TandasMixin:
             )
             return None
 
-    async def _avisar_que_no_hay_gente(self, solos: list[Shift], *, de: list[Shift]) -> None:
+    async def _avisar_que_no_hay_gente(
+        self, solos: list[Shift], *, de: list[Shift], dormidas: int = 0
+    ) -> None:
         """Esta tanda salió a buscar para `de` y para `solos` no había a quién
         avisarle: la administración se entera en el momento y puede buscar por su
         lado. Uno por búsqueda y por día: reabrirse o cambiar la zona o el puesto
         arranca otra (`searching_since`). De un comercio de prueba no: nadie
-        espera a esa persona."""
+        espera a esa persona.
+
+        `dormidas`: a cuántas personas que no abren la app hace rato les llegó
+        igual el aviso de esos turnos (ADR-0059). No cuentan como gente cerca,
+        pero la administración tiene que leer lo que pasó."""
         if not solos or self._admin_alerts is None:
             return
         primero = solos[0]
@@ -166,6 +189,12 @@ class TandasMixin:
             mensaje = (
                 f"Es {cuando}. No encontramos a quién avisarle para: {_puestos(solos)}."
             )
+        if dormidas:
+            dias = SIN_ABRIR_LA_APP.days
+            a_quienes = (
+                "1 persona que no abre" if dormidas == 1 else f"{dormidas} personas que no abren"
+            )
+            mensaje += f" El aviso sólo le llegó a {a_quienes} la app hace más de {dias} días."
         busca_desde = max(
             (naive(s.searching_since) for s in solos if s.searching_since is not None),
             default=None,
@@ -224,12 +253,13 @@ class TandasMixin:
         amplia: bool = False,
         otra_vez: bool = False,
         reoffer: bool = False,
-    ) -> int | None:
+    ) -> Avisados | None:
         """Avisa de `shifts` (uno suelto o puestos de un mismo evento) a quienes
         están cerca: un solo aviso por persona, con todos los que le sirven
         (U086), que abre el primero. Si para alguno no había a quién, se entera
-        la administración. Devuelve a cuántas personas (`None` si no salió a
-        buscar).
+        la administración. Devuelve a cuántas personas distintas se les cuenta
+        (`None` si no salió a buscar): el aviso le llega también a quien no
+        abre la app hace rato, pero a esa no se la cuenta (ADR-0059).
 
         `amplia`: a más gente y más lejos. Se anota (`Shift.escalated_at`)
         después de saber a quiénes y antes de mandar nada: si falla la búsqueda
@@ -241,11 +271,23 @@ class TandasMixin:
             return None
         por_persona: dict[UUID, list[Shift]] = {}
         alcance: dict[UUID, int] = {}
+        # De esas personas, cuántas estaban «Disponible ahora» (ADR-0059).
+        en_vivo: dict[UUID, int] = {}
+        # Y a cuántas que no abren la app hace rato les llega además: no se
+        # cuentan, pero el aviso les sale.
+        dormidas: dict[UUID, int] = {}
+        todas_las_dormidas: dict[UUID, set[UUID]] = {}
+        # Entre todos los turnos, sin repetir: las que se cuentan y, de esas,
+        # las disponibles ahora.
+        contadas: set[UUID] = set()
+        contadas_en_vivo: set[UUID] = set()
         for shift in shifts:
             cerca = await self._rank_nearby(shift, amplia=amplia, reoffer=reoffer)
             # Si no hay nadie en el círculo chico se mira más lejos en el
             # momento: dejarlo para dentro de 8 minutos no le sirve a nadie.
-            mas_lejos = amplia or not cerca
+            # «Nadie» es nadie que esté: quien no abre la app hace rato recibe
+            # el aviso, pero no alcanza para dar la zona por cubierta (ADR-0059).
+            mas_lejos = amplia or not _las_que_estan(cerca)
             if mas_lejos and not amplia:
                 cerca = await self._rank_nearby(shift, amplia=True)
             if mas_lejos and not await self._tomar_tanda_amplia(shift):
@@ -254,7 +296,14 @@ class TandasMixin:
                 # No es que no haya nadie, y un 0 se lo diría al comercio y a la
                 # administración.
                 continue
-            alcance[shift.id] = len(cerca)
+            # Al comercio se le dice a cuántas personas que están les avisamos.
+            estan = _las_que_estan(cerca)
+            alcance[shift.id] = len(estan)
+            en_vivo[shift.id] = sum(1 for m in estan if m.is_live)
+            todas_las_dormidas[shift.id] = {m.user_id for m in cerca if not m.activa}
+            dormidas[shift.id] = len(todas_las_dormidas[shift.id])
+            contadas.update(m.user_id for m in estan)
+            contadas_en_vivo.update(m.user_id for m in estan if m.is_live)
             for match in cerca:
                 por_persona.setdefault(match.user_id, []).append(shift)
         if por_persona:
@@ -285,23 +334,33 @@ class TandasMixin:
                     )
                 )
             await self._notifications.add_many(avisos)
-        await self._shifts.record_notified(alcance)
+        await self._shifts.record_notified(alcance, en_vivo, dormidas)
         for shift in shifts:
-            if shift.id in alcance:
-                shift.notified_count = max(alcance[shift.id], shift.notified_count or 0)
+            # Lo mismo que quedó guardado: los números de la tanda que más alcanzó.
+            if shift.id in alcance and (
+                shift.notified_count is None or shift.notified_count < alcance[shift.id]
+            ):
+                shift.notified_count = alcance[shift.id]
+                shift.notified_live_count = en_vivo[shift.id]
+            if dormidas.get(shift.id, 0) > (shift.notified_dormant_count or 0):
+                shift.notified_dormant_count = dormidas[shift.id]
         logger.info(
             "shift.notified",
             extra={
                 "shift_ids": [str(shift_id) for shift_id in alcance],
                 "people": len(por_persona),
+                "counted": len(contadas),
                 "wide": amplia,
                 "again": otra_vez,
             },
         )
+        solos = [s for s in shifts if alcance.get(s.id) == 0]
         await self._avisar_que_no_hay_gente(
-            [s for s in shifts if alcance.get(s.id) == 0], de=shifts
+            solos,
+            de=shifts,
+            dormidas=len(set().union(*(todas_las_dormidas.get(s.id, set()) for s in solos))),
         )
-        return len(por_persona)
+        return Avisados(personas=len(contadas), en_vivo=len(contadas_en_vivo))
 
     async def _tomar_tanda_amplia(self, shift: Shift) -> bool:
         ahora = _ahora()
@@ -345,6 +404,10 @@ class TandasMixin:
             shift.position,
             near=NearArea.around(zone.latitude, zone.longitude, radio),
             arenero=await self.company_is_test_account(shift.company_id),
+            # A quien no abre la app hace rato el aviso le llega igual (ADR-0059):
+            # es lo que la puede traer de vuelta. No se la cuenta, y entra al
+            # cupo sólo si sobra lugar.
+            incluir_inactivas=True,
         )
         if not zone.is_known:
             # Ni el turno ni el local dicen dónde es: no hay contra qué
@@ -390,7 +453,11 @@ class TandasMixin:
             if self._favorites is not None
             else set()
         )
-        resto = [m for m in ranked if m.profile_id not in favorite_ids]
+        todas = [m for m in ranked if m.profile_id not in favorite_ids]
+        # El cupo es primero de quien está. Quien no abre la app hace rato
+        # ocupa los lugares que sobren, en su orden.
+        resto = [m for m in todas if m.activa]
+        dormidas = [m for m in todas if not m.activa]
         verificados: set[UUID] = set()
         nuevos = [m.user_id for m in resto if m.events_completed == 0]
         if (
@@ -410,8 +477,11 @@ class TandasMixin:
                     "se avisa por ranking (shift_id=%s)",
                     shift.id,
                 )
-        return [m for m in ranked if m.profile_id in favorite_ids] + repartir_cupo(
-            resto, tope, verificados
+        con_cupo = repartir_cupo(resto, tope, verificados)
+        return (
+            [m for m in ranked if m.profile_id in favorite_ids]
+            + con_cupo
+            + dormidas[: max(tope - len(con_cupo), 0)]
         )
 
     # --- Mientras sigue sin nadie (lo llama el reloj) -------------------------

@@ -80,6 +80,13 @@ class PostulanteOrdenado:
     ocupado_a_esa_hora: bool = False
 
 
+def _sin_metros_si_es_de_la_zona(match: MatchResult) -> MatchResult:
+    """Lo que ve el comercio de un recomendado (ADR-0059): la distancia sólo si
+    se midió desde donde la persona está ahora. Si salió de la zona de su
+    perfil ya hizo su trabajo (cortar por radio y puntuar) y no se muestra."""
+    return match if match.is_live else replace(match, distance_km=None)
+
+
 class MatchingService:
     """Servicio de aplicación para calcular el top de candidatos de un turno."""
 
@@ -198,7 +205,7 @@ class MatchingService:
             max_radius_km,
             distance_fn=public_distance,
         )
-        return ranked[:limit]
+        return [_sin_metros_si_es_de_la_zona(m) for m in ranked[:limit]]
 
     async def ordenar_postulantes(
         self,
@@ -268,6 +275,8 @@ class MatchingService:
             for p in ordenados
         ]
 
+    # --- Buscar personas ------------------------------------------------------
+
     async def search_workers(
         self,
         *,
@@ -308,22 +317,36 @@ class MatchingService:
             fuzzed_lat, fuzzed_lng = fuzz_point(
                 candidate.latitude, candidate.longitude, str(candidate.profile_id)
             )
+            en_vivo = candidate.is_live_position
             results.append(
-                WorkerMapResult(
-                    profile_id=candidate.profile_id,
-                    user_id=candidate.user_id,
-                    full_name=candidate.full_name,
-                    photo_url=candidate.photo_url,
-                    rating=candidate.rating,
-                    skills=candidate.skills,
-                    latitude=fuzzed_lat,
-                    longitude=fuzzed_lng,
-                    distance_km=distance_km,
-                    is_live=candidate.is_live_position,
-                    position_updated_at=candidate.position_updated_at,
+                (
+                    # Primero quien está disponible ahora, por su distancia;
+                    # después la gente de la zona, por la de su zona (ADR-0059).
+                    (not en_vivo, distance_km is None, distance_km or 0.0),
+                    WorkerMapResult(
+                        profile_id=candidate.profile_id,
+                        user_id=candidate.user_id,
+                        full_name=candidate.full_name,
+                        photo_url=candidate.photo_url,
+                        rating=candidate.rating,
+                        skills=candidate.skills,
+                        # El punto (desplazado) también: el de quien no está
+                        # ahora es el de la zona que eligió, y con él se saca la
+                        # misma distancia que no se dice. El mapa la ubica por
+                        # el nombre de su zona.
+                        latitude=fuzzed_lat if en_vivo else None,
+                        longitude=fuzzed_lng if en_vivo else None,
+                        # La distancia sólo se dice cuando es desde donde la
+                        # persona está ahora. La de la zona que eligió al
+                        # registrarse filtra y ordena, pero no se muestra:
+                        # leída como «a 400 m», prometía a alguien que puede
+                        # estar en otra ciudad.
+                        distance_km=distance_km if en_vivo else None,
+                        is_live=en_vivo,
+                        position_updated_at=candidate.position_updated_at,
+                        zone=candidate.city,
+                    ),
                 )
             )
-        ordered = sorted(
-            results, key=lambda r: (r.distance_km is None, r.distance_km or 0.0)
-        )
+        ordered = [r for _, r in sorted(results, key=lambda par: par[0])]
         return ordered[offset : offset + limit]

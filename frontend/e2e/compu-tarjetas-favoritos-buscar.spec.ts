@@ -55,7 +55,8 @@ async function abrirBuscar(page: Page, ancho: number, alto = 900) {
   );
   await page.route("**/api/v1/matching/search**", (r) => r.fulfill(json(GENTE)));
   await page.goto("/search");
-  await expect(page.getByRole("heading", { level: 1, name: /personas cerca de tu local/ })).toBeVisible();
+  // De la gente de la zona no se dice que está cerca (ADR-0059).
+  await expect(page.getByRole("heading", { level: 1, name: "12 personas de la zona" })).toBeVisible();
   // En el celular la lista vive en la hoja replegada: sólo se espera en la compu.
   if (ancho >= 1024) await expect(page.getByText("Persona Número 1", { exact: true }).locator("visible=true").first()).toBeVisible();
 }

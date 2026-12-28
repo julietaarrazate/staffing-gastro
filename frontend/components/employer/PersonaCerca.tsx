@@ -6,6 +6,7 @@ import { SKILL_LABELS, WorkerMapResult } from "@/lib/types";
 import { SKILL_ACCENT } from "@/lib/skill-style";
 import { formatAgo } from "@/lib/datetime";
 import { formatDistance } from "@/lib/format";
+import { zonaDe } from "@/lib/personas-cerca";
 import RatingOrNew from "@/components/RatingOrNew";
 import SinFoto from "@/components/ui/SinFoto";
 import { Estrellas } from "@/components/profile/ProfileParts";
@@ -114,8 +115,18 @@ function FilaPersona({ worker, conAccion = false }: { worker: WorkerMapResult; c
           ) : (
             <RatingOrNew rating={worker.rating} numberClassName="text-xs font-medium text-ink-soft" />
           )}
-          {worker.distance_km != null && (
-            <span className="text-xs font-medium text-ink-soft">· {formatDistance(worker.distance_km)}</span>
+          {/* Los metros, sólo de quien está «Disponible ahora»; del resto, la
+              zona que eligió (ADR-0059). El servidor ya no manda la distancia
+              de la gente de la zona: el `is_live` es por si llega un dato viejo. */}
+          {worker.is_live && worker.distance_km != null ? (
+            <span className="text-xs font-medium text-ink-soft">· a {formatDistance(worker.distance_km)}</span>
+          ) : (
+            !worker.is_live &&
+            zonaDe(worker) && (
+              <span data-testid="persona-zona" className="text-xs font-medium text-ink-soft">
+                · {zonaDe(worker)}
+              </span>
+            )
           )}
         </div>
         {worker.is_live && (
