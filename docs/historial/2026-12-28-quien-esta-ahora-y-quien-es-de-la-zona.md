@@ -1,4 +1,4 @@
-# «Buscar personas» en dos grupos: quién está ahora y quién es de la zona (#PR)
+# «Buscar personas» en dos grupos: quién está ahora y quién es de la zona (#984)
 
 **Pedido:** Abril (2026-12-28): «veo que hay personas que se registraron y que no están acá y
 aparecen en el mapa como personas cercanas». Aprobó por escrito la propuesta y el dibujo «hoy /
