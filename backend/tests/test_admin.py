@@ -20,6 +20,7 @@ from tests._turno_completado import completar, trabajador
 from tests._turno_empezado import empezar_turno
 from tests.conftest import (
     TEST_GUEST_PIN,
+    access_token_of,
     auth_headers,
     login,
     make_admin,
@@ -853,3 +854,64 @@ async def test_ver_como_una_cuenta_de_prueba_si_puede_operar(client, session_fac
     real = next(u["id"] for u in users.json() if u["email"] == "real_solo_lectura@test.com")
     resp = await client.post(f"/api/v1/admin/users/{real}/impersonate", headers=admin)
     assert resp.json()["read_only"] is True
+
+
+# --- A quién no se puede hacer administradora (G13) -------------------------
+
+
+async def _id_de(client: AsyncClient, headers: dict) -> str:
+    return (await client.get("/api/v1/auth/me", headers=headers)).json()["id"]
+
+
+async def _sigue_sin_ser_admin(client: AsyncClient, admin: dict, user_id: str) -> None:
+    ficha = await client.get(f"/api/v1/admin/users/{user_id}", headers=admin)
+    assert ficha.json()["user"]["role"] != "admin"
+
+
+async def test_no_se_asciende_a_una_cuenta_suspendida(client, session_factory):
+    """Suspendida no entra; ascendida así, al reactivarla entraría como
+    administradora sin que nadie lo haya decidido ese día."""
+    admin = await _make_admin(client, session_factory, "admin_g13_susp@test.com")
+    target = await _id_de(client, await auth_headers(client, "worker", "g13_susp@test.com"))
+    suspendida = await client.post(f"/api/v1/admin/users/{target}/suspend", headers=admin)
+    assert suspendida.status_code == 200, suspendida.text
+
+    resp = await client.post(f"/api/v1/admin/users/{target}/promote", headers=admin)
+
+    assert resp.status_code == 409
+    assert "suspendida" in resp.json()["detail"]
+    await _sigue_sin_ser_admin(client, admin, target)
+
+
+async def test_no_se_asciende_a_una_cuenta_de_prueba(client, session_factory):
+    """La administradora no vive en ningún arenero (ADR-0049): una de prueba
+    ascendida quedaba admin y de prueba a la vez."""
+    admin = await _make_admin(client, session_factory, "admin_g13_prueba@test.com")
+    target = await _id_de(client, await auth_headers(client, "employer", "g13_prueba@test.com"))
+    marcada = await client.put(
+        f"/api/v1/admin/users/{target}/test-account", headers=admin, json={"is_test_account": True}
+    )
+    assert marcada.status_code == 200, marcada.text
+
+    resp = await client.post(f"/api/v1/admin/users/{target}/promote", headers=admin)
+
+    assert resp.status_code == 409
+    assert "de prueba" in resp.json()["detail"]
+    await _sigue_sin_ser_admin(client, admin, target)
+
+
+async def test_no_se_asciende_a_una_cuenta_compartida(client, session_factory):
+    """La invitada entra cualquiera que tenga el PIN: ascenderla era darle la
+    administración a todas esas personas."""
+    admin = await _make_admin(client, session_factory, "admin_g13_invitada@test.com")
+    entrada = await client.post(
+        "/api/v1/auth/guest", json={"pin": TEST_GUEST_PIN, "role": "employer"}
+    )
+    invitada = {"Authorization": f"Bearer {access_token_of(entrada)}"}
+    target = await _id_de(client, invitada)
+
+    resp = await client.post(f"/api/v1/admin/users/{target}/promote", headers=admin)
+
+    assert resp.status_code == 409
+    assert "compartida" in resp.json()["detail"]
+    assert (await client.get("/api/v1/auth/me", headers=invitada)).json()["role"] == "employer"

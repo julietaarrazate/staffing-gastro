@@ -21,7 +21,7 @@ import {
   safeNext,
   SESSION_END_MESSAGES,
 } from "@/lib/safe-next";
-import { TURNSTILE_SITE_KEY } from "@/lib/turnstile";
+import { FALTA_CONTROL, TURNSTILE_SITE_KEY } from "@/lib/turnstile";
 import { useEsperaServidorOcupado } from "@/lib/use-espera-servidor-ocupado";
 
 function LoginForm() {
@@ -204,7 +204,7 @@ function LoginForm() {
                 servidorOcupado
                   ? "Hay mucha gente entrando a la vez. Se habilita solo en unos segundos."
                   : Boolean(TURNSTILE_SITE_KEY) && !turnstileToken
-                    ? "Esperá a que termine el control de seguridad, arriba."
+                    ? FALTA_CONTROL
                     : null
               }
             >

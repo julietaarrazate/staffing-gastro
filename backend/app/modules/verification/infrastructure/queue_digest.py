@@ -15,6 +15,7 @@ mismo contrato: devuelve cuándo quiere volver a correr. Lo registra
 import logging
 from datetime import UTC, date, datetime, time, timedelta
 
+from sqlalchemy import delete
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
@@ -24,6 +25,10 @@ from app.core.tz import format_desde_art, now_art
 from app.modules.notification.api.dependencies import get_email_sender
 from app.modules.notification.domain.email_sender import EmailPriority, EmailSender
 from app.modules.notification.infrastructure.models import DailyNoticeModel
+from app.modules.notification.infrastructure.notice_retry import (
+    MAX_FAILED_ATTEMPTS_PER_DAY,
+    record_failed_attempt,
+)
 from app.modules.notification.infrastructure.quota_watch import resumen_de_cupos_html
 from app.modules.verification.domain.repositories import PendingSummary
 from app.modules.verification.domain.review_deadline import (
@@ -42,11 +47,19 @@ DIGEST_HOUR_ART = 9
 # manda entre procesos y reinicios.
 _done_day: date | None = None
 
+# Si el mail no le llegó a nadie, cada cuánto se vuelve a probar (hasta
+# `MAX_FAILED_ATTEMPTS_PER_DAY` veces por día: ver `notice_retry.py`), y desde
+# cuándo: el planificador pasa seguido cuando hay movimiento y cada intento es
+# una espera al proveedor de mails.
+RETRY_EVERY = timedelta(hours=1)
+_retry_at: datetime | None = None
+
 
 def reset_done_day() -> None:
     """Para las pruebas."""
-    global _done_day
+    global _done_day, _retry_at
     _done_day = None
+    _retry_at = None
 
 
 def _naive_utc(value: datetime) -> datetime:
@@ -90,8 +103,9 @@ async def run_identity_queue_digest(
     now: datetime | None = None,
 ) -> datetime | None:
     """Una pasada. Devuelve la próxima vez que hay que mirar (naive UTC): hoy
-    a las 9 si todavía no es la hora, o mañana a las 9."""
-    global _done_day
+    a las 9 si todavía no es la hora, mañana a las 9, o dentro de una hora si
+    el mail de hoy no salió."""
+    global _done_day, _retry_at
     ahora = now or now_art()
     hoy = ahora.date()
     a_las_9 = datetime.combine(hoy, time(DIGEST_HOUR_ART), tzinfo=ahora.tzinfo)
@@ -100,6 +114,10 @@ async def run_identity_queue_digest(
         return _naive_utc(a_las_9)
     if _done_day == hoy:
         return manana
+    if _retry_at is not None:
+        if ahora < _retry_at:
+            return _naive_utc(_retry_at)
+        _retry_at = None
     admins = settings.admin_emails_list
     if not admins:
         _done_day = hoy
@@ -130,9 +148,42 @@ async def run_identity_queue_digest(
         else f"Oído: {summary.total} identidades esperan revisión"
     )
     html = digest_html(summary)
-    for admin in admins:
-        # `send` nunca lanza (contrato del puerto): un fallo queda en su log.
+    # `send` nunca lanza (contrato del puerto): devuelve si el mail salió.
+    salio = [
         await sender.send(admin, subject, html, priority=EmailPriority.IMPORTANTE)
+        for admin in admins
+    ]
+    # Sin proveedor configurado el mail no va a salir nunca: el día queda
+    # marcado y no se prueba cada hora.
+    hay_proveedor = email_sender is not None or bool(settings.resend_api_key)
+    if not any(salio) and hay_proveedor:
+        # No le llegó a nadie (proveedor caído o cupo de mails gastado): se
+        # saca la marca del día y se reintenta en un rato. Si no, las
+        # identidades en espera no se avisaban hasta mañana.
+        async with (sessions or AsyncSessionLocal)() as session:
+            fallos = await record_failed_attempt(session, NOTICE_NAME, hoy)
+            if fallos >= MAX_FAILED_ATTEMPTS_PER_DAY:
+                # Hoy ya falló el tope de veces: la marca del día queda puesta
+                # (vale también tras un reinicio) y sale mañana, sin gastar
+                # más lugares del cupo de mails.
+                logger.warning(
+                    "identidad.cola.aviso_no_salio",
+                    extra={"total": summary.total, "fallos_de_hoy": fallos},
+                )
+                return manana
+            await session.execute(
+                delete(DailyNoticeModel).where(
+                    DailyNoticeModel.name == NOTICE_NAME, DailyNoticeModel.day == hoy
+                )
+            )
+            await session.commit()
+        _done_day = None
+        _retry_at = ahora + RETRY_EVERY
+        logger.warning(
+            "identidad.cola.aviso_no_salio",
+            extra={"total": summary.total, "fallos_de_hoy": fallos},
+        )
+        return _naive_utc(_retry_at)
     logger.info(
         "identidad.cola.aviso_diario",
         extra={

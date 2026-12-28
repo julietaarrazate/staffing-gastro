@@ -324,3 +324,54 @@ async def test_worker_public_reviews_empty_for_unknown_profile(client: AsyncClie
     )
     assert resp.status_code == 200
     assert resp.json() == []
+
+
+async def test_las_resenas_publicas_no_dicen_quien_las_escribio_ni_de_que_turno(
+    client: AsyncClient,
+):
+    """Auditoría previa a la beta (S1). La pantalla muestra las reseñas sin
+    autor (estrellas, comentario y fecha), pero la respuesta traía el id de
+    quien la escribió y el del turno: un comercio ajeno podía saber qué
+    persona había dicho qué de otro comercio, y al revés. Las dos partes del
+    turno sí siguen viendo de quién es cada una."""
+    shift_id, employer_headers, worker_headers, worker_profile_id = await _shift_at_status(
+        client, "rev_emp20@staffya.com", "rev_w20@staffya.com", "pagado"
+    )
+    await client.post(
+        f"/api/v1/reviews/shifts/{shift_id}",
+        headers=worker_headers,
+        json={"rating": 1, "comment": "No pagaron a tiempo"},
+    )
+    await client.post(
+        f"/api/v1/reviews/shifts/{shift_id}",
+        headers=employer_headers,
+        json={"rating": 2, "comment": "Llegó tarde"},
+    )
+    company_id = (
+        await client.get("/api/v1/companies/me/profile", headers=employer_headers)
+    ).json()["id"]
+    cuentas = {
+        (await client.get("/api/v1/auth/me", headers=h)).json()["id"]
+        for h in (employer_headers, worker_headers)
+    }
+
+    otro_comercio = await _employer_with_company(client, "rev_emp20b@staffya.com")
+    otra_persona, _ = await _worker_with_profile(client, "rev_w20b@staffya.com", "Otra Persona")
+    de_la_persona = await client.get(
+        f"/api/v1/reviews/workers/{worker_profile_id}", headers=otro_comercio
+    )
+    del_comercio = await client.get(f"/api/v1/reviews/companies/{company_id}", headers=otra_persona)
+
+    for respuesta, comentario in ((de_la_persona, "Llegó tarde"), (del_comercio, "No pagaron a tiempo")):
+        assert respuesta.status_code == 200
+        (resena,) = respuesta.json()
+        assert resena["comment"] == comentario
+        assert set(resena) == {"id", "rating", "comment", "comment_hidden", "created_at"}
+        # Ni con otro nombre: ningún valor es el turno ni una de las dos cuentas.
+        assert not ({str(shift_id)} | cuentas) & {str(v) for v in resena.values()}
+
+    # Entre las dos partes del turno no cambia nada.
+    del_turno = await client.get(f"/api/v1/reviews/shifts/{shift_id}", headers=worker_headers)
+    assert {r["reviewer_user_id"] for r in del_turno.json()} == cuentas
+    recibidas = await client.get("/api/v1/reviews/received", headers=worker_headers)
+    assert recibidas.json()[0]["shift_id"] == str(shift_id)

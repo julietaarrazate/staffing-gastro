@@ -186,3 +186,44 @@ async def test_un_turno_viejo_no_admite_mensajes(client: AsyncClient, monkeypatc
         f"{API}/chats/{turno}/messages", headers=comercio, json={"body": "Hola de nuevo"}
     )
     assert tarde.status_code == 409, tarde.text
+
+
+# --- La pantalla sabe que el chat cerró antes de dejar escribir (A3) ----------
+
+
+async def test_el_estado_dice_si_el_chat_ya_cerro(client: AsyncClient):
+    """Antes sólo se sabía al enviar: la pantalla dejaba escribir en un chat
+    cerrado y el mensaje se perdía."""
+    turno, comercio, persona = await _assigned_shift(client, "estado_e@test.com", "estado_w@test.com")
+    for quien in (comercio, persona):
+        abierto = await client.get(f"{API}/chats/{turno}/estado", headers=quien)
+        assert abierto.status_code == 200, abierto.text
+        assert abierto.json() == {"closed": False}
+
+    cancelado = await client.post(f"{API}/shifts/{turno}/cancel", headers=comercio)
+    assert cancelado.status_code == 200, cancelado.text
+
+    for quien in (comercio, persona):
+        cerrado = await client.get(f"{API}/chats/{turno}/estado", headers=quien)
+        assert cerrado.status_code == 200, cerrado.text
+        assert cerrado.json() == {"closed": True}
+
+
+async def test_el_estado_sigue_la_misma_regla_que_el_envio(client: AsyncClient, monkeypatch):
+    turno, comercio, _persona = await _assigned_shift(client, "estado30_e@test.com", "estado30_w@test.com")
+    fin = datetime(2026, 6, 29, 3, 0, tzinfo=timezone.utc)
+    monkeypatch.setattr(chat_services, "_ahora", lambda: fin + timedelta(days=29))
+    assert (await client.get(f"{API}/chats/{turno}/estado", headers=comercio)).json() == {"closed": False}
+    monkeypatch.setattr(chat_services, "_ahora", lambda: fin + timedelta(days=31))
+    assert (await client.get(f"{API}/chats/{turno}/estado", headers=comercio)).json() == {"closed": True}
+
+
+async def test_el_estado_de_un_chat_ajeno_no_existe(client: AsyncClient):
+    turno, _comercio, _persona = await _assigned_shift(client, "estadoaj_e@test.com", "estadoaj_w@test.com")
+    ajena, _ = await _worker_with_profile(client, "estadoaj_otra@test.com", "Otra Persona")
+    otro_comercio = await _employer_with_company(client, "estadoaj_otro@test.com")
+    for quien in (ajena, otro_comercio):
+        resp = await client.get(f"{API}/chats/{turno}/estado", headers=quien)
+        assert resp.status_code == 404, resp.text
+    sin_sesion = await client.get(f"{API}/chats/{turno}/estado")
+    assert sin_sesion.status_code == 401

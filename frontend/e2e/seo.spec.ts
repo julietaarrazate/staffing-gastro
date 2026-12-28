@@ -60,6 +60,19 @@ test("llms-full.txt responde con el texto de las páginas públicas", async ({ r
   expect(texto).toContain("### Tareas");
 });
 
+// Repaso de la web pública, 2026-12-28: se llega con un enlace de un solo uso.
+for (const [ruta, titulo] of [
+  ["/restablecer?token=abc", "Elegir una contraseña nueva — Oído"],
+  ["/verificar-email?token=abc", "Confirmar tu email — Oído"],
+] as const) {
+  test(`${ruta.split("?")[0]} tiene título propio y no se indexa ni se siguen sus enlaces`, async ({ page }) => {
+    await page.route("**/api/v1/**", (r) => r.fulfill({ status: 400, contentType: "application/json", body: '{"detail":"x"}' }));
+    await page.goto(ruta);
+    await expect(page).toHaveTitle(titulo);
+    await expect(page.locator('meta[name="robots"]')).toHaveAttribute("content", "noindex, nofollow");
+  });
+}
+
 test("ingreso no se indexa; registro sí, y /historia sigue fuera", async ({ page }) => {
   await page.goto("/login");
   await expect(page.locator('meta[name="robots"]')).toHaveAttribute("content", "noindex, follow");

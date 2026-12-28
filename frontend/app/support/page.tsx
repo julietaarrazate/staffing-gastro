@@ -177,8 +177,11 @@ function SupportContent() {
   const showEmptyState = !loading && !error && tickets.length === 0;
   // «Nuevo»: en el celular, arriba de la lista; en la compu (desde `lg`), el botón
   // ámbar del encabezado. El mismo botón y el mismo manejador.
+  // Mientras carga no va: a quien todavía no hizo ninguna consulta le aparecía
+  // «Nuevo» un instante y después lo reemplazaba «Hacer una consulta».
+  const sinBotonNuevo = loading || showEmptyState;
   const botonNuevo = (enEncabezado: boolean) =>
-    showEmptyState ? undefined : (
+    sinBotonNuevo ? undefined : (
       <Button
         size="sm"
         className={enEncabezado ? "boton-compu boton-compu-ambar" : undefined}
@@ -207,7 +210,7 @@ function SupportContent() {
           propio «Abrir un ticket», y serían dos ámbar para la misma acción
           (un solo acento por pantalla, ADR-0011). Aparece recién cuando hay
           tickets y el foco pasa a la lista. */}
-      {!showEmptyState && !compu && (
+      {!sinBotonNuevo && !compu && (
         <div className="mb-4 flex justify-end">{botonNuevo(false)}</div>
       )}
 

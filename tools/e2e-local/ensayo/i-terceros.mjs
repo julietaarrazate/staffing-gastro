@@ -42,7 +42,8 @@ export async function correr(ctx) {
     await p.getByText(/La IA no está disponible/).first().waitFor({ timeout: 20000 });
     await sc.shot("i-ia-caida");
     // Sigue usable: se elige el puesto a mano y se avanza.
-    await p.getByRole("button", { name: "Mozo/a" }).click({ timeout: 10000 });
+    await p.getByRole("button", { name: "Mozo/a", exact: true }).click({ timeout: 10000 });
+    await p.getByRole("button", { name: "Seguir con Mozo/a", exact: true }).click({ timeout: 10000 });
     await p.locator("input[type=datetime-local]").first().waitFor({ timeout: 10000 });
   });
   await ctx.pantallaLimpia(sc, "IA caída", [/\b503\b/, /Failed to load resource.*503/]);
@@ -51,7 +52,8 @@ export async function correr(ctx) {
     await describir("E1_IA_INVALIDA necesito un mozo para el viernes");
     await p.getByText(/No pudimos interpretar el texto/).first().waitFor({ timeout: 20000 });
     await sc.shot("i-ia-invalida");
-    await p.getByRole("button", { name: "Mozo/a" }).click({ timeout: 10000 });
+    await p.getByRole("button", { name: "Mozo/a", exact: true }).click({ timeout: 10000 });
+    await p.getByRole("button", { name: "Seguir con Mozo/a", exact: true }).click({ timeout: 10000 });
     await p.locator("input[type=datetime-local]").first().waitFor({ timeout: 10000 });
   });
   await ctx.pantallaLimpia(sc, "IA inválida", [/\b502\b/, /Failed to load resource.*502/]);

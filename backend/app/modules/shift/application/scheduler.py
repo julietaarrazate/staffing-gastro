@@ -108,7 +108,11 @@ from uuid import UUID
 from app.core.config import settings
 from app.core.database import AsyncSessionLocal
 from app.core.dt import naive as _naive
-from app.modules.shift.application.scheduler_signal import latir, wait_for_wakeup
+from app.modules.shift.application.scheduler_signal import (
+    latir,
+    notify_scheduler,
+    wait_for_wakeup,
+)
 from app.modules.application.infrastructure.repositories import (
     SqlAlchemyShiftApplicationRepository,
 )
@@ -238,6 +242,15 @@ MAX_ERROR_RETRY = timedelta(minutes=30)
 # que no va a llegar (una conexión, un servicio de afuera), que si no frena al
 # loop entero sin dar ningún error.
 CHECK_TIMEOUT = timedelta(minutes=10)
+
+
+# Una pasada más, a los pocos minutos de arrancar. Al publicar una versión,
+# el servidor anterior sigue atendiendo unos segundos: lo que se publica o se
+# asigna ahí despierta a SU reloj, que está por apagarse, y no al de este
+# proceso, que ya miró la base. Sin este repaso, la segunda tanda de avisos,
+# el recordatorio de confirmar o el cierre de ese turno esperaban hasta el
+# próximo despertar (hasta `MAX_SLEEP`). Es una pasada por arranque.
+REPASO_TRAS_ARRANCAR = timedelta(minutes=3)
 
 
 def _espera_de_reintento(fallos: int) -> timedelta:
@@ -789,4 +802,9 @@ def start_scheduler(
     # Desde acá se espera que dé señales: si la tarea no llega ni a la primera
     # pasada, también se nota.
     latir(0)
+    # Ver `REPASO_TRAS_ARRANCAR`. Es la misma señal que manda quien crea una
+    # deadline nueva: el loop se despierta, mira todo y vuelve a dormir.
+    asyncio.get_running_loop().call_later(
+        REPASO_TRAS_ARRANCAR.total_seconds(), notify_scheduler
+    )
     return asyncio.create_task(scheduler_loop(extra_checks, retention_steps))

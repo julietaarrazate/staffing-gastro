@@ -5,6 +5,7 @@ from datetime import datetime
 from uuid import UUID
 
 from sqlalchemy import Float, case, cast, func, select, update
+from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.chunks import chunks
@@ -12,6 +13,7 @@ from app.modules.identity.infrastructure.cuentas_de_prueba import ids_de_cuentas
 from app.modules.identity.infrastructure.models import UserModel
 from app.modules.worker.domain.avisos import usar_aviso
 from app.modules.worker.domain.entities import WorkerProfile
+from app.modules.worker.domain.exceptions import WorkerProfileAlreadyExistsError
 from app.modules.worker.domain.repositories import WorkerEngagementStats, WorkerProfileRepository
 from app.modules.worker.domain.rules import compute_badges, compute_level
 from app.modules.worker.domain.value_objects import (
@@ -104,7 +106,16 @@ class SqlAlchemyWorkerProfileRepository(WorkerProfileRepository):
         model = WorkerProfileModel(id=profile.id, user_id=profile.user_id)
         _apply_editable_fields(model, profile)
         self._session.add(model)
-        await self._session.commit()
+        try:
+            await self._session.commit()
+        except IntegrityError as exc:
+            # Dos altas a la vez (doble toque en «Guardar», dos pestañas): las
+            # dos miraron antes de que alguna guardara, y ésta chocó contra el
+            # perfil de la otra. Es «ya existe», no un error del servidor.
+            await self._session.rollback()
+            if await self.exists_by_user_id(profile.user_id):
+                raise WorkerProfileAlreadyExistsError(str(profile.user_id)) from exc
+            raise
         await self._session.refresh(model)
         return _to_entity(model)
 

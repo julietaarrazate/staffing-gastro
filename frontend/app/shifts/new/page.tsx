@@ -1240,7 +1240,7 @@ function NewShiftWizard({ empezarDeNuevo }: { empezarDeNuevo: () => void }) {
                       <p role="status" className="min-w-0 text-xs font-semibold text-primary-text">
                         Escuchando…
                         {dictadoEnVivo && (
-                          <span data-testid="dictado-en-vivo" className="font-normal text-ink-soft">
+                          <span data-testid="dictado-en-vivo" className="ph-no-capture font-normal text-ink-soft">
                             {" "}
                             «{dictadoEnVivo}»
                           </span>

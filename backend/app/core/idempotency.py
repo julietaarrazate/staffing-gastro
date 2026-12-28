@@ -17,6 +17,9 @@ nueva genera una key nueva. Backend:
 3. Con header, la key existe pero SIN respuesta (in-flight o crash previo)
    → 409 "operación en curso". Si el handler falla, la reserva se libera
    (desde 2026-10-10): sólo un éxito se replica; un error se reintenta.
+   Salvo que el handler ya haya guardado lo suyo (`recorder.retener(...)`,
+   2026-12-27): ahí la key no se libera, y el reintento recibe un 409
+   `ya_guardado` en vez de repetir la acción.
 4. Con header, la key existe pero el fingerprint del body no coincide con
    el guardado → 422 "misma clave, pedido distinto".
 5. Key nueva → se reserva (insert + commit inmediato, visible para
@@ -61,6 +64,10 @@ logger = logging.getLogger(__name__)
 
 IDEMPOTENCY_KEY_HEADER = "Idempotency-Key"
 _TTL = timedelta(hours=24)
+# `detail.code` del 409 que recibe el reintento de un pedido que guardó lo suyo
+# y falló antes de contestar. No dice «en curso»: la web lo lee como un «ya
+# está», no como un «no se sabe» (`frontend/lib/idempotency.ts`).
+YA_GUARDADO_CODE = "ya_guardado"
 
 
 class IdempotencyKeyModel(Base):
@@ -120,6 +127,7 @@ class IdempotencyRecorder:
         self._session = session
         self._row_id = row_id
         self._saved = False
+        self._retenida: str | None = None
 
     @property
     def active(self) -> bool:
@@ -137,6 +145,15 @@ class IdempotencyRecorder:
         await self._session.commit()
         self._saved = True
 
+    def retener(self, mensaje: str) -> None:
+        """Lo que este pedido crea ya quedó guardado: desde acá la key no se
+        libera. Si el handler falla antes de `save` (la base se corta al
+        anotar algo secundario, o al armar la respuesta), el reintento recibe
+        un 409 `ya_guardado` con este mensaje en vez de crear lo mismo otra
+        vez. No toca la base, así que no puede fallar: se llama apenas vuelve
+        la escritura que no se puede repetir."""
+        self._retenida = mensaje
+
     async def release(self, *, after_error: bool) -> None:
         """Libera una reserva que terminó sin respuesta guardada (el handler
         falló, o devolvió sin llamar a `save`). Antes quedaba "en curso" 24 h
@@ -150,6 +167,15 @@ class IdempotencyRecorder:
         if after_error:
             # La sesión puede haber quedado en una transacción fallida.
             await self._session.rollback()
+        if self._retenida is not None:
+            # Ya se guardó: la key se queda, con la respuesta que le toca al
+            # reintento. Si esta escritura falla, la key sigue «en curso»
+            # (`_release_quietly`), que tampoco repite nada.
+            await self.save(
+                status.HTTP_409_CONFLICT,
+                {"detail": {"code": YA_GUARDADO_CODE, "message": self._retenida}},
+            )
+            return
         await self._session.execute(
             delete(IdempotencyKeyModel).where(IdempotencyKeyModel.id == self._row_id)
         )

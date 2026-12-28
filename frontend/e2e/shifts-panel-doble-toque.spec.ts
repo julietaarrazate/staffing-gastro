@@ -181,6 +181,32 @@ for (const gapMs of [120, 700]) {
   });
 }
 
+// Auditoría antes de la beta (A5): la fila ya cambió con lo que respondió el
+// servidor, así que si la lista tarda en volver los otros botones no quedan
+// apagados esperándola.
+test("si la lista no vuelve después de cerrar un turno, el otro se puede cerrar igual", async ({ page }) => {
+  const calls = await mockPanel(page, [shift({ id: "turno-a" }), shift({ id: "turno-b" })]);
+  // La primera lista llega; las que siguen no contestan nunca.
+  let listas = 0;
+  await page.route("**/api/v1/shifts/me", (route) => {
+    listas += 1;
+    if (listas === 1) return route.fallback();
+  });
+  await page.goto("/shifts");
+
+  await card(page, "turno-a").getByRole("button", { name: "Cerrar turno" }).click();
+  await expect(card(page, "turno-a")).toContainText("Falta registrar el pago.");
+  const closeB = card(page, "turno-b").getByRole("button", { name: "Cerrar turno" });
+  await expect(closeB).toBeEnabled({ timeout: 8_000 });
+
+  await closeB.click();
+  await expect(card(page, "turno-b")).toContainText("Falta registrar el pago.");
+  expect(calls).toEqual([
+    { action: "finish", id: "turno-a" },
+    { action: "finish", id: "turno-b" },
+  ]);
+});
+
 test("con la conexión lenta, seguir tocando mientras carga y cuando vuelve la tarjeta no registra el pago", async ({
   page,
 }) => {

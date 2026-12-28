@@ -336,14 +336,15 @@ cd frontend && npm run build && npx playwright test e2e/zz-captura.spec.ts
   `staffya-backend` (`srv-d9jq42qd0e5s7396omvg`). Cargalo con
   `ToolSearch` (`select:mcp__Render__list_logs,mcp__Render__list_deploys`);
   si ni ese conecta, decilo y no des el deploy por verificado.
-- **Los registros de la app en Render no muestran los campos `extra`** de
-  `logger.info("…", extra={…})`. En Render salen en el formato de texto
-  (`LOG_JSON` apagado; visto el 2026-11-19:
-  `2026-11-19 08:54:34,032 INFO [-] app.modules.shift.application.scheduler: scheduler.retention`),
-  que imprime sólo el mensaje (`_PlainFormatter` en
-  `backend/app/core/observability.py`). Lo que tenga que leerse en un log
-  va **en el mensaje** (`logger.info("evento x: shift_id=%s", shift.id)`).
-  Si algún día se prende `LOG_JSON=true`, el `extra` sale bajo `data`.
+- **Los registros de la app en Render salen en JSON, una línea por evento**
+  (desde el 2026-12-27; `setup_logging` en
+  `backend/app/core/observability.py` lo pone siempre que
+  `ENVIRONMENT=production`). Los campos de
+  `logger.info("…", extra={…})` van bajo `data`, y cada línea lleva
+  `version` (el commit desplegado, corto) y `request_id`. Hasta ese día
+  salían en texto y el `extra` se perdía: las líneas de antes se ven así
+  (`2026-11-19 08:54:34,032 INFO [-] app.modules.shift.application.scheduler: scheduler.retention`).
+  Las líneas de `uvicorn` (cada pedido) siguen en texto.
 - **Dependabot: cada merge deja atrás a los demás PRs suyos** (visto el
   2026-11-18, con 8 PRs seguidos). Mergealos de a uno: después de cada
   merge, `mcp__github__update_pull_request_branch` pone al día el siguiente

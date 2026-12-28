@@ -19,6 +19,7 @@ from app.core.ws_vigencia import receive_text_until
 from app.modules.chat.api.dependencies import get_chat_service, get_ws_thread
 from app.modules.chat.api.schemas import (
     ConversationResponse,
+    ConversationStateResponse,
     MessageResponse,
     SendMessageRequest,
 )
@@ -116,6 +117,25 @@ async def conversation_messages(
         # de sólo lectura de «Ver como» no lo ve por el método, se corta acá.
         return await service.list_messages(
             current_user.id, shift_id, marcar_leidos=session.impersonated_by is None
+        )
+    except ConversationNotFoundError as exc:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail="Conversación no encontrada",
+        ) from exc
+
+
+@router.get(
+    "/{shift_id}/estado",
+    response_model=ConversationStateResponse,
+    summary="Si en la conversación de un turno todavía se puede escribir",
+)
+async def conversation_state(shift_id: UUID, current_user: CurrentUserDep, service: ServiceDep):
+    """Lo pide la pantalla al abrir el chat: si ya cerró, muestra el aviso en
+    lugar del campo. Sólo lee."""
+    try:
+        return ConversationStateResponse(
+            closed=await service.esta_cerrado(current_user.id, shift_id)
         )
     except ConversationNotFoundError as exc:
         raise HTTPException(

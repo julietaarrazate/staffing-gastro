@@ -19,6 +19,7 @@ from typing import Any
 from uuid import UUID
 
 from app.core.password_gate import HashWork
+from app.core.reloj import despertar_reloj
 from app.core.tz import now_art
 from app.modules.identity.application.ports import LiveConnectionCloser, PasswordHasher
 from app.modules.identity.domain.entities import User
@@ -268,6 +269,9 @@ class AccountDeletionService:
     async def _after_commit(self, user_id: UUID, original_email: str) -> None:
         """Lo que no entra en la transacción. La baja ya está hecha: nada de
         esto la deshace ni le devuelve un error a la persona."""
+        # Los archivos de la cuenta (DNI, CV, fotos) quedaron en la cola de
+        # borrado: el reloj los borra en su pasada, y si duerme no se entera.
+        despertar_reloj()
         if self._live_connections is not None:
             try:
                 await self._live_connections.close_for_user(user_id)

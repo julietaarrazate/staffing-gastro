@@ -326,9 +326,10 @@ async def get_current_user_allow_pending_terms(
     lo que una persona tiene que poder hacer aunque no acepte el texto nuevo
     (decisión de Julieta, 2026-12-11; ADR-0035, punto 6): aceptarlos, ver su
     plan, darlo de baja, arrepentirse de la compra y escribir a soporte
-    (que es también por donde se pide borrar la cuenta). Cada endpoint que
-    se sume acá es una excepción al freno: va con su prueba en
-    `tests/test_freno_terminos_excepciones.py`.
+    (que es también por donde se pide borrar la cuenta). Desde el 2026-12-27,
+    también pedir de nuevo el mail de confirmación: la banda se ve en esas
+    pantallas abiertas. Cada endpoint que se sume acá es una excepción al
+    freno: va con su prueba en `tests/test_freno_terminos_excepciones.py`.
 
     La excepción es para quien reclama por lo suyo, no para quien atiende:
     a la admin el freno se le aplica igual, porque en las rutas compartidas

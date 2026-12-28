@@ -1,7 +1,7 @@
 """Puerto del repositorio de turnos."""
 
 from abc import ABC, abstractmethod
-from collections.abc import Mapping, Sequence
+from collections.abc import Callable, Mapping, Sequence
 from dataclasses import dataclass
 from datetime import datetime
 from decimal import Decimal
@@ -153,9 +153,15 @@ class ShiftRepository(ABC):
         """Persiste un nuevo turno y lo devuelve."""
 
     @abstractmethod
-    async def add_many(self, shifts: list[Shift]) -> list[Shift]:
+    async def add_many(
+        self, shifts: list[Shift], *, al_guardar: Callable[[], None] | None = None
+    ) -> list[Shift]:
         """Persiste varios turnos nuevos en una sola escritura: se guardan
-        todos o ninguno. Los devuelve en el mismo orden."""
+        todos o ninguno. Los devuelve en el mismo orden.
+
+        `al_guardar` se llama en el instante en que quedaron guardados, antes
+        de cualquier otra cosa que pueda fallar (releerlos incluido): quien
+        llama lo usa para saber que ya no debe repetir la escritura."""
 
     @abstractmethod
     async def update(self, shift: Shift) -> Shift:

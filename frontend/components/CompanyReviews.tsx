@@ -3,7 +3,7 @@
 import { useEffect, useState } from "react";
 import { api } from "@/lib/api";
 import { useAuth } from "@/lib/auth-context";
-import { Review } from "@/lib/types";
+import { PublicReview } from "@/lib/types";
 import { formatReviewDate } from "@/lib/datetime";
 import { Estrellas } from "@/components/profile/ProfileParts";
 
@@ -15,13 +15,13 @@ import { Estrellas } from "@/components/profile/ProfileParts";
  */
 export default function CompanyReviews({ companyId, className = "" }: { companyId: string; className?: string }) {
   const { token } = useAuth();
-  const [reviews, setReviews] = useState<Review[]>([]);
+  const [reviews, setReviews] = useState<PublicReview[]>([]);
 
   useEffect(() => {
     if (!token) return;
     let vigente = true;
     api
-      .get<Review[]>(`/reviews/companies/${companyId}`, token)
+      .get<PublicReview[]>(`/reviews/companies/${companyId}`, token)
       .then((data) => vigente && setReviews(data))
       // Sin reseñas a la vista la página sigue sirviendo: el promedio está arriba.
       .catch(() => {});

@@ -763,6 +763,12 @@ async def create_event(
                 longitude=payload.longitude,
                 description=payload.description,
             ),
+            # Guardados los puestos, la key no se suelta aunque falle lo que
+            # sigue (reputación, avisos, armar la respuesta): un reintento
+            # publicaba otra tanda entera.
+            al_guardar=lambda: recorder.retener(
+                "Ese evento ya quedó publicado. Miralo en tu Panel antes de publicarlo de nuevo."
+            ),
         )
     except InvalidShiftScheduleError as exc:
         raise _bad_request(str(exc)) from exc

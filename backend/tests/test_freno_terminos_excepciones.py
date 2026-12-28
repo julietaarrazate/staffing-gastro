@@ -11,15 +11,22 @@ actualice `EXCEPCIONES` y lea por qué.
 """
 
 import re
+from datetime import datetime, timedelta, timezone
 from uuid import UUID
 
 import pytest
 from httpx import AsyncClient
 from sqlalchemy import update
 
+from app.main import app
 from app.modules.identity.api import dependencies as identity_dependencies
 from app.modules.identity.application import services as identity_services
-from app.modules.identity.infrastructure.models import TermsAcceptanceModel
+from app.modules.identity.infrastructure.models import (
+    EmailVerificationTokenModel,
+    TermsAcceptanceModel,
+)
+from app.modules.notification.api.dependencies import get_email_sender
+from app.modules.notification.infrastructure.fake_email_sender import FakeEmailSender
 from tests.conftest import auth_headers, make_admin
 
 API = "/api/v1"
@@ -164,6 +171,41 @@ async def test_ver_la_cuenta_aceptar_y_salir_siguen_abiertos(
 
     assert not _frenado_por_terminos(respuesta), respuesta.text
     assert respuesta.status_code in (200, 204), respuesta.text
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("rol", ["worker", "employer"])
+async def test_pedir_de_nuevo_el_mail_de_confirmacion_no_espera_a_los_terminos(
+    client: AsyncClient, session_factory, rol
+):
+    """La banda «Confirmá tu email» se ve también en las pantallas que quedan
+    abiertas con los términos pendientes (soporte, la suscripción). Con el
+    freno puesto, «Reenviar mail» daba 403 y no salía nada. Confirmar el mail
+    es poner la cuenta en regla, no usar el servicio."""
+    fake = FakeEmailSender()
+    app.dependency_overrides[get_email_sender] = lambda: fake
+    try:
+        headers = await auth_headers(client, rol, f"conf_terminos_{rol}@staffya.com")
+        await _versiones_viejas(session_factory)
+        # Fuera de la espera de 5 minutos desde el enlace del alta.
+        async with session_factory() as session:
+            await session.execute(
+                update(EmailVerificationTokenModel).values(
+                    created_at=datetime.now(timezone.utc) - timedelta(minutes=10)
+                )
+            )
+            await session.commit()
+        antes = len(fake.sent)
+
+        respuesta = await client.post(
+            f"{API}/auth/me/resend-verification", headers={**headers, "X-Oido-App": "1"}
+        )
+
+        assert not _frenado_por_terminos(respuesta), respuesta.text
+        assert respuesta.status_code == 202, respuesta.text
+        assert len(fake.sent) == antes + 1
+    finally:
+        app.dependency_overrides.pop(get_email_sender, None)
 
 
 @pytest.mark.asyncio
@@ -454,6 +496,9 @@ EXCEPCIONES = {
     ("POST", f"{API}/support/tickets/{{ticket_id}}/close"),
     # Llevarse lo suyo e irse (2026-12-19): probadas en
     # `test_baja_y_exportacion.py::test_eliminar_se_puede_sin_aceptar_los_terminos_nuevos`.
+    # Pedir de nuevo el mail de confirmación desde adentro (2026-12-27): probada en
+    # `test_pedir_de_nuevo_el_mail_de_confirmacion_no_espera_a_los_terminos`.
+    ("POST", f"{API}/auth/me/resend-verification"),
     ("GET", f"{API}/auth/me/export"),
     ("GET", f"{API}/auth/me/delete"),
     ("POST", f"{API}/auth/me/delete"),

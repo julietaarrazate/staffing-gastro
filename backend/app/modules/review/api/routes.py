@@ -22,6 +22,7 @@ from app.modules.review.api.dependencies import get_review_service
 from app.modules.review.api.schemas import (
     AdminReviewResponse,
     CommentVisibilityRequest,
+    PublicReviewResponse,
     ReviewResponse,
     SubmitReviewRequest,
 )
@@ -78,7 +79,7 @@ async def my_received_reviews(current_user: CurrentUserDep, service: ServiceDep)
 
 @router.get(
     "/workers/{worker_profile_id}",
-    response_model=list[ReviewResponse],
+    response_model=list[PublicReviewResponse],
     summary="Reseñas públicas de un trabajador (para vetearlo antes de asignar)",
 )
 async def worker_reviews(
@@ -89,7 +90,7 @@ async def worker_reviews(
 
 @router.get(
     "/companies/{company_id}",
-    response_model=list[ReviewResponse],
+    response_model=list[PublicReviewResponse],
     summary="Reseñas públicas de un comercio (para mirarlo antes de postularse)",
 )
 async def company_reviews(

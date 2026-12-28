@@ -104,6 +104,34 @@ test("el trabajador abre un ticket de soporte y lo ve en su lista", async ({ pag
   await expect(page.getByText("Me da error al elegir el archivo.")).toBeVisible();
 });
 
+// Visto en el ensayo general del 2026-12-28: a quien todavía no hizo ninguna
+// consulta, mientras la lista cargaba le aparecía «Nuevo» y después lo
+// reemplazaba «Hacer una consulta».
+for (const ancho of [390, 1440]) {
+  test(`mientras carga la lista de Soporte no aparece el botón «Nuevo» (${ancho} px)`, async ({ page }) => {
+    await page.setViewportSize({ width: ancho, height: 900 });
+    await injectSession(page);
+    await blockExternalHosts(page);
+    await mockEmptyNotifications(page);
+    await mockSession(page, WORKER_SESSION);
+    let soltar: () => void = () => {};
+    const espera = new Promise<void>((resolve) => (soltar = resolve));
+    await page.route("**/api/v1/support/tickets/mine", async (route) => {
+      await espera;
+      await route.fulfill({ status: 200, contentType: "application/json", body: "[]" });
+    });
+
+    await page.goto("/support");
+    await expect(page.getByRole("heading", { name: "Soporte" }).filter({ visible: true }).first()).toBeVisible();
+    // La lista todavía no llegó: no se sabe si hay consultas.
+    await expect(page.getByRole("button", { name: "Nuevo" })).toHaveCount(0);
+
+    soltar();
+    await expect(page.getByRole("button", { name: "Hacer una consulta" })).toBeVisible();
+    await expect(page.getByRole("button", { name: "Nuevo" })).toHaveCount(0);
+  });
+}
+
 test("el admin lista los tickets y puede responder", async ({ page }) => {
   await injectSession(page);
   await blockExternalHosts(page);

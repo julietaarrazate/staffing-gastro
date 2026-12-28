@@ -3,7 +3,7 @@
 import dynamic from "next/dynamic";
 import { useCallback, useEffect, useState } from "react";
 import { createPortal } from "react-dom";
-import { api } from "@/lib/api";
+import { api, ApiError } from "@/lib/api";
 import { getErrorMessage, isNotFound } from "@/lib/errors";
 import { useAuth } from "@/lib/auth-context";
 import { CompanyProfile } from "@/lib/types";
@@ -72,6 +72,17 @@ export function changedCompanyFields(
   return out;
 }
 
+/** El formulario recién abierto y sin perfil: nada cargado todavía. */
+const SIN_CARGAR: CompanyFields = {
+  name: "",
+  logo_url: null,
+  cover_photo_url: null,
+  address: null,
+  city: null,
+  latitude: null,
+  longitude: null,
+};
+
 const FORM_ID = "form-perfil-comercio";
 
 export default function CompanyProfileForm({
@@ -102,6 +113,11 @@ export default function CompanyProfileForm({
   const [saved, setSaved] = useState(false);
   const [loading, setLoading] = useState(true);
   const [submitting, setSubmitting] = useState(false);
+  // Mientras el logo o la foto del local suben, guardar mandaría el perfil sin
+  // la imagen (y diría «Perfil guardado»): se espera a que terminen.
+  const [subiendoLogo, setSubiendoLogo] = useState(false);
+  const [subiendoPortada, setSubiendoPortada] = useState(false);
+  const subiendoImagen = subiendoLogo || subiendoPortada;
 
   // Llena el formulario y lo «cargado» con lo que tiene el servidor: al abrir y
   // después de guardar, así la pantalla muestra lo que quedó y el próximo
@@ -144,21 +160,28 @@ export default function CompanyProfileForm({
     load();
   }, [load]);
 
+  // Rubro, descripción, capacidad y horarios no se editan acá y no se mandan:
+  // el backend trata lo que no vino como «no tocar» (actualización parcial).
+  const current: CompanyFields = {
+    name,
+    logo_url: logoUrl ?? null,
+    cover_photo_url: coverUrl,
+    address: address || null,
+    city: city || null,
+    latitude,
+    longitude,
+  };
+  // «Perfil guardado» vale mientras lo que se ve es lo que se guardó: con el
+  // primer cambio se va (antes quedaba puesto sobre datos sin guardar).
+  const guardadoALaVista =
+    saved && loadedFields !== null && Object.keys(changedCompanyFields(current, loadedFields)).length === 0;
+
   async function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
+    // Enter en «Nombre del comercio» manda el formulario sin pasar por el botón.
+    if (subiendoImagen) return;
     setError(null);
     setSaved(false);
-    // Rubro, descripción, capacidad y horarios no se editan acá y no se mandan:
-    // el backend trata lo que no vino como «no tocar» (actualización parcial).
-    const current: CompanyFields = {
-      name,
-      logo_url: logoUrl ?? null,
-      cover_photo_url: coverUrl,
-      address: address || null,
-      city: city || null,
-      latitude,
-      longitude,
-    };
     setSubmitting(true);
     try {
       if (exists) {
@@ -170,7 +193,18 @@ export default function CompanyProfileForm({
         );
       } else {
         // Todavía no hay perfil: no hay nada que preservar.
-        applyProfile(await api.post<CompanyProfile>("/companies/me/profile", current, token));
+        try {
+          applyProfile(await api.post<CompanyProfile>("/companies/me/profile", current, token));
+        } catch (err) {
+          // 409: el perfil se creó mientras este formulario estaba abierto
+          // (otra pestaña, la bienvenida, o un primer toque cuya respuesta se
+          // perdió). Se sigue como una edición y va sólo lo que la persona
+          // cargó acá: lo que dejó vacío no borra lo que ya está guardado.
+          if (!(err instanceof ApiError && err.status === 409)) throw err;
+          applyProfile(
+            await saveCompanyProfilePart(token, changedCompanyFields(current, SIN_CARGAR))
+          );
+        }
       }
       setExists(true);
       setSaved(true);
@@ -211,15 +245,20 @@ export default function CompanyProfileForm({
           {error}
         </p>
       )}
-      {saved && (
+      {guardadoALaVista && (
         <p className="aviso-guardar-compu text-sm font-medium text-success-text">Perfil guardado</p>
+      )}
+      {subiendoImagen && (
+        <p role="status" className="aviso-guardar-compu text-sm font-medium text-ink-soft">
+          Esperá a que termine de subir la imagen.
+        </p>
       )}
       <Button
         type="submit"
         form={FORM_ID}
         loading={submitting}
         textoCargando="Guardando…"
-        disabled={submitting}
+        disabled={submitting || subiendoImagen}
         className={alEncabezado ? "boton-compu boton-compu-ambar" : undefined}
       >
         {exists ? "Guardar cambios" : "Crear perfil"}
@@ -238,7 +277,13 @@ export default function CompanyProfileForm({
       className="flex flex-col gap-5 lg:grid lg:grid-cols-12 lg:grid-rows-[auto_1fr] lg:gap-5"
     >
       <div className="perfil-nombre-compu flex flex-col gap-5 tarjeta-compu lg:col-span-5 lg:col-start-1 lg:row-start-1">
-        <ImageUpload value={logoUrl} onChange={setLogoUrl} fallbackLabel={name || "C"} shape="square" />
+        <ImageUpload
+          value={logoUrl}
+          onChange={setLogoUrl}
+          onUploadingChange={setSubiendoLogo}
+          fallbackLabel={name || "C"}
+          shape="square"
+        />
 
         <TextField
           label="Nombre del comercio"
@@ -249,7 +294,7 @@ export default function CompanyProfileForm({
         />
       </div>
       <div className="tarjeta-compu flex flex-col lg:col-span-5 lg:col-start-1 lg:row-start-2">
-        <CoverPhotoUpload value={coverUrl} onChange={setCoverUrl} />
+        <CoverPhotoUpload value={coverUrl} onChange={setCoverUrl} onUploadingChange={setSubiendoPortada} />
       </div>
       <div className="perfil-ubicacion-compu tarjeta-compu lg:col-span-7 lg:col-start-6 lg:row-span-2 lg:row-start-1">
         {/* No es un `<label>`: no hay un único control al que asociar (el

@@ -7,7 +7,7 @@ import { blockExternalHosts, mockEmptyNotifications, skipSplash } from "./mocks"
  * del servidor. API mockeada.
  */
 
-test("restablecer: el token sale de la URL y recargar pide un enlace nuevo", async ({ page }) => {
+test("restablecer: el token sale de la URL y al recargar no queda guardado", async ({ page }) => {
   await blockExternalHosts(page);
   await mockEmptyNotifications(page);
   await skipSplash(page);
@@ -26,8 +26,11 @@ test("restablecer: el token sale de la URL y recargar pide un enlace nuevo", asy
   await page.getByRole("button", { name: "Restablecer contraseña" }).click();
   await expect.poll(() => cuerpo?.token).toBe("un-token-secreto");
 
+  // Recargar: el enlace no quedó en la dirección ni guardado en el navegador.
   await page.goto("/restablecer");
-  await expect(page.getByText("Pedí uno nuevo")).toBeVisible();
+  await expect(page.getByTestId("restablecer-sin-enlace")).toBeVisible();
+  await expect(page.getByLabel("Nueva contraseña", { exact: true })).toHaveCount(0);
+  expect(await page.evaluate(() => JSON.stringify([{ ...sessionStorage }, { ...localStorage }]))).not.toContain("un-token-secreto");
 });
 
 test("verificar email: usa el token y lo saca de la URL", async ({ page }) => {

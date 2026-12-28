@@ -36,6 +36,8 @@ Rutas relativas al prefijo del módulo (todas bajo `/api/v1`).
 | POST | `/refresh` | Renueva las cookies con la de renovación (rota la sesión, ADR-0002); pide la marca de la app |
 | POST | `/logout` | Revoca la sesión de la cookie de renovación y borra las cookies (204) |
 | GET | `/me` | Usuario autenticado |
+| POST | `/resend-verification` | Reenvía el mail para confirmar el email a la dirección del cuerpo. Sin sesión (formulario de `/verificar-email`): pide el control de robot (`X-Turnstile-Token`) y contesta siempre 202 con el mismo cuerpo. No manda nada si ya salió un enlace hace menos de 5 minutos o si la cuenta lleva 5 enlaces en 24 horas |
+| POST | `/me/resend-verification` | Lo mismo para quien ya entró (la banda de adentro y la bienvenida): sin cuerpo, lo manda a la dirección de la sesión; sin control de robot y con los mismos dos frenos. Anda con los términos pendientes. A diferencia de la ruta sin sesión, contesta qué pasó: `outcome` (`sending`, `too_soon`, `daily_cap`, `already_verified`, `unavailable`) y, con los dos frenos, `retry_at` (desde cuándo se puede pedir otro). La pantalla dice «Lo pedimos» sólo con `sending`; con un freno dice cuándo se puede volver a pedir, y si falla lo dice |
 
 ### `worker` — `/workers`
 | Método | Ruta | Qué hace |
@@ -131,6 +133,7 @@ Hasta el 2026-11-12 sólo respondía 200 en `publicado` y todo lo demás era 404
 |--------|------|----------|
 | GET | `/chats` | Inbox (conversaciones con no-leídos) |
 | GET | `/{shift_id}/messages` | Mensajes del hilo vigente del turno (comercio ↔ persona asignada ahora) |
+| GET | `/{shift_id}/estado` | Si la conversación ya cerró (`closed`): la misma regla que rechaza el envío con `chat_cerrado` (turno cancelado, sin cubrir, o terminado hace más de 30 días). La pantalla lo pregunta al abrir, para no dejar escribir algo que no va a salir. Ajeno o inexistente = 404 |
 | WS | `/{shift_id}/ws` | Mensajes en vivo |
 
 ### `review` — `/reviews`
@@ -138,14 +141,16 @@ Hasta el 2026-11-12 sólo respondía 200 en `publicado` y todo lo demás era 404
 |--------|------|----------|
 | POST | `/reviews` | Dejar una reseña de un turno cerrado |
 | GET | `/received` | Reseñas recibidas |
-| GET | `/shifts/{shift_id}` | Reseñas de un turno |
+| GET | `/shifts/{shift_id}` | Reseñas de un turno (sólo sus dos partes) |
+| GET | `/workers/{worker_profile_id}` | Reseñas de una persona, para cualquiera con sesión. **Sin autor y sin turno**: sólo `id`, `rating`, `comment`, `comment_hidden` (siempre `false`) y `created_at` |
+| GET | `/companies/{company_id}` | Reseñas de un comercio, para cualquiera con sesión. Mismos campos |
 
 ### `admin` — `/admin` (sólo rol admin)
 | Método | Ruta | Qué hace |
 |--------|------|----------|
 | GET | `/stats` | Métricas de la plataforma (usa la tabla completa de usuarios; no pagina — ver P5 en [PERFORMANCE_REPORT.md](../audits/PERFORMANCE_REPORT.md), fuera de alcance de R2.1) |
 | GET | `/users` | Listar usuarios — **paginado** |
-| POST | `/users/{id}/promote` · `/suspend` · `/activate` · `/verify` | Moderación |
+| POST | `/users/{id}/promote` · `/suspend` · `/activate` · `/verify` | Moderación. `/promote` contesta **409** con el motivo si la cuenta está suspendida, es de prueba o es una de las compartidas (invitadas y de demostración): ninguna de ésas puede administrar |
 
 ### `subscription` — `/subscription` (ADR-0005 Fase 1 + cobro mensual ADR-0022, rol employer salvo el webhook)
 | Método | Ruta | Qué hace |
@@ -165,6 +170,16 @@ exigido (además las dos credenciales de MP) y sin mes pago vigente → **402**
 cambia. El uso (`turnos_usados_mes`) sube recién cuando el turno quedó
 publicado: un `publish` que responde 400, 402, 404 o 409 no lo cambia, y
 repetirlo con la misma `Idempotency-Key` cuenta una sola vez.
+
+**Un evento no se duplica si el pedido falla después de guardarlo**
+(`POST /shifts/events`). Un pedido que falla suelta su `Idempotency-Key`, para
+que el reintento no quede trabado. El evento es la excepción: si los puestos
+ya quedaron guardados y algo falla después (releerlos, o anotar la
+reputación del comercio), la clave se queda y el reintento con la misma clave contesta **409**
+`{code: "ya_guardado", message}` en lugar de crear los puestos otra vez
+(`IdempotencyRecorder.retener`, `backend/app/core/idempotency.py`). La
+pantalla muestra el mensaje y manda al Panel. El turno suelto no lo usa: su
+alta guarda un borrador y el reintento es el camino normal del asistente.
 
 ## Paginación
 

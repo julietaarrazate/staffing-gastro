@@ -5,6 +5,7 @@ from datetime import UTC, datetime, timedelta
 from decimal import Decimal
 from uuid import UUID
 
+from app.core.reloj import despertar_reloj
 from app.core.tz import now_art
 from app.core.url import imagen_cambiada_es_aceptable
 from app.modules.shift.domain.repositories import ShiftRepository
@@ -198,7 +199,12 @@ class WorkerProfileService:
         if profile is None:
             raise WorkerProfileNotFoundError(str(user_id))
         profile.go_available_now(latitude, longitude)
-        return await self._profiles.update(profile)
+        updated = await self._profiles.update(profile)
+        # Fecha nueva para el reloj: borrar esta posición cuando venza
+        # (`run_available_now_cleanup`). Si duerme, no se entera y la posición
+        # queda guardada más de lo que dice `/privacidad`.
+        despertar_reloj()
+        return updated
 
     async def stop_available_now(self, user_id: UUID) -> None:
         """Apaga "Disponible ahora" a mano. Idempotente: no falla si ya

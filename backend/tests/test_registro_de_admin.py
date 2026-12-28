@@ -85,12 +85,15 @@ async def test_si_el_registro_falla_la_accion_hecha_no_responde_error(
     admin = await make_admin(client, session_factory, "reg_admin4@test.com")
     await register_user(client, email="reg_persona4@test.com")
     persona = await _user_id(client, admin, "reg_persona4@test.com")
+    # Otra cuenta para el ascenso: a una suspendida no se la puede ascender.
+    await register_user(client, email="reg_persona4b@test.com")
+    otra = await _user_id(client, admin, "reg_persona4b@test.com")
     app.dependency_overrides[get_admin_action_log] = lambda: _RegistroCaido()
     try:
         suspendida = await client.post(f"{API}/admin/users/{persona}/suspend", headers=admin)
         assert suspendida.status_code == 200, suspendida.text
         try:
-            promovida = await client.post(f"{API}/admin/users/{persona}/promote", headers=admin)
+            promovida = await client.post(f"{API}/admin/users/{otra}/promote", headers=admin)
             assert promovida.status_code == 500
         except RuntimeError:
             pass  # el cliente de prueba deja pasar la excepción: también es «avisa»

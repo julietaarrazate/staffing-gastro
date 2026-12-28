@@ -408,6 +408,37 @@ async def test_el_limite_por_red_del_alta_es_de_treinta_cada_diez_minutos(
     assert estados == [201] * 30 + [429]
 
 
+async def test_el_alta_con_google_desde_una_misma_red_no_se_traba_a_la_sexta(
+    client: AsyncClient, con_limite_por_ip, con_google
+):
+    """Cada alta con Google son dos pedidos (el primero pregunta el rol). Con
+    10 pedidos por minuto, desde un mismo wifi entraban 5 cuentas nuevas por
+    minuto y la sexta veía «Demasiados intentos» (un local que anota a su
+    equipo, una charla): lo mismo que ya se había corregido en el alta con
+    mail. Ahora son 100 pedidos cada 10 minutos, el mismo total sin el corte
+    por minuto."""
+
+    def pedir(**extra):
+        return client.post(f"{API}/auth/google", json={"id_token": "tok", **extra})
+
+    estados = []
+    for n in range(12):
+        con_google(f"equipo-{n}@gmail.com")
+        estados.append((await pedir()).status_code)  # pregunta el rol
+        estados.append(
+            (
+                await pedir(role="worker", accepted_terms=True, birth_date="1995-05-20")
+            ).status_code
+        )
+    assert estados == [200] * 24
+
+    # El tope sigue ahí para el abuso sostenido.
+    con_google("uno-mas@gmail.com")
+    for _ in range(76):
+        assert (await pedir()).status_code == 200
+    assert (await pedir()).status_code == 429
+
+
 async def test_los_503_por_falta_de_lugar_no_gastan_la_comprobacion_anti_robots(
     client: AsyncClient, tope_de_un_lugar: HashGate, con_turnstile
 ):

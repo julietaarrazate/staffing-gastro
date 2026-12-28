@@ -4,10 +4,12 @@ from collections.abc import Sequence
 from uuid import UUID
 
 from sqlalchemy import func, select
+from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.chunks import chunks
 from app.modules.company.domain.entities import CompanyProfile
+from app.modules.company.domain.exceptions import CompanyProfileAlreadyExistsError
 from app.modules.company.domain.repositories import (
     CompanyProfileRepository,
 )
@@ -65,7 +67,16 @@ class SqlAlchemyCompanyProfileRepository(CompanyProfileRepository):
         model = CompanyProfileModel(id=profile.id, user_id=profile.user_id, name=profile.name)
         _apply_editable_fields(model, profile)
         self._session.add(model)
-        await self._session.commit()
+        try:
+            await self._session.commit()
+        except IntegrityError as exc:
+            # Dos altas a la vez (doble toque en «Guardar», dos pestañas): las
+            # dos miraron antes de que alguna guardara, y ésta chocó contra el
+            # perfil de la otra. Es «ya existe», no un error del servidor.
+            await self._session.rollback()
+            if await self.exists_by_user_id(profile.user_id):
+                raise CompanyProfileAlreadyExistsError(str(profile.user_id)) from exc
+            raise
         await self._session.refresh(model)
         return _to_entity(model)
 
