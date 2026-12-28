@@ -20,9 +20,13 @@ import { checkPhotoFile } from "@/lib/upload-validation";
 export default function CoverPhotoUpload({
   value,
   onChange,
+  onUploadingChange,
 }: {
   value: string | null;
   onChange: (url: string | null) => void;
+  /** Avisa cuando empieza y cuando termina una subida, para que el formulario
+   *  que la contiene no se guarde con la foto a medio subir. */
+  onUploadingChange?: (subiendo: boolean) => void;
 }) {
   const { token } = useAuth();
   const inputRef = useRef<HTMLInputElement>(null);
@@ -51,6 +55,7 @@ export default function CoverPhotoUpload({
   async function handleCropConfirm(cropped: File) {
     setPendingFile(null);
     setUploading(true);
+    onUploadingChange?.(true);
     try {
       if (!token) throw new Error("Tu sesión venció. Volvé a entrar para subir la foto.");
       onChange(await uploadImage(cropped, token, "cover"));
@@ -58,6 +63,7 @@ export default function CoverPhotoUpload({
       setError(getErrorMessage(err, "No se pudo subir la foto"));
     } finally {
       setUploading(false);
+      onUploadingChange?.(false);
     }
   }
 

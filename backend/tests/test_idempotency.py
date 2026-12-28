@@ -18,7 +18,10 @@ import uuid
 import pytest
 from httpx import AsyncClient
 
-from app.core.idempotency import IdempotencyRecorder
+from app.core.idempotency import YA_GUARDADO_CODE, IdempotencyRecorder
+from app.modules.company.infrastructure.repositories import (
+    SqlAlchemyCompanyProfileRepository as CompanyProfileRepository,
+)
 from tests.conftest import auth_headers
 
 pytestmark = pytest.mark.asyncio
@@ -296,3 +299,110 @@ async def test_in_flight_key_answers_409_en_curso(client: AsyncClient, monkeypat
 
     assert second.status_code == 409
     assert "en curso" in second.json()["detail"]
+
+
+# --- Lo que ya quedó guardado no se repite aunque el pedido falle después ---
+
+_EVENTO = {
+    "name": "Boda que se corta",
+    "start_at": "2026-09-10T20:00:00",
+    "end_at": "2026-09-11T02:00:00",
+    "city": "Palermo",
+    "latitude": -34.5875,
+    "longitude": -58.43,
+    "roles": [
+        {"position": "mozo", "count": 2, "pay_amount": "50000.00"},
+        {"position": "bartender", "count": 1, "pay_amount": "60000.00"},
+    ],
+}
+
+
+async def test_un_evento_ya_guardado_no_se_repite_si_el_pedido_falla_despues(
+    client: AsyncClient, monkeypatch
+):
+    """El evento queda guardado y el pedido falla en el paso siguiente (acá, al
+    anotar la reputación del comercio). Antes la clave se soltaba y el reintento
+    publicaba otra tanda entera: de 3 puestos quedaban 6."""
+    employer = await _employer_with_company(client, "emp_idem_evento_cortado@staffya.com")
+    headers = {**employer, "Idempotency-Key": str(uuid.uuid4())}
+
+    async def se_cae(self, *args, **kwargs):
+        raise RuntimeError("se cortó la base")
+
+    with monkeypatch.context() as corte:
+        corte.setattr(CompanyProfileRepository, "record_published_shift", se_cae)
+        with pytest.raises(RuntimeError):
+            await client.post("/api/v1/shifts/events", headers=headers, json=_EVENTO)
+
+    reintento = await client.post("/api/v1/shifts/events", headers=headers, json=_EVENTO)
+
+    assert reintento.status_code == 409
+    detalle = reintento.json()["detail"]
+    assert detalle["code"] == YA_GUARDADO_CODE
+    assert "Panel" in detalle["message"]
+    # La web lee «en curso» como «no se sabe» (`esEnCurso`); esto es un «ya está».
+    assert "en curso" not in detalle["message"]
+    mine = await client.get("/api/v1/shifts/me", headers=employer)
+    assert len(mine.json()) == 3
+
+
+async def test_un_evento_guardado_no_se_repite_si_falla_al_releerlo(
+    client: AsyncClient, monkeypatch
+):
+    """El corte más angosto: los puestos ya quedaron guardados y falla la
+    consulta que los relee, todavía adentro del guardado. Lo encontró la
+    revisión: la clave se retenía recién después, y de 3 puestos quedaban 6."""
+    from app.modules.shift.infrastructure.repositories import SqlAlchemyShiftRepository
+
+    employer = await _employer_with_company(client, "emp_idem_evento_relee@staffya.com")
+    headers = {**employer, "Idempotency-Key": str(uuid.uuid4())}
+    add_many = SqlAlchemyShiftRepository.add_many
+
+    async def guarda_y_se_corta_al_releer(self, shifts, **kwargs):
+        session = self._session
+        commit = session.commit
+
+        async def commit_y_despues_se_corta():
+            await commit()
+
+            async def cortada(*args, **kw):
+                del session.execute  # sólo esa consulta: la siguiente anda
+                raise RuntimeError("se cortó la conexión")
+
+            session.execute = cortada
+
+        session.commit = commit_y_despues_se_corta
+        try:
+            return await add_many(self, shifts, **kwargs)
+        finally:
+            del session.commit
+
+    with monkeypatch.context() as corte:
+        corte.setattr(SqlAlchemyShiftRepository, "add_many", guarda_y_se_corta_al_releer)
+        with pytest.raises(RuntimeError):
+            await client.post("/api/v1/shifts/events", headers=headers, json=_EVENTO)
+
+    reintento = await client.post("/api/v1/shifts/events", headers=headers, json=_EVENTO)
+
+    assert reintento.status_code == 409
+    assert reintento.json()["detail"]["code"] == YA_GUARDADO_CODE
+    mine = await client.get("/api/v1/shifts/me", headers=employer)
+    assert len(mine.json()) == 3
+
+
+async def test_un_evento_que_no_llego_a_guardarse_suelta_la_clave(client: AsyncClient):
+    """Un «no» de antes de guardar (acá, un horario que no vale) no retiene
+    nada: corregido el pedido con la misma clave no hace falta, pero el mismo
+    pedido se vuelve a evaluar en vez de quedar «en curso»."""
+    employer = await _employer_with_company(client, "emp_idem_evento_invalido@staffya.com")
+    headers = {**employer, "Idempotency-Key": str(uuid.uuid4())}
+    al_reves = {**_EVENTO, "start_at": _EVENTO["end_at"], "end_at": _EVENTO["start_at"]}
+
+    primero = await client.post("/api/v1/shifts/events", headers=headers, json=al_reves)
+    segundo = await client.post("/api/v1/shifts/events", headers=headers, json=al_reves)
+
+    assert primero.status_code == segundo.status_code
+    assert primero.status_code in (400, 422)
+    assert segundo.json() == primero.json()
+    mine = await client.get("/api/v1/shifts/me", headers=employer)
+    assert mine.json() == []

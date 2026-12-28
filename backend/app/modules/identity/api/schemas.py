@@ -155,6 +155,18 @@ class ResendVerificationResponse(BaseModel):
     message: str = "Si el email existe y todavía no está verificado, te enviamos un enlace."
 
 
+class ResendMyVerificationResponse(BaseModel):
+    """Lo mismo, para quien pide con su sesión: es su propia cuenta, así que
+    se le dice qué pasó. `outcome` es uno de `sending` (está saliendo),
+    `too_soon` (ya salió uno hace poco), `daily_cap` (tope del día),
+    `already_verified` y `unavailable`; `retry_at` dice desde cuándo se puede
+    pedir otro, con `too_soon` y `daily_cap`."""
+
+    message: str = "Si tu email todavía no está verificado, te enviamos un enlace."
+    outcome: str
+    retry_at: datetime | None = None
+
+
 class WsTicketResponse(BaseModel):
     """Pase de un solo uso para abrir un WebSocket (ADR-0035)."""
 

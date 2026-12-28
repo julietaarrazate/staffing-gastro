@@ -259,6 +259,129 @@ for (const theme of ["light", "dark"] as const) {
   });
 }
 
+// Quien elimina su cuenta sigue figurando en Personas (nombre «Cuenta
+// eliminada», dirección `baja-<id>@eliminada.invalid`), pero ya no es de
+// nadie: el servidor contesta «no existe» a todo lo que la cambie. La ficha
+// ofrecía igual «Reactivar», «Confirmar email», «Ver como», «Hacer admin» y
+// la marca de prueba (auditoría previa a la beta, 2026-12-28).
+const BAJA = {
+  id: "u-baja",
+  email: "baja-u-baja@eliminada.invalid",
+  full_name: "Cuenta eliminada",
+  role: "worker",
+  status: "deleted",
+  is_verified: false,
+  is_test_account: false,
+  created_at: "2026-09-01T12:00:00Z",
+  photo_url: null,
+};
+
+async function setupBaja(page: Page, extra: object = {}) {
+  await setup(page);
+  await page.route("**/api/v1/admin/users/u-baja", (route) =>
+    route.fulfill(
+      json({
+        user: BAJA,
+        worker: null,
+        company: null,
+        identity_status: null,
+        recent_shifts: [],
+        tickets: [],
+        ...extra,
+      })
+    )
+  );
+  await page.route("**/api/v1/admin/users/u-baja/*", (route) => route.fulfill(json([])));
+}
+
+// Lo encontró el revisor: con la ficha ya a la vista, la de un comercio
+// eliminado ofrecía «Registrar compromiso» (el bloque «Plan»), en tomate.
+const COMERCIO_DE_BAJA = {
+  company: {
+    name: "Bodegón Don Pepe",
+    city: "Palermo",
+    address: null,
+    category: null,
+    rating: 0,
+    events_published: 0,
+    on_time_payment_rate: 0,
+    payments_recorded: 0,
+    late_cancellations: 0,
+  },
+  subscription: {
+    plan_code: "free",
+    plan_name: "Gratis",
+    chosen_plan_code: null,
+    chosen_plan_name: null,
+    chosen_plan_at: null,
+    commitment: null,
+  },
+};
+
+test("la ficha de un comercio eliminado no ofrece registrar un compromiso de pago", async ({ page }) => {
+  // El mismo comercio, todavía activo, sí lo ofrece: así la prueba no pasa
+  // porque el bloque «Plan» no se haya dibujado por otro motivo.
+  await setupBaja(page, { ...COMERCIO_DE_BAJA, user: { ...BAJA, role: "employer", status: "active" } });
+  await page.goto("/admin/personas/u-baja");
+  await expect(page.getByText("Compromiso de pago")).toBeVisible();
+
+  await page.unroute("**/api/v1/admin/users/u-baja");
+  await page.route("**/api/v1/admin/users/u-baja", (route) =>
+    route.fulfill(
+      json({
+        user: { ...BAJA, role: "employer" },
+        worker: null,
+        identity_status: null,
+        recent_shifts: [],
+        tickets: [],
+        ...COMERCIO_DE_BAJA,
+      })
+    )
+  );
+  await page.reload();
+  await expect(page.getByTestId("cuenta-eliminada")).toBeVisible();
+  await expect(page.getByText("Compromiso de pago")).toHaveCount(0);
+});
+
+test("en la lista, una cuenta eliminada no figura con el mail «sin confirmar»", async ({ page }) => {
+  await setup(page);
+  await page.route(/\/api\/v1\/admin\/users\?/, (route) => route.fulfill(json([BAJA, ANA])));
+  await page.goto("/admin/personas");
+  const fila = page.getByRole("link", { name: /Cuenta eliminada/ });
+  await expect(fila).toContainText("Eliminado");
+  await expect(fila).not.toContainText("sin confirmar");
+  // La que sí tiene que confirmar lo sigue diciendo.
+  await expect(page.getByRole("link", { name: /Ana Mozo/ })).toContainText("Email sin confirmar");
+});
+
+test("la ficha de una cuenta eliminada lo dice y no ofrece nada que dé error", async ({ page }) => {
+  await setupBaja(page);
+  await page.goto("/admin/personas/u-baja");
+  await expect(page.getByTestId("cuenta-eliminada")).toHaveText(
+    "Esta persona eliminó su cuenta. Ya no se puede reactivar ni cambiar."
+  );
+  await expect(page.getByText("Eliminado", { exact: true })).toBeVisible();
+  for (const name of ["Reactivar", "Confirmar email", "Ver como esta persona", "Hacer admin", "Suspender"]) {
+    await expect(page.getByRole("button", { name })).toHaveCount(0);
+  }
+  await expect(page.getByTestId("cuenta-de-prueba")).toHaveCount(0);
+  await expect(page.getByText("Email sin confirmar")).toHaveCount(0);
+});
+
+for (const theme of ["light", "dark"] as const) {
+  test(`captura de la ficha de una cuenta eliminada en ${theme}`, async ({ page }) => {
+    await setTheme(page, theme);
+    await setupBaja(page);
+    await page.setViewportSize({ width: 390, height: 844 });
+    await page.goto("/admin/personas/u-baja");
+    await expect(page.getByTestId("cuenta-eliminada")).toBeVisible();
+    await page.screenshot({ path: `test-results/admin-ficha-eliminada-${theme}.png`, fullPage: true });
+    await page.setViewportSize({ width: 1440, height: 900 });
+    await expect(page.getByTestId("cuenta-eliminada")).toBeVisible();
+    await page.screenshot({ path: `test-results/admin-ficha-eliminada-compu-${theme}.png`, fullPage: true });
+  });
+}
+
 // Un solo indicador de foco (#627): el buscador dibuja el contorno en su
 // contenedor (`.foco-contenedor`) y el input no suma otro encima.
 test("el buscador de personas enfocado tiene un solo contorno, en el contenedor", async ({ page }) => {

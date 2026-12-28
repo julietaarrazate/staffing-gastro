@@ -20,6 +20,24 @@ class ReviewResponse(BaseModel):
     created_at: datetime
 
 
+class PublicReviewResponse(BaseModel):
+    """Una reseña como la ve cualquiera con sesión, en el perfil de una
+    persona o de un comercio: sin autor y sin turno. La pantalla nunca los
+    mostró; viajaban igual, y con ellos un comercio ajeno al turno sabía qué
+    persona había escrito qué de otro comercio (y al revés). Las dos partes
+    del turno siguen recibiendo `ReviewResponse`."""
+
+    model_config = ConfigDict(from_attributes=True)
+
+    id: UUID
+    rating: int
+    comment: str | None
+    # Acá siempre `False`: que la administración ocultó un comentario lo sabe
+    # sólo quien lo escribió (`Review.vista_por`).
+    comment_hidden: bool = False
+    created_at: datetime
+
+
 class AdminReviewResponse(BaseModel):
     """Una reseña en la ficha de una persona, para la administración."""
 

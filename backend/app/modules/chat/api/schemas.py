@@ -21,6 +21,11 @@ class SendMessageRequest(BaseModel):
     body: str = Field(min_length=1, max_length=500)
 
 
+class ConversationStateResponse(BaseModel):
+    # Cierto: en este chat ya no se puede escribir (leer, sí).
+    closed: bool
+
+
 class ConversationResponse(BaseModel):
     model_config = ConfigDict(from_attributes=True)
 

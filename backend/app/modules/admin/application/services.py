@@ -47,6 +47,7 @@ from app.modules.admin.application.dtos import (
     ZoneReach,
 )
 from app.modules.admin.application.exceptions import (
+    CannotPromoteError,
     CannotImpersonateAdminError,
     CannotModifySelfError,
     ConfiguredAdminError,
@@ -603,9 +604,11 @@ class AdminService:
 
     async def _company_subscription(self, user_id: UUID):
         """Suscripción del comercio de `user_id` (la crea si falta). Un
-        usuario inexistente, que no es comercio o sin perfil es 404."""
+        usuario inexistente, que no es comercio o sin perfil es 404. También
+        una cuenta que su dueña eliminó: ya no es de nadie, y crearle de nuevo
+        la suscripción que la baja borró la metería en los números del panel."""
         user = await self._users.get_by_id(user_id)
-        if user is None or user.role != UserRole.EMPLOYER:
+        if user is None or user.is_deleted or user.role != UserRole.EMPLOYER:
             raise TargetCompanyNotFoundError()
         company = await self._companies.get_by_user_id(user.id)
         if company is None:
@@ -1314,8 +1317,31 @@ class AdminService:
             await self._claims.update(claim)
 
     async def promote_to_admin(self, user_id: UUID) -> User:
-        """Promueve a un usuario al rol de administrador."""
+        """Promueve a un usuario al rol de administrador.
+
+        A tres cuentas no: una **suspendida** (al reactivarla entraría como
+        administradora sin que nadie lo decida ese día), una **compartida**
+        (la invitada o la de «Ver como»: no es de nadie, y a la invitada entra
+        cualquiera con el PIN) y una **de prueba** (la administradora no vive
+        en ningún arenero, ADR-0049: `set_test_account` tampoco deja marcar a
+        una admin). La regla va acá y no en la entidad: el arranque asciende
+        por `ADMIN_EMAILS` con sus propias condiciones."""
         user = await self._get_existing(user_id)
+        if user.role == UserRole.ADMIN:
+            return user
+        if not user.is_active:
+            raise CannotPromoteError(
+                "Esa cuenta está suspendida. Reactivala antes de hacerla administradora."
+            )
+        if user.email.strip().lower() in GUEST_ACCOUNT_EMAILS | TEST_ACCOUNT_EMAILS:
+            raise CannotPromoteError(
+                "Esa cuenta es compartida (la de invitados o la de «Ver como»): "
+                "no puede ser administradora."
+            )
+        if user.is_test_account:
+            raise CannotPromoteError(
+                "Esa cuenta es de prueba. Desmarcala antes de hacerla administradora."
+            )
         user.promote_to_admin()
         return await self._users.update(user)
 

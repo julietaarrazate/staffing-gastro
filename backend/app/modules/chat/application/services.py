@@ -60,6 +60,16 @@ def chat_cerrado(
     return now > _con_zona(shift_end_at) + CHAT_ABIERTO_TRAS_EL_TURNO
 
 
+def _cerrado(shift) -> bool:
+    """`chat_cerrado` para un turno tal como lo devuelve el repositorio."""
+    return shift is not None and chat_cerrado(
+        getattr(shift.status, "value", shift.status),
+        shift.end_at,
+        _ahora(),
+        se_trabajo=shift.cancelled_after_arrival,
+    )
+
+
 def _con_zona(momento: datetime) -> datetime:
     """SQLite devuelve las fechas sin zona; Postgres, con. Todas en UTC."""
     return momento if momento.tzinfo is not None else momento.replace(tzinfo=timezone.utc)
@@ -166,12 +176,7 @@ class ChatService:
         # cancela los turnos, y ahí la respuesta tiene que seguir siendo la de
         # un chat inexistente, no «cerrada».
         shift = await self._shifts.get_by_id(shift_id)
-        if shift is not None and chat_cerrado(
-            getattr(shift.status, "value", shift.status),
-            shift.end_at,
-            _ahora(),
-            se_trabajo=shift.cancelled_after_arrival,
-        ):
+        if _cerrado(shift):
             raise ConversationClosedError(str(shift_id))
         estado = getattr(shift.status, "value", shift.status) if shift is not None else None
         try:
@@ -202,6 +207,17 @@ class ChatService:
             shift_id, thread.worker_user_id, _serialize_message(message)
         )
         return message
+
+    async def esta_cerrado(self, user_id: UUID, shift_id: UUID) -> bool:
+        """Si en el chat de este turno ya no se puede escribir. La misma regla
+        que aplica `send_message`, para que la pantalla lo diga al abrir y no
+        deje escribir un mensaje que no va a salir. Un chat ajeno o que no
+        existe contesta igual que al leerlo (`ConversationNotFoundError`).
+
+        No mira si la otra parte está suspendida: eso `send_message` lo
+        contesta como un chat inexistente (no-disclosure) y acá no se adelanta."""
+        await self._authorize(user_id, shift_id)
+        return _cerrado(await self._shifts.get_by_id(shift_id))
 
     async def assert_participant(self, user_id: UUID, shift_id: UUID) -> Thread:
         """Verifica que el usuario participe de la conversación y devuelve el

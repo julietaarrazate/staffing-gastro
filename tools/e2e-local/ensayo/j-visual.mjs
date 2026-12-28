@@ -27,7 +27,9 @@ async function recorrer(ctx, s, rotulo, pantallas) {
         const antes = s.log.problems().length;
         await s.page.goto(ruta);
         await s.page.waitForLoadState("networkidle").catch(() => {});
-        if (esperaTexto) await s.page.getByText(esperaTexto).last().waitFor({ timeout: 12000 }).catch(() => resultados[clave].push(`${tema}: no apareció «${esperaTexto}»`));
+        // El que se ve: algunas pantallas escriben el título dos veces (el del
+        // celular y el de la compu) y dejan oculto el que no corresponde.
+        if (esperaTexto) await s.page.getByText(esperaTexto).filter({ visible: true }).first().waitFor({ timeout: 12000 }).catch(() => resultados[clave].push(`${tema}: no apareció «${esperaTexto}»`));
         await s.page.waitForTimeout(900);
         const tem = await s.page.evaluate(() => document.documentElement.getAttribute("data-theme"));
         if (tem !== tema) resultados[clave].push(`${tema}: la pantalla quedó con data-theme=${tem}`);

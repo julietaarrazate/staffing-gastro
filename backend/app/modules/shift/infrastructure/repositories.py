@@ -1,7 +1,7 @@
 """Adaptador SQLAlchemy del ShiftRepository."""
 
 import math
-from collections.abc import Mapping, Sequence
+from collections.abc import Callable, Mapping, Sequence
 from datetime import datetime, timedelta, timezone
 from decimal import Decimal
 from statistics import median
@@ -433,7 +433,9 @@ class SqlAlchemyShiftRepository(ShiftRepository):
         await self._session.refresh(model)
         return _to_entity(model)
 
-    async def add_many(self, shifts: list[Shift]) -> list[Shift]:
+    async def add_many(
+        self, shifts: list[Shift], *, al_guardar: Callable[[], None] | None = None
+    ) -> list[Shift]:
         if not shifts:
             return []
         # Cada uno con su hora de alta, un instante después del anterior: los
@@ -450,6 +452,10 @@ class SqlAlchemyShiftRepository(ShiftRepository):
         except BaseException:
             await self._session.rollback()
             raise
+        # Ya quedaron guardados: se avisa acá, antes de releerlos. Si la
+        # relectura falla, quien llama igual sabe que no debe repetirlos.
+        if al_guardar is not None:
+            al_guardar()
         # Se releen de la base, como hace `add` con `refresh`: lo que devuelve
         # trae las fechas y los valores por defecto tal como quedaron guardados
         # (sin esto las fechas volvían como llegaron, unas con zona y otras no).
@@ -1141,10 +1147,17 @@ class SqlAlchemyShiftRepository(ShiftRepository):
                 or_(ShiftModel.latitude.is_(None), ShiftModel.longitude.is_(None)),
                 (d_lat * d_lat + d_lng * d_lng * lng_scale).asc(),
                 ShiftModel.created_at.desc(),
+                ShiftModel.id,
             )
         else:
             # Urgentes primero, luego los más recientes.
-            stmt = stmt.order_by(ShiftModel.urgent.desc(), ShiftModel.created_at.desc())
+            stmt = stmt.order_by(
+                ShiftModel.urgent.desc(), ShiftModel.created_at.desc(), ShiftModel.id
+            )
+        # El `id` desempata en los dos órdenes: los puestos de un evento
+        # comparten lugar, urgencia y hora de creación, y sin desempate la
+        # base los devuelve en cualquier orden. Con `offset`, la página
+        # siguiente repetía unos y salteaba otros.
         result = await self._session.execute(stmt.limit(limit).offset(offset))
         return [_to_entity(m) for m in result.scalars().all()]
 
@@ -1172,8 +1185,9 @@ class SqlAlchemyShiftRepository(ShiftRepository):
                 )
             )
         # Sin LIMIT a propósito (ver el puerto). Orden estable para que el
-        # resultado no dependa del motor.
-        stmt = stmt.order_by(ShiftModel.created_at.desc())
+        # resultado no dependa del motor: quien llama corta la página después
+        # de medir, y los puestos de un evento comparten hora de creación.
+        stmt = stmt.order_by(ShiftModel.created_at.desc(), ShiftModel.id)
         result = await self._session.execute(stmt)
         return [_to_entity(m) for m in result.scalars().all()]
 

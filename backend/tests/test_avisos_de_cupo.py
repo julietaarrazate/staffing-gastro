@@ -1,6 +1,6 @@
 """Aviso a la admin cuando un servicio externo se acerca a su cupo (ADR-0030)."""
 
-from datetime import date, datetime, timedelta
+from datetime import UTC, date, datetime, timedelta
 
 import httpx
 import pytest
@@ -275,3 +275,144 @@ async def test_sin_admins_la_marca_no_se_gasta(session_factory, monkeypatch):
     monkeypatch.setattr(settings, "admin_emails", "admin-cupos@oido.test")
     await _pasada(session_factory, sender, frecuentes=(_lector(90),))
     assert len(sender.sent) == 1
+
+
+# --- Un mail que no sale no deja el aviso por dado (auditoría previa a la beta) ---
+
+
+async def _filas(session_factory) -> set[str]:
+    async with session_factory() as session:
+        return set((await session.execute(select(DailyNoticeModel.name))).scalars())
+
+
+async def _marcas(session_factory) -> set[str]:
+    """Los avisos que quedaron por dados (sin las filas de intentos fallidos)."""
+    return {nombre for nombre in await _filas(session_factory) if ":fallo:" not in nombre}
+
+
+async def _fallos(session_factory) -> set[str]:
+    return {nombre for nombre in await _filas(session_factory) if ":fallo:" in nombre}
+
+
+def _utc(momento: datetime) -> datetime:
+    return momento.astimezone(UTC).replace(tzinfo=None)
+
+
+async def test_si_el_mail_no_sale_el_aviso_no_queda_dado_y_se_reintenta_en_una_hora(
+    session_factory,
+):
+    """La marca «ya avisé» vale todo el período (un mes): si justo ese mail
+    no salía (proveedor caído, cupo de mails gastado), nadie se enteraba de
+    que Neon o Cloudinary llegaban a su tope."""
+    caido = FakeEmailSender(provider_down=True)
+    proxima = await _pasada(session_factory, caido, frecuentes=(_lector(82),))
+    assert caido.sent == []
+    assert await _marcas(session_factory) == set()
+    assert proxima == _utc(AHORA + timedelta(hours=1))
+
+    # Antes de la hora no se insiste: el reloj pasa seguido cuando hay
+    # movimiento, y cada intento es una espera al proveedor.
+    antes = AHORA + timedelta(minutes=10)
+    proxima = await _pasada(session_factory, caido, frecuentes=(_lector(82),), now=antes)
+    assert len(caido.down_attempts) == 1
+    assert proxima == _utc(AHORA + timedelta(hours=1))
+
+    # A la hora, con el proveedor de vuelta, sale.
+    sender = FakeEmailSender()
+    despues = AHORA + timedelta(hours=1)
+    await _pasada(session_factory, sender, frecuentes=(_lector(82),), now=despues)
+    assert len(sender.sent) == 1
+    assert await _marcas(session_factory) == {"cupo:prueba:80"}
+
+
+async def test_el_reintento_no_se_pierde_si_el_servidor_se_reinicia(session_factory):
+    sin_cupo = FakeEmailSender(blocked={EmailPriority.URGENTE})
+    await _pasada(session_factory, sin_cupo, frecuentes=(_lector(82),))
+    assert sin_cupo.sent == []
+
+    quota_watch.reset_quota_watch()  # proceso nuevo: sólo queda lo de la base
+    sender = FakeEmailSender()
+    await _pasada(
+        session_factory, sender, frecuentes=(_lector(82),), now=AHORA + timedelta(minutes=5)
+    )
+    assert len(sender.sent) == 1
+
+
+async def test_con_el_del_80_ya_dado_si_falla_el_del_95_se_reintenta_solo_ese(session_factory):
+    sender = FakeEmailSender()
+    await _pasada(session_factory, sender, frecuentes=(_lector(82),))
+    assert len(sender.sent) == 1
+
+    sender.provider_down = True
+    await _pasada(
+        session_factory, sender, frecuentes=(_lector(96),), now=AHORA + timedelta(minutes=5)
+    )
+    assert len(sender.sent) == 1
+    assert await _marcas(session_factory) == {"cupo:prueba:80"}
+
+    sender.provider_down = False
+    await _pasada(
+        session_factory,
+        sender,
+        frecuentes=(_lector(96),),
+        now=AHORA + timedelta(hours=1, minutes=5),
+    )
+    assert len(sender.sent) == 2
+    assert "96 %" in sender.sent[1].subject
+    assert await _marcas(session_factory) == {"cupo:prueba:80", "cupo:prueba:95"}
+
+
+async def test_si_le_llega_a_una_sola_admin_el_aviso_queda_dado(session_factory, monkeypatch):
+    monkeypatch.setattr(settings, "admin_emails", "una@oido.test,otra@oido.test")
+    sender = FakeEmailSender(rejected={"otra@oido.test"})
+    proxima = await _pasada(session_factory, sender, frecuentes=(_lector(82),))
+    assert [mail.to for mail in sender.sent] == ["una@oido.test"]
+    assert await _marcas(session_factory) == {"cupo:prueba:80"}
+    assert proxima == _utc(AHORA + quota_watch.EXTERNAL_EVERY)
+
+
+async def test_sin_proveedor_de_mails_no_se_reintenta_sin_fin(session_factory, monkeypatch):
+    """Sin clave del proveedor el mail nunca va a salir: la marca queda, como
+    antes, y no se vuelve a probar cada hora."""
+    monkeypatch.setattr(settings, "resend_api_key", "")
+    proxima = await run_quota_watch(
+        sessions=session_factory, now=AHORA, frecuentes=(_lector(82),), externos=()
+    )
+    assert await _marcas(session_factory) == {"cupo:prueba:80"}
+    assert proxima == _utc(AHORA + quota_watch.EXTERNAL_EVERY)
+
+
+async def test_tras_tres_fallos_en_el_dia_no_se_insiste_hasta_manana(session_factory):
+    """Cada intento que llega al proveedor ocupa un lugar del cupo de mails
+    aunque falle. Un fallo que no se arregla solo (una dirección de admin mal
+    escrita) no puede comerse el cupo de las confirmaciones: tres intentos
+    por día, anotados en la base para que valga entre reinicios."""
+    caido = FakeEmailSender(provider_down=True)
+    for horas in range(3):
+        proxima = await _pasada(
+            session_factory, caido, frecuentes=(_lector(82),), now=AHORA + timedelta(hours=horas)
+        )
+    assert len(caido.down_attempts) == 3
+    assert await _fallos(session_factory) == {"cupo:fallo:1", "cupo:fallo:2", "cupo:fallo:3"}
+    assert await _marcas(session_factory) == set()
+    # Lo próximo que pide es mirar los servicios; el aviso, recién mañana.
+    assert proxima == _utc(AHORA + quota_watch.EXTERNAL_EVERY)
+
+    # Ni a la hora siguiente ni después de un reinicio se vuelve a probar hoy.
+    await _pasada(
+        session_factory, caido, frecuentes=(_lector(82),), now=AHORA + timedelta(hours=3)
+    )
+    quota_watch.reset_quota_watch()
+    await _pasada(
+        session_factory, caido, frecuentes=(_lector(82),), now=AHORA + timedelta(hours=4)
+    )
+    assert len(caido.down_attempts) == 3
+    assert "cupo:prueba:80" not in await _marcas(session_factory)
+
+    # Al día siguiente, con el proveedor de vuelta, sale.
+    sender = FakeEmailSender()
+    await _pasada(
+        session_factory, sender, frecuentes=(_lector(82),), now=AHORA + timedelta(days=1)
+    )
+    assert len(sender.sent) == 1
+    assert "cupo:prueba:80" in await _marcas(session_factory)

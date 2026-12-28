@@ -64,6 +64,9 @@ class _JsonFormatter(logging.Formatter):
             "message": record.getMessage(),
             "request_id": request_id_var.get(),
         }
+        # De qué deploy es la línea (el commit, corto). Fuera de Render no hay.
+        if settings.render_git_commit:
+            payload["version"] = settings.render_git_commit[:7]
         if record.exc_info:
             payload["exc"] = self.formatException(record.exc_info)
         # Eventos de negocio (`logger.info("shift.published", extra={...})`,
@@ -119,7 +122,10 @@ def setup_logging() -> None:
     if getattr(root, "_staffya_configured", False):
         return
     handler = logging.StreamHandler(sys.stdout)
-    if settings.log_json:
+    # En producción siempre en JSON: el texto plano no escribe los datos de
+    # cada evento (`extra`), y eran justo los que hacían falta para saber qué
+    # pasó. `LOG_JSON` queda para pedirlo en otros ambientes.
+    if settings.log_json or settings.is_production:
         handler.setFormatter(_JsonFormatter())
     else:
         handler.setFormatter(
@@ -221,6 +227,9 @@ def setup_sentry() -> None:
         sentry_sdk.init(
             dsn=settings.sentry_dsn,
             environment=settings.environment,
+            # De qué deploy es cada error. Sin commit (fuera de Render) el SDK
+            # decide solo.
+            release=settings.render_git_commit or None,
             traces_sample_rate=settings.sentry_traces_sample_rate,
             send_default_pii=False,
             # Sin esto viajaban datos personales en cada error: el SDK adjunta

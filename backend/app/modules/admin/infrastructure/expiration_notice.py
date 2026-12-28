@@ -6,7 +6,8 @@ forma que se pueda leer, y enterarse el día que se corta es tarde. Una vez por
 día, a las 9 de Argentina, se mira la lista y sale UN mail con lo que entró en
 la ventana de 30 días o en la de 7. Cada vencimiento avisa una sola vez por
 ventana (si el mail no le sale a nadie, la marca se saca y se reintenta en
-una hora): la marca vive en `daily_notices` (nombre `vence:<id>:<días>`, con la
+una hora, hasta tres intentos fallidos por día; lo que vence hoy se sigue
+intentando, porque mañana ya no avisa): la marca vive en `daily_notices` (nombre `vence:<id>:<días>`, con la
 fecha de vencimiento como día), así que cambiarle la fecha lo vuelve a avisar
 y un reinicio no lo repite.
 
@@ -42,11 +43,18 @@ from app.modules.admin.infrastructure.expirations import SqlAlchemyExpirationRep
 from app.modules.notification.api.dependencies import get_email_sender
 from app.modules.notification.domain.email_sender import EmailPriority, EmailSender
 from app.modules.notification.infrastructure.models import DailyNoticeModel
+from app.modules.notification.infrastructure.notice_retry import (
+    MAX_FAILED_ATTEMPTS_PER_DAY,
+    failed_attempts_today,
+    record_failed_attempt,
+)
 
 logger = logging.getLogger(__name__)
 
 NOTICE_HOUR_ART = 9
 RETRY_EVERY = timedelta(hours=1)
+# Con este nombre se anotan los intentos fallidos del día (`notice_retry.py`).
+RETRY_NOTICE = "vencimientos"
 
 # El día (de Argentina) en que este proceso ya miró: evita ir a la base en
 # cada pasada del planificador.
@@ -135,11 +143,19 @@ async def run_expiration_notices(
     async with (sessions or AsyncSessionLocal)() as session:
         # Si la base falla acá, la excepción sube: el planificador reintenta
         # en un rato y `_done_day` no quedó puesto.
+        # Ya falló tres veces hoy (lo sabe también un proceso recién
+        # arrancado): lo que puede esperar sigue mañana. Lo que vence hoy no
+        # puede: mañana ya no avisa, así que se sigue intentando.
+        agotado = (
+            await failed_attempts_today(session, RETRY_NOTICE, hoy) >= MAX_FAILED_ATTEMPTS_PER_DAY
+        )
         for cargado in await SqlAlchemyExpirationRepository(session).list():
             # De acá en más `vence` es la fecha que se avisa: la próxima.
             vencimiento = replace(cargado, vence=proximo(cargado, hoy))
             umbral = aviso_que_toca(vencimiento.vence, hoy, vencimiento.repite)
             if umbral is None:
+                continue
+            if agotado and vencimiento.vence != hoy:
                 continue
             try:
                 nuevo = await _marcar(session, vencimiento, umbral)
@@ -175,7 +191,9 @@ async def run_expiration_notices(
     if not any(salio):
         # No le llegó a nadie (proveedor caído o cupo de mails agotado): se
         # sacan las marcas de esta pasada y se reintenta en un rato. Un
-        # vencimiento que no avisó no puede quedar como avisado.
+        # vencimiento que no avisó no puede quedar como avisado. Al tercer
+        # fallo del día no se insiste (cada intento ocupa un lugar del cupo
+        # de mails), salvo que algo venza hoy: eso mañana ya no avisa.
         async with (sessions or AsyncSessionLocal)() as session:
             for vencimiento in por_avisar:
                 umbral = aviso_que_toca(vencimiento.vence, hoy, vencimiento.repite)
@@ -186,7 +204,16 @@ async def run_expiration_notices(
                     )
                 )
             await session.commit()
-        logger.warning("servicios.vencimientos.mail_no_salio", extra={"cuantos": len(por_avisar)})
+            intentos = await record_failed_attempt(session, RETRY_NOTICE, hoy)
+        logger.warning(
+            "servicios.vencimientos.mail_no_salio",
+            extra={"cuantos": len(por_avisar), "intentos": intentos},
+        )
+        if intentos >= MAX_FAILED_ATTEMPTS_PER_DAY and not any(
+            v.vence == hoy for v in por_avisar
+        ):
+            _done_day = hoy
+            return manana
         return _naive_utc(ahora + RETRY_EVERY)
     _done_day = hoy
     logger.info("servicios.vencimientos.aviso", extra={"cuantos": len(por_avisar)})

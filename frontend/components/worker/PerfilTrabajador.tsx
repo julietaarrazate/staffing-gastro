@@ -1,8 +1,10 @@
 "use client";
 
 import Link from "next/link";
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { api, ApiError } from "@/lib/api";
+import { isNotFound } from "@/lib/errors";
+import { bienvenidaHref } from "@/lib/safe-next";
 import ImageUpload from "@/components/ImageUpload";
 import { saveProfilePart } from "@/lib/worker-profile";
 import { useAuth } from "@/lib/auth-context";
@@ -16,6 +18,7 @@ import {
 import { useEsCompu } from "@/lib/use-es-compu";
 import { ErrorBanner, NubesCielo, SinFoto, Skeleton } from "@/components/ui";
 import EditableName from "@/components/EditableName";
+import PerfilFaltanteCard from "@/components/PerfilFaltanteCard";
 import Logo from "@/components/Logo";
 import AvailableNowToggle from "@/components/worker/AvailableNowToggle";
 import IdentityVerificationCard from "@/components/worker/IdentityVerificationCard";
@@ -57,27 +60,49 @@ export default function PerfilTrabajador() {
   const [earnings, setEarnings] = useState<WorkerEarnings | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
+  // La cuenta existe pero todavía no completó su perfil (el servidor contesta 404).
+  const [sinPerfil, setSinPerfil] = useState(false);
   const [photoError, setPhotoError] = useState<string | null>(null);
   // Lo avisa la tarjeta de verificación, que ya pide `/identity/me`. Hasta que
   // contesta vale lo que dice el perfil.
   const [estadoIdentidad, setEstadoIdentidad] = useState<string | null>(null);
 
-  useEffect(() => {
+  const pedirPerfil = useCallback(() => {
     if (!token) return;
     api
       .get<WorkerProfile>("/workers/me/profile", token)
       .then(setProfile)
-      .catch((err) =>
-        setError(err instanceof ApiError ? err.message : "No se pudo cargar tu reputación")
-      )
+      .catch((err) => {
+        // Un 404 no es un error: la cuenta todavía no completó su perfil, y
+        // se le muestra cómo hacerlo en vez de un cartel rojo.
+        if (isNotFound(err)) setSinPerfil(true);
+        else setError(err instanceof ApiError ? err.message : "No se pudo cargar tu reputación");
+      })
       .finally(() => setLoading(false));
-    // Aparte del perfil: si falla, la pantalla igual se ve completa sin las
-    // ganancias, en vez de tapar toda la reputación por esto.
+  }, [token]);
+
+  // Aparte del perfil: si falla, la pantalla igual se ve completa sin las
+  // ganancias, en vez de tapar toda la reputación por esto.
+  const pedirGanancias = useCallback(() => {
+    if (!token) return;
     api
       .get<WorkerEarnings>("/workers/me/earnings", token)
       .then(setEarnings)
       .catch(() => {});
   }, [token]);
+
+  useEffect(() => {
+    pedirPerfil();
+    pedirGanancias();
+  }, [pedirPerfil, pedirGanancias]);
+
+  function reintentar() {
+    setError(null);
+    setLoading(true);
+    pedirPerfil();
+    // Lo que tumbó al perfil suele tumbar también a las ganancias: se piden de nuevo.
+    if (earnings === null) pedirGanancias();
+  }
 
   async function savePhoto(url: string) {
     if (!token) return;
@@ -119,6 +144,20 @@ export default function PerfilTrabajador() {
   const bajada = [puestos.length > 0 ? LISTA.format(puestos) : null, profile?.city || null]
     .filter(Boolean)
     .join(" · ");
+
+  // Un solo tomate por pantalla: con el formulario de verificación a la vista,
+  // la acción sigue siendo «Enviar a revisión» y este botón va quieto. Sin ese
+  // formulario (identidad en revisión o ya verificada), este cartel es la
+  // acción y «Disponible ahora» va quieta.
+  const cartelSinPerfil = sinPerfil && (
+    <PerfilFaltanteCard
+      title="Te falta completar tu perfil"
+      body="Completá tu zona y tus oficios para poder postularte."
+      actionLabel="Completar mi perfil"
+      href={bienvenidaHref("/profile")}
+      secundario={verificacionALaVista}
+    />
+  );
 
   if (compu) {
     const nombre = user?.full_name ?? "Perfil";
@@ -188,9 +227,10 @@ export default function PerfilTrabajador() {
 
             {error && (
               <section className="tarjeta-compu [&>[role=alert]]:mt-0">
-                <ErrorBanner message={error} />
+                <ErrorBanner message={error} onRetry={reintentar} />
               </section>
             )}
+            {cartelSinPerfil}
 
             {/* La verificación va arriba mientras no está aprobada: es lo que destraba todo. Aprobada, el sello es la pastilla de arriba y queda sólo la nota, a la derecha. */}
             {!verificada && (
@@ -231,7 +271,7 @@ export default function PerfilTrabajador() {
           </div>
 
           <div className="col-span-4 flex min-w-0 flex-col gap-5">
-            <AvailableNowToggle token={token} quieta={verificacionALaVista} enTarjeta />
+            <AvailableNowToggle token={token} quieta={verificacionALaVista || sinPerfil} enTarjeta />
 
             {profile && (hasHistory || hasStrikes) && (
               <section aria-label="Ganancias y cancelaciones" className="tarjeta-compu">
@@ -368,7 +408,8 @@ export default function PerfilTrabajador() {
                 <Skeleton className="mt-5 h-24 w-full" />
               </div>
             )}
-            {error && <ErrorBanner message={error} />}
+            {error && <ErrorBanner message={error} onRetry={reintentar} />}
+            {cartelSinPerfil}
 
             {profile && (
               <ReputacionGrande
@@ -402,7 +443,7 @@ export default function PerfilTrabajador() {
           </div>
 
           <div className="mt-5 flex flex-col gap-5 lg:col-span-4 lg:mt-0">
-            <AvailableNowToggle token={token} quieta={verificacionALaVista} />
+            <AvailableNowToggle token={token} quieta={verificacionALaVista || sinPerfil} />
 
             {profile && (hasHistory || hasStrikes) && (
               <div>

@@ -17,6 +17,7 @@ from app.core.turnstile import require_turnstile
 from app.modules.identity.api.dependencies import (
     get_current_session,
     get_current_user,
+    get_current_user_allow_pending_terms,
     get_current_user_to_accept_terms,
     get_identity_service,
     get_identity_service_mailing_after_response,
@@ -38,6 +39,7 @@ from app.modules.identity.api.schemas import (
     RecoveryCodesResponse,
     RegisterRequest,
     ResendVerificationRequest,
+    ResendMyVerificationResponse,
     ResendVerificationResponse,
     ResetPasswordRequest,
     SessionResponse,
@@ -166,8 +168,15 @@ _verify_email_rate_limit = RateLimiter(
 _reset_password_rate_limit = RateLimiter(
     max_attempts=10, window_seconds=600, name="reset_password"
 )
+# 100 pedidos cada 10 minutos por red (antes 10 por minuto). Un alta con
+# Google son dos pedidos (el primero pregunta el rol), así que desde un mismo
+# wifi entraban 5 cuentas nuevas por minuto y la sexta veía «Demasiados
+# intentos»: lo que ya se había corregido en el alta con mail. Es el mismo
+# total que antes, sin el corte por minuto. Acá no hay contraseña que
+# calcular, y la firma del token se comprueba en este servidor con las claves
+# públicas de Google, que quedan guardadas: la ráfaga no sale a la red.
 _google_auth_rate_limit = RateLimiter(
-    max_attempts=10, window_seconds=60, name="google_auth"
+    max_attempts=100, window_seconds=600, name="google_auth"
 )
 # Acceso de invitado por PIN: límite por IP para frenar la fuerza bruta del PIN.
 _guest_rate_limit = RateLimiter(max_attempts=10, window_seconds=60, name="guest")
@@ -711,16 +720,45 @@ async def verify_email(payload: VerifyEmailRequest, service: ServiceDep) -> None
     response_model=ResendVerificationResponse,
     status_code=status.HTTP_202_ACCEPTED,
     summary="Reenviar el email de verificación",
-    dependencies=[Depends(_resend_verification_rate_limit)],
+    dependencies=[Depends(_resend_verification_rate_limit), Depends(require_turnstile)],
 )
 async def resend_verification(
     payload: ResendVerificationRequest, service: MailLaterServiceDep
 ) -> ResendVerificationResponse:
     """Siempre responde 202 con el mismo body, exista o no el usuario y esté
     o no ya verificado (anti-enumeración, mismo criterio que
-    `forgot_password`)."""
+    `forgot_password`). No pide sesión (lo usa el formulario de
+    `/verificar-email`), así que pide el control de robot, como
+    `forgot_password`: sin él, un programa le hacía mandar mails a cualquier
+    dirección con una cuenta sin confirmar."""
     await service.resend_verification_email(payload.email)
     return ResendVerificationResponse()
+
+
+@router.post(
+    "/me/resend-verification",
+    response_model=ResendMyVerificationResponse,
+    status_code=status.HTTP_202_ACCEPTED,
+    summary="Reenviar el email de verificación de la cuenta que entró",
+    dependencies=[Depends(_resend_verification_rate_limit)],
+)
+async def resend_my_verification(
+    current_user: Annotated[User, Depends(get_current_user_allow_pending_terms)],
+    service: MailLaterServiceDep,
+) -> ResendMyVerificationResponse:
+    """El mismo reenvío para quien ya entró (la banda de adentro de la app y
+    la bienvenida): va a la dirección de la sesión y a ninguna otra, así que
+    no pide el control de robot. Mismos frenos por cuenta que
+    `resend_verification`, pero acá se contesta qué pasó: es la cuenta
+    propia, y decir «lo pedimos» cuando un freno no dejó salir nada dejaba a
+    la persona esperando un mail que no iba a llegar. Anda con los términos
+    pendientes: la banda se ve también en las pantallas que el freno deja
+    abiertas, y confirmar el mail es poner la cuenta en regla, no usar el
+    servicio."""
+    result = await service.resend_verification_email(current_user.email)
+    return ResendMyVerificationResponse(
+        outcome=result.outcome.value, retry_at=result.retry_at
+    )
 
 
 # --- Verificación en dos pasos de las cuentas admin (ADR-0023) ---------------

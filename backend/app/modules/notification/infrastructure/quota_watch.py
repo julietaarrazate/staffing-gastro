@@ -28,11 +28,11 @@ planificador: no agrega despertares de la base.
 import logging
 from collections.abc import Awaitable, Callable, Sequence
 from dataclasses import dataclass
-from datetime import UTC, date, datetime, timedelta
+from datetime import UTC, date, datetime, time, timedelta
 from html import escape
 
 import httpx
-from sqlalchemy import select, text
+from sqlalchemy import delete, select, text
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
@@ -42,6 +42,11 @@ from app.core.database import AsyncSessionLocal
 from app.core.tz import now_art
 from app.modules.notification.api.dependencies import get_email_sender
 from app.modules.notification.domain.email_sender import EmailPriority, EmailSender
+from app.modules.notification.infrastructure.notice_retry import (
+    MAX_FAILED_ATTEMPTS_PER_DAY,
+    failed_attempts_today,
+    record_failed_attempt,
+)
 from app.modules.notification.infrastructure.models import (
     DailyNoticeModel,
     EmailDailyUsageModel,
@@ -50,6 +55,11 @@ from app.modules.notification.infrastructure.models import (
 logger = logging.getLogger(__name__)
 
 EXTERNAL_EVERY = timedelta(hours=6)
+# Si el mail del aviso no le llegó a nadie, cada cuánto se vuelve a probar
+# (hasta `MAX_FAILED_ATTEMPTS_PER_DAY` veces por día: ver `notice_retry.py`).
+RETRY_EVERY = timedelta(hours=1)
+# Con qué nombre se anotan en `daily_notices` los intentos fallidos del día.
+RETRY_NOTICE = "cupo"
 HTTP_TIMEOUT = 10.0
 
 
@@ -73,12 +83,17 @@ _next_external: datetime | None = None
 _externas: list[Lectura] = []
 _ultimas: list[Lectura] = []
 _ya_avisado: set[tuple[str, date]] = set()
+# Un aviso que no salió no se vuelve a probar antes de este momento: el
+# planificador pasa seguido cuando hay movimiento y cada intento es una espera
+# al proveedor de mails.
+_reintentar_desde: datetime | None = None
 
 
 def reset_quota_watch() -> None:
     """Para las pruebas."""
-    global _next_external, _panel_externas
+    global _next_external, _panel_externas, _reintentar_desde
     _next_external = None
+    _reintentar_desde = None
     _panel_externas = None
     _externas.clear()
     _ultimas.clear()
@@ -344,6 +359,28 @@ async def _marcar(
     return nuevo
 
 
+async def _desmarcar(
+    sessions: async_sessionmaker[AsyncSession], marcas: Sequence[tuple[str, date]]
+) -> None:
+    """Saca las marcas de una pasada cuyo mail no salió: un aviso que no
+    avisó no puede quedar como dado todo el período."""
+    for marca in marcas:
+        _ya_avisado.discard(marca)
+    async with sessions() as session:
+        for nombre, periodo in marcas:
+            await session.execute(
+                delete(DailyNoticeModel).where(
+                    DailyNoticeModel.name == nombre, DailyNoticeModel.day == periodo
+                )
+            )
+        await session.commit()
+
+
+def _manana(ahora: datetime) -> datetime:
+    """El comienzo del día siguiente (de Argentina)."""
+    return datetime.combine(ahora.date() + timedelta(days=1), time(0), tzinfo=ahora.tzinfo)
+
+
 async def run_quota_watch(
     *,
     email_sender: EmailSender | None = None,
@@ -353,8 +390,9 @@ async def run_quota_watch(
     externos: Sequence[Lector] | None = None,
 ) -> datetime | None:
     """Una pasada. Devuelve cuándo quiere volver a mirar los servicios que
-    salen a la red o a la base (naive UTC)."""
-    global _next_external
+    salen a la red o a la base (naive UTC), o cuándo reintenta un aviso cuyo
+    mail no salió."""
+    global _next_external, _reintentar_desde
     ahora = now or now_art()
     fabrica = sessions or AsyncSessionLocal
     if frecuentes is None:
@@ -378,18 +416,27 @@ async def run_quota_watch(
         # `ADMIN_EMAILS`, el aviso del período todavía sale.
         return _naive_utc(_next_external)
 
+    if _reintentar_desde is not None:
+        if ahora < _reintentar_desde:
+            return _naive_utc(min(_next_external, _reintentar_desde))
+        _reintentar_desde = None
+
     aviso, critico = _niveles()
     por_avisar: list[Lectura] = []
+    # Las marcas que puso esta pasada: si el mail no sale, se sacan.
+    marcas_nuevas: list[tuple[str, date]] = []
     for lectura in lecturas:
         if lectura.porcentaje < aviso:
             continue
+        niveles = [aviso]
+        if lectura.porcentaje >= critico and critico > aviso:
+            niveles.append(critico)
+        nuevas: list[tuple[str, date]] = []
         try:
-            nuevo = await _marcar(fabrica, f"cupo:{lectura.servicio}:{aviso}", lectura.periodo)
-            if lectura.porcentaje >= critico and critico > aviso:
-                nuevo = (
-                    await _marcar(fabrica, f"cupo:{lectura.servicio}:{critico}", lectura.periodo)
-                    or nuevo
-                )
+            for nivel in niveles:
+                nombre = f"cupo:{lectura.servicio}:{nivel}"
+                if await _marcar(fabrica, nombre, lectura.periodo):
+                    nuevas.append((nombre, lectura.periodo))
         except Exception:
             # La base falló al marcar esta lectura: se reintenta en la pasada
             # siguiente. No se corta acá, porque las que ya quedaron marcadas
@@ -398,8 +445,23 @@ async def run_quota_watch(
                 "cupos.marca_fallida", extra={"servicio": lectura.servicio}, exc_info=True
             )
             continue
-        if nuevo:
+        if nuevas:
             por_avisar.append(lectura)
+            marcas_nuevas.extend(nuevas)
+
+    # Sin proveedor configurado el mail no va a salir nunca: la marca queda
+    # y no se reintenta.
+    hay_proveedor = email_sender is not None or bool(settings.resend_api_key)
+    if por_avisar and hay_proveedor:
+        async with fabrica() as session:
+            fallos = await failed_attempts_today(session, RETRY_NOTICE, ahora.date())
+        if fallos >= MAX_FAILED_ATTEMPTS_PER_DAY:
+            # Ya falló el tope de veces hoy (lo sabe la base: vale también
+            # tras un reinicio). No se gasta otro lugar del cupo de mails:
+            # se sigue mañana, y la marca no queda puesta.
+            await _desmarcar(fabrica, marcas_nuevas)
+            _reintentar_desde = _manana(ahora)
+            return _naive_utc(min(_next_external, _reintentar_desde))
 
     if por_avisar:
         sender = email_sender or get_email_sender()
@@ -409,10 +471,27 @@ async def run_quota_watch(
             f"{peor.porcentaje:.0f} % de su cupo"
         )
         html = aviso_html(por_avisar)
-        for admin in admins:
-            # `send` nunca lanza (contrato del puerto). Va como urgente: son
-            # pocos al mes y sin él nadie se entera antes del corte.
+        # `send` nunca lanza (contrato del puerto): devuelve si el mail salió.
+        # Va como urgente: son pocos al mes y sin él nadie se entera antes
+        # del corte.
+        salio = [
             await sender.send(admin, subject, html, priority=EmailPriority.URGENTE)
+            for admin in admins
+        ]
+        if not any(salio) and hay_proveedor:
+            # No le llegó a nadie (proveedor caído o cupo de mails gastado):
+            # se sacan las marcas de esta pasada y se reintenta en un rato,
+            # o mañana si hoy ya falló el tope de veces.
+            await _desmarcar(fabrica, marcas_nuevas)
+            async with fabrica() as session:
+                fallos = await record_failed_attempt(session, RETRY_NOTICE, ahora.date())
+            agotado = fallos >= MAX_FAILED_ATTEMPTS_PER_DAY
+            _reintentar_desde = _manana(ahora) if agotado else ahora + RETRY_EVERY
+            logger.warning(
+                "cupos.mail_no_salio",
+                extra={"cuantos": len(por_avisar), "fallos_de_hoy": fallos},
+            )
+            return _naive_utc(min(_next_external, _reintentar_desde))
     for lectura in por_avisar:
         logger.warning(
             "cupos.aviso",

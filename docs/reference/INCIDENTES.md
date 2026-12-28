@@ -136,3 +136,32 @@ puede pasar a `checksPass`.
 Una entrada en `docs/historial/` (formato en su README): qué pasó y desde cuándo, qué se miró,
 qué se hizo para volver atrás, cuánto duró y qué queda abierto. Sin datos de personas. Si el
 incidente enseñó algo que se va a repetir, un ítem en `docs/STATUS.md` o `docs/TECH_DEBT.md`.
+
+## 7. Una cuenta de administradora en malas manos, o alguien que deja el equipo
+
+Sacar un mail de `ADMIN_EMAILS` **no le saca el panel a nadie**: al arrancar, el servidor sólo
+promueve a las cuentas de esa lista, nunca le quita el rol a una que ya lo tiene
+(`backend/app/modules/admin/bootstrap.py`). El orden que sí corta el acceso:
+
+1. **Suspender la cuenta, desde el panel.** La otra administradora abre Personas → esa cuenta →
+   «Suspender». Es lo más rápido: cierra todas sus sesiones, corta su conexión en vivo y no la
+   deja volver a entrar. Una administradora no se puede suspender a sí misma: lo hace la otra.
+2. **Sacar su mail de `ADMIN_EMAILS`** (variable del backend en Render; el servicio reinicia).
+   Con eso deja de recibir los mails de alerta y se le puede quitar el rol (paso 3): mientras
+   figure en la lista, el servidor rechaza quitárselo, porque el reinicio la volvería a promover.
+3. **Quitarle el rol.** Todavía no hay botón en el panel. Existe la ruta
+   `POST /api/v1/admin/users/{id}/demote` (pide a qué rol vuelve y un motivo, y queda en el
+   Registro): se le pide a una sesión, con la cuenta de la otra administradora. No deja quitarse
+   el rol a una misma ni dejar el sistema sin otra administradora activa.
+4. **Mirar qué hizo.** Panel → Registro (va de lo más nuevo a lo más viejo y no se filtra por
+   cuenta: hay que recorrerlo): suspensiones, «Ver como», identidades aprobadas, cuentas hechas
+   administradoras. Lo que haya aprobado o cambiado se revisa a mano.
+5. **Cambiar lo que esa persona conocía**: contraseñas de Render, Neon, Cloudflare, GitHub y
+   del mail de alertas, si las tenía.
+
+Dos cosas más:
+
+- **Los mails de alerta van sólo a las cuentas de `ADMIN_EMAILS`.** Una administradora hecha
+  desde el panel («Hacer admin») no los recibe hasta que su mail se suma a esa lista.
+- **Si una administradora perdió el celular y los códigos de recuperación**, no es este caso:
+  es `backend/scripts/disable_two_factor.py` (lo corre quien tiene acceso a la base).

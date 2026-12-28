@@ -145,6 +145,13 @@ const ACTION_PATH: Record<Action, string> = {
   noShow: "no-show",
 };
 
+// Tope del pedido de la lista: sin él, un servidor que no contesta deja la
+// pantalla esperando para siempre. Largo a propósito: el servidor puede estar
+// despertándose.
+const TOPE_LISTA_MS = 30_000;
+// Cuánto espera un botón a que la lista se ponga al día después de su acción.
+const ESPERA_LISTA_TRAS_ACCION_MS = 4_000;
+
 export default function MyShiftsPage() {
   // useSearchParams exige un boundary de Suspense en build estático.
   return (
@@ -313,7 +320,7 @@ function MyShiftsPanel() {
     const mine = ++latestLoad.current;
     if (!silent) setLoading(true);
     try {
-      const data = await api.get<Shift[]>("/shifts/me", token);
+      const data = await api.get<Shift[]>("/shifts/me", token, TOPE_LISTA_MS);
       if (mine !== latestLoad.current) return;
       setTurnos((antes) => conCarga(antes, data));
       setError(null);
@@ -339,6 +346,20 @@ function MyShiftsPanel() {
   useEffect(() => {
     load();
   }, [load]);
+
+  // Después de una acción cuya respuesta ya cambió la fila («Cerrar turno»,
+  // «Ya llegó» y las demás de `run`): a la lista se la espera un rato corto y
+  // nada más. Si tarda, sigue llegando
+  // de fondo y los otros botones no quedan apagados sin motivo (auditoría
+  // antes de la beta, A5).
+  const listaAlDia = useCallback(
+    () =>
+      Promise.race([
+        load({ silent: true }),
+        new Promise<void>((listo) => setTimeout(listo, ESPERA_LISTA_TRAS_ACCION_MS)),
+      ]),
+    [load],
+  );
 
   // "Va en camino": mientras algún turno pueda tener a alguien viajando, el
   // panel se refresca solo — si no, el mapa es una foto y el comercio tiene
@@ -423,7 +444,7 @@ function MyShiftsPanel() {
         }
         cambiarTurno(id, (s) => withFreshState(s, actualizado));
         contestar(id, action);
-        await load({ silent: true });
+        await listaAlDia();
         if (action === "publish") {
           setPublicado(actualizado);
           setJustPublishedId(id);
@@ -437,7 +458,10 @@ function MyShiftsPanel() {
         }
         // También al fallar: el turno pudo cambiar (el trabajador se bajó, ya
         // estaba cancelado) y la pantalla no puede seguir ofreciendo el
-        // botón. Silenciosa: sin esqueleto, y si falla no pisa el aviso.
+        // botón. Silenciosa: sin esqueleto, y si falla no pisa el aviso. Acá
+        // se espera a la lista entera (con su tope): la fila no tiene nada
+        // nuevo del servidor y soltar los botones antes los dejaría sobre un
+        // turno que ya no está así.
         await load({ silent: true });
       } finally {
         setBusy(null);
@@ -457,9 +481,10 @@ function MyShiftsPanel() {
         const actualizado = await api.post<Shift>(`/shifts/${id}/company-check-in`, { on_time: aHorario }, token);
         cambiarTurno(id, (s) => withFreshState(s, actualizado));
         contestar(id, "yaLlego");
-        await load({ silent: true });
+        await listaAlDia();
       } catch (err) {
         toast(getErrorMessage(err, "No se pudo marcar la llegada"), "error");
+        // Sin respuesta que aplicar a la fila: se espera a la lista entera.
         await load({ silent: true });
       } finally {
         setBusy(null);
@@ -563,7 +588,10 @@ function MyShiftsPanel() {
       } catch (err) {
         toast(getErrorMessage(err, "No se pudo cancelar el evento"), "error");
       } finally {
-        // También al fallar: algún puesto pudo haber cambiado.
+        // También al fallar: algún puesto pudo haber cambiado. Acá sí se espera
+        // a la lista entera (con su tope): cancelar un evento no devuelve los
+        // puestos, y soltar los botones antes los dejaría prendidos sobre
+        // filas que ya no valen.
         await load({ silent: true });
         setBusy(null);
       }

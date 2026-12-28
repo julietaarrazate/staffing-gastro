@@ -70,7 +70,8 @@ export async function correr(ctx) {
   // ── Publica el turno por la pantalla ──
   await ctx.paso("UI · El comercio publica un turno programado en 3 días (puesto, horario, pago, publicar)", async () => {
     await p.goto("/shifts/new");
-    await p.getByRole("button", { name: "Mozo/a" }).click();
+    await p.getByRole("button", { name: "Mozo/a", exact: true }).click();
+    await p.getByRole("button", { name: "Seguir con Mozo/a", exact: true }).click();
     const dts = p.locator("input[type=datetime-local]");
     await dts.nth(0).fill(aFechaLocal(72));
     await dts.nth(1).fill(aFechaLocal(77));
@@ -136,22 +137,30 @@ export async function correr(ctx) {
   });
 
   // ── El comercio la elige en Candidatos ──
-  await ctx.paso("UI · En Candidatos aparece con el sello «Nuevo en Oído · identidad verificada» y se la elige", async () => {
+  await ctx.paso("UI · En Candidatos aparece con el sello «Nuevo en Oído · identidad verificada» y se la elige, confirmando en el cartel que dice cuánto tiene para contestar", async () => {
     await p.goto(`/shifts/${turnoId}/candidates`);
     await p.getByText("Wanda Ensayo").first().waitFor({ timeout: 15000 });
     contiene(await texto(p), "identidad verificada", "no muestra la identidad verificada");
     await sc.shot("a-candidatos");
-    await p.getByRole("button", { name: "Elegir a Wanda" }).click();
+    await p.getByRole("button", { name: "Elegir a Wanda", exact: true }).click();
+    // Desde el 23/12 (ADR-0053) elegir pide confirmar y dice cuánto tiene para contestar.
+    const cartel = p.getByRole("dialog");
+    contiene(await cartel.innerText(), /tiene .* para confirmar/i, "el cartel de elegir no dice cuánto tiene la persona para confirmar");
+    await sc.shot("a-elegir-confirmar");
+    await cartel.getByRole("button", { name: "Sí, elegir a Wanda", exact: true }).click();
     await p.getByText("Elegiste a Wanda").waitFor({ timeout: 15000 });
     await sc.shot("a-elegida");
   }, { critico: true });
   await ctx.pantallaLimpia(sc, "Candidatos y elegir");
 
-  await ctx.paso("El turno pasó a «asignado» y ella recibe el aviso y el mail «Te eligieron… Falta que confirmes»", async () => {
+  await ctx.paso("El turno pasó a «asignado» y ella recibe el aviso y el mail «Te eligieron… Falta que confirmes», con el comercio nombrado adentro y no en el asunto", async () => {
     igual((await leerTurno(com.token, turnoId)).status, "asignado", "estado");
     afirmar((await avisos(w, "shift_assigned")).length >= 1, "no hay aviso shift_assigned");
     const mail = await kit.waitForMail(w.email, { subject: /Te eligieron/i, timeoutMs: 20000 });
-    contiene(mail.subject, "Bar Ensayo A", "el asunto no nombra al comercio");
+    // El asunto no lleva el nombre del comercio (es texto libre de quien se registra y, en el
+    // asunto de un mail que sale de Oído, se presta para hacerse pasar por Oído): va adentro.
+    afirmar(!/Bar Ensayo A/.test(mail.subject), `el asunto lleva el nombre del comercio: «${mail.subject}»`);
+    contiene(mail.html || "", "Bar Ensayo A", "el mail no dice adentro qué comercio la eligió");
   });
 
   // ── Ella confirma por la pantalla ──

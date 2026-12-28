@@ -319,7 +319,13 @@ class ShiftService(
         )
         return await self._shifts.add(shift)
 
-    async def create_event(self, company_id: UUID, data: EventData) -> EventResult:
+    async def create_event(
+        self,
+        company_id: UUID,
+        data: EventData,
+        *,
+        al_guardar: Callable[[], None] | None = None,
+    ) -> EventResult:
         """Publica de una sola vez todos los turnos de un evento (catering,
         boda, etc. que necesita varios roles a la vez: "3 mozos + 2
         bartenders + 1 cocinero").
@@ -333,7 +339,11 @@ class ShiftService(
         puesto se creaba y se publicaba por separado: si algo fallaba a mitad
         quedaban los primeros, y al reintentar se repetían en otro evento (de
         5 puestos quedaban 8). El plan se consulta una vez: publicar no gasta
-        (ADR-0048), así que o frena desde el primer puesto o no frena."""
+        (ADR-0048), así que o frena desde el primer puesto o no frena.
+
+        `al_guardar` se llama apenas los puestos quedaron guardados: lo que
+        sigue (la reputación, los avisos) puede fallar o tardar, y quien llama
+        tiene que saber que el evento ya existe para no publicarlo otra vez."""
         # Todos los horarios se validan ANTES de crear nada, con las mismas
         # reglas que un turno suelto (también el horario propio de un rol,
         # 2026-12-19).
@@ -369,7 +379,7 @@ class ShiftService(
                 )
                 shift.publish()
                 puestos.append(shift)
-        created = await self._shifts.add_many(puestos)
+        created = await self._shifts.add_many(puestos, al_guardar=al_guardar)
         # Reputación del comercio (`events_published`), como en `publish_shift`.
         await self._companies.record_published_shift(company_id, len(created))
         logger.info(

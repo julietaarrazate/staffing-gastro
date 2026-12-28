@@ -30,6 +30,8 @@ async function chats(page: Page, lista: unknown[] = CHATS) {
   await page.route("**/api/v1/auth/me", (r) => r.fulfill(json(WORKER)));
   await page.route("**/api/v1/chats", (r) => r.fulfill(json(lista)));
   await page.route("**/api/v1/chats/s1/messages", (r) => r.fulfill(json(MENSAJES)));
+  // Abierta, salvo que la prueba diga otra cosa.
+  await page.route("**/api/v1/chats/s1/estado", (r) => r.fulfill(json({ closed: false })));
 }
 
 test("la lista: cielo corto con «Chats», y cada chat con su turno colgando", async ({ page }) => {
@@ -306,11 +308,37 @@ for (const tema of ["light", "dark"] as const) {
     // Lo escrito antes se sigue leyendo; el campo ya no está.
     await expect(page.getByText("Hola Camila, ¿venís?")).toBeVisible();
     await expect(campo).toHaveCount(0);
+    // Lo que no salió no se pierde: queda a la vista y se puede copiar.
+    await expect(page.getByTestId("chat-sin-enviar")).toHaveText("¿Seguís ahí?");
+    const copiar = page.getByRole("button", { name: "Copiar" });
+    expect((await copiar.boundingBox())!.height).toBeGreaterThanOrEqual(44);
+    expect(await copiar.evaluate((el) => getComputedStyle(el).color)).not.toMatch(AMBAR);
     const ancho = await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
     expect(ancho).toBeLessThanOrEqual(0);
     if (process.env.CAPTURAS) await page.screenshot({ path: `${process.env.CAPTURAS}/chat-cerrado_390_${tema}.png` });
   });
 }
+
+// Auditoría antes de la beta (A3): que la conversación está cerrada se sabe
+// al abrirla, no después de escribir y tocar «Enviar».
+test("un chat que ya cerró lo dice al abrirlo, sin dejar escribir", async ({ page }) => {
+  await chats(page);
+  await page.route("**/api/v1/chats/s1/estado", (r) => r.fulfill(json({ closed: true })));
+  await page.goto("/chats/s1");
+  await expect(page.getByText("Sí, llego 19:45.")).toBeVisible();
+  await expect(page.getByRole("status").filter({ hasText: "Esta conversación está cerrada." })).toBeVisible();
+  await expect(page.getByPlaceholder("Escribí un mensaje...")).toHaveCount(0);
+  await expect(page.getByTestId("chat-sin-enviar")).toHaveCount(0);
+});
+
+test("si no se puede saber si el chat cerró, se puede escribir igual", async ({ page }) => {
+  await chats(page);
+  await page.route("**/api/v1/chats/s1/estado", (r) => r.fulfill({ status: 404, contentType: "application/json", body: "{}" }));
+  await page.goto("/chats/s1");
+  await expect(page.getByText("Sí, llego 19:45.")).toBeVisible();
+  await expect(page.getByPlaceholder("Escribí un mensaje...")).toBeVisible();
+  await expect(page.getByText("Esta conversación está cerrada.")).toHaveCount(0);
+});
 
 test("un 409 que no es de chat cerrado (un reintento en curso) no saca el campo", async ({ page }) => {
   await chats(page);

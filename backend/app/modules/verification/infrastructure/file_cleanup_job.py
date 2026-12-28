@@ -26,6 +26,7 @@ from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
 from app.core.database import AsyncSessionLocal
 from app.core.dt import naive
+from app.core.reloj import despertar_reloj
 from app.modules.verification.application.dtos import FileCleanupReport
 from app.modules.verification.application.services import EvidenceFileCleaner
 from app.modules.verification.domain.repositories import EvidenceFileStorage
@@ -70,14 +71,20 @@ async def delete_released_files(
     storage: EvidenceFileStorage,
     ids: list[UUID],
 ) -> None:
-    """Después de responder: borra los archivos de esos pedidos de la cola."""
+    """Después de responder: borra los archivos de esos pedidos de la cola.
+    Si alguno no se pudo borrar, despierta al reloj: el reintento es una
+    fecha nueva, y dormido no se entera hasta su próxima pasada."""
     try:
-        await _run(sessions, storage, ids)
+        report = await _run(sessions, storage, ids)
     except Exception:
         logger.exception(
             "Borrado de evidencias después de responder: falló la pasada; "
             "quedan en la cola y los reintenta el scheduler"
         )
+        despertar_reloj()
+        return
+    if report.failed:
+        despertar_reloj()
 
 
 async def run_evidence_file_cleanup(

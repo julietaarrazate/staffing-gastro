@@ -54,6 +54,7 @@ from app.modules.admin.application.exceptions import (
     AlreadyVerifiedIdentityError,
     CannotImpersonateAdminError,
     CannotModifySelfError,
+    CannotPromoteError,
     ConfiguredAdminError,
     LastAdminError,
     NotATestAccountError,
@@ -560,6 +561,8 @@ async def promote_user(
         raise HTTPException(
             status_code=status.HTTP_404_NOT_FOUND, detail="Usuario no encontrado"
         ) from exc
+    except CannotPromoteError as exc:
+        raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail=str(exc)) from exc
     # Otorga rol ADMIN — el evento de mayor sensibilidad de todo este router.
     logger.warning("admin promote_user: admin=%s target=%s → ADMIN", current.id, user_id)
     await audit.record(current.id, registro.ACTION_PROMOTE, registro.TARGET_USER, user_id)

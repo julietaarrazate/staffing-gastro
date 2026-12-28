@@ -16,9 +16,11 @@ from fastapi.encoders import jsonable_encoder
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
 from sqlalchemy import text
+from sqlalchemy.exc import DataError
 from starlette.middleware.gzip import GZipMiddleware
 
 from app.core.body_limit import BodySizeLimitMiddleware
+from app.core.caracter_nulo import TEXTO_CON_CARACTER_NULO, CaracterNuloMiddleware
 from app.core.config import settings
 from app.core import database
 from app.core.database import start_idle_connection_closer
@@ -47,6 +49,7 @@ from app.modules.matching.api.routes import search_router as matching_search_rou
 from app.modules.notification.api.routes import push_router
 from app.modules.notification.api.routes import router as notification_router
 from app.core.gemini import set_gemini_threshold_listener
+from app.core.reloj import set_despertador
 from app.modules.notification.infrastructure.device_sweep_job import run_device_sweep
 from app.modules.identity.infrastructure.confirmation_followup_job import (
     run_confirmation_follow_ups,
@@ -138,6 +141,12 @@ async def lifespan(_: FastAPI):
     await shutdown_pending_pushes()
 
 
+# Quien le deja trabajo al reloj fuera del módulo de turnos (prender
+# «Disponible ahora», un archivo cuyo borrado falló, eliminar una cuenta) lo
+# despierta por `core/reloj.py`, sin importar ese módulo. Se registra al
+# importar y no en el arranque: sin reloj corriendo, la señal no hace nada.
+set_despertador(notify_scheduler)
+
 app = FastAPI(
     title=settings.app_name,
     description="Plataforma de staffing en tiempo real para gastronomía y eventos.",
@@ -150,6 +159,10 @@ app = FastAPI(
     redoc_url="/redoc" if not settings.is_production else None,
     openapi_url="/openapi.json" if not settings.is_production else None,
 )
+
+# El carácter nulo no entra (`app/core/caracter_nulo.py`). Va antes que el tope
+# de tamaño: queda más adentro, y lo que junta ya pasó por ese tope.
+app.add_middleware(CaracterNuloMiddleware)
 
 # Tope de tamaño de un pedido. Va antes que CORS a propósito: el primero que
 # se agrega queda más adentro, y así su 413 sale con los encabezados de CORS.
@@ -310,6 +323,31 @@ async def handle_validation_error(_: Request, exc: RequestValidationError) -> JS
             error["ctx"] = ctx
         errors.append(error)
     return JSONResponse(status_code=422, content={"detail": jsonable_encoder(errors)})
+
+
+# Postgres no guarda el carácter nulo en un texto: lo rechaza con este código
+# («character not in repertoire»).
+_SQLSTATE_CARACTER_INVALIDO = "22021"
+
+
+def _es_caracter_nulo(exc: DataError) -> bool:
+    original = exc.orig
+    for error in (original, getattr(original, "__cause__", None)):
+        codigo = getattr(error, "sqlstate", None) or getattr(error, "pgcode", None)
+        if codigo == _SQLSTATE_CARACTER_INVALIDO:
+            return True
+    return False
+
+
+@app.exception_handler(DataError)
+async def handle_data_error(_: Request, exc: DataError) -> JSONResponse:
+    """Red de `CaracterNuloMiddleware`: un carácter nulo que llegó a la base
+    por un camino que el middleware no mira (un formulario, un encabezado) es
+    un dato inválido de quien escribe, no un error del servidor: el mismo 422.
+    Cualquier otro error de datos sigue siendo un error del servidor."""
+    if not _es_caracter_nulo(exc):
+        raise exc
+    return JSONResponse(status_code=422, content={"detail": TEXTO_CON_CARACTER_NULO})
 
 
 @app.exception_handler(ShiftConcurrentModificationError)
