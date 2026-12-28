@@ -197,11 +197,14 @@ function AssistantChatShell({
         ) : (
           history.map((entry) => (
             <div key={entry.id} className="space-y-1.5">
-              <p className="asistente-burbuja-usuario ml-auto w-fit max-w-[85%] rounded-2xl rounded-tr-md bg-primary px-3.5 py-2 text-sm text-white">
+              {/* `ph-no-capture`: lo que se le pide al asistente y lo que contesta no se graba ni se
+                  mide, igual que un chat o una consulta a soporte (ADR-0044): puede nombrar a una
+                  persona. El botón de la respuesta sí se mide: su texto es fijo. */}
+              <p className="asistente-burbuja-usuario ph-no-capture ml-auto w-fit max-w-[85%] rounded-2xl rounded-tr-md bg-primary px-3.5 py-2 text-sm text-white">
                 {entry.question}
               </p>
               <div className="asistente-burbuja-respuesta mr-auto w-fit max-w-[85%] rounded-2xl rounded-tl-md bg-surface px-3.5 py-2.5">
-                <p className="text-sm text-ink">{entry.result.message}</p>
+                <p className="ph-no-capture text-sm text-ink">{entry.result.message}</p>
                 {entry.result.actionLabel && entry.result.onAction && (
                   <Button
                     type="button"

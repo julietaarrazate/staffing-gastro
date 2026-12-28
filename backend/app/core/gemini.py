@@ -930,6 +930,25 @@ def _texto_o_nada(valor: object) -> str | None:
     return valor if isinstance(valor, str) and valor.strip() else None
 
 
+def _lista(valor: object) -> list:
+    """Lo que el modelo mandó donde va una lista; otra cosa (un número, un
+    `true`, un texto, un objeto) se lee como «no mandó nada». Recorrerla tal
+    cual rompía el pedido con un error del servidor."""
+    return valor if isinstance(valor, list) else []
+
+
+# Más lejos que esto no es «cerca»: es un número que el modelo inventó.
+_RADIO_MAXIMO_KM = 500
+
+
+def _radio_km(valor: object) -> int | float | None:
+    """El radio que pidió la persona, si es una distancia: un número entre 0 y
+    `_RADIO_MAXIMO_KM`. `true` no es 1 km."""
+    if isinstance(valor, bool) or not isinstance(valor, (int, float)):
+        return None
+    return valor if 0 < valor <= _RADIO_MAXIMO_KM else None
+
+
 def _hora_del_dia(valor: object) -> str | None:
     """"HH:MM" en 24 h, o nada."""
     if isinstance(valor, str) and re.fullmatch(r"(?:[01]\d|2[0-3]):[0-5]\d", valor):
@@ -1237,7 +1256,7 @@ async def interpret_assistant_query(
     del_historial = [
         texto
         for campo, texto in _CAMPOS_DEL_HISTORIAL.items()
-        if campo in (data.get("del_historial") or [])
+        if campo in _lista(data.get("del_historial"))
     ]
     assumptions = [
         *horario.assumptions,
@@ -1245,9 +1264,9 @@ async def interpret_assistant_query(
         *del_historial,
     ]
 
-    pago_dicho = leer_lo_dicho(text).habla_de_plata or "pago" in (data.get("del_historial") or [])
+    pago_dicho = leer_lo_dicho(text).habla_de_plata or "pago" in _lista(data.get("del_historial"))
     event_positions: list[AssistantEventRole] = []
-    for role in data.get("event_positions") or []:
+    for role in _lista(data.get("event_positions")):
         if not isinstance(role, dict):
             continue
         role_position = role.get("position")
@@ -1528,13 +1547,11 @@ async def interpret_worker_shift_query(text: str) -> WorkerQueryResult:
     if intent == "fuera_de_tema":
         return WorkerQueryResult(intent="fuera_de_tema")
 
-    positions = [p for p in (data.get("positions") or []) if p in _POSITIONS]
+    positions = [p for p in _lista(data.get("positions")) if isinstance(p, str) and p in _POSITIONS]
 
     zone_name = _texto_acotado(data.get("zone_name"), maximo=60, solo_nombre=True)
 
-    radius_km = data.get("radius_km")
-    if not isinstance(radius_km, (int, float)) or radius_km <= 0:
-        radius_km = None
+    radius_km = _radio_km(data.get("radius_km"))
 
     # El día sale de `date_ref` (calculado acá); `date_filter` del modelo
     # queda como respaldo para "hoy" si no mandó la referencia.

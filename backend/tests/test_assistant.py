@@ -588,3 +588,74 @@ async def test_worker_query_desconocido_intent_returns_friendly_message(
     body = response.json()
     assert body["intent"] == "desconocido"
     assert body["message"]
+
+
+# ---------------------------------------------------------------------------
+# La IA devuelve otra cosa donde va una lista (repaso E8, 2026-12-28)
+# ---------------------------------------------------------------------------
+
+
+@pytest.mark.parametrize(
+    "respuesta",
+    [
+        {"intent": "crear_turno", "position": "mozo", "del_historial": 5},
+        {"intent": "crear_turno", "position": "mozo", "del_historial": True},
+        {"intent": "crear_evento", "event_positions": 5},
+        {"intent": "crear_evento", "event_positions": {"position": "mozo", "quantity": 2}},
+    ],
+)
+async def test_si_la_ia_manda_otra_cosa_donde_va_una_lista_el_comercio_no_recibe_un_error(
+    client: AsyncClient, configured_gemini, respuesta
+):
+    """Un número, un `true` o un objeto en `del_historial` o `event_positions`
+    rompía el pedido con un error del servidor. Se lee como «no mandó nada»."""
+    employer = await _employer_with_company(client, "asst_lista_e@staffya.com")
+    _FakeAsyncClient.next_gemini_text = _assistant_json(**respuesta)
+    response = await client.post(
+        "/api/v1/assistant/query", headers=employer, json={"text": "necesito un mozo mañana"}
+    )
+    assert response.status_code == 200, response.text
+    assert response.json()["intent"] in ("crear_turno", "crear_evento", "desconocido")
+
+
+@pytest.mark.parametrize("positions", [5, True, "mozo", {"mozo": 1}, [["mozo"]], [{"a": 1}]])
+async def test_si_la_ia_manda_otra_cosa_como_puestos_quien_trabaja_no_recibe_un_error(
+    client: AsyncClient, configured_gemini, positions
+):
+    worker = await auth_headers(client, "worker", "asst_lista_w@staffya.com")
+    _FakeAsyncClient.next_gemini_text = _worker_query_json(
+        intent="buscar_turnos", positions=positions, zone_name="Palermo"
+    )
+    response = await client.post(
+        "/api/v1/assistant/worker-query", headers=worker, json={"text": "busco en Palermo"}
+    )
+    assert response.status_code == 200, response.text
+    assert response.json()["positions"] == []
+
+
+@pytest.mark.parametrize("radio", [True, 1e300, -3, "10"])
+async def test_un_radio_que_no_es_una_distancia_razonable_no_se_usa(
+    client: AsyncClient, configured_gemini, radio
+):
+    """`true` valía 1 km y un número enorme llegaba a la pantalla como «a menos de 1e+300 km»."""
+    worker = await auth_headers(client, "worker", "asst_radio_w@staffya.com")
+    _FakeAsyncClient.next_gemini_text = _worker_query_json(
+        intent="buscar_turnos", positions=["mozo"], radius_km=radio
+    )
+    response = await client.post(
+        "/api/v1/assistant/worker-query", headers=worker, json={"text": "busco de mozo cerca"}
+    )
+    assert response.status_code == 200, response.text
+    assert response.json()["radius_km"] is None
+
+
+async def test_un_radio_normal_se_sigue_usando(client: AsyncClient, configured_gemini):
+    worker = await auth_headers(client, "worker", "asst_radio_ok_w@staffya.com")
+    _FakeAsyncClient.next_gemini_text = _worker_query_json(
+        intent="buscar_turnos", positions=["mozo"], radius_km=5
+    )
+    response = await client.post(
+        "/api/v1/assistant/worker-query", headers=worker, json={"text": "de mozo a 5 km"}
+    )
+    assert response.status_code == 200, response.text
+    assert response.json()["radius_km"] == 5
