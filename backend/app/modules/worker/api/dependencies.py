@@ -1,13 +1,16 @@
 """Dependencias de FastAPI del módulo worker."""
 
+from collections.abc import Iterable
 from typing import Annotated
 from uuid import UUID
 
 from fastapi import BackgroundTasks, Depends
+from sqlalchemy import select, union
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.database import get_session, sessions_like
 from app.modules.application.domain.value_objects import ApplicationStatus
+from app.modules.application.infrastructure.models import ShiftApplicationModel
 from app.modules.application.infrastructure.repositories import (
     SqlAlchemyShiftApplicationRepository,
 )
@@ -15,6 +18,7 @@ from app.modules.company.infrastructure.repositories import SqlAlchemyCompanyPro
 from app.modules.identity.domain.repositories import UserRepository
 from app.modules.identity.infrastructure.repositories import SqlAlchemyUserRepository
 from app.modules.shift.domain.value_objects import COMMITTED_STATUSES, ShiftStatus
+from app.modules.shift.infrastructure.models import ShiftInvitationModel, ShiftModel
 from app.modules.shift.infrastructure.repositories import SqlAlchemyShiftRepository
 from app.modules.verification.api.dependencies import get_evidence_file_storage
 from app.modules.verification.domain.repositories import EvidenceFileStorage
@@ -95,9 +99,57 @@ class EmployerWorkerRelation:
     shift, application) sólo para leer."""
 
     def __init__(self, session: AsyncSession) -> None:
+        self._session = session
         self._companies = SqlAlchemyCompanyProfileRepository(session)
         self._shifts = SqlAlchemyShiftRepository(session)
         self._applications = SqlAlchemyShiftApplicationRepository(session)
+
+    async def has_company(self, employer_user_id: UUID) -> bool:
+        """¿Esta cuenta ya creó el perfil de su local?"""
+        return await self._companies.get_by_user_id(employer_user_id) is not None
+
+    async def with_full_name(
+        self, employer_user_id: UUID, worker_profile_ids: Iterable[UUID]
+    ) -> set[UUID]:
+        """De estas personas, de cuáles ve este comercio el nombre completo
+        (`worker/domain/nombre_visible.py`): las que se postularon a un turno
+        suyo, las que invitó y las que tiene o tuvo asignadas. Más amplio que
+        `exists`, que decide el CV: invitar y asignar los hace el comercio
+        solo, pero le avisan a la persona y tienen tope por día, y el nombre
+        completo ya viaja en esos avisos. Una consulta para toda la lista."""
+        ids = list(set(worker_profile_ids))
+        if not ids:
+            return set()
+        company = await self._companies.get_by_user_id(employer_user_id)
+        if company is None:
+            return set()
+        return await self.company_with_full_name(company.id, ids)
+
+    async def company_with_full_name(
+        self, company_id: UUID, worker_profile_ids: Iterable[UUID]
+    ) -> set[UUID]:
+        """Lo mismo que `with_full_name`, para quien ya tiene el id del local."""
+        ids = list(set(worker_profile_ids))
+        if not ids:
+            return set()
+        assigned = select(ShiftModel.worker_profile_id).where(
+            ShiftModel.company_id == company_id,
+            ShiftModel.worker_profile_id.in_(ids),
+        )
+        applied = (
+            select(ShiftApplicationModel.worker_profile_id)
+            .join(ShiftModel, ShiftModel.id == ShiftApplicationModel.shift_id)
+            .where(
+                ShiftModel.company_id == company_id,
+                ShiftApplicationModel.worker_profile_id.in_(ids),
+            )
+        )
+        invited = select(ShiftInvitationModel.worker_profile_id).where(
+            ShiftInvitationModel.company_id == company_id,
+            ShiftInvitationModel.worker_profile_id.in_(ids),
+        )
+        rows = await self._session.execute(union(assigned, applied, invited))
+        return {row[0] for row in rows if row[0] is not None}
 
     async def exists(self, employer_user_id: UUID, worker_profile_id: UUID) -> bool:
         company = await self._companies.get_by_user_id(employer_user_id)

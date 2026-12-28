@@ -11,11 +11,17 @@ from app.modules.favorite.api.schemas import FavoriteStatusResponse, FavoriteWor
 from app.modules.favorite.application.services import FavoriteService
 from app.modules.favorite.domain.exceptions import WorkerNotFavoritableError
 from app.modules.shift.api.dependencies import get_my_company_id
+from app.modules.worker.api.dependencies import (
+    EmployerWorkerRelation,
+    get_employer_worker_relation,
+)
+from app.modules.worker.domain.nombre_visible import nombre_visible
 
 router = APIRouter(prefix="/favorites", tags=["favorites"])
 
 ServiceDep = Annotated[FavoriteService, Depends(get_favorite_service)]
 CompanyIdDep = Annotated[UUID, Depends(get_my_company_id)]
+RelationDep = Annotated[EmployerWorkerRelation, Depends(get_employer_worker_relation)]
 LimitDep = Annotated[int, Query(ge=1, le=100)]
 
 _WORKER_NOT_FOUND = HTTPException(
@@ -31,10 +37,22 @@ _WORKER_NOT_FOUND = HTTPException(
 async def list_my_favorites(
     company_id: CompanyIdDep,
     service: ServiceDep,
+    relation: RelationDep,
     limit: LimitDep = 50,
     offset: OffsetDep = 0,
 ):
-    return await service.list_my_favorites(company_id, limit=limit, offset=offset)
+    favorites = await service.list_my_favorites(company_id, limit=limit, offset=offset)
+    # Se puede marcar a cualquiera desde «Buscar personas»: el nombre completo,
+    # sólo de quien ya tuvo trato con este comercio (auditoría, W1).
+    known = await relation.company_with_full_name(
+        company_id, [f.worker_profile_id for f in favorites]
+    )
+    responses = [FavoriteWorkerResponse.model_validate(f, from_attributes=True) for f in favorites]
+    for response in responses:
+        response.full_name = nombre_visible(
+            response.full_name, hay_trato=response.worker_profile_id in known
+        )
+    return responses
 
 
 @router.put(

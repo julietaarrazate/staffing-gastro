@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { jobPostingDe, jsonLd, organizacionOido, sitioWebOido } from "./seo";
+import { jobPostingDe, jsonLd, organizacionOido, robotsDelTurno, sitioWebOido } from "./seo";
 import type { ShiftPublic } from "./types";
 
 const TURNO: ShiftPublic = {
@@ -11,6 +11,7 @@ const TURNO: ShiftPublic = {
   pay_amount: "70000",
   currency: "ARS",
   company_name: "Bar Lavalle",
+  company_verified: true,
   tips: true,
   meal: false,
   dress_code: null,
@@ -52,6 +53,14 @@ describe("jobPostingDe", () => {
     const oferta = jobPostingDe({ ...TURNO, hourly_pay_amount: "15000" }, URL)!;
     expect(oferta.baseSalary).toMatchObject({ value: { value: 15000, unitText: "HOUR" } });
     expect(oferta.validThrough).toBe(TURNO.end_at);
+  });
+
+  it("de un comercio sin verificar no le anuncia nada a Google", () => {
+    // El nombre lo escribe la cuenta: sin verificar, «Don Julio Parrilla»
+    // puede ser de cualquiera.
+    expect(jobPostingDe({ ...TURNO, company_verified: false }, URL)).toBeNull();
+    const { company_verified: _sinDato, ...viejo } = TURNO;
+    expect(jobPostingDe(viejo, URL)).toBeNull();
   });
 
   it("sin nombre del comercio o sin fecha de publicación no emite nada", () => {
@@ -109,5 +118,14 @@ describe("datos estructurados de la portada", () => {
     ]);
     expect(JSON.stringify(sitioWebOido())).not.toMatch(/employmentAgency|EmploymentAgency/);
     expect(JSON.stringify(org)).not.toMatch(/employmentAgency|EmploymentAgency/);
+  });
+});
+
+describe("robotsDelTurno", () => {
+  it("la página de un comercio sin verificar no se indexa; la de uno verificado, sí", () => {
+    expect(robotsDelTurno({ ...TURNO, company_verified: false })).toEqual({ index: false });
+    const { company_verified: _sinDato, ...viejo } = TURNO;
+    expect(robotsDelTurno(viejo)).toEqual({ index: false });
+    expect(robotsDelTurno(TURNO)).toBeUndefined();
   });
 });

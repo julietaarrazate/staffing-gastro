@@ -56,6 +56,11 @@ class User:
     # `MAX_CONFIRMATION_FAILED_ATTEMPTS` (application/email_confirmation.py)
     # la pasada deja de insistir. Lo escribe el repositorio.
     confirmation_failed_attempts: int = 0
+    # Cuántas veces se corrigió la dirección antes de confirmarla. Un enlace
+    # de confirmación lleva la versión de la dirección a la que salió y sólo
+    # confirma si es la de ahora: el que salió a la dirección equivocada no
+    # confirma la corregida.
+    email_version: int = 0
     # Cuenta de prueba (ADR-0049): la pone o la saca sólo la admin. Una
     # cuenta de prueba vive en el «arenero»: sólo se cruza con otras de
     # prueba y queda fuera de los números (`domain/cuentas_de_prueba.py`).
@@ -190,6 +195,10 @@ class PasswordResetToken:
     id: UUID = field(default_factory=uuid4)
     used_at: datetime | None = None
     created_at: datetime | None = None
+    # La versión de la dirección a la que salió (`User.email_version`). Si la
+    # cuenta corrigió su dirección después, este enlace quedó en una casilla
+    # que ya no es la de la cuenta y no cambia la contraseña.
+    email_version: int = 0
 
     @property
     def is_used(self) -> bool:
@@ -227,6 +236,8 @@ class EmailVerificationToken:
     id: UUID = field(default_factory=uuid4)
     used_at: datetime | None = None
     created_at: datetime | None = None
+    # La versión de la dirección a la que salió (`User.email_version`).
+    email_version: int = 0
 
     @property
     def is_used(self) -> bool:

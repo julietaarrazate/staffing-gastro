@@ -106,7 +106,10 @@ class UserRepository(ABC):
         transacción (ADR-0041); `user.session_generation` queda con la nueva.
 
         Devuelve `False`, sin haber escrito nada, si el token ya no servía
-        (otro pedido lo gastó antes, o venció)."""
+        (otro pedido lo gastó antes, o venció) o si la cuenta corrigió su
+        dirección después de que se leyó `user` (`email_version` distinta):
+        quien llama probó ser dueño de una dirección que ya no es la de la
+        cuenta."""
 
     @abstractmethod
     async def get_by_id(self, user_id: UUID) -> User | None:
@@ -117,6 +120,24 @@ class UserRepository(ABC):
         """El usuario como está AHORA en la base, aunque este mismo pedido ya
         lo haya leído antes (`get_by_id` puede devolver esa lectura). Para
         decidir después de que otro pedido pudo cambiarlo."""
+
+    @abstractmethod
+    async def change_unconfirmed_email(self, user: User, new_email: str) -> User:
+        """Cambia la dirección de una cuenta que todavía no la confirmó y sube
+        su `email_version`, en una sola escritura que sólo vale si la cuenta
+        sigue sin confirmar y en la versión que se leyó. Devuelve la cuenta
+        como quedó.
+
+        `EmailAlreadyExistsError` si la dirección ya es de otra cuenta (también
+        si otra alta ganó en el medio); `EmailAlreadyConfirmedError` si
+        mientras tanto la cuenta se confirmó o ya se corrigió."""
+
+    @abstractmethod
+    async def confirm_email(self, user_id: UUID, email_version: int) -> bool:
+        """Marca la cuenta como confirmada sólo si su dirección sigue siendo
+        la de `email_version` (la del enlace). Devuelve si quedó confirmada
+        por este pedido: `False` si la dirección cambió mientras tanto o si
+        ya estaba confirmada."""
 
     @abstractmethod
     async def mark_confirmation_sent(self, user: User, when: datetime) -> None:

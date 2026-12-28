@@ -19,7 +19,8 @@ export default function BandaOido() {
         <h2 className="font-display text-poster font-semibold tracking-[-0.015em] text-ink [text-wrap:balance]">
           La próxima, pedilo así.
         </h2>
-        <p className="mt-3 text-lg text-ink">Desde $9.900 por mes, sin comisión por turno.</p>
+        {/* Sin montos: durante la beta no se cobra, como dicen la portada y `/precios`. */}
+        <p className="mt-3 text-lg text-ink">Durante la beta no se cobra. Sin comisión por turno.</p>
         <div className="mt-7 flex flex-col gap-4 sm:flex-row sm:items-center">
           <Link
             href="/register?rol=comercio"

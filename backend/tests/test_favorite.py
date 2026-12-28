@@ -51,7 +51,8 @@ async def test_mark_and_list_favorite(client: AsyncClient):
     body = listed.json()
     assert len(body) == 1
     assert body[0]["worker_profile_id"] == worker_id
-    assert body[0]["full_name"] == "Test User"
+    # Sin trato todavía, el nombre de pila (`test_buscar_personas_quien_puede`).
+    assert body[0]["full_name"] == "Test"
     assert body[0]["shifts_together"] == 0
 
 

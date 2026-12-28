@@ -511,7 +511,10 @@ class EventResponse(BaseModel):
 class ShiftPublicResponse(BaseModel):
     """Vista pública de un turno (sin autenticación), para compartir por
     WhatsApp/redes. Sólo campos seguros: nada de contacto del comercio,
-    postulantes, ni ids internos más allá del propio turno."""
+    postulantes, ni ids internos más allá del propio turno. Los textos que
+    escribe el comercio (nombre, vestimenta, dirección, zona) no salen si
+    traen un teléfono, un enlace o un usuario de redes
+    (`shift/domain/texto_publico.py`)."""
 
     model_config = ConfigDict(from_attributes=True)
 
@@ -533,6 +536,11 @@ class ShiftPublicResponse(BaseModel):
     reoffered_at: datetime | None = None
     hourly_pay_amount: Decimal | None = None
     company_name: str | None = None
+    # ¿El comercio está verificado por Oído (ADR-0011)? Sin verificar, la
+    # página se abre igual por su enlace, pero no se le anuncia a Google como
+    # oferta de ese local ni entra al mapa del sitio: el nombre lo escribe la
+    # cuenta, y nadie comprobó que el local sea suyo (2026-12-28).
+    company_verified: bool = False
     # Las condiciones del turno, que es con lo que alguien decide si le
     # conviene registrarse (Julieta, 2026-09-22). Son del turno, no de una
     # persona. Siguen FUERA: las coordenadas, la descripción libre (la

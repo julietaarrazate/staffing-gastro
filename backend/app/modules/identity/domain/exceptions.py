@@ -4,6 +4,8 @@ Son agnósticas del transporte (no saben de HTTP). La capa de API las traduce
 a códigos de estado apropiados.
 """
 
+from datetime import datetime
+
 
 class IdentityError(Exception):
     """Excepción base del módulo de identidad."""
@@ -58,6 +60,30 @@ class PasswordResetTokenInvalidError(IdentityError):
     usado"): la API la traduce siempre al mismo 400 "Enlace inválido o
     vencido" (no-disclosure, mismo criterio que `RefreshTokenRevokedError`).
     """
+
+
+class EmailAlreadyConfirmedError(IdentityError):
+    """La dirección de la cuenta ya está confirmada: no se corrige por acá.
+    Vale también para las cuentas que no corrigen su dirección nunca (las de
+    administración y las que entran con Google, que nacen confirmadas)."""
+
+
+class EmailCorrectionPasswordError(IdentityError):
+    """La contraseña que acompaña la corrección de la dirección no es la de
+    la cuenta."""
+
+
+class EmailUnchangedError(IdentityError):
+    """La dirección nueva es la misma que la cuenta ya tiene."""
+
+
+class EmailCorrectionLimitError(IdentityError):
+    """La cuenta ya pidió todos los mails de confirmación del día: corregir la
+    dirección mandaría otro. `retry_at`: cuándo vuelve a haber lugar."""
+
+    def __init__(self, retry_at: datetime | None = None) -> None:
+        super().__init__("Límite de mails de confirmación del día")
+        self.retry_at = retry_at
 
 
 class EmailVerificationTokenInvalidError(IdentityError):

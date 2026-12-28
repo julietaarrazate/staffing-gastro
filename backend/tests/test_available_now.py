@@ -178,6 +178,12 @@ async def test_search_map_falls_back_to_profile_position_once_available_now_expi
     client: AsyncClient, session_factory: async_sessionmaker[AsyncSession]
 ):
     employer_headers = await auth_headers(client, "employer", "emp_disp2@staffya.com")
+    # Buscar personas pide el perfil del local (`test_buscar_personas_quien_puede`).
+    await client.post(
+        "/api/v1/companies/me/profile",
+        headers=employer_headers,
+        json={"name": "Bar Test", "city": "Palermo", "latitude": -34.6, "longitude": -58.45},
+    )
     worker_headers = await _worker_with_profile(
         client, "disp4@staffya.com", latitude=-31.4, longitude=-64.2
     )

@@ -8,8 +8,14 @@ from fastapi import APIRouter, Depends, HTTPException, status
 from app.core.cloudinary import CloudinaryNotConfiguredError
 from app.core.url import MENSAJE_IMAGEN_NO_ACEPTADA
 from app.core.config import settings
+from app.core.rate_limit import RateLimiter
 from app.modules.verification.domain.value_objects import ClaimStatus, ClaimType
-from app.modules.identity.api.dependencies import get_current_user, require_roles
+from app.modules.identity.api.dependencies import (
+    EMAIL_NOT_CONFIRMED_CODE,
+    EMAIL_NOT_CONFIRMED_MESSAGE,
+    get_current_user,
+    require_roles,
+)
 from app.modules.identity.domain.entities import User
 from app.modules.identity.domain.repositories import UserRepository
 from app.modules.identity.domain.value_objects import UserRole
@@ -32,6 +38,7 @@ from app.modules.worker.api.schemas import (
 from app.modules.worker.application.dtos import WorkerProfileData
 from app.modules.worker.application.services import WorkerProfileService
 from app.modules.worker.domain.entities import WorkerProfile
+from app.modules.worker.domain.nombre_visible import nombre_de_pila
 from app.modules.worker.domain.exceptions import (
     CvFileNotAcceptedError,
     CvFileReleasedError,
@@ -270,6 +277,22 @@ async def _sees_contact(
     return user.role == UserRole.EMPLOYER and await relation.exists(user.id, profile.id)
 
 
+# Fichas de personas con las que todavía no hubo trato, por cuenta
+# (auditoría antes de la beta, W1): nadie abre cientos por hora mirando a
+# quién invitar. Las de quien se postuló, fue invitada o está asignada no
+# cuentan.
+_profile_views_per_account = RateLimiter(
+    max_attempts=60, window_seconds=600, name="worker_profile_views"
+)
+_profile_views_per_account_per_day = RateLimiter(
+    max_attempts=300,
+    window_seconds=86_400,
+    name="worker_profile_views_day",
+    exceeded_message="Hoy ya abriste muchas fichas. Probá de nuevo mañana.",
+)
+_PROFILE_NOT_FOUND_DETAIL = "Perfil no encontrado"
+
+
 @router.get(
     "/{profile_id}",
     response_model=WorkerProfileResponse,
@@ -283,6 +306,28 @@ async def get_profile(
     relation: RelationDep,
     current_user: Annotated[User, Depends(get_current_user)],
 ):
+    # Un comercio abre la ficha de quien ya tuvo trato con él como siempre.
+    # La de cualquier otra persona, con lo mismo que pide «Buscar personas»:
+    # mail confirmado y perfil del local (W1 / decisión C20). Se decide antes
+    # de buscar el perfil: la respuesta no dice si ese id existe.
+    is_employer = current_user.role == UserRole.EMPLOYER
+    knows_full_name = current_user.role == UserRole.ADMIN or (
+        is_employer and profile_id in await relation.with_full_name(current_user.id, [profile_id])
+    )
+    if is_employer and not knows_full_name:
+        if current_user.email_confirmation_required:
+            raise HTTPException(
+                status_code=status.HTTP_403_FORBIDDEN,
+                detail={
+                    "code": EMAIL_NOT_CONFIRMED_CODE,
+                    "message": EMAIL_NOT_CONFIRMED_MESSAGE,
+                },
+            )
+        if not await relation.has_company(current_user.id):
+            raise HTTPException(
+                status_code=status.HTTP_404_NOT_FOUND,
+                detail=_PROFILE_NOT_FOUND_DETAIL,
+            )
     try:
         profile = await service.get_profile(profile_id)
     except WorkerProfileNotFoundError as exc:
@@ -301,12 +346,20 @@ async def get_profile(
     response = await _to_response(profile, users, verification)
     if current_user.id == profile.user_id:
         return response
-    hidden: list[str] = list(_OWNER_ONLY_FIELDS)
+    hidden: dict[str, object] = {field: None for field in _OWNER_ONLY_FIELDS}
     if current_user.role != UserRole.ADMIN:
-        hidden.extend(_PRIVATE_PROFILE_FIELDS)
+        hidden.update({field: None for field in _PRIVATE_PROFILE_FIELDS})
     if not await _sees_contact(current_user, profile, relation):
-        hidden.extend(_CONTACT_PROFILE_FIELDS)
-    return response.model_copy(update={field: None for field in hidden})
+        hidden.update({field: None for field in _CONTACT_PROFILE_FIELDS})
+    if not knows_full_name:
+        key = str(current_user.id)
+        if _profile_views_per_account_per_day.is_exceeded(key):
+            _profile_views_per_account_per_day.reject(key)
+        _profile_views_per_account.check(key)
+        _profile_views_per_account_per_day.record(key)
+        # Sin trato todavía: el nombre de pila (`nombre_visible.py`).
+        hidden["full_name"] = nombre_de_pila(response.full_name)
+    return response.model_copy(update=hidden)
 
 
 @router.get(

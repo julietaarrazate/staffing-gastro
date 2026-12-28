@@ -39,6 +39,8 @@ from app.modules.identity.api.schemas import (
     RecoveryCodesResponse,
     RegisterRequest,
     ResendVerificationRequest,
+    CorrectEmailRequest,
+    CorrectEmailResponse,
     ResendMyVerificationResponse,
     ResendVerificationResponse,
     ResetPasswordRequest,
@@ -78,7 +80,11 @@ from app.modules.identity.domain.entities import User
 from app.modules.identity.domain.exceptions import (
     BirthDateInvalidError,
     BirthDateRequiredError,
+    EmailAlreadyConfirmedError,
     EmailAlreadyExistsError,
+    EmailCorrectionLimitError,
+    EmailCorrectionPasswordError,
+    EmailUnchangedError,
     EmailVerificationTokenInvalidError,
     GoogleAuthNotConfiguredError,
     GoogleEmailNotVerifiedError,
@@ -187,6 +193,21 @@ _refresh_rate_limit = RateLimiter(max_attempts=20, window_seconds=60, name="refr
 # IP; el rate-limit "de negocio" vive en `IdentityService.resend_verification_email`.
 _resend_verification_rate_limit = RateLimiter(
     max_attempts=5, window_seconds=60, name="resend_verification"
+)
+# Corregir la dirección antes de confirmarla (auditoría antes de la beta, X1).
+# Pide la contraseña: con una sesión robada no se la prueba sin fin. Por
+# cuenta, no por IP.
+_email_correction_attempts = RateLimiter(
+    max_attempts=10, window_seconds=3_600, name="email_correction_attempts"
+)
+# Tres correcciones por cuenta por día: cada una manda un mail, y nadie
+# escribe mal su dirección cuatro veces. El tope firme es el de enlaces del
+# día, que vive en la base (`IdentityService.correct_unconfirmed_email`).
+_email_correction_per_day = RateLimiter(
+    max_attempts=3,
+    window_seconds=86_400,
+    name="email_correction_per_day",
+    exceeded_message="Hoy ya corregiste tu dirección 3 veces.",
 )
 # Verificación en dos pasos (ADR-0023): el paso del código del login, igual
 # que el login por IP. Además del tope por desafío y por cuenta, que viven en
@@ -759,6 +780,72 @@ async def resend_my_verification(
     return ResendMyVerificationResponse(
         outcome=result.outcome.value, retry_at=result.retry_at
     )
+
+
+EMAIL_CORRECTION_NOT_ALLOWED_DETAIL = (
+    "Tu email ya está confirmado. Si necesitás cambiarlo, escribinos a hola@oido.com.ar"
+)
+EMAIL_CORRECTION_WRONG_PASSWORD_DETAIL = "La contraseña no es correcta."
+EMAIL_CORRECTION_SAME_DETAIL = "Esa es la dirección que ya tenías."
+EMAIL_CORRECTION_TAKEN_DETAIL = "Esa dirección ya tiene una cuenta."
+EMAIL_CORRECTION_DAILY_CAP_CODE = "email_correction_daily_cap"
+EMAIL_CORRECTION_DAILY_CAP_MESSAGE = (
+    "Hoy ya te mandamos varios mails de confirmación. Probá de nuevo más tarde."
+)
+
+
+@router.post(
+    "/me/email",
+    response_model=CorrectEmailResponse,
+    summary="Corregir la dirección de una cuenta que todavía no la confirmó",
+    dependencies=[Depends(_require_hash_room(HashWork.LOGIN))],
+)
+async def correct_my_email(
+    payload: CorrectEmailRequest,
+    current_user: Annotated[User, Depends(get_current_user_allow_pending_terms)],
+    service: ServiceDep,
+) -> CorrectEmailResponse:
+    """Quien escribió mal su dirección al registrarse la corrige acá, con su
+    contraseña, y el mail de confirmación sale a la nueva. Sólo mientras la
+    cuenta está sin confirmar. El enlace que salió a la dirección anterior
+    deja de servir. Anda con los términos pendientes, igual que el reenvío:
+    es poner la cuenta en regla."""
+    key = str(current_user.id)
+    if _email_correction_per_day.is_exceeded(key):
+        _email_correction_per_day.reject(key)
+    _email_correction_attempts.check(key)
+    try:
+        result = await service.correct_unconfirmed_email(
+            current_user.id, new_email=payload.email, password=payload.password
+        )
+    except EmailCorrectionPasswordError as exc:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail=EMAIL_CORRECTION_WRONG_PASSWORD_DETAIL,
+        ) from exc
+    except EmailUnchangedError as exc:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST, detail=EMAIL_CORRECTION_SAME_DETAIL
+        ) from exc
+    except EmailAlreadyExistsError as exc:
+        raise HTTPException(
+            status_code=status.HTTP_409_CONFLICT, detail=EMAIL_CORRECTION_TAKEN_DETAIL
+        ) from exc
+    except (EmailAlreadyConfirmedError, UserNotFoundError) as exc:
+        raise HTTPException(
+            status_code=status.HTTP_409_CONFLICT, detail=EMAIL_CORRECTION_NOT_ALLOWED_DETAIL
+        ) from exc
+    except EmailCorrectionLimitError as exc:
+        raise HTTPException(
+            status_code=status.HTTP_429_TOO_MANY_REQUESTS,
+            detail={
+                "code": EMAIL_CORRECTION_DAILY_CAP_CODE,
+                "message": EMAIL_CORRECTION_DAILY_CAP_MESSAGE,
+                "retry_at": exc.retry_at.isoformat() if exc.retry_at else None,
+            },
+        ) from exc
+    _email_correction_per_day.record(key)
+    return CorrectEmailResponse(email=result.user.email, mail_sent=result.mail_sent)
 
 
 # --- Verificación en dos pasos de las cuentas admin (ADR-0023) ---------------

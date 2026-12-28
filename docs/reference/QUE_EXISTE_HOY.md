@@ -333,6 +333,20 @@ listados más abajo.
   ruta, fresca 60 s y vigente 10 min) no cambia: no guarda nada de sesión, sólo
   hay más datos públicos (una dirección corregida tarda a lo sumo ese rato en
   verse sin sesión). Las coordenadas siguen viajando a toda sesión como antes.
+- **Qué se anuncia de un turno a los buscadores** (2026-12-28): sólo los turnos
+  de **comercios verificados** (ADR-0011) entran al mapa del sitio
+  (`GET /shifts/public-index`) y llevan la oferta de trabajo que lee Google
+  (`jobPostingDe`, `frontend/lib/seo.ts`). El turno de un comercio sin
+  verificar se sigue abriendo por su enlace (`/turno/[id]`, con la vista previa
+  de WhatsApp), pero su página lleva `noindex` (`robotsDelTurno`) y ninguna
+  oferta: el nombre lo escribe la cuenta, y nadie comprobó que el local sea
+  suyo. `ShiftPublicResponse.company_verified` dice cuál es el caso. Además,
+  **los textos que escribe el comercio no salen para afuera con un contacto
+  adentro**: si el nombre, la vestimenta, la dirección o la zona traen un
+  teléfono, un enlace, un mail o un usuario de redes, ese dato va vacío en la
+  respuesta pública (`backend/app/modules/shift/domain/texto_publico.py`, con
+  el filtro que comparten el chat y las reseñas). No cambia lo que se guarda
+  ni lo que ve quien tiene sesión.
 - **"Disponible ahora"** (ADR-0014): el trabajador prende su posición real
   —una sola captura, no un seguimiento— para que el comercio (mapa y
   matching de un turno) mida la distancia desde ahí y no desde su domicilio.
@@ -561,6 +575,42 @@ listados más abajo.
   timeout, 5xx, 429), no cuenta como fallo y corta las confirmaciones de ese
   día. Los 20 de la pasada son intentos: cuentan las confirmaciones que
   llegaron al proveedor (hayan salido o no) y los recordatorios.
+- **Corregir un mail mal escrito** (2026-12-28): quien se registraba con
+  `gmial.com` creaba la cuenta, el mail de confirmación salía a una dirección
+  que no existe y no tenía cómo arreglarlo. Ahora hay dos cosas. En el
+  registro, al salir del campo, la app sugiere el dominio bien escrito
+  («¿Quisiste decir ana@gmail.com?», con «Corregir»); avisa, no frena. Y con
+  la cuenta creada, **mientras el email no esté confirmado**, la dirección se
+  corrige desde la banda de arriba (se toca la dirección), desde la
+  bienvenida y desde el cartel que frena publicar o postularse: una hoja pide
+  la dirección nueva y la contraseña, y el mail de confirmación sale a la
+  nueva (`POST /auth/me/email`). Los enlaces que salieron a la dirección
+  anterior dejan de confirmar: cada enlace lleva la «versión» de la dirección
+  para la que salió (`users.email_version`, migración 0090). Con el email ya
+  confirmado, o en una cuenta de administración, compartida o de Google, no
+  se corrige desde la app (se escribe a hola@oido.com.ar). Topes: 3
+  correcciones por día por cuenta, 10 intentos por hora (la contraseña no se
+  prueba sin fin) y los 5 enlaces por día de siempre. Si la dirección nueva
+  ya tiene una cuenta, se dice, pero sólo a quien puso bien su contraseña.
+- **Quién puede buscar personas y con qué nombre las ve** (2026-12-28): antes
+  alcanzaba con registrarse como comercio para listar a todas las personas
+  disponibles con nombre y apellido, foto y zona. Ahora «Buscar personas»
+  pide **el mail confirmado y el perfil del local creado** (con la misma
+  salvedad que publicar: a quien el mail nunca le pudo salir no se la frena);
+  sin el mail confirmado la pantalla lo dice y no pide la lista, y sin el
+  perfil del local dice «Falta el perfil de tu local» y lleva a crearlo. Abrir la
+  ficha de alguien con quien no hubo trato pide lo mismo. Y **el nombre
+  completo se ve sólo cuando hubo trato**: la persona se postuló a un turno
+  de ese comercio, el comercio la invitó o la tiene (o tuvo) asignada; si no,
+  el nombre de pila («Ana»). Vale para «Buscar personas», la ficha,
+  «Recomendados» de un turno y los favoritos; la administración ve el nombre
+  completo, y otra persona que trabaja ve el de pila. Invitar y asignar los
+  hace el comercio solo, pero le avisan a la persona y tienen tope por día
+  (ADR-0046). Topes por cuenta: 30 búsquedas cada 10 minutos y 200 por día;
+  60 fichas sin trato cada 10 minutos y 300 por día (las de quien se postuló
+  no cuentan). El tope no impide recorrer la lista, que con pocas búsquedas
+  se ve entera: frena a quien la pide sin parar. La búsqueda acepta hasta 50
+  por pedido y 100 km de radio, que es lo que usa la pantalla.
 - **El nombre del titular no está en la ficha pública del comercio**
   (2026-12-19): `GET /companies/{id}` muestra sólo el nombre del comercio. El
   nombre de la persona titular de la cuenta (`owner_full_name`, «A cargo de

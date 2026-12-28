@@ -393,6 +393,31 @@ async def confirm_email(session_factory, email: str) -> None:
         await session.commit()
 
 
+async def verificar_comercio(session_factory, email: str) -> None:
+    """Deja verificado por Oído el comercio de esa cuenta (ADR-0011), como
+    queda después de que la administración aprueba su pedido. Hace falta para
+    que sus turnos entren al mapa del sitio (`GET /shifts/public-index`)."""
+    from datetime import datetime, timezone
+
+    from app.modules.identity.infrastructure.repositories import SqlAlchemyUserRepository
+    from app.modules.verification.domain.entities import Claim
+    from app.modules.verification.domain.value_objects import ClaimStatus, ClaimType
+    from app.modules.verification.infrastructure.repositories import (
+        SqlAlchemyClaimRepository,
+    )
+
+    async with session_factory() as session:
+        user = await SqlAlchemyUserRepository(session).get_by_email(email)
+        await SqlAlchemyClaimRepository(session).add(
+            Claim(
+                user_id=user.id,
+                claim_type=ClaimType.NEGOCIO_VERIFICADO,
+                status=ClaimStatus.VERIFICADA,
+                decided_at=datetime.now(timezone.utc),
+            )
+        )
+
+
 async def promote_to_admin(session_factory, email: str) -> None:
     from app.modules.identity.infrastructure.repositories import SqlAlchemyUserRepository
 

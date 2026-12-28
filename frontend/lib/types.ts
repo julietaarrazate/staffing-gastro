@@ -445,6 +445,9 @@ export interface ShiftPublic {
   reoffered_at?: string | null;
   hourly_pay_amount?: string | null;
   company_name: string | null;
+  /** ¿El comercio está verificado por Oído? Sin verificar, la página se abre
+   * por su enlace pero no se anuncia a los buscadores (`lib/seo.ts`). */
+  company_verified?: boolean;
   // Condiciones del turno (van también sin sesión desde 2026-09-22). La
   // descripción, las coordenadas y el logo siguen fuera.
   tips: boolean;

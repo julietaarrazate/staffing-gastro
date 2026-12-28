@@ -14,11 +14,16 @@ const PEEK_HEIGHT = 140;
 export default function BottomSheet({
   header,
   children,
+  abierta = false,
 }: {
   header?: React.ReactNode;
   children: React.ReactNode;
+  /** Arranca desplegada. Para cuando lo que trae no es una lista sino un aviso
+   *  con algo que hacer: asomando 140 px no se llega a leer ni a tocar. Sólo
+   *  cuenta al montarse; quien la usa la remonta (`key`) si eso cambia. */
+  abierta?: boolean;
 }) {
-  const [expanded, setExpanded] = useState(false);
+  const [expanded, setExpanded] = useState(abierta);
   const [dragging, setDragging] = useState(false);
   const [dragOffset, setDragOffset] = useState(0);
   const [startY, setStartY] = useState(0);

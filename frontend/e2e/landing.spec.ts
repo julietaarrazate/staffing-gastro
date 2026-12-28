@@ -2606,6 +2606,24 @@ test("la historia de un turno sigue en /historia, fuera de los buscadores", asyn
   expect(errores).toEqual([]);
 });
 
+test("/historia no muestra planes con precio ni los pide: durante la beta no se cobra", async ({ page }) => {
+  await sinSesion(page);
+  const pedidos: string[] = [];
+  page.on("request", (r) => {
+    if (r.url().includes("/subscription/plans")) pedidos.push(r.url());
+  });
+  await page.goto("/historia");
+  await page.waitForTimeout(600);
+  await recorrer(page);
+  await expect(page.locator("[data-landing] footer")).toBeVisible();
+  await expect(page.locator("#precios")).toHaveCount(0);
+  await expect(page.locator("[data-landing]")).not.toContainText("por mes");
+  await expect(page.locator("[data-landing]")).not.toContainText("$9.900");
+  // El pie sigue llevando a la página de precios, que no tiene montos.
+  await expect(page.locator("[data-landing] footer").getByRole("link", { name: "Precios" })).toHaveAttribute("href", "/precios");
+  expect(pedidos).toEqual([]);
+});
+
 test("a 320 px, las frases y los botones de los dos lados entran en la pantalla", async ({ page }) => {
   await page.setViewportSize({ width: 320, height: 640 });
   await sinSesion(page);

@@ -5,7 +5,10 @@ import { usePathname } from "next/navigation";
 import { useAuth } from "@/lib/auth-context";
 import { RATE_LIMITED_MESSAGE, setEmailNotConfirmedHandler } from "@/lib/api";
 import { REENVIO_FALLO, useReenviarMail } from "@/lib/use-reenviar-mail";
+import { CORRECCION_SALIO, CORRECCION_SIN_MAIL, type Correccion } from "@/lib/use-corregir-email";
 import { Button, Modal } from "@/components/ui";
+import { PencilIcon } from "@/components/icons";
+import CorregirEmail from "@/components/CorregirEmail";
 import type { User } from "@/lib/types";
 
 /** Lo que no es «el adentro» de la app: la portada, el acceso y las páginas
@@ -56,6 +59,10 @@ const PEDIDO = "Lo pedimos. Revisá tu correo y el spam; si te mandamos uno hace
  * - **El aviso**: cuando el servidor frena publicar o postularse (403
  *   `email_not_confirmed`, ver `lib/api.ts`), se abre con el mismo «Reenviar
  *   mail» en vez del error de siempre.
+ * - **Corregir la dirección**: quien la escribió mal al registrarse la cambia
+ *   tocándola en la banda (va subrayada, con un lápiz) o desde «Corregir la
+ *   dirección» del aviso. Se abre la hoja de `components/CorregirEmail.tsx`.
+ *   Con el email confirmado no hay banda ni aviso, así que tampoco esto.
  *
  * Con `email_confirmation_required` en falso el mail de confirmación todavía
  * no le salió a esta cuenta (cupo de mails agotado, cuenta de antes): no se
@@ -68,6 +75,8 @@ export default function EmailSinConfirmar() {
   const { user, impersonating, refreshUser } = useAuth();
   const pathname = usePathname();
   const [frenado, setFrenado] = useState(false);
+  const [corrigiendo, setCorrigiendo] = useState(false);
+  const [correccion, setCorreccion] = useState<Correccion | null>(null);
 
   const pendiente =
     !!user && !user.is_verified && !impersonating && (user.role === "worker" || user.role === "employer");
@@ -91,15 +100,67 @@ export default function EmailSinConfirmar() {
 
   return (
     <>
-      {esAdentro(pathname) && <Banda user={user} />}
+      {esAdentro(pathname) && (
+        // La `key`: al corregir la dirección la banda arranca de nuevo. «Lo
+        // pedimos» hablaba de la dirección anterior, y «Reenviar mail» tiene
+        // que volver para pedirlo a la nueva.
+        <Banda
+          key={correccion?.email ?? "sin-corregir"}
+          user={user}
+          correccion={correccion}
+          alCorregir={() => setCorrigiendo(true)}
+        />
+      )}
       <Modal open={frenado} onClose={() => setFrenado(false)} title="Confirmá tu email">
-        <AvisoFrenado user={user} onClose={() => setFrenado(false)} />
+        <AvisoFrenado
+          user={user}
+          onClose={() => setFrenado(false)}
+          alCorregir={() => {
+            // De a una capa: el cartel se va y sube la hoja.
+            setFrenado(false);
+            setCorrigiendo(true);
+          }}
+        />
       </Modal>
+      <CorregirEmail
+        open={corrigiendo}
+        onClose={() => setCorrigiendo(false)}
+        emailActual={user.email}
+        alCorregir={(hecha) => {
+          setCorreccion(hecha);
+          setCorrigiendo(false);
+        }}
+      />
     </>
   );
 }
 
-function Banda({ user }: { user: User }) {
+/** La dirección de la banda, que se toca para corregirla: subrayada de
+ *  puntos y con un lápiz, sin sumar un botón (la banda no crece). */
+function DireccionCorregible({ email, alCorregir }: { email: string; alCorregir: () => void }) {
+  return (
+    <button
+      type="button"
+      onClick={alCorregir}
+      aria-label={`Corregir la dirección ${email}`}
+      data-testid="banda-email-corregir"
+      className="ph-no-capture inline max-w-full break-words text-left font-medium text-ink underline decoration-dotted underline-offset-4"
+    >
+      {email}
+      <PencilIcon size={14} className="ml-1 inline align-[-2px] text-ink-soft" />
+    </button>
+  );
+}
+
+function Banda({
+  user,
+  correccion,
+  alCorregir,
+}: {
+  user: User;
+  correccion: Correccion | null;
+  alCorregir: () => void;
+}) {
   const { enviando, pedido, aviso, limitado, fallo, reenviar } = useReenviarMail();
   return (
     <div
@@ -112,12 +173,12 @@ function Banda({ user }: { user: User }) {
           {user.email_confirmation_required ? (
             <>
               <strong>Confirmá tu email para {accionFrenada(user)}.</strong> Te mandamos un mail a{" "}
-              <span className="ph-no-capture break-words">{user.email}</span>.
+              <DireccionCorregible email={user.email} alCorregir={alCorregir} />.
             </>
           ) : (
             <>
               <strong>Falta confirmar tu email.</strong> Pedí el mail para{" "}
-              <span className="ph-no-capture break-words">{user.email}</span> y tocá el enlace.
+              <DireccionCorregible email={user.email} alCorregir={alCorregir} /> y tocá el enlace.
             </>
           )}
         </p>
@@ -129,6 +190,11 @@ function Banda({ user }: { user: User }) {
           <Button type="button" variant="surface" size="sm" onClick={reenviar} disabled={enviando}>
             {enviando ? "Pidiendo…" : "Reenviar mail"}
           </Button>
+        )}
+        {correccion && !pedido && (
+          <p data-testid="banda-email-corregido" className="basis-full font-medium text-ink-soft">
+            {correccion.mailSalio ? CORRECCION_SALIO : CORRECCION_SIN_MAIL}
+          </p>
         )}
         {aviso && (
           <p data-testid="banda-email-aviso" className="basis-full font-medium text-ink-soft">
@@ -145,7 +211,15 @@ function Banda({ user }: { user: User }) {
   );
 }
 
-function AvisoFrenado({ user, onClose }: { user: User; onClose: () => void }) {
+function AvisoFrenado({
+  user,
+  onClose,
+  alCorregir,
+}: {
+  user: User;
+  onClose: () => void;
+  alCorregir: () => void;
+}) {
   const { enviando, pedido, aviso, limitado, fallo, reenviar } = useReenviarMail();
   return (
     <div data-testid="aviso-email-sin-confirmar">
@@ -174,6 +248,9 @@ function AvisoFrenado({ user, onClose }: { user: User; onClose: () => void }) {
             {enviando ? "Pidiendo…" : "Reenviar mail"}
           </Button>
         )}
+        <Button type="button" variant="ghost" fullWidth onClick={alCorregir}>
+          Corregir la dirección
+        </Button>
         <Button type="button" variant="ghost" fullWidth onClick={onClose}>
           Cerrar
         </Button>

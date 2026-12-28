@@ -60,7 +60,11 @@ from app.modules.identity.domain.entities import (
     User,
 )
 from app.modules.identity.domain.exceptions import (
+    EmailAlreadyConfirmedError,
     EmailAlreadyExistsError,
+    EmailCorrectionLimitError,
+    EmailCorrectionPasswordError,
+    EmailUnchangedError,
     EmailVerificationTokenInvalidError,
     GoogleEmailNotVerifiedError,
     GoogleTokenInvalidError,
@@ -216,6 +220,17 @@ class ResendVerificationOutcome(str, Enum):
     DAILY_CAP = "daily_cap"
     ALREADY_VERIFIED = "already_verified"
     UNAVAILABLE = "unavailable"
+
+
+@dataclass(frozen=True)
+class EmailCorrection:
+    """Cómo quedó una corrección de la dirección (`correct_unconfirmed_email`):
+    la cuenta con la dirección nueva y si el mail de confirmación salió. Si no
+    salió (cupo del día agotado, proveedor caído), la dirección igual quedó
+    cambiada y la persona puede pedir el mail de nuevo."""
+
+    user: User
+    mail_sent: bool
 
 
 @dataclass(frozen=True)
@@ -633,7 +648,15 @@ class IdentityService:
         # La contraseña vieja y las sesiones abiertas con ella se van juntas,
         # en una transacción: si quedara una sin la otra, quien creó la
         # cuenta seguiría adentro.
-        await self._users.change_credentials(user, now=datetime.now(timezone.utc))
+        claimed = await self._users.change_credentials(user, now=datetime.now(timezone.utc))
+        if not claimed:
+            # La cuenta corrigió su dirección entre que se la leyó y esta
+            # escritura (`correct_unconfirmed_email`): Google probó la
+            # dirección anterior, que ya no es la de la cuenta. No se
+            # escribió nada y no se entra; un intento nuevo ya no encuentra
+            # cuenta con esa dirección.
+            logger.info("google.claim_lost_to_email_correction", extra={"user_id": str(user.id)})
+            raise GoogleTokenInvalidError()
         await self._close_live_connections(user.id)
         logger.info("google.claimed_unverified_account", extra={"user_id": str(user.id)})
         await self._send_claimed_account_email(user)
@@ -1237,12 +1260,25 @@ class IdentityService:
         await self._reset_tokens.tomar_turno(user.id)
         try:
             now = datetime.now(timezone.utc)
+            # La espera y el tope del día cuentan los enlaces que salieron a la
+            # dirección de hoy. Los que salieron a una dirección que después
+            # se corrigió ya no sirven (`email_version`) y fueron a otra
+            # casilla: si contaran, quien corrige se quedaría sin poder
+            # recuperar la contraseña por culpa de un mail que nunca le llegó.
             latest = await self._reset_tokens.get_latest_unused_for_user(user.id)
-            if latest is not None and latest.created_within(PASSWORD_RESET_RESEND_WINDOW, now):
+            if (
+                latest is not None
+                and latest.email_version == user.email_version
+                and latest.created_within(PASSWORD_RESET_RESEND_WINDOW, now)
+            ):
                 return
-            recientes = await self._reset_tokens.list_latest_for_user(
-                user.id, PASSWORD_RESET_MAX_PER_DAY
-            )
+            recientes = [
+                t
+                for t in await self._reset_tokens.list_latest_for_user(
+                    user.id, PASSWORD_RESET_MAX_PER_DAY
+                )
+                if t.email_version == user.email_version
+            ]
             if len(recientes) >= PASSWORD_RESET_MAX_PER_DAY and all(
                 t.created_within(PASSWORD_RESET_DAY, now) for t in recientes
             ):
@@ -1255,6 +1291,10 @@ class IdentityService:
                     user_id=user.id,
                     token_hash=_hash_token(raw_token),
                     expires_at=now + PASSWORD_RESET_TOKEN_TTL,
+                    # El enlace vale para la dirección a la que sale: la que
+                    # se leyó arriba, que es adonde va el mail. Si la cuenta
+                    # la corrige, este enlace deja de servir.
+                    email_version=user.email_version,
                 )
             )
         finally:
@@ -1298,6 +1338,12 @@ class IdentityService:
 
             user = await self._users.get_by_id(reset_token.user_id)
             if user is None:
+                raise PasswordResetTokenInvalidError()
+            # El enlace salió a una dirección que la cuenta después corrigió
+            # (`correct_unconfirmed_email`): llegó a una casilla que no es la
+            # suya, y quien lo tenga no se queda con la cuenta ni confirma la
+            # dirección nueva. Mismo error que un enlace vencido.
+            if reset_token.email_version != user.email_version:
                 raise PasswordResetTokenInvalidError()
 
             hashed_password = await turn.hash(new_password)
@@ -1456,20 +1502,106 @@ class IdentityService:
         if user is None:
             raise EmailVerificationTokenInvalidError()
 
-        if not verification_token.is_valid(datetime.now(timezone.utc)):
+        # Un enlace que salió a una dirección que la persona después corrigió
+        # (`correct_unconfirmed_email`) ya no vale: confirmaría la dirección
+        # nueva quien recibió el mail en la equivocada. Se contesta igual que
+        # el vencido.
+        de_otra_direccion = verification_token.email_version != user.email_version
+        if de_otra_direccion or not verification_token.is_valid(
+            datetime.now(timezone.utc)
+        ):
             if user.is_verified:
                 return
             raise EmailVerificationTokenInvalidError()
 
         if not user.is_verified:
-            user.verify()
-            await self._users.update(user)
-            # Recién ahora la cuenta está activa de verdad — es el momento
-            # natural para la bienvenida con próximos pasos, no el registro
-            # (ver `_send_welcome_email`). El `if` de arriba ya garantiza que
-            # esto corre una única vez por usuario.
-            await self._send_welcome_email(user)
+            # La escritura lleva la versión del enlace: si la dirección se
+            # corrige entre la lectura de arriba y esta línea, no confirma.
+            if await self._users.confirm_email(user.id, verification_token.email_version):
+                user.verify()
+                # Recién ahora la cuenta está activa de verdad — es el momento
+                # natural para la bienvenida con próximos pasos, no el registro
+                # (ver `_send_welcome_email`). `confirm_email` devuelve `True`
+                # una única vez por cuenta.
+                await self._send_welcome_email(user)
+            else:
+                fresh = await self._users.get_by_id(user.id)
+                if fresh is None or not fresh.is_verified:
+                    raise EmailVerificationTokenInvalidError()
         await self._verification_tokens.mark_used(verification_token.id)
+
+    async def correct_unconfirmed_email(
+        self, user_id: UUID, *, new_email: str, password: str
+    ) -> EmailCorrection:
+        """Corrige la dirección de una cuenta que todavía no la confirmó (quien
+        la escribió mal al registrarse no tenía cómo arreglarlo: el mail de
+        confirmación salía a una dirección que no era suya) y manda la
+        confirmación a la nueva. Devuelve la cuenta como quedó y si el mail
+        salió.
+
+        - Pide la contraseña: con una sesión abierta en un teléfono ajeno no
+          alcanza para llevarse la cuenta a otra dirección. Se comprueba antes
+          de mirar si la dirección nueva existe, así no sirve para averiguar
+          qué mails tienen cuenta.
+        - Sólo mientras está sin confirmar. Una dirección confirmada no se
+          cambia por acá, y las cuentas de administración y las compartidas
+          tampoco.
+        - Los enlaces que salieron a la dirección anterior dejan de confirmar
+          la cuenta (`email_version`).
+        - Cada corrección manda un mail: entra en el tope de enlaces del día
+          (`EMAIL_VERIFICATION_MAX_PER_DAY`), sin la espera entre reenvíos,
+          porque lo normal es corregir segundos después del alta."""
+        user = await self._users.get_by_id(user_id)
+        if user is None or not user.is_active:
+            raise UserNotFoundError(str(user_id))
+        if (
+            user.is_verified
+            or not user.has_password
+            or user.role == UserRole.ADMIN
+            or user.email in SHARED_ACCOUNT_EMAILS
+            or self._verification_tokens is None
+            or self._confirmation is None
+        ):
+            raise EmailAlreadyConfirmedError()
+        async with self._passwords.turn(HashWork.LOGIN) as turn:
+            if not await turn.verify(password, user.hashed_password):
+                raise EmailCorrectionPasswordError()
+
+        new_email = new_email.strip().lower()
+        if new_email == user.email.lower():
+            raise EmailUnchangedError()
+        # Igual que en el alta: una dirección del dominio reservado se
+        # contesta como «ya registrada», y el chequeo previo ahorra el choque
+        # contra el índice único (que igual se traduce, por si otra alta gana).
+        if is_reserved_email(new_email) or await self._users.exists_by_email(new_email):
+            raise EmailAlreadyExistsError(new_email)
+
+        # De a un pedido por cuenta, como el reenvío: dos correcciones a la
+        # vez contaban los mismos enlaces y pasaban las dos.
+        await self._verification_tokens.tomar_turno(user.id)
+        try:
+            now = datetime.now(timezone.utc)
+            recientes = await self._verification_tokens.list_latest_for_user(
+                user.id, EMAIL_VERIFICATION_MAX_PER_DAY
+            )
+            if len(recientes) >= EMAIL_VERIFICATION_MAX_PER_DAY and all(
+                t.created_within(EMAIL_VERIFICATION_DAY, now) for t in recientes
+            ):
+                logger.warning("email_correction.tope_diario user_id=%s", user.id)
+                mas_viejo = min(
+                    (t.created_at for t in recientes if t.created_at is not None),
+                    key=_naive,
+                    default=None,
+                )
+                raise EmailCorrectionLimitError(_desde(mas_viejo, EMAIL_VERIFICATION_DAY))
+            updated = await self._users.change_unconfirmed_email(user, new_email)
+            logger.info("email_correction.hecha user_id=%s", user.id)
+            # `change_unconfirmed_email` ya confirmó la escritura y soltó el
+            # turno: el mail sale sin la fila de la cuenta tomada.
+            sent = await self._confirmation.send_confirmation(updated)
+            return EmailCorrection(user=updated, mail_sent=sent)
+        finally:
+            await self._verification_tokens.soltar_turno()
 
     async def _issue_tokens_or_challenge(
         self, user: User, *, still_valid: Callable[[User], bool]

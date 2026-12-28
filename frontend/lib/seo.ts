@@ -1,3 +1,4 @@
+import type { Metadata } from "next";
 import { SKILL_LABELS, type ShiftPublic } from "@/lib/types";
 import { buildShiftSummary } from "@/lib/shift-share";
 import { SITE_URL } from "@/lib/site";
@@ -15,8 +16,14 @@ import { REDES } from "@/lib/redes";
  * el sitio donde está publicada. Sin el nombre del comercio o sin la fecha de
  * publicación no se emite nada: son datos que Google exige, y una oferta a
  * medias es peor que ninguna.
+ *
+ * Sólo de comercios verificados (2026-12-28): el nombre lo escribe la cuenta,
+ * y sin verificar nadie comprobó que el local sea suyo. Anunciarle a Google
+ * «oferta de trabajo de Don Julio» por una cuenta recién creada es el formato
+ * de un aviso falso.
  */
 export function jobPostingDe(shift: ShiftPublic, url: string): Record<string, unknown> | null {
+  if (!shift.company_verified) return null;
   if (!shift.company_name || !shift.published_at) return null;
 
   const positivo = (n: number) => (Number.isFinite(n) && n > 0 ? n : null);
@@ -66,6 +73,13 @@ export function jobPostingDe(shift: ShiftPublic, url: string): Record<string, un
     directApply: true,
     url,
   };
+}
+
+/** Qué les dice a los buscadores la página pública de un turno. La de un
+ *  comercio sin verificar se abre por su enlace (WhatsApp, redes) pero no se
+ *  indexa; la de uno verificado no agrega nada y vale lo del sitio. */
+export function robotsDelTurno(shift: ShiftPublic): Metadata["robots"] | undefined {
+  return shift.company_verified ? undefined : { index: false };
 }
 
 /** El JSON de un `<script type="application/ld+json">`, con `<` escapado para

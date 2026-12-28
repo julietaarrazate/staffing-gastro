@@ -87,7 +87,7 @@ export default function EmptyState(props: EmptyStateProps) {
       data-estado-vacio=""
       className={`mx-auto mt-10 flex max-w-xs flex-col items-center px-6 text-center ${className}`}
     >
-      <div className="relative">
+      <div className="empty-state-dibujo relative">
         <div className="empty-state-icono flex h-24 w-24 items-center justify-center rounded-[28px] bg-[var(--dibujo-cielo)] text-primary-text">
           {icon ?? <LogoGlyph size={36} color="var(--color-primary-text)" />}
         </div>

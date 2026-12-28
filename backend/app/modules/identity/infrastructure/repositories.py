@@ -19,7 +19,10 @@ from app.modules.identity.domain.entities import (
     TermsAcceptance,
     User,
 )
-from app.modules.identity.domain.exceptions import EmailAlreadyExistsError
+from app.modules.identity.domain.exceptions import (
+    EmailAlreadyConfirmedError,
+    EmailAlreadyExistsError,
+)
 from app.modules.identity.domain.repositories import (
     EmailVerificationTokenRepository,
     PasswordResetTokenRepository,
@@ -137,6 +140,7 @@ def _to_entity(model: UserModel) -> User:
         confirmation_sent_at=model.confirmation_sent_at,
         confirmation_reminders=model.confirmation_reminders,
         confirmation_failed_attempts=model.confirmation_failed_attempts,
+        email_version=model.email_version,
         is_test_account=model.is_test_account,
         created_at=model.created_at,
         updated_at=model.updated_at,
@@ -214,13 +218,23 @@ class SqlAlchemyUserRepository(UserRepository):
                     .execution_options(synchronize_session=False)
                 )
             changes = changed_since_read(user.persisted_state, _user_values(user))
-            if changes:
-                await self._session.execute(
-                    update(UserModel)
-                    .where(UserModel.id == user.id)
-                    .values(**changes)
-                    .execution_options(synchronize_session=False)
-                )
+            # Quien llama probó ser dueño de la dirección que leyó: el enlace
+            # de recuperación salió a ella, o Google la verificó. Si la cuenta
+            # la corrigió entre esa lectura y esta escritura
+            # (`change_unconfirmed_email` sube `email_version`), la prueba es
+            # de una casilla que ya no es la de la cuenta. No se escribe nada:
+            # ni la contraseña, ni la confirmación, ni el gasto del enlace, ni
+            # el cierre de sesiones.
+            still_theirs = await self._session.execute(
+                update(UserModel)
+                .where(UserModel.id == user.id)
+                .where(UserModel.email_version == user.email_version)
+                .values(**(changes or {"email_version": user.email_version}))
+                .execution_options(synchronize_session=False)
+            )
+            if still_theirs.rowcount != 1:
+                await self._session.rollback()
+                return False
             generation = await _close_all_sessions(self._session, user.id, now)
             if generation is None:
                 raise ValueError("El usuario no existe")
@@ -323,6 +337,53 @@ class SqlAlchemyUserRepository(UserRepository):
         if model is None:
             raise ValueError("El usuario no existe")
         return _to_entity(model)
+
+    async def change_unconfirmed_email(self, user: User, new_email: str) -> User:
+        try:
+            result = await self._session.execute(
+                update(UserModel)
+                .where(UserModel.id == user.id)
+                .where(UserModel.is_verified.is_(False))
+                .where(UserModel.email_version == user.email_version)
+                .values(
+                    email=new_email,
+                    email_version=UserModel.email_version + 1,
+                    # Los rechazos del proveedor eran de la dirección
+                    # anterior. Si el mail a la nueva no sale ahora, el
+                    # reintento automático (`list_unconfirmed_never_mailed`)
+                    # tiene que volver a probarla, y no darla por perdida.
+                    confirmation_failed_attempts=0,
+                    confirmation_last_attempt_at=None,
+                )
+                .execution_options(synchronize_session=False)
+            )
+            await self._session.commit()
+        except IntegrityError as exc:
+            await self._session.rollback()
+            # Otra cuenta se quedó con esa dirección entre el chequeo previo
+            # y esta escritura: el mismo caso que el email repetido del alta.
+            if _is_email_taken(exc):
+                raise EmailAlreadyExistsError(new_email) from exc
+            raise
+        if result.rowcount != 1:
+            # Se confirmó o se corrigió mientras tanto: no se pisa.
+            raise EmailAlreadyConfirmedError()
+        model = await self._session.get(UserModel, user.id, populate_existing=True)
+        if model is None:
+            raise ValueError("El usuario no existe")
+        return _to_entity(model)
+
+    async def confirm_email(self, user_id: UUID, email_version: int) -> bool:
+        result = await self._session.execute(
+            update(UserModel)
+            .where(UserModel.id == user_id)
+            .where(UserModel.is_verified.is_(False))
+            .where(UserModel.email_version == email_version)
+            .values(is_verified=True)
+            .execution_options(synchronize_session=False)
+        )
+        await self._session.commit()
+        return result.rowcount == 1
 
     async def mark_confirmation_sent(self, user: User, when: datetime) -> None:
         await self._session.execute(
@@ -797,6 +858,7 @@ def _reset_token_to_entity(model: PasswordResetTokenModel) -> PasswordResetToken
         expires_at=model.expires_at,
         used_at=model.used_at,
         created_at=model.created_at,
+        email_version=model.email_version,
     )
 
 
@@ -836,6 +898,7 @@ class SqlAlchemyPasswordResetTokenRepository(_TurnoPorCuenta, PasswordResetToken
             token_hash=token.token_hash,
             expires_at=token.expires_at,
             used_at=token.used_at,
+            email_version=token.email_version,
         )
         self._session.add(model)
         await self._session.commit()
@@ -902,6 +965,7 @@ def _verification_token_to_entity(
         expires_at=model.expires_at,
         used_at=model.used_at,
         created_at=model.created_at,
+        email_version=model.email_version,
     )
 
 
@@ -920,6 +984,7 @@ class SqlAlchemyEmailVerificationTokenRepository(
             token_hash=token.token_hash,
             expires_at=token.expires_at,
             used_at=token.used_at,
+            email_version=token.email_version,
         )
         self._session.add(model)
         await self._session.commit()

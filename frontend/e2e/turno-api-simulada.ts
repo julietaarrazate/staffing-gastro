@@ -17,7 +17,7 @@ export const PUERTO_TURNO = Number(process.env.TURNO_API_PORT ?? 0);
 export const ID_TURNO = "11111111-1111-4111-8111-111111111111";
 export const TURNO_PUBLICO = {
   id: ID_TURNO, position: "mozo", start_at: "2026-12-10T20:00:00-03:00", end_at: "2026-12-11T01:00:00-03:00", city: "Palermo",
-  pay_amount: "20000.00", currency: "ARS", company_name: "Bar Lavalle", tips: true, meal: true, dress_code: null, urgent: true,
+  pay_amount: "20000.00", currency: "ARS", company_name: "Bar Lavalle", company_verified: true, tips: true, meal: true, dress_code: null, urgent: true,
   company_cover_url: null,
 };
 

@@ -95,6 +95,7 @@ from app.modules.shift.domain.invitacion import (
     TopeDeInvitacionesError,
     TurnoNoInvitableError,
 )
+from app.modules.shift.domain.texto_publico import texto_para_la_vista_publica
 from app.modules.shift.domain.value_objects import COMPLETED_STATUSES, OPEN_STATUSES
 from app.modules.subscription.domain.exceptions import PublishingNotAllowedError
 from app.modules.verification.api.dependencies import get_verification_service
@@ -207,6 +208,22 @@ def _assign_limits(company_id: UUID, worker_profile_id: UUID) -> list[tuple[Rate
 
 def _to_data(payload: ShiftInput) -> ShiftData:
     return ShiftData(**payload.model_dump())
+
+
+async def _comercios_verificados(
+    company_ids: set[UUID],
+    companies: CompanyProfileRepository,
+    verification: VerificationService,
+) -> set[UUID]:
+    """De esos comercios, los que Oído verificó (ADR-0011). Dos consultas en
+    total, sin importar cuántos sean."""
+    if not company_ids:
+        return set()
+    por_id = await companies.list_by_ids(list(company_ids))
+    duenios = await verification.verified_business_user_ids(
+        [c.user_id for c in por_id.values()]
+    )
+    return {company_id for company_id, c in por_id.items() if c.user_id in duenios}
 
 
 async def _with_company_info(
@@ -798,11 +815,26 @@ async def create_event(
     summary="Turnos con página pública indexable (para el mapa del sitio)",
     dependencies=[Depends(_public_index_rate_limit)],
 )
-async def public_index(service: ServiceDep, response: Response):
-    """Sin auth. Los turnos que hoy dan 200 en `/{id}/public` y todavía no
-    empezaron: sólo `id` y `published_at`, más nuevos primero, hasta 1000.
-    Lo lee `frontend/app/sitemap.ts`. Ningún dato del comercio ni de personas."""
+async def public_index(
+    service: ServiceDep,
+    companies: CompaniesDep,
+    verification: VerificationDep,
+    response: Response,
+):
+    """Sin auth. Los turnos que hoy dan 200 en `/{id}/public`, todavía no
+    empezaron y son de un comercio verificado: sólo `id` y `published_at`, más
+    nuevos primero, hasta 1000. Lo lee `frontend/app/sitemap.ts`. Ningún dato
+    del comercio ni de personas.
+
+    Sólo comercios verificados desde el 2026-12-28: una cuenta recién creada
+    publicaba con el nombre de cualquier local y ese turno entraba al mapa del
+    sitio. El turno de un comercio sin verificar se sigue abriendo por su
+    enlace; lo que no hace es anunciarse a los buscadores."""
     shifts = await service.list_public_index(limit=PUBLIC_INDEX_LIMIT)
+    verificados = await _comercios_verificados(
+        {s.company_id for s in shifts}, companies, verification
+    )
+    shifts = [s for s in shifts if s.company_id in verificados]
     # Lo pide el mapa del sitio, que ya revalida cada hora: unos minutos de
     # caché alcanzan y no dejan que cada pedido llegue a la base.
     response.headers["Cache-Control"] = "public, max-age=300"
@@ -890,7 +922,11 @@ async def get_shift(
     },
 )
 async def get_shift_public(
-    shift_id: UUID, service: ServiceDep, companies: CompaniesDep, response: Response
+    shift_id: UUID,
+    service: ServiceDep,
+    companies: CompaniesDep,
+    verification: VerificationDep,
+    response: Response,
 ):
     """Sin auth. Tres respuestas:
 
@@ -928,6 +964,9 @@ async def get_shift_public(
         # decir por qué. Si la cuenta se reactiva, vuelve a dar 200.
         raise _no_longer_available()
     company = await companies.get_by_id(shift.company_id)
+    verificado = bool(
+        company and await verification.verified_business_user_ids([company.user_id])
+    )
     # Sin caché en el navegador ni en cachés intermedias (2026-10-23): un
     # turno publicado se puede cubrir en minutos y desde ahí tiene que dar
     # 410; una copia vieja mostraría como abierto un turno ya tomado. La
@@ -941,16 +980,19 @@ async def get_shift_public(
         start_at=shift.start_at,
         end_at=shift.end_at,
         # Un turno de evento no lleva dirección exacta en la vista pública.
-        address=None if shift.event_id else shift.address,
-        city=shift.city,
+        address=None if shift.event_id else texto_para_la_vista_publica(shift.address),
+        city=texto_para_la_vista_publica(shift.city),
         pay_amount=shift.pay_amount,
         currency=shift.currency,
         reoffered_at=shift.reoffered_at,
         hourly_pay_amount=shift.hourly_pay_amount,
-        company_name=company.name if company else None,
+        company_name=(
+            texto_para_la_vista_publica(company.name, es_nombre=True) if company else None
+        ),
+        company_verified=verificado,
         tips=shift.tips,
         meal=shift.meal,
-        dress_code=shift.dress_code,
+        dress_code=texto_para_la_vista_publica(shift.dress_code),
         urgent=shift.urgent,
         published_at=shift.published_at,
         company_cover_url=company.cover_photo_url if company else None,

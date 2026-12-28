@@ -2,7 +2,10 @@
 mapa del sitio (`frontend/app/sitemap.ts`). Sólo `id` y `published_at`.
 
 La regla es un subconjunto de la de `GET /shifts/{id}/public`: lo que ese
-endpoint contesta con 404 o 410, éste no lo lista.
+endpoint contesta con 404 o 410, éste no lo lista. Además sólo lista turnos de
+comercios verificados (2026-12-28): eso lo prueba, con el pedido de
+verificación de verdad, `test_turno_publico_avisos_falsos.py`. Acá todos los
+comercios cuentan como verificados, para probar las demás reglas.
 """
 
 from datetime import datetime, timedelta, timezone
@@ -17,6 +20,7 @@ from app.modules.shift.infrastructure.repositories import SqlAlchemyShiftReposit
 from app.core.config import settings
 from app.core.rate_limit import reset_all_rate_limiters
 from app.modules.shift.application.services import ShiftService
+from app.modules.verification.application.services import VerificationService
 from tests.conftest import make_admin
 from tests.test_shift import (
     _employer_with_company,
@@ -27,6 +31,14 @@ from tests.test_shift import (
 pytestmark = pytest.mark.asyncio
 
 URL = "/api/v1/shifts/public-index"
+
+
+@pytest.fixture(autouse=True)
+def _todos_los_comercios_verificados(monkeypatch):
+    async def todos(self, user_ids):
+        return set(user_ids)
+
+    monkeypatch.setattr(VerificationService, "verified_business_user_ids", todos)
 
 
 async def _crear(client: AsyncClient, headers: dict, *, publicar: bool = True, **over) -> str:

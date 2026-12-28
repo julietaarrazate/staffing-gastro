@@ -27,7 +27,7 @@ from app.modules.identity.infrastructure.models import (
 )
 from app.modules.notification.api.dependencies import get_email_sender
 from app.modules.notification.infrastructure.fake_email_sender import FakeEmailSender
-from tests.conftest import auth_headers, make_admin
+from tests.conftest import DEFAULT_PASSWORD, auth_headers, make_admin
 
 API = "/api/v1"
 CODIGO_TERMINOS = "terms_acceptance_required"
@@ -171,6 +171,34 @@ async def test_ver_la_cuenta_aceptar_y_salir_siguen_abiertos(
 
     assert not _frenado_por_terminos(respuesta), respuesta.text
     assert respuesta.status_code in (200, 204), respuesta.text
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("rol", ["worker", "employer"])
+async def test_corregir_el_mail_mal_escrito_no_espera_a_los_terminos(
+    client: AsyncClient, session_factory, rol
+):
+    """La banda «Confirmá tu email» se ve con los términos pendientes, y la
+    dirección que muestra se toca para corregirla. Con el freno puesto,
+    corregirla daba 403 y la persona seguía con una dirección que no existe.
+    Igual que «Reenviar mail»: es poner la cuenta en regla."""
+    fake = FakeEmailSender()
+    app.dependency_overrides[get_email_sender] = lambda: fake
+    try:
+        headers = await auth_headers(client, rol, f"corrige_terminos_{rol}@gmial.com")
+        await _versiones_viejas(session_factory)
+
+        respuesta = await client.post(
+            f"{API}/auth/me/email",
+            headers={**headers, "X-Oido-App": "1"},
+            json={"email": f"corrige_terminos_{rol}@gmail.com", "password": DEFAULT_PASSWORD},
+        )
+
+        assert not _frenado_por_terminos(respuesta), respuesta.text
+        assert respuesta.status_code == 200, respuesta.text
+        assert fake.sent[-1].to == f"corrige_terminos_{rol}@gmail.com"
+    finally:
+        app.dependency_overrides.pop(get_email_sender, None)
 
 
 @pytest.mark.asyncio
@@ -499,6 +527,9 @@ EXCEPCIONES = {
     # Pedir de nuevo el mail de confirmación desde adentro (2026-12-27): probada en
     # `test_pedir_de_nuevo_el_mail_de_confirmacion_no_espera_a_los_terminos`.
     ("POST", f"{API}/auth/me/resend-verification"),
+    # Corregir una dirección mal escrita, desde la misma banda (2026-12-28): probada en
+    # `test_corregir_el_mail_mal_escrito_no_espera_a_los_terminos`.
+    ("POST", f"{API}/auth/me/email"),
     ("GET", f"{API}/auth/me/export"),
     ("GET", f"{API}/auth/me/delete"),
     ("POST", f"{API}/auth/me/delete"),
