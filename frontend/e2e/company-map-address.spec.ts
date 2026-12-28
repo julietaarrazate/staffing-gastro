@@ -29,10 +29,14 @@ const CORRIENTES = {
   },
 };
 
+// Sólo lo que se ve, con el buscador arriba: en una captura de la página
+// entera la barra de abajo queda pegada justo encima de la lista.
 const captura = async (page: Page, nombre: string) => {
-  if (process.env.CAPTURAS_DIR) {
-    await page.screenshot({ path: `${process.env.CAPTURAS_DIR}/${nombre}.png`, fullPage: true });
-  }
+  if (!process.env.CAPTURAS_DIR) return;
+  await page.getByText("Ubicación del comercio").evaluate((el) => el.scrollIntoView({ block: "start" }));
+  await page.mouse.wheel(0, -90);
+  await page.waitForTimeout(300);
+  await page.screenshot({ path: `${process.env.CAPTURAS_DIR}/${nombre}.png` });
 };
 
 /** Un comercio sin perfil todavía, en «Editar perfil», y el geocoder simulado.

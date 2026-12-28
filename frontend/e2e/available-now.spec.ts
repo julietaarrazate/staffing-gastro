@@ -138,6 +138,33 @@ for (const tema of ["light", "dark"] as const) {
     await blockExternalHosts(page);
     await mockEmptyNotifications(page);
     await mockWorkerProfileScreen(page);
+    // Con la identidad verificada la tarjeta no queda quieta: seguir es la acción.
+    await page.route("**/api/v1/workers/me/profile", (route) =>
+      route.fulfill({
+        status: 200,
+        contentType: "application/json",
+        body: JSON.stringify({ ...WORKER_PROFILE, identidad_verificada: true }),
+      })
+    );
+    await page.route("**/api/v1/identity/me", (route) =>
+      route.fulfill({
+        status: 200,
+        contentType: "application/json",
+        body: JSON.stringify({
+          user_id: "user-1",
+          assurance_level: "basico",
+          claims: [
+            {
+              claim_type: "documento_verificado",
+              status: "verificada",
+              confidence: null,
+              decided_at: null,
+              rejection_reason: null,
+            },
+          ],
+        }),
+      })
+    );
 
     const enMinutos = (min: number) => new Date(Date.now() + min * 60_000).toISOString();
     // Le quedan 10 minutos: el servidor ya dice que toca preguntar.
@@ -157,9 +184,15 @@ for (const tema of ["light", "dark"] as const) {
     await expect(page.getByText("¿Seguís disponible?", { exact: true })).toBeVisible();
     await expect(page.getByText(/Se apaga a las \d{2}:\d{2}\. Si seguís, tomamos tu posición de ahora/)).toBeVisible();
     // La otra salida sigue a la vista.
-    await expect(page.getByRole("button", { name: "Dejar de compartir" })).toBeVisible();
+    const dejar = page.getByRole("button", { name: "Dejar de compartir" });
+    await expect(dejar).toBeVisible();
+    // Una sola acción con el acento: seguir. La otra va quieta.
+    await expect(page.getByRole("button", { name: "Sí, 2 horas más" })).toHaveClass(/boton-relieve/);
+    await expect(dejar).toHaveClass(/boton-quieto/);
     if (process.env.CAPTURAS_DIR) {
-      await page.screenshot({ path: `${process.env.CAPTURAS_DIR}/disponible-pregunta-${tema}-390.png`, fullPage: true });
+      await dejar.evaluate((el) => el.scrollIntoView({ block: "center" }));
+      await page.waitForTimeout(300);
+      await page.screenshot({ path: `${process.env.CAPTURAS_DIR}/disponible-pregunta-${tema}-390.png` });
     }
 
     await page.getByRole("button", { name: "Sí, 2 horas más" }).click();
