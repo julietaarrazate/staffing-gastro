@@ -101,7 +101,8 @@ function NearbyItem({ shift, distanceKm }: { shift: Shift; distanceKm: number | 
   );
 }
 
-/** "Cerca tuyo" del home: una lista de teclas suaves, ordenada como el resto
+/** Los demás turnos del home («Cerca tuyo» si todos lo están; si no, «Más turnos»:
+ *  lo decide `tituloDeLosDemas`): una lista de teclas suaves, ordenada como el resto
  *  del feed. Cada renglón trae la foto del local (o el ícono del rubro), el
  *  puesto, dónde y cuándo, y la paga a la derecha. "Ver todos" lleva a la
  *  lista completa de /buscar. Hasta el 2026-11-19 eran renglones planos con

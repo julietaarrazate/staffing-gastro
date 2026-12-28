@@ -19,7 +19,7 @@ import { esPerfilInexistente } from "@/lib/perfil-faltante";
 import { bienvenidaHref } from "@/lib/safe-next";
 import PerfilFaltanteCard from "@/components/PerfilFaltanteCard";
 import { argentinaDateOf, formatShiftDayLong, isTodayInArgentina } from "@/lib/datetime";
-import { decidirInicio, esDeHoy, relojNecesario } from "@/lib/inicio-estado";
+import { decidirInicio, esDeHoy, relojNecesario, tituloDeLosDemas } from "@/lib/inicio-estado";
 import { useAhora } from "@/lib/use-ahora";
 import { useLiveRefresh } from "@/lib/live-refresh";
 import {
@@ -651,9 +651,21 @@ function WorkerFeedPanel() {
     }
     return sortedShifts;
   }, [shifts, origin, assistantSearch, assistantDate]);
+  // A cuánto está el más cercano de los que se muestran: el título dice «a la
+  // vuelta» sólo si es verdad (lib/inicio-estado.ts). Los urgentes van primero
+  // aunque estén más lejos, así que no alcanza con mirar el primero.
+  const distanciaAlMasCercano = useMemo(() => {
+    const medidas = visibleShifts.map((s) => distanceOf(s, origin)).filter((d): d is number => d !== null);
+    return medidas.length > 0 ? Math.min(...medidas) : null;
+  }, [visibleShifts, origin]);
   const diaPedido = assistantDate ? formatShiftDayLong(`${assistantDate}T12:00:00-03:00`) : null;
   const heroShift = visibleShifts[0];
   const restShifts = useMemo(() => visibleShifts.slice(1), [visibleShifts]);
+  // La lista de abajo se llama «Cerca tuyo» sólo si todos sus turnos lo están.
+  const tituloDeLaLista = useMemo(
+    () => tituloDeLosDemas(restShifts.map((s) => distanceOf(s, origin))),
+    [restShifts, origin]
+  );
   const isDesktop = useIsDesktop();
   // La compu en tarjetas (ADR-0033, desde `lg`): otra composición con la misma lógica.
   const compu = useEsCompu();
@@ -726,6 +738,7 @@ function WorkerFeedPanel() {
   const estado = decidirInicio({
     postulaciones: applications ?? [],
     turnosParaMostrar: visibleShifts.length,
+    distanciaKm: distanciaAlMasCercano,
     ahora,
     cargando: loading || (applications === null && !error),
     conError: !!error,
@@ -1083,7 +1096,11 @@ function WorkerFeedPanel() {
                       <ChevronRightIcon size={18} className="shrink-0 text-ink-soft" />
                     </button>
                   </div>
-                  <NearbyRow shifts={restShifts} distanceOf={distanceFromOrigin} />
+                  <NearbyRow
+                    shifts={restShifts}
+                    distanceOf={distanceFromOrigin}
+                    title={tituloDeLaLista}
+                  />
                 </div>
               ) : (
                 emptyState

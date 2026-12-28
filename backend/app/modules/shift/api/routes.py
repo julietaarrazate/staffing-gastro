@@ -1347,7 +1347,7 @@ async def check_in(
 ):
     try:
         shift = await service.check_in(
-            worker_profile_id, shift_id, payload.latitude, payload.longitude
+            worker_profile_id, shift_id, payload.latitude, payload.longitude, payload.accuracy
         )
     except (ShiftNotFoundError, ShiftNotAssignedToWorkerError) as exc:
         raise _not_found() from exc
@@ -1394,7 +1394,7 @@ async def check_out(
 ):
     try:
         shift = await service.check_out(
-            worker_profile_id, shift_id, payload.latitude, payload.longitude
+            worker_profile_id, shift_id, payload.latitude, payload.longitude, payload.accuracy
         )
     except (ShiftNotFoundError, ShiftNotAssignedToWorkerError) as exc:
         raise _not_found() from exc

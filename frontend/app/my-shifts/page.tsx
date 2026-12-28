@@ -26,7 +26,7 @@ import { canceladoTrasLaLlegada, faltaLaSalida, limiteParaConfirmar } from "@/li
 import { avisoPostulacion, textoPostularse, useConfirmarPuedoIr } from "@/components/worker/ConfirmarPuedoIr";
 import { SKILL_LABELS, STATUS_LABELS, Shift, ShiftApplication, WorkerProfile } from "@/lib/types";
 import { formatPayCompact } from "@/lib/pay";
-import { getCurrentPosition } from "@/lib/geolocation";
+import { type Posicion, getCurrentPosition } from "@/lib/geolocation";
 import { medir } from "@/lib/analitica";
 import {
   getStoredLocation,
@@ -388,7 +388,8 @@ function MatchesContent() {
       // Idempotencia (product/IDEMPOTENCIA_SPEC.md): mismo intento (mismo
       // turno+acción) = misma key mientras no haya terminado.
       const idemKey = keyFor(key);
-      type Posicion = { latitude: number; longitude: number };
+      // La posición lleva el error que informa el teléfono (`accuracy`): el
+      // servidor lo suma al radio del local al marcar la llegada.
       let body: Posicion | TurnoVisto | Record<string, never> | undefined = visto ?? recordado<Posicion>(key);
       // En un reintento (la respuesta se perdió) se manda la posición del
       // primer intento: leer el GPS de nuevo cambia los decimales, el cuerpo

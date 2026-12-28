@@ -132,6 +132,49 @@ test("sólo gente disponible ahora: el título lo dice y no aparece «De la zona
   await expect(panel.getByRole("link", { name: /Valentina Ríos/ })).toContainText("a 2,4 km");
 });
 
+for (const ancho of [390, 1280]) {
+  test(`${ancho}px: el mapa abre mostrando a todas: quien está ahora y cada círculo de zona, también el de más de 15 km`, async ({ page }) => {
+    // Antes encuadraba el local y los tres más cercanos (la regla del mapa de
+    // turnos): el título decía «5 de la zona» y había círculos fuera. Quilmes
+    // está a unos 20 km de Palermo: la búsqueda admite radios de hasta 100 km.
+    const gente = [
+      ahora("w1", "Sofía Ramírez"),
+      deLaZona("w2", "Lucas Medina", "Palermo, CABA"),
+      deLaZona("w3", "Camila Ortiz", "Villa Crespo, CABA"),
+      deLaZona("w4", "Martín Paz", "Chacarita, CABA"),
+      deLaZona("w5", "Rocío Sosa", "Belgrano, CABA"),
+      deLaZona("w6", "Tomás Vera", "Quilmes, Buenos Aires"),
+    ];
+    await buscar(page, gente, { ancho });
+    const mapa = page.locator(".maplibregl-map").filter({ visible: true }).first();
+    await expect(page.getByTestId("zona-en-el-mapa")).toHaveCount(5);
+    const marcas = mapa.locator(".maplibregl-marker");
+    // Lo que se ve del mapa: en el celular, entre el título con los filtros
+    // (que flotan arriba) y la hoja (que asoma abajo).
+    const caja = (await mapa.boundingBox())!;
+    let arriba = caja.y;
+    let abajo = caja.y + caja.height;
+    if (ancho < 768) {
+      const filtros = (await page.locator(".mapa-cielo .pointer-events-auto").first().boundingBox())!;
+      arriba = filtros.y + filtros.height;
+      abajo = (await page.locator(".mapa-hoja").boundingBox())!.y;
+    }
+    await expect(async () => {
+      const n = await marcas.count();
+      expect(n).toBeGreaterThanOrEqual(6); // la persona y los cinco círculos (y el local)
+      for (let i = 0; i < n; i++) {
+        const b = (await marcas.nth(i).boundingBox())!;
+        const x = b.x + b.width / 2;
+        const y = b.y + b.height / 2;
+        expect(x).toBeGreaterThan(caja.x);
+        expect(x).toBeLessThan(caja.x + caja.width);
+        expect(y).toBeGreaterThan(arriba);
+        expect(y).toBeLessThan(abajo);
+      }
+    }).toPass({ timeout: 8000 });
+  });
+}
+
 test("quien no cargó zona va en «De la zona» sin inventarle una, y no va al mapa", async ({ page }) => {
   await buscar(page, [deLaZona("w6", "Persona Sin Zona", null), deLaZona("w7", "Zona Rara", "Barrio Inventado")]);
   const filas = page.locator("aside").getByTestId("buscar-grupo-zona").getByRole("link");

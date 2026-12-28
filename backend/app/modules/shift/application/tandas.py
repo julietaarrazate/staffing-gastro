@@ -63,31 +63,56 @@ def _cierre(urgente: bool) -> str:
     return "Si podés ir, postulate ahora." if urgente else "Si te sirve, postulate."
 
 
-def _texto_de_un_turno(shift: Shift, local: str, *, otra_vez: bool) -> tuple[str, str]:
+# Hasta cuántos km el aviso dice «cerca tuyo». El aviso llega hasta 40 km
+# (`ESCALATION_RADIUS_KM`), y a 30 km «cerca» no es verdad: más lejos se dice a
+# cuánto (repaso de geolocalización, 2026-12-28). Es el mismo corte que «Hay
+# turno a la vuelta» en el Inicio (`A_LA_VUELTA_KM`, lib/inicio-estado.ts).
+CERCA_TUYO_KM = 3.0
+
+
+def _donde(match: "MatchResult | None") -> str:
+    """Qué tan lejos le queda el turno a esta persona, como se dice en el
+    aviso. La distancia es la que se midió para avisarle: desde donde está, si
+    tiene «Disponible ahora», o desde la zona que eligió (ADR-0059)."""
+    distancia = match.distance_km if match is not None else None
+    if distancia is None:
+        # Entró por la ciudad, sin punto contra el que medir.
+        return "en tu zona"
+    if distancia < CERCA_TUYO_KM:
+        return "cerca tuyo"
+    desde = "de donde estás" if match.is_live else "de tu zona"
+    return f"a {round(distancia)} km {desde}"
+
+
+def _texto_de_un_turno(
+    shift: Shift, local: str, *, otra_vez: bool, donde: str = "cerca tuyo"
+) -> tuple[str, str]:
     puesto = shift.title or shift.position.label
     que = f"{puesto} {format_dia_y_hora_art(shift.start_at)}"
     paga = f"paga {pesos(shift.pay_amount)} por {format_duracion(shift.end_at - shift.start_at)}"
     if shift.urgent:
         sigue = "todavía busca a alguien: " if otra_vez else ""
-        return f"¡Urgente! {que}", f"{local} {sigue}{paga}, cerca tuyo. {_cierre(True)}"
+        return f"¡Urgente! {que}", f"{local} {sigue}{paga}, {donde}. {_cierre(True)}"
     if otra_vez:
         motivo = "Sigue libre" if shift.first_assigned_at is None else "Se liberó"
-        return f"{motivo}: {que}", f"{local} {paga}, cerca tuyo. {_cierre(False)}"
-    return f"{que}, cerca tuyo", f"{local} {paga}. {_cierre(False)}"
+        return f"{motivo}: {que}", f"{local} {paga}, {donde}. {_cierre(False)}"
+    return f"{que}, {donde}", f"{local} {paga}. {_cierre(False)}"
 
 
-def _texto_de_un_evento(mine: list[Shift], local: str, *, otra_vez: bool) -> tuple[str, str]:
+def _texto_de_un_evento(
+    mine: list[Shift], local: str, *, otra_vez: bool, donde: str = "cerca tuyo"
+) -> tuple[str, str]:
     """`mine`: los puestos del evento que le sirven a esta persona."""
     nombre = mine[0].event_name or mine[0].title or "Evento"
     puestos = "1 puesto" if len(mine) == 1 else f"{len(mine)} puestos"
     urgente = any(s.urgent for s in mine)
     if urgente:
-        titulo = f"¡Urgente! Evento {nombre}: {puestos} cerca tuyo"
+        titulo = f"¡Urgente! Evento {nombre}: {puestos} {donde}"
     elif otra_vez:
         siguen = "sigue libre" if len(mine) == 1 else "siguen libres"
-        titulo = f"Evento {nombre}: {siguen} {puestos} cerca tuyo"
+        titulo = f"Evento {nombre}: {siguen} {puestos} {donde}"
     else:
-        titulo = f"Evento {nombre}: {puestos} cerca tuyo"
+        titulo = f"Evento {nombre}: {puestos} {donde}"
     cuando = format_dia_y_hora_art(min(s.start_at for s in mine))
     todavia = "todavía " if otra_vez else ""
     return titulo, f"{local} {todavia}busca personal para {cuando}. {_cierre(urgente)}"
@@ -99,7 +124,9 @@ def _puestos(shifts: list[Shift]) -> str:
     return ", ".join(f"{p} ({n})" if n > 1 else p for p, n in cuantos.items())
 
 
-def _texto_de_uno_empezado(shift: Shift, local: str) -> tuple[str, str]:
+def _texto_de_uno_empezado(
+    shift: Shift, local: str, *, donde: str = "cerca tuyo"
+) -> tuple[str, str]:
     """El turno ya empezó y se volvió a ofrecer (U080). Va el valor por hora: el
     total depende de cuándo llegue quien lo tome."""
     puesto = shift.title or shift.position.label
@@ -110,7 +137,7 @@ def _texto_de_uno_empezado(shift: Shift, local: str) -> tuple[str, str]:
         else "Se paga desde que llegás."
     )
     return (
-        f"¡Urgente! {puesto} para ahora, cerca tuyo",
+        f"¡Urgente! {puesto} para ahora, {donde}",
         f"{local} necesita cubrir {puesto} ya: el turno empezó y va hasta las "
         f"{to_art(shift.end_at):%H:%M}. {paga} Postulate ahora.",
     )
@@ -270,6 +297,8 @@ class TandasMixin:
         if self._candidates is None or not shifts:
             return None
         por_persona: dict[UUID, list[Shift]] = {}
+        # Con qué medida entró cada persona: el aviso le dice a cuánto le queda.
+        como_entro: dict[UUID, MatchResult] = {}
         alcance: dict[UUID, int] = {}
         # De esas personas, cuántas estaban «Disponible ahora» (ADR-0059).
         en_vivo: dict[UUID, int] = {}
@@ -306,17 +335,24 @@ class TandasMixin:
             contadas_en_vivo.update(m.user_id for m in estan if m.is_live)
             for match in cerca:
                 por_persona.setdefault(match.user_id, []).append(shift)
+                # Los puestos de un evento son en el mismo lugar: vale la primera.
+                como_entro.setdefault(match.user_id, match)
         if por_persona:
             company = await self._companies.get_by_id(shifts[0].company_id)
             local = (company.name if company is not None else None) or "Un local"
             avisos = []
             for user_id, mine in por_persona.items():
+                donde = _donde(como_entro.get(user_id))
                 if reoffer:
-                    titulo, mensaje = _texto_de_uno_empezado(mine[0], local)
+                    titulo, mensaje = _texto_de_uno_empezado(mine[0], local, donde=donde)
                 elif len(alcance) > 1:
-                    titulo, mensaje = _texto_de_un_evento(mine, local, otra_vez=otra_vez)
+                    titulo, mensaje = _texto_de_un_evento(
+                        mine, local, otra_vez=otra_vez, donde=donde
+                    )
                 else:
-                    titulo, mensaje = _texto_de_un_turno(mine[0], local, otra_vez=otra_vez)
+                    titulo, mensaje = _texto_de_un_turno(
+                        mine[0], local, otra_vez=otra_vez, donde=donde
+                    )
                 avisos.append(
                     Notification(
                         user_id=user_id,
@@ -379,7 +415,7 @@ class TandasMixin:
 
         «Cerca» es un límite duro: `rank_candidates` deja afuera a quien está
         más lejos que el radio (o, sin distancia que medir, a quien no es de la
-        ciudad del turno). El aviso dice «cerca tuyo»: a alguien de otra
+        ciudad del turno). El aviso dice «cerca tuyo» o a cuántos km: a alguien de otra
         provincia no se le manda, tampoco si es favorito. El turno se mide desde
         su zona o, si no tiene ninguna, desde el local del comercio
         (`measuring_zone`).

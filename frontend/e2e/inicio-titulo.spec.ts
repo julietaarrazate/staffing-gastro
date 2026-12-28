@@ -201,6 +201,51 @@ test("B: sin turno hoy y con turnos -> «Hay turno a la vuelta» (el turno de ma
   await expect(page.getByRole("link", { name: "Ver mi turno" })).toHaveCount(0);
 });
 
+// Repaso de geolocalización (2026-12-28): el Inicio muestra turnos hasta 40 km y
+// decía «a la vuelta» con cualquiera. Ahora lo dice sólo a menos de 3 km.
+test("B lejos: con el turno más cercano a 12 km dice «Hay turno a 12 km», en dos renglones", async ({ page }) => {
+  // El perfil del contrato está en -34.58, -58.43; 0,108° de latitud son 12 km.
+  const lejos = deContrato("feed", [{ id: "feed-1", latitude: -34.688, start_at: ar("2026-11-21", "20:00"), end_at: ar("2026-11-22", "02:00") }]);
+  await inicio(page, { feed: lejos });
+  await page.goto("/feed");
+  await expect(titulo(page)).toHaveAccessibleName("Hay turno a 12 km");
+  await expect(page.getByTestId("inicio-cielo")).toHaveAttribute("data-estado", "con-turnos");
+  expect(await titulo(page).evaluate((el) => (el as HTMLElement).innerText)).toBe("HAY TURNO\nA 12 KM");
+  const alto = await titulo(page).evaluate((el) => el.getBoundingClientRect().height);
+  expect(alto).toBeGreaterThanOrEqual(92);
+});
+
+// Lo encontró el revisor: con el turno cercano arriba, la lista de abajo se
+// llamaba «Cerca tuyo» aunque adentro hubiera uno a 30 km.
+test("la lista de abajo se llama «Cerca tuyo» sólo si todos sus turnos lo están; si no, «Más turnos»", async ({ page }) => {
+  const turno = (id: string, latitude: number) => ({ id, latitude, start_at: ar("2026-11-21", "20:00"), end_at: ar("2026-11-22", "02:00") });
+  // El perfil del contrato está en -34.58, -58.43: uno al lado y dos a 1 km.
+  await inicio(page, { feed: deContrato("feed", [turno("f1", -34.58), turno("f2", -34.589), turno("f3", -34.571)]) });
+  await page.setViewportSize({ width: 390, height: 800 });
+  await page.goto("/feed");
+  await expect(titulo(page)).toHaveAccessibleName("Hay turno a la vuelta");
+  await expect(page.getByRole("region", { name: "Cerca tuyo" })).toBeVisible();
+  await expect(page.getByRole("region", { name: "Más turnos" })).toHaveCount(0);
+});
+
+test("con el turno cercano arriba y uno a 30 km en la lista, la lista se llama «Más turnos»", async ({ page }) => {
+  const turno = (id: string, latitude: number) => ({ id, latitude, start_at: ar("2026-11-21", "20:00"), end_at: ar("2026-11-22", "02:00") });
+  // 0,27° de latitud son 30 km.
+  await inicio(page, { feed: deContrato("feed", [turno("f1", -34.58), turno("f2", -34.589), turno("f3", -34.85)]) });
+  await page.setViewportSize({ width: 390, height: 800 });
+  await page.goto("/feed");
+  await expect(titulo(page)).toHaveAccessibleName("Hay turno a la vuelta");
+  await expect(page.getByRole("region", { name: "Más turnos" })).toBeVisible();
+  await expect(page.getByRole("region", { name: "Cerca tuyo" })).toHaveCount(0);
+});
+
+test("B sin desde dónde medir: sin zona en el perfil dice «Hay turnos abiertos»", async ({ page }) => {
+  await inicio(page, { feed: feedUno(), perfil: { latitude: null, longitude: null } });
+  await page.goto("/feed");
+  await expect(titulo(page)).toHaveAccessibleName("Hay turnos abiertos");
+  expect(await titulo(page).evaluate((el) => (el as HTMLElement).innerText)).toBe("HAY TURNOS\nABIERTOS");
+});
+
 test("C: sin turno hoy y sin turnos -> «Todo tranquilo por ahora» en dos renglones, con su vacío abajo", async ({ page }) => {
   await inicio(page, { feed: [] });
   await page.goto("/feed");

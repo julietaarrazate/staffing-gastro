@@ -18,6 +18,34 @@ describe("turnosParaEncuadrar", () => {
     ]);
   });
 
+  it("sin corte de distancia entran también los de más de 15 km", () => {
+    const shifts = [
+      { latitude: -34.598, longitude: -58.43 },
+      { latitude: -34.8, longitude: -58.43 }, // ~23 km
+      { latitude: null, longitude: null },
+    ];
+    expect(turnosParaEncuadrar(shifts, persona, { cuantos: Infinity, radioKm: Infinity })).toEqual([
+      [-34.598, -58.43],
+      [-34.8, -58.43],
+    ]);
+  });
+
+  it("si se piden todos, entran todos los que están a 15 km o menos", () => {
+    const shifts = [
+      { latitude: -34.62, longitude: -58.43 },
+      { latitude: -34.598, longitude: -58.43 },
+      { latitude: -34.64, longitude: -58.43 },
+      { latitude: -34.608, longitude: -58.43 },
+      { latitude: -34.8, longitude: -58.43 }, // ~23 km: afuera igual
+    ];
+    expect(turnosParaEncuadrar(shifts, persona, { cuantos: Infinity })).toEqual([
+      [-34.598, -58.43],
+      [-34.608, -58.43],
+      [-34.62, -58.43],
+      [-34.64, -58.43],
+    ]);
+  });
+
   it("deja afuera los turnos sin ubicación y los de más de 15 km", () => {
     const shifts = [
       { latitude: null, longitude: null },

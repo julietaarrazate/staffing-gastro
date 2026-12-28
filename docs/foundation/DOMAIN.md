@@ -209,7 +209,9 @@ campos, estados o transiciones. Se documenta la realidad y se marca cada caso.
     (decisión 22, 2026-11-18).
   - `cancelado`, `finalizado`, `pagado` son **terminales**.
   - check-in/check-out capturan geolocalización y exigen estar a ≤ 300 m del
-    local del turno (`CHECK_RADIUS_KM`); si el turno no tiene coordenadas no se
+    local del turno (`CHECK_RADIUS_KM`), más el error que el teléfono informa
+    para esa posición, hasta 300 m más (`CHECK_ACCURACY_MARGIN_MAX_KM`,
+    2026-12-28); si el turno no tiene coordenadas no se
     verifica, y tampoco si no tiene dirección escrita (`Shift.has_exact_location`,
     2026-12-27): «en otra zona» guarda el centro del barrio, no el lugar. Un
     punto que es el centro de un barrio tampoco cuenta como lugar exacto aunque

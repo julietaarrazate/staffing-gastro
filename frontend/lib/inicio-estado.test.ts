@@ -1,5 +1,5 @@
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import { decidirInicio, relojNecesario, type InicioEntrada } from "@/lib/inicio-estado";
+import { A_LA_VUELTA_KM, tituloConTurnos, tituloDeLosDemas, decidirInicio, relojNecesario, type InicioEntrada } from "@/lib/inicio-estado";
 import type { Shift, ShiftStatus } from "@/lib/types";
 
 /** Hora de Argentina (UTC-3) a ISO. */
@@ -215,6 +215,44 @@ describe("decidirInicio", () => {
     expect(decidir([], { turnosParaMostrar: 2 }).tipo).toBe("con-turnos");
     expect(decidir([], { turnosParaMostrar: 0 }).tipo).toBe("tranquilo");
     expect(decidir([], { turnosParaMostrar: 0, conError: true }).tipo).toBe("con-error");
+  });
+
+  it("B lleva a cuánto está el turno más cercano, o que no se pudo medir", () => {
+    expect(decidir([], { turnosParaMostrar: 2, distanciaKm: 12.4 })).toEqual({ tipo: "con-turnos", distanciaKm: 12.4 });
+    expect(decidir([], { turnosParaMostrar: 2 })).toEqual({ tipo: "con-turnos", distanciaKm: null });
+  });
+});
+
+describe("el título cuando hay turnos: «a la vuelta» sólo si es verdad", () => {
+  // Repaso de geolocalización (2026-12-28): el Inicio muestra turnos hasta
+  // 40 km y decía «Hay turno a la vuelta» con cualquiera.
+  it("a menos de 3 km, «a la vuelta»", () => {
+    expect(tituloConTurnos(0)).toEqual(["Hay turno", "a la vuelta"]);
+    expect(tituloConTurnos(2.99)).toEqual(["Hay turno", "a la vuelta"]);
+  });
+
+  it("desde 3 km dice a cuántos", () => {
+    expect(A_LA_VUELTA_KM).toBe(3);
+    expect(tituloConTurnos(3)).toEqual(["Hay turno", "a 3 km"]);
+    expect(tituloConTurnos(12.4)).toEqual(["Hay turno", "a 12 km"]);
+    expect(tituloConTurnos(38.6)).toEqual(["Hay turno", "a 39 km"]);
+  });
+
+  it("sin desde dónde medir no promete cercanía", () => {
+    expect(tituloConTurnos(null)).toEqual(["Hay turnos", "abiertos"]);
+    expect(tituloConTurnos(Number.NaN)).toEqual(["Hay turnos", "abiertos"]);
+  });
+
+  it("la lista de abajo se llama «Cerca tuyo» sólo si todos sus turnos lo están", () => {
+    // Lo encontró el revisor, dos veces: arriba «Hay turno a 12 km» y abajo
+    // «Cerca tuyo»; y después, el cercano en la tarjeta y la lista con uno a 30 km.
+    expect(tituloDeLosDemas([0.4])).toBe("Cerca tuyo");
+    expect(tituloDeLosDemas([0.4, 2.99])).toBe("Cerca tuyo");
+    expect(tituloDeLosDemas([3])).toBe("Más turnos");
+    expect(tituloDeLosDemas([0.4, 30])).toBe("Más turnos");
+    expect(tituloDeLosDemas([0.4, null])).toBe("Más turnos");
+    expect(tituloDeLosDemas([Number.NaN])).toBe("Más turnos");
+    expect(tituloDeLosDemas([])).toBe("Más turnos");
   });
 });
 

@@ -123,7 +123,9 @@ async def test_si_no_hay_nadie_a_25_km_mira_mas_lejos_en_el_momento(
     turno = await publicado(client, duenio, en=EN_DOS_DIAS)
 
     [titulo] = await _titulos(client, a_30)
-    assert titulo.startswith("Mozo para el salón el ") and titulo.endswith(", cerca tuyo")
+    # A 30 km no es «cerca tuyo»: dice a cuánto (test_cerca_solo_si_es_cerca.py).
+    assert titulo.startswith("Mozo para el salón el ")
+    assert titulo.endswith(", a 30 km de tu zona")
     assert await _titulos(client, a_45) == []
     assert (await ver(client, turno, duenio))["notified_count"] == 1
 

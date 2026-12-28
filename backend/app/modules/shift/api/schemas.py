@@ -551,6 +551,10 @@ class CheckOutRequest(BaseModel):
 
     latitude: float | None = Field(default=None, ge=-90, le=90)
     longitude: float | None = Field(default=None, ge=-180, le=180)
+    # El error que el teléfono informa para esa posición, en metros. Sin tope:
+    # una compu ubicada por la red puede informar cientos de km, y el margen
+    # que suma ya está acotado (`CHECK_ACCURACY_MARGIN_MAX_KM`).
+    accuracy: float | None = Field(default=None, ge=0)
 
 
 class CompanyCheckInRequest(BaseModel):
@@ -622,6 +626,11 @@ class GeoCheckRequest(BaseModel):
 
     latitude: float = Field(ge=-90, le=90)
     longitude: float = Field(ge=-180, le=180)
+    # El error que el teléfono informa para esa posición, en metros. En la
+    # llegada se suma al radio del local, con tope (`Shift._ensure_at_venue`);
+    # el dato en sí va sin tope: una compu ubicada por la red informa cientos
+    # de km y rechazarle el pedido por eso sería peor que no mirarlo.
+    accuracy: float | None = Field(default=None, ge=0)
 
 
 class ParseShiftTextRequest(BaseModel):

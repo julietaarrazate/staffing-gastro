@@ -791,6 +791,92 @@ async def test_check_out_far_from_venue_is_rejected(client: AsyncClient):
     assert near.json()["status"] == "check_out"
 
 
+# --- El margen de error del teléfono se suma al radio (C32, 2026-12-28) ---
+#
+# Adentro de un local el teléfono se ubica con 50 a 200 metros de error: quien
+# está en la puerta puede figurar a 350 m y la llegada se le rechazaba «por
+# estar lejos». Ahora la app manda ese error (`accuracy`, en metros) y se suma
+# al radio de 300 m, hasta 300 m más.
+
+
+async def _check_con_error(client, shift_id, headers, action, dlat, accuracy):
+    return await client.post(
+        f"/api/v1/shifts/{shift_id}/{action}",
+        headers=headers,
+        json={
+            "latitude": LOCAL["latitude"] + dlat,
+            "longitude": LOCAL["longitude"],
+            "accuracy": accuracy,
+        },
+    )
+
+
+async def test_el_error_del_telefono_se_suma_al_radio_de_la_llegada(client: AsyncClient):
+    shift_id, _e, worker = await _confirmed_shift(
+        client, "margen_e1@staffya.com", "margen_w1@staffya.com", **LOCAL
+    )
+    # A ~400 m con un error de 50 m: sigue afuera (300 + 50).
+    afuera = await _check_con_error(client, shift_id, worker, "check-in", 0.0036, 50)
+    assert afuera.status_code == 400
+    assert "estás a 400 metros" in afuera.json()["detail"]
+    # El mismo punto con un error de 150 m: entra (300 + 150). Antes, 400.
+    adentro = await _check_con_error(client, shift_id, worker, "check-in", 0.0036, 150)
+    assert adentro.status_code == 200
+    assert adentro.json()["status"] == "check_in"
+
+
+async def test_el_margen_tiene_tope_un_error_enorme_no_abre_la_puerta(client: AsyncClient):
+    shift_id, _e, worker = await _confirmed_shift(
+        client, "margen_e2@staffya.com", "margen_w2@staffya.com", **LOCAL
+    )
+    # A ~1 km diciendo «5 km de error»: el margen llega a 300 m y no más.
+    lejos = await _check_con_error(client, shift_id, worker, "check-in", 0.009, 5000)
+    assert lejos.status_code == 400
+    # A ~645 m tampoco: el tope es 600 (300 + 300).
+    casi = await _check_con_error(client, shift_id, worker, "check-in", 0.0058, 5000)
+    assert casi.status_code == 400
+    # A ~590 m, con el margen entero, sí.
+    justo = await _check_con_error(client, shift_id, worker, "check-in", 0.0053, 5000)
+    assert justo.status_code == 200
+
+
+async def test_sin_el_error_del_telefono_el_radio_es_el_de_siempre(client: AsyncClient):
+    """Una app vieja no manda `accuracy`: nada cambia para ella."""
+    shift_id, _e, worker = await _confirmed_shift(
+        client, "margen_e3@staffya.com", "margen_w3@staffya.com", **LOCAL
+    )
+    assert (await _check(client, shift_id, worker, "check-in", 0.0029)).status_code == 400
+    sin_dato = await _check_con_error(client, shift_id, worker, "check-in", 0.0029, None)
+    assert sin_dato.status_code == 400
+    # Un error negativo no existe: se rechaza el pedido, no se resta del radio.
+    negativo = await _check_con_error(client, shift_id, worker, "check-in", 0.0029, -500)
+    assert negativo.status_code == 422
+
+
+async def test_un_error_enorme_no_rechaza_el_pedido(client: AsyncClient):
+    """Una compu ubicada por la red informa cientos de km de error (lo encontró
+    el revisor): el pedido vale, y el margen sigue siendo de 300 m."""
+    shift_id, _e, worker = await _confirmed_shift(
+        client, "margen_e5@staffya.com", "margen_w5@staffya.com", **LOCAL
+    )
+    lejos = await _check_con_error(client, shift_id, worker, "check-in", 0.009, 150_000)
+    assert lejos.status_code == 400  # a 1 km sigue afuera, pero no es un 422
+    en_el_local = await _check_con_error(client, shift_id, worker, "check-in", 0.00045, 150_000)
+    assert en_el_local.status_code == 200
+
+
+async def test_el_margen_vale_tambien_para_la_salida_anticipada(client: AsyncClient):
+    shift_id, _e, worker = await _confirmed_shift(
+        client, "margen_e4@staffya.com", "margen_w4@staffya.com", **LOCAL, **_en_curso()
+    )
+    assert (await _check(client, shift_id, worker, "check-in", 0.00045)).status_code == 200
+    afuera = await _check_con_error(client, shift_id, worker, "check-out", 0.0036, 20)
+    assert afuera.status_code == 400
+    adentro = await _check_con_error(client, shift_id, worker, "check-out", 0.0036, 150)
+    assert adentro.status_code == 200
+    assert adentro.json()["status"] == "check_out"
+
+
 # --- Sólo el barrio: no hay punto exacto contra el que medir (J10, 2026-12-27) ---
 #
 # Un turno o un evento «en otra zona» guarda el CENTRO del barrio como punto. La

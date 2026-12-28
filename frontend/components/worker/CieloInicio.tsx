@@ -8,7 +8,7 @@ import Logo from "@/components/Logo";
 import NotificationBell from "@/components/NotificationBell";
 import { ClockIcon, MapPinIcon, MessageIcon, NavigationIcon } from "@/components/icons";
 import { formatDistance } from "@/lib/format";
-import { esDeHoy, type InicioDeHoy, type InicioEstado, type TurnoDeHoy } from "@/lib/inicio-estado";
+import { esDeHoy, tituloConTurnos, type InicioDeHoy, type InicioEstado, type TurnoDeHoy } from "@/lib/inicio-estado";
 
 /** Lo que la tarjeta «Tu próximo turno» (sólo desde `lg`) sabe del turno de hoy. */
 export interface ProximoTurno {
@@ -25,7 +25,7 @@ export interface ProximoTurno {
  * El cielo del Inicio de quien trabaja: saludo, título, zona y buscador. El
  * título dice la verdad según el estado (`decidirInicio`, lib/inicio-estado):
  * la hora del turno de hoy, cuánto falta para que empiece, hasta cuándo es,
- * «Hay turno a la vuelta», «Todo tranquilo por ahora»; y mientras no se sabe,
+ * «Hay turno a la vuelta» (o a cuántos km), «Todo tranquilo por ahora»; y mientras no se sabe,
  * dos barras de esqueleto con un `h1` sólo para lectores («Inicio»), para que
  * la página nunca quede sin título.
  *
@@ -236,14 +236,17 @@ export default function CieloInicio({
         </h1>
       );
       break;
-    case "con-turnos":
+    case "con-turnos": {
+      const [arriba, abajo] = tituloConTurnos(estado.distanciaKm);
       titulo = (
         <h1 className={`mt-2 ${TITULO} ${ALTO_TITULO}`} data-testid="inicio-titulo">
-          Hay turno{" "}
-          <br />a la vuelta
+          {arriba}{" "}
+          <br />
+          {abajo}
         </h1>
       );
       break;
+    }
   }
 
   if (compu) {
