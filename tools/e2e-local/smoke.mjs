@@ -296,10 +296,13 @@ await step("botón de Google simulado da de alta una cuenta", async () => {
   shots.login = await google.shot("11-login-con-google-simulado");
   await button.click();
   await page.getByText("¿Buscás trabajo o buscás personal?").waitFor({ timeout: 15000 });
-  // Sin fecha de nacimiento (mayores de 18) y sin los términos, los dos botones quedan apagados.
-  assert(await page.getByRole("button", { name: "Busco trabajo", exact: true }).isDisabled(), "se puede elegir el rol sin fecha de nacimiento ni términos");
-  await page.locator('input[name="bday"]').fill("1990-05-10");
+  // Con los términos tildados y sin la fecha de nacimiento (mayores de 18), los botones siguen
+  // apagados: así se ve que lo que falta es la fecha, y no los términos.
+  const buscoTrabajo = page.getByRole("button", { name: "Busco trabajo", exact: true });
   await page.locator('input[type="checkbox"]').check();
+  assert(await buscoTrabajo.isDisabled(), "con los términos aceptados se puede elegir el rol sin fecha de nacimiento");
+  await page.locator('input[name="bday"]').fill("1990-05-10");
+  assert(await buscoTrabajo.isEnabled(), "con la fecha y los términos el botón sigue apagado");
   await page.getByRole("button", { name: "Busco trabajo", exact: true }).click();
   await page.waitForURL("**/bienvenida", { timeout: 20000 });
   await page.getByText("¿Dónde querés trabajar?").waitFor({ timeout: 15000 });

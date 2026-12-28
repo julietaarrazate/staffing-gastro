@@ -83,12 +83,13 @@ export async function correr(ctx) {
     libreHace(lejos7.id, 7);
     await despertarScheduler(com);
   });
-  await ctx.paso("A los 9 minutos de estar libre y sin nadie sale la segunda tanda, a más gente y más lejos, y dice «Sigue libre»", async () => {
+  await ctx.paso("A los 9 minutos de estar libre y sin nadie sale la segunda tanda, a más gente y más lejos; como el turno es urgente, el aviso dice «¡Urgente!» y que todavía busca a alguien", async () => {
     await esperar(async () => marcas(pronto9.id).amplia, "la segunda tanda del turno libre hace 9 min", 100000);
     const n = await esperar(async () => (avisosCerca(pronto9.id) > antes[pronto9.id] ? avisosCerca(pronto9.id) : null), "los avisos de la segunda tanda", 15000);
     afirmar(n - antes[pronto9.id] <= 40, `la segunda tanda avisó a ${n - antes[pronto9.id]} personas y el tope es 40`);
     const ultimo = kit.db(`select title, message from notifications where link = '/turno/${pronto9.id}' and type in ('new_shift_nearby', 'urgent_shift_nearby') order by created_at desc limit 1`)[0];
-    contiene(`${ultimo.title} ${ultimo.message}`, /Sigue libre|todavía busca/i, "el aviso de la segunda tanda no dice que sigue libre");
+    contiene(ultimo.title, /^¡Urgente!/, "el aviso de la segunda tanda de un turno urgente no dice «¡Urgente!»");
+    contiene(ultimo.message, /todavía busca a alguien/i, "el aviso de la segunda tanda de un turno urgente no dice que todavía busca a alguien");
   });
   await ctx.paso("A los 7 minutos todavía NO: no hay segunda tanda ni avisos nuevos", async () => {
     igual(marcas(pronto7.id).amplia, false, "segunda tanda del turno libre hace 7 min");
@@ -104,9 +105,11 @@ export async function correr(ctx) {
     });
     ctx.noCubierto?.("De día, un turno para dentro de 3 días recibe su segunda tanda a los 9 minutos", "el ensayo se corrió entre las 0 y las 8 de Argentina: a esa hora esa tanda espera a las 8. Correrlo de día para cubrirlo.");
   } else {
-    await ctx.paso("De día, un turno para dentro de 3 días también recibe su segunda tanda a los 9 minutos, y no a los 7", async () => {
+    await ctx.paso("De día, un turno para dentro de 3 días también recibe su segunda tanda a los 9 minutos, y no a los 7; como no es urgente, el aviso dice «Sigue libre»", async () => {
       await esperar(async () => marcas(lejos9.id).amplia, "la segunda tanda del turno para dentro de 3 días", 100000);
-      afirmar(avisosCerca(lejos9.id) > antes[lejos9.id], "la segunda tanda no dejó avisos nuevos");
+      await esperar(async () => avisosCerca(lejos9.id) > antes[lejos9.id], "los avisos de la segunda tanda del turno para dentro de 3 días", 15000);
+      const ultimo = kit.db(`select title from notifications where link = '/turno/${lejos9.id}' and type in ('new_shift_nearby', 'urgent_shift_nearby') order by created_at desc limit 1`)[0];
+      contiene(ultimo.title, /^Sigue libre/, "el aviso de la segunda tanda de un turno que no es urgente no dice «Sigue libre»");
       igual(marcas(lejos7.id).amplia, false, "segunda tanda del turno libre hace 7 min");
     });
     ctx.noCubierto?.("De madrugada (0 a 8) la segunda tanda de un turno que puede esperar no sale", "el ensayo se corrió de día. Lo cubre la prueba del servidor de las tandas de avisos.");

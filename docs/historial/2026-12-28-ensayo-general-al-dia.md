@@ -38,4 +38,12 @@ prueba de humo, 20 de 20. Los tres no cubiertos: el pago con confirmación de la
 existe en el producto), el rebote de un mail avisado más tarde (el arnés no lo simula) y la segunda
 tanda de día para un turno lejano (se corrió de madrugada; la cubre la prueba del servidor).
 
-**Queda para después:** correrlo de día una vez antes de abrir, para cubrir esa rama.
+**Lo que pidió la revisión del guion** (otro agente, mismo día): dos afirmaciones no distinguían
+lo que decían comprobar. En la prueba de humo, el alta con Google miraba el botón apagado sin
+fecha y sin términos a la vez: ahora tilda los términos, comprueba que sigue apagado y recién ahí
+carga la fecha. En «Urgente», el paso de la segunda tanda decía «Sigue libre» mirando un turno
+urgente, cuyo aviso dice «¡Urgente!» y «todavía busca a alguien»: ahora afirma eso, y el «Sigue
+libre» se afirma donde corresponde, en el turno que no es urgente (rama de día).
+
+**Queda para después:** correrlo de día una vez antes de abrir, para cubrir esa rama (incluida la
+afirmación de «Sigue libre», que de madrugada no se ejecuta).
