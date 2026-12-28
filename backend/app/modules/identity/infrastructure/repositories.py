@@ -19,7 +19,10 @@ from app.modules.identity.domain.entities import (
     TermsAcceptance,
     User,
 )
-from app.modules.identity.domain.exceptions import EmailAlreadyExistsError
+from app.modules.identity.domain.exceptions import (
+    EmailAlreadyConfirmedError,
+    EmailAlreadyExistsError,
+)
 from app.modules.identity.domain.repositories import (
     EmailVerificationTokenRepository,
     PasswordResetTokenRepository,
@@ -137,6 +140,7 @@ def _to_entity(model: UserModel) -> User:
         confirmation_sent_at=model.confirmation_sent_at,
         confirmation_reminders=model.confirmation_reminders,
         confirmation_failed_attempts=model.confirmation_failed_attempts,
+        email_version=model.email_version,
         is_test_account=model.is_test_account,
         created_at=model.created_at,
         updated_at=model.updated_at,
@@ -323,6 +327,44 @@ class SqlAlchemyUserRepository(UserRepository):
         if model is None:
             raise ValueError("El usuario no existe")
         return _to_entity(model)
+
+    async def change_unconfirmed_email(self, user: User, new_email: str) -> User:
+        try:
+            result = await self._session.execute(
+                update(UserModel)
+                .where(UserModel.id == user.id)
+                .where(UserModel.is_verified.is_(False))
+                .where(UserModel.email_version == user.email_version)
+                .values(email=new_email, email_version=UserModel.email_version + 1)
+                .execution_options(synchronize_session=False)
+            )
+            await self._session.commit()
+        except IntegrityError as exc:
+            await self._session.rollback()
+            # Otra cuenta se quedó con esa dirección entre el chequeo previo
+            # y esta escritura: el mismo caso que el email repetido del alta.
+            if _is_email_taken(exc):
+                raise EmailAlreadyExistsError(new_email) from exc
+            raise
+        if result.rowcount != 1:
+            # Se confirmó o se corrigió mientras tanto: no se pisa.
+            raise EmailAlreadyConfirmedError()
+        model = await self._session.get(UserModel, user.id, populate_existing=True)
+        if model is None:
+            raise ValueError("El usuario no existe")
+        return _to_entity(model)
+
+    async def confirm_email(self, user_id: UUID, email_version: int) -> bool:
+        result = await self._session.execute(
+            update(UserModel)
+            .where(UserModel.id == user_id)
+            .where(UserModel.is_verified.is_(False))
+            .where(UserModel.email_version == email_version)
+            .values(is_verified=True)
+            .execution_options(synchronize_session=False)
+        )
+        await self._session.commit()
+        return result.rowcount == 1
 
     async def mark_confirmation_sent(self, user: User, when: datetime) -> None:
         await self._session.execute(
@@ -902,6 +944,7 @@ def _verification_token_to_entity(
         expires_at=model.expires_at,
         used_at=model.used_at,
         created_at=model.created_at,
+        email_version=model.email_version,
     )
 
 
@@ -920,6 +963,7 @@ class SqlAlchemyEmailVerificationTokenRepository(
             token_hash=token.token_hash,
             expires_at=token.expires_at,
             used_at=token.used_at,
+            email_version=token.email_version,
         )
         self._session.add(model)
         await self._session.commit()

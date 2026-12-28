@@ -102,6 +102,14 @@ class UpdateMeRequest(BaseModel):
         return stripped
 
 
+class CorrectEmailRequest(BaseModel):
+    """Corregir la dirección de una cuenta que todavía no la confirmó. Pide la
+    contraseña: una sesión abierta en otro teléfono no alcanza."""
+
+    email: EmailStr
+    password: str = Field(min_length=1, max_length=200)
+
+
 class LoginRequest(BaseModel):
     email: EmailStr
     password: str
@@ -153,6 +161,15 @@ class ResendVerificationResponse(BaseModel):
     verificado (anti-enumeración, mismo criterio que `ForgotPasswordResponse`)."""
 
     message: str = "Si el email existe y todavía no está verificado, te enviamos un enlace."
+
+
+class CorrectEmailResponse(BaseModel):
+    """La dirección nueva y si el mail de confirmación salió hacia ella. Con
+    `mail_sent` en falso la dirección igual quedó cambiada: el mail se pide
+    de nuevo desde la banda."""
+
+    email: EmailStr
+    mail_sent: bool
 
 
 class ResendMyVerificationResponse(BaseModel):

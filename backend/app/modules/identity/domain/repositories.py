@@ -119,6 +119,24 @@ class UserRepository(ABC):
         decidir después de que otro pedido pudo cambiarlo."""
 
     @abstractmethod
+    async def change_unconfirmed_email(self, user: User, new_email: str) -> User:
+        """Cambia la dirección de una cuenta que todavía no la confirmó y sube
+        su `email_version`, en una sola escritura que sólo vale si la cuenta
+        sigue sin confirmar y en la versión que se leyó. Devuelve la cuenta
+        como quedó.
+
+        `EmailAlreadyExistsError` si la dirección ya es de otra cuenta (también
+        si otra alta ganó en el medio); `EmailAlreadyConfirmedError` si
+        mientras tanto la cuenta se confirmó o ya se corrigió."""
+
+    @abstractmethod
+    async def confirm_email(self, user_id: UUID, email_version: int) -> bool:
+        """Marca la cuenta como confirmada sólo si su dirección sigue siendo
+        la de `email_version` (la del enlace). Devuelve si quedó confirmada
+        por este pedido: `False` si la dirección cambió mientras tanto o si
+        ya estaba confirmada."""
+
+    @abstractmethod
     async def mark_confirmation_sent(self, user: User, when: datetime) -> None:
         """Anota que el mail de confirmación de esta cuenta salió, si todavía
         no estaba anotado (queda la primera vez). Deja `user` al día."""

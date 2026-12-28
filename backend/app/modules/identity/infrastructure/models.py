@@ -57,6 +57,12 @@ class UserModel(Base):
     confirmation_last_attempt_at: Mapped[datetime | None] = mapped_column(
         DateTime(timezone=True), nullable=True
     )
+    # Versión de la dirección (migración 0090): sube cada vez que una cuenta
+    # sin confirmar corrige su email. Un enlace de confirmación sólo sirve
+    # si salió a la dirección de esta versión.
+    email_version: Mapped[int] = mapped_column(
+        Integer, nullable=False, default=0, server_default="0"
+    )
     # Cuenta de prueba (ADR-0049, migración 0080): sólo se cruza con otras
     # de prueba y queda fuera de los números. La pone o la saca la admin.
     is_test_account: Mapped[bool] = mapped_column(
@@ -136,6 +142,11 @@ class EmailVerificationTokenModel(Base):
     token_hash: Mapped[str] = mapped_column(String(64), unique=True, index=True, nullable=False)
     expires_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
     used_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    # La versión de la dirección a la que salió este enlace (0090): ver
+    # `UserModel.email_version`.
+    email_version: Mapped[int] = mapped_column(
+        Integer, nullable=False, default=0, server_default="0"
+    )
     created_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), server_default=func.now(), nullable=False
     )

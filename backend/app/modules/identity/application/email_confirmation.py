@@ -99,6 +99,9 @@ class ConfirmationMailer:
                 user_id=user.id,
                 token_hash=hash_token(raw_token),
                 expires_at=now + EMAIL_VERIFICATION_TOKEN_TTL,
+                # El enlace vale para la dirección a la que sale: si la
+                # persona la corrige después, deja de confirmar la cuenta.
+                email_version=user.email_version,
             )
         )
         return f"{settings.frontend_url}/verificar-email?token={raw_token}"
