@@ -58,6 +58,18 @@ class MatchWeights:
 
 DEFAULT_WEIGHTS = MatchWeights()
 
+# Carril urgente (ADR-0060): la distancia pesa como siempre, y el 15 % de los
+# años que la persona declara (nadie los comprueba) pasa a los turnos que
+# terminó en Oído en ese puesto, que es un dato comprobado.
+URGENTE_WEIGHTS = MatchWeights(
+    distance=0.30,
+    experience=0.0,
+    reputation=0.25,
+    punctuality=0.15,
+    performance=0.15,
+    proven_experience=0.15,
+)
+
 # Carril programado (ADR-0031): la distancia sólo filtra (dentro del radio) y
 # su 30 % se reparte entre experiencia comprobada (+15) y cumplimiento (+15).
 PROGRAMADO_WEIGHTS = MatchWeights(

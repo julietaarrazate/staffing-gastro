@@ -2,9 +2,11 @@
 
 Combina distancia, experiencia, reputación, puntualidad e historial de
 desempeño, según el spec del motor de matching de Oído. Con qué peso entra
-cada uno depende del carril (ADR-0031): en el urgente pesa la distancia
-(`DEFAULT_WEIGHTS`); en el programado la distancia sólo filtra y pesa la
-experiencia comprobada en el puesto (`PROGRAMADO_WEIGHTS`).
+cada uno depende del carril (ADR-0031, ADR-0060): en el urgente pesa la
+distancia y, en vez de los años declarados, los turnos hechos en el puesto
+(`URGENTE_WEIGHTS`); en el programado la distancia sólo filtra y pesa la
+experiencia comprobada en el puesto (`PROGRAMADO_WEIGHTS`). Sin turno contra
+el cual medir (la búsqueda), los de siempre (`DEFAULT_WEIGHTS`).
 """
 
 from collections.abc import Callable
@@ -41,8 +43,20 @@ def _proven_experience_score(turnos_en_el_puesto: int) -> float:
     return min(max(turnos_en_el_puesto, 0) / PROVEN_EXPERIENCE_CAP_SHIFTS, 1.0)
 
 
-def _reputation_score(rating: float) -> float:
-    return min(max(rating / 5.0, 0.0), 1.0)
+# ADR-0060: sin turnos hechos, o sin ninguna calificación todavía, no hay dato.
+# Vale como neutro (igual que el desempeño sin historial): hasta el 2026-12-28
+# valía «cero estrellas», el peor puntaje posible, por no haber hecho nada.
+REPUTACION_SIN_DATOS = 0.5
+
+
+def _reputation_score(rating: float, events_completed: int | None = None) -> float:
+    """La calificación, de 0 a 1. Las estrellas van de 1 a 5, así que un
+    promedio de 0 es «nadie la calificó»; y una calificación sin turnos hechos
+    que la respalden tampoco cuenta (mismo criterio que
+    `orden_postulantes.calificacion_respaldada`)."""
+    if rating <= 0 or (events_completed is not None and events_completed <= 0):
+        return REPUTACION_SIN_DATOS
+    return min(rating / 5.0, 1.0)
 
 
 # ADR-0047: con menos de 3 turnos que cuentan no hay dato de puntualidad (las
@@ -117,7 +131,7 @@ def score_candidate(
     return ScoreBreakdown(
         distance_score=_distance_score(distance_km, max_radius_km),
         experience_score=_experience_score(candidate.years_experience),
-        reputation_score=_reputation_score(candidate.rating),
+        reputation_score=_reputation_score(candidate.rating, candidate.events_completed),
         punctuality_score=_punctuality_score(
             candidate.punctuality_rate, candidate.punctuality_samples
         ),

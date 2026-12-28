@@ -20,6 +20,7 @@ from app.modules.matching.domain.scoring import (
     _performance_score,
     _punctuality_score,
     _reputation_score,
+    REPUTACION_SIN_DATOS,
     rank_candidates,
     score_candidate,
 )
@@ -27,6 +28,7 @@ from app.modules.matching.domain.value_objects import (
     DEFAULT_MAX_RADIUS_KM,
     DEFAULT_WEIGHTS,
     EXPERIENCE_CAP_YEARS,
+    URGENTE_WEIGHTS,
     MatchWeights,
 )
 from app.modules.worker.domain.value_objects import WorkerSkill
@@ -180,31 +182,65 @@ def test_candidate_with_more_than_ten_years_is_capped_via_score_candidate():
 # --- Reputación (rating 0..5) ------------------------------------------------
 
 
-def test_reputation_score_normalizes_rating_from_0_to_5():
-    assert _reputation_score(0.0) == 0.0
+def test_reputation_score_normalizes_rating_from_1_to_5():
+    assert _reputation_score(1.0) == pytest.approx(0.2)
     assert _reputation_score(2.5) == pytest.approx(0.5)
     assert _reputation_score(5.0) == 1.0
 
 
 def test_reputation_score_clamps_out_of_range_values():
-    assert _reputation_score(-1.0) == 0.0
     assert _reputation_score(7.0) == 1.0
+    # Las estrellas van de 1 a 5: cero o menos es «nadie la calificó».
+    assert _reputation_score(0.0) == REPUTACION_SIN_DATOS
+    assert _reputation_score(-1.0) == REPUTACION_SIN_DATOS
 
 
-def test_new_worker_with_no_reviews_gets_worst_reputation_score_not_neutral():
-    # BUG?: a diferencia del factor distancia (neutral 0.5 sin geo) y del factor
-    # desempeño (neutral 0.5 sin historial, por el suavizado +1), un trabajador
-    # recién registrado tiene `rating=0.0` por default (ver
-    # worker/infrastructure/models.py) y por lo tanto `reputation_score == 0.0`,
-    # el peor puntaje posible en ese factor (peso 0.25) en vez de un valor
-    # neutral. Esto penaliza a los trabajadores nuevos sin reseñas todavía,
-    # aunque no hayan hecho nada mal. Se documenta el comportamiento actual;
-    # no se corrige acá porque no fue pedido y podría ser intencional
-    # (favorecer trabajadores con historial comprobado).
-    brand_new_worker = _candidate(rating=0.0, events_completed=0, cancellations=0)
+def test_una_persona_nueva_vale_neutro_en_calificacion_no_cero_estrellas():
+    """ADR-0060. Hasta el 2026-12-28 quien recién se registraba (`rating=0.0`
+    por defecto) valía el peor puntaje posible en un factor que pesa 0,25, sin
+    haber hecho nada mal. Ahora, como el desempeño sin historial, es neutro."""
+    nueva = _candidate(rating=0.0, events_completed=0, cancellations=0)
+    breakdown = score_candidate(nueva, _requirement())
+    assert breakdown.reputation_score == REPUTACION_SIN_DATOS == 0.5
+
+
+def test_una_calificacion_sin_turnos_hechos_que_la_respalden_no_cuenta():
+    assert _reputation_score(5.0, 0) == REPUTACION_SIN_DATOS
+    assert _reputation_score(5.0, 1) == 1.0
+    # Terminó turnos y todavía nadie la calificó: tampoco es «cero estrellas».
+    assert _reputation_score(0.0, 3) == REPUTACION_SIN_DATOS
+
+
+def test_una_persona_nueva_ya_no_queda_debajo_de_quien_tiene_una_sola_resena_de_una_estrella():
+    """El caso del repaso (LOG4): a la misma distancia, quien tenía un turno y
+    una reseña de 1 estrella quedaba 0,125 arriba de una persona nueva."""
+    nueva = _candidate(rating=0.0, events_completed=0, punctuality_samples=0)
+    una_estrella = _candidate(rating=1.0, events_completed=1, punctuality_samples=1)
     requirement = _requirement()
-    breakdown = score_candidate(brand_new_worker, requirement)
-    assert breakdown.reputation_score == 0.0
+    puntaje = {
+        c.profile_id: score_candidate(c, requirement).total(DEFAULT_WEIGHTS)
+        for c in (nueva, una_estrella)
+    }
+    assert puntaje[nueva.profile_id] == pytest.approx(puntaje[una_estrella.profile_id])
+    # Y sigue debajo de quien cumplió y está bien calificada.
+    veterana = _candidate(rating=4.8, events_completed=12)
+    assert score_candidate(veterana, requirement).total(DEFAULT_WEIGHTS) > puntaje[nueva.profile_id]
+
+
+def test_en_el_urgente_pesan_los_turnos_hechos_en_el_puesto_no_los_anios_declarados():
+    """ADR-0060: el 15 % de los años declarados (que nadie comprueba) pasa, en
+    el carril urgente, a los turnos terminados en Oído en ese puesto."""
+    assert URGENTE_WEIGHTS.experience == 0.0
+    assert URGENTE_WEIGHTS.proven_experience == pytest.approx(0.15)
+    assert URGENTE_WEIGHTS.distance == DEFAULT_WEIGHTS.distance
+    dice_diez_anios = _candidate(years_experience=10, turnos_en_el_puesto=0)
+    hizo_diez_turnos = _candidate(years_experience=0, turnos_en_el_puesto=10)
+    requirement = _requirement()
+    urgente = rank_candidates([dice_diez_anios, hizo_diez_turnos], requirement, URGENTE_WEIGHTS)
+    assert [r.profile_id for r in urgente] == [hizo_diez_turnos.profile_id, dice_diez_anios.profile_id]
+    # Con los pesos de la búsqueda (sin turno contra el cual medir), como antes.
+    de_siempre = rank_candidates([hizo_diez_turnos, dice_diez_anios], requirement, DEFAULT_WEIGHTS)
+    assert [r.profile_id for r in de_siempre] == [dice_diez_anios.profile_id, hizo_diez_turnos.profile_id]
 
 
 # --- Puntualidad --------------------------------------------------------------

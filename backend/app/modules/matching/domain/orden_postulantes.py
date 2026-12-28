@@ -2,8 +2,9 @@
 
 Hay dos carriles. En el **programado** manda que la persona calce: cada
 criterio sólo desempata al anterior, y la distancia no entra. En el
-**urgente** (lo marcó el comercio, o empieza en menos de 6 horas) el orden es
-el de antes de P2, hasta que P4 defina el suyo.
+**urgente** (lo marcó el comercio, o empieza en menos de 6 horas) van primero
+la gente que el local ya conoce y quien nunca faltó, y después el historial
+(ADR-0060): en un turno para dentro de una hora una ausencia no tiene arreglo.
 
 En los dos, quien ya tuvo este turno y lo dejó va siempre al final (ADR-0026).
 """
@@ -120,10 +121,15 @@ def clave_programado(senales: SenalesPostulante) -> tuple:
 
 
 def clave_urgente(senales: SenalesPostulante) -> tuple:
-    """Clave de orden del carril urgente: la de antes de P2 (primero quien
-    tiene turnos hechos; después calificación, puntualidad y cantidad)."""
+    """Clave de orden del carril urgente (ADR-0060, menor va primero): la
+    favorita del local o quien ya trabajó ahí; después quien no tiene
+    ausencias; después lo de siempre (quien tiene turnos hechos, calificación,
+    puntualidad y cantidad). Hasta el 2026-12-28 no miraba ni la confianza del
+    local ni las ausencias."""
     return (
         senales.desasignada,
+        not (senales.es_favorito or senales.trabajo_aca),
+        senales.ausencias > 0,
         senales.turnos_hechos == 0,
         -_acotar(senales.calificacion, 5.0),
         -_acotar(senales.puntualidad, 1.0),

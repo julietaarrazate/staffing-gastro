@@ -25,8 +25,8 @@ from app.modules.matching.domain.repositories import CandidateRepository, NearAr
 from app.modules.matching.domain.scoring import puntualidad_para_ordenar, rank_candidates
 from app.modules.matching.domain.value_objects import (
     DEFAULT_MAX_RADIUS_KM,
-    DEFAULT_WEIGHTS,
     PROGRAMADO_WEIGHTS,
+    URGENTE_WEIGHTS,
     MatchWeights,
 )
 from app.modules.company.domain.repositories import CompanyProfileRepository
@@ -121,7 +121,8 @@ class MatchingService:
 
         Sin `weights`, los del carril del turno (ADR-0031): en el programado
         la distancia sólo filtra y pesa la experiencia comprobada en el
-        puesto; en el urgente, los de siempre."""
+        puesto; en el urgente pesa la distancia y, en vez de los años
+        declarados, los turnos hechos en el puesto (ADR-0060)."""
         shift = await self._shifts.get_by_id(shift_id)
         # No revelamos turnos de otros comercios: se tratan como inexistentes.
         if shift is None or shift.company_id != company_id:
@@ -165,7 +166,7 @@ class MatchingService:
             urgente = es_carril_urgente(
                 shift.urgent, shift.start_at, _ahora()
             )
-            weights = DEFAULT_WEIGHTS if urgente else PROGRAMADO_WEIGHTS
+            weights = URGENTE_WEIGHTS if urgente else PROGRAMADO_WEIGHTS
         if weights.proven_experience > 0 and candidates:
             terminados = await self._shifts.count_finished_by_workers(
                 [c.profile_id for c in candidates],

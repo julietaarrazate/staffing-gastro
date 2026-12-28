@@ -53,8 +53,11 @@ marcó o si empieza en menos de 6 horas; si no, **programado**.
   5. calificación, en décimas y sólo con turnos hechos que la respalden;
   6. identidad verificada;
   7. quién se postuló antes.
-- **Urgente.** El orden de antes de P2, hasta que P4 defina el suyo: primero
-  quien tiene turnos hechos; después calificación, puntualidad y cantidad.
+- **Urgente** ([ADR-0060](../adr/ADR-0060-orden-del-urgente-y-persona-nueva.md),
+  2026-12-28): primero la favorita del local o quien ya trabajó ahí; después
+  quien no tiene ausencias; después quien tiene turnos hechos, calificación,
+  puntualidad y cantidad. Hasta esa fecha no miraba ni la confianza del local
+  ni las ausencias, y la lista se daba vuelta cuando el turno pasaba a urgente.
 - En los dos, quien tuvo el turno y lo dejó va al final (ADR-0026).
 
 La respuesta suma `es_favorito`, `trabajo_aca`, `turnos_en_el_puesto` y
@@ -71,18 +74,25 @@ No persiste entidades; calcula un score puro y ordenable.
   que pide el turno, y su cuenta tiene que ser de **trabajador** y estar
   **activa** (un admin con un perfil viejo de pruebas o un suspendido no
   salen como candidatos, ni en el mapa, ni reciben el aviso de turno cerca).
-- **Factores y pesos del carril urgente** (`DEFAULT_WEIGHTS`; es también el
-  puntaje del aviso «Turno cerca tuyo» al publicar):
+- **Factores y pesos de siempre** (`DEFAULT_WEIGHTS`: la búsqueda de personas
+  y el aviso «Turno cerca tuyo» de un turno programado):
 
   | Factor | Peso | Idea |
   |--------|------|------|
   | Distancia | **0.30** | más cerca, mejor (Haversine; radio máx. 25 km) |
-  | Reputación (rating) | **0.25** | rating/5 |
-  | Experiencia | 0.15 | años, con tope de 10 |
+  | Reputación (rating) | **0.25** | rating/5; sin datos, neutro |
+  | Experiencia | 0.15 | años declarados, con tope de 10 |
   | Puntualidad | 0.15 | tasa de puntualidad |
   | Desempeño | 0.15 | trabajos completados vs. cancelaciones + no-shows |
 
   Sin geolocalización en alguna punta, la distancia puntúa **neutral (0.5)**.
+  Sin turnos hechos, o sin ninguna calificación todavía, la reputación también
+  (**0.5**, ADR-0060): hasta el 2026-12-28 una persona nueva valía «cero
+  estrellas».
+- **Carril urgente** (`URGENTE_WEIGHTS`, ADR-0060: recomendados y aviso de un
+  turno urgente): igual que la tabla, salvo que el 0.15 de los años declarados
+  pasa a la experiencia comprobada (turnos terminados en Oído en ese puesto,
+  con tope de 10).
 - **Recomendados de un turno programado** (`PROGRAMADO_WEIGHTS`, ADR-0031): la
   distancia **sólo filtra** (peso 0, el radio sigue cortando) y su 30 % se
   reparte en experiencia comprobada (0.15: turnos terminados en Oído en ese
