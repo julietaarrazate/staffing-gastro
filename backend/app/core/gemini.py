@@ -676,7 +676,8 @@ usuario. Devolvé:
   la conversación. No inventes políticas, plazos ni montos que no estén en la conversación (ej.
   reembolsos, tiempos de resolución exactos) — si hace falta algo así, sugerí pedir más info o
   escalar en vez de prometerlo. No te identifiques como IA en el texto de `suggested_reply` (lo
-  firma la persona de soporte)."""
+  firma la persona de soporte).
+Donde dice [dato] había un mail o un número (teléfono, documento, cuenta) que se tapó antes de mandarte el texto: no lo inventes ni lo completes; si hace falta, decí «el dato que nos pasaste»."""
 
 _SUPPORT_RESPONSE_SCHEMA = {
     "type": "OBJECT",
@@ -711,12 +712,18 @@ _TRANSCRIPT_MAX_CHARS = 6000
 _DATO_PERSONAL = re.compile(r"[\w.+-]+@[\w-]+(?:\.[\w-]+)+|\+?\d[\d\s().-]{6,}\d")
 
 
+def _sin_datos_personales(texto: str) -> str:
+    """Tapa los mails y las tiras largas de dígitos de un texto que sale del
+    servidor. Los nombres no se pueden tapar con una regla: quedan."""
+    return _DATO_PERSONAL.sub("[dato]", texto)
+
+
 def _dato_de_terceros(texto: str) -> str:
     """Texto de un caso ajeno, listo para ir como DATO dentro del pedido:
     en una línea, recortado, sin datos personales evidentes y sin nada que
     pueda cerrar la etiqueta que lo delimita o hacerse pasar por otra."""
     texto = " ".join(texto.split())
-    texto = _DATO_PERSONAL.sub("[dato]", texto)
+    texto = _sin_datos_personales(texto)
     texto = texto.replace("<", "‹").replace(">", "›")
     if len(texto) > _PRECEDENTE_MAX_CHARS:
         texto = texto[:_PRECEDENTE_MAX_CHARS] + "…"
@@ -759,7 +766,12 @@ async def suggest_ticket_reply(
     if not ia_configurada():
         raise GeminiNotConfiguredError()
 
-    transcript = transcript[-_TRANSCRIPT_MAX_CHARS:]
+    # La consulta sale del servidor hacia Google: los mails y los números
+    # (teléfono, documento, cuenta) no hacen falta para sugerir una respuesta,
+    # y quien la revisa los tiene en la pantalla. Se tapan antes de recortar,
+    # para que el recorte no deje medio número a la vista.
+    subject = _sin_datos_personales(subject)
+    transcript = _sin_datos_personales(transcript)[-_TRANSCRIPT_MAX_CHARS:]
     payload = {
         "systemInstruction": {"parts": [{"text": _SUPPORT_SYSTEM_INSTRUCTION}]},
         "contents": [

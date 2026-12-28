@@ -1,12 +1,16 @@
 """Tests de integración del módulo support (tickets de soporte usuario ↔ Oído)."""
 
 import json
+from datetime import datetime, timedelta, timezone
+from uuid import UUID
 
 import pytest
 from httpx import AsyncClient
+from sqlalchemy import update
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
-from tests.conftest import auth_headers, make_admin
+from app.modules.support.infrastructure.models import SupportTicketModel
+from tests.conftest import DEFAULT_PASSWORD, auth_headers, make_admin
 from tests.test_gemini_shift_parser import _FakeAsyncClient, configured_gemini  # noqa: F401
 
 pytestmark = pytest.mark.asyncio
@@ -614,3 +618,128 @@ async def test_un_ticket_abierto_por_alguien_del_equipo_no_es_un_precedente(
     )
     assert response.json()["precedents_used"] == 0
     assert "Prueba interna" not in _FakeAsyncClient.last_payload["contents"][0]["parts"][0]["text"]
+
+
+# --- Lo que sale del servidor hacia la IA (auditoría antes de la beta) ------
+
+
+async def test_la_consulta_viaja_a_la_ia_sin_mails_ni_numeros(
+    client: AsyncClient, session_factory: async_sessionmaker[AsyncSession], configured_gemini
+):
+    """Soporte es el canal por el que la gente pide sus datos: en una consulta
+    aparecen mails, teléfonos, documentos y cuentas. Para sugerir una
+    respuesta no hacen falta, y quien la revisa los tiene en la pantalla."""
+    worker = await auth_headers(client, "worker", "w_sup_tapa@staffya.com")
+    admin = await _make_admin(client, session_factory, "admin_sup_tapa@staffya.com")
+    nuevo = await client.post(
+        "/api/v1/support/tickets", headers=worker,
+        json={
+            "category": "pagos",
+            "subject": "No me pagaron, mi cel es 11 5555-4444",
+            "body": (
+                "Hola, soy Ana. Mi mail es ana.perez@mail.com y mi DNI 30.111.222.\n"
+                "El CBU es 0000003100012345678901. Me deben 45000 pesos."
+            ),
+        },
+    )
+    ticket_id = nuevo.json()["id"]
+    await client.post(
+        f"/api/v1/support/tickets/{ticket_id}/messages", headers=admin,
+        json={"body": "Gracias Ana. Te escribimos a ana.perez@mail.com."},
+    )
+
+    _FakeAsyncClient.next_gemini_text = json.dumps({"summary": "s", "suggested_reply": "r"})
+    response = await client.post(
+        f"/api/v1/support/tickets/{ticket_id}/ai-suggestion", headers=admin
+    )
+
+    assert response.status_code == 200, response.text
+    enviado = _FakeAsyncClient.last_payload["contents"][0]["parts"][0]["text"]
+    for dato in ("ana.perez@mail.com", "5555-4444", "30.111.222", "0000003100012345678901"):
+        assert dato not in enviado
+    assert "[dato]" in enviado
+    # Lo que sirve para contestar sigue ahí: el relato, el monto y quién habla.
+    assert "Me deben 45000 pesos." in enviado
+    assert "Usuario: Hola, soy Ana." in enviado
+    assert "Soporte: Gracias Ana." in enviado
+    # Y la IA sabe qué es ese hueco, para no inventarlo.
+    instruccion = _FakeAsyncClient.last_payload["systemInstruction"]["parts"][0]["text"]
+    assert "[dato]" in instruccion
+
+
+async def test_la_consulta_de_una_cuenta_eliminada_no_sale_de_ejemplo(
+    client: AsyncClient, session_factory: async_sessionmaker[AsyncSession], configured_gemini
+):
+    """Ana escribe, Soporte le contesta y cierra, y Ana elimina su cuenta: su
+    consulta no puede seguir viajando como ejemplo en las sugerencias de
+    otras personas."""
+    ana = await auth_headers(client, "worker", "w_sup_baja@staffya.com")
+    otra = await auth_headers(client, "worker", "w_sup_baja2@staffya.com")
+    admin = await _make_admin(client, session_factory, "admin_sup_baja@staffya.com")
+    await _ticket_resuelto(
+        client, ana, admin,
+        categoria="pagos", asunto="No me pagó",
+        consulta="Jorge Ruiz del bar La Esquina no me pagó.",
+        respuesta="Hablamos con el comercio y te avisamos.",
+    )
+    baja = await client.post(
+        "/api/v1/auth/me/delete", headers=ana, json={"password": DEFAULT_PASSWORD}
+    )
+    assert baja.status_code == 204, baja.text
+
+    nuevo = await client.post(
+        "/api/v1/support/tickets", headers=otra,
+        json={"category": "pagos", "subject": "No me pagaron", "body": "Terminó hace 3 días."},
+    )
+    _FakeAsyncClient.next_gemini_text = json.dumps({"summary": "s", "suggested_reply": "r"})
+    response = await client.post(
+        f"/api/v1/support/tickets/{nuevo.json()['id']}/ai-suggestion", headers=admin
+    )
+
+    assert response.status_code == 200, response.text
+    assert response.json()["precedents_used"] == 0
+    enviado = _FakeAsyncClient.last_payload["contents"][0]["parts"][0]["text"]
+    assert "Jorge Ruiz" not in enviado
+    assert "La Esquina" not in enviado
+
+
+async def test_una_consulta_cerrada_hace_mas_de_noventa_dias_no_sale_de_ejemplo(
+    client: AsyncClient, session_factory: async_sessionmaker[AsyncSession], configured_gemini
+):
+    worker = await auth_headers(client, "worker", "w_sup_vieja@staffya.com")
+    otra = await auth_headers(client, "worker", "w_sup_vieja2@staffya.com")
+    admin = await _make_admin(client, session_factory, "admin_sup_vieja@staffya.com")
+    vieja = await _ticket_resuelto(
+        client, otra, admin,
+        categoria="pagos", asunto="Pago atrasado",
+        consulta="Pasó una semana y no cobré lo de marzo.",
+        respuesta="Ya le escribimos al comercio.",
+    )
+    reciente = await _ticket_resuelto(
+        client, otra, admin,
+        categoria="pagos", asunto="Pago de menos",
+        consulta="Me pagaron menos de lo acordado.",
+        respuesta="El pago lo acuerdan con el comercio.",
+    )
+    async with session_factory() as session:
+        for ticket_id, dias in ((vieja, 91), (reciente, 89)):
+            await session.execute(
+                update(SupportTicketModel)
+                .where(SupportTicketModel.id == UUID(ticket_id))
+                .values(updated_at=datetime.now(timezone.utc) - timedelta(days=dias))
+            )
+        await session.commit()
+
+    nuevo = await client.post(
+        "/api/v1/support/tickets", headers=worker,
+        json={"category": "pagos", "subject": "No me pagaron", "body": "Terminó hace 3 días."},
+    )
+    _FakeAsyncClient.next_gemini_text = json.dumps({"summary": "s", "suggested_reply": "r"})
+    response = await client.post(
+        f"/api/v1/support/tickets/{nuevo.json()['id']}/ai-suggestion", headers=admin
+    )
+
+    assert response.json()["precedents_used"] == 1
+    enviado = _FakeAsyncClient.last_payload["contents"][0]["parts"][0]["text"]
+    assert "lo de marzo" not in enviado
+    assert "Me pagaron menos de lo acordado." in enviado

@@ -232,7 +232,12 @@ class SqlAlchemySupportMessageRepository(SupportMessageRepository):
 
 
     async def list_resolved_cases(
-        self, category: TicketCategory, *, exclude_ticket_id: UUID, limit: int
+        self,
+        category: TicketCategory,
+        *,
+        exclude_ticket_id: UUID,
+        limit: int,
+        since: datetime,
     ) -> list[ResolvedCase]:
         # «El equipo» es quien tiene rol admin, dicho explícito (no «cualquiera
         # que no sea el dueño»), y el dueño no puede ser del equipo: un ticket
@@ -258,7 +263,10 @@ class SqlAlchemySupportMessageRepository(SupportMessageRepository):
                     SupportTicketModel.category == category.value,
                     SupportTicketModel.status == TicketStatus.CERRADO.value,
                     SupportTicketModel.id != exclude_ticket_id,
+                    SupportTicketModel.updated_at >= since,
                     dueno.role != UserRole.ADMIN.value,
+                    # Quien eliminó su cuenta no sigue saliendo de ejemplo.
+                    dueno.status != UserStatus.DELETED.value,
                     es_del_equipo,
                 )
                 .order_by(SupportTicketModel.updated_at.desc())
