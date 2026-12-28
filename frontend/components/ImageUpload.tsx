@@ -18,6 +18,7 @@ export default function ImageUpload({
   size = 96,
   camaraSiempre = false,
   sinFoto,
+  onUploadingChange,
 }: {
   value: string | null;
   onChange: (url: string) => void;
@@ -34,6 +35,9 @@ export default function ImageUpload({
   camaraSiempre?: boolean;
   /** Lo que va si no hay foto, en lugar del cielo. */
   sinFoto?: React.ReactNode;
+  /** Avisa cuando empieza y cuando termina una subida, para que el formulario
+   *  que la contiene no se guarde con la imagen a medio subir. */
+  onUploadingChange?: (subiendo: boolean) => void;
 }) {
   const { token } = useAuth();
   const inputRef = useRef<HTMLInputElement>(null);
@@ -65,6 +69,7 @@ export default function ImageUpload({
   async function handleCropConfirm(cropped: File) {
     setPendingFile(null);
     setUploading(true);
+    onUploadingChange?.(true);
     try {
       if (!token) throw new Error("Tu sesión venció. Volvé a entrar para subir la foto.");
       const url = await uploadImage(cropped, token, "profile");
@@ -73,6 +78,7 @@ export default function ImageUpload({
       setError(getErrorMessage(err, "No se pudo subir la imagen"));
     } finally {
       setUploading(false);
+      onUploadingChange?.(false);
     }
   }
 
