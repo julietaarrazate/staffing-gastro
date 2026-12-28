@@ -575,6 +575,41 @@ listados más abajo.
   timeout, 5xx, 429), no cuenta como fallo y corta las confirmaciones de ese
   día. Los 20 de la pasada son intentos: cuentan las confirmaciones que
   llegaron al proveedor (hayan salido o no) y los recordatorios.
+- **Corregir un mail mal escrito** (2026-12-28): quien se registraba con
+  `gmial.com` creaba la cuenta, el mail de confirmación salía a una dirección
+  que no existe y no tenía cómo arreglarlo. Ahora hay dos cosas. En el
+  registro, al salir del campo, la app sugiere el dominio bien escrito
+  («¿Quisiste decir ana@gmail.com?», con «Corregir»); avisa, no frena. Y con
+  la cuenta creada, **mientras el email no esté confirmado**, la dirección se
+  corrige desde la banda de arriba (se toca la dirección), desde la
+  bienvenida y desde el cartel que frena publicar o postularse: una hoja pide
+  la dirección nueva y la contraseña, y el mail de confirmación sale a la
+  nueva (`POST /auth/me/email`). Los enlaces que salieron a la dirección
+  anterior dejan de confirmar: cada enlace lleva la «versión» de la dirección
+  para la que salió (`users.email_version`, migración 0090). Con el email ya
+  confirmado, o en una cuenta de administración, compartida o de Google, no
+  se corrige desde la app (se escribe a hola@oido.com.ar). Topes: 3
+  correcciones por día por cuenta, 10 intentos por hora (la contraseña no se
+  prueba sin fin) y los 5 enlaces por día de siempre. Si la dirección nueva
+  ya tiene una cuenta, se dice, pero sólo a quien puso bien su contraseña.
+- **Quién puede buscar personas y con qué nombre las ve** (2026-12-28): antes
+  alcanzaba con registrarse como comercio para listar a todas las personas
+  disponibles con nombre y apellido, foto y zona. Ahora «Buscar personas»
+  pide **el mail confirmado y el perfil del local creado** (con la misma
+  salvedad que publicar: a quien el mail nunca le pudo salir no se la frena);
+  sin el mail confirmado la pantalla lo dice y no pide la lista. Abrir la
+  ficha de alguien con quien no hubo trato pide lo mismo. Y **el nombre
+  completo se ve sólo cuando hubo trato**: la persona se postuló a un turno
+  de ese comercio, el comercio la invitó o la tiene (o tuvo) asignada; si no,
+  el nombre de pila («Ana»). Vale para «Buscar personas», la ficha,
+  «Recomendados» de un turno y los favoritos; la administración ve el nombre
+  completo, y otra persona que trabaja ve el de pila. Invitar y asignar los
+  hace el comercio solo, pero le avisan a la persona y tienen tope por día
+  (ADR-0046). Topes por cuenta: 30 búsquedas cada 10 minutos y 200 por día;
+  60 fichas sin trato cada 10 minutos y 300 por día (las de quien se postuló
+  no cuentan). El tope no impide recorrer la lista, que con pocas búsquedas
+  se ve entera: frena a quien la pide sin parar. La búsqueda acepta hasta 50
+  por pedido y 100 km de radio, que es lo que usa la pantalla.
 - **El nombre del titular no está en la ficha pública del comercio**
   (2026-12-19): `GET /companies/{id}` muestra sólo el nombre del comercio. El
   nombre de la persona titular de la cuenta (`owner_full_name`, «A cargo de

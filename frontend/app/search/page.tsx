@@ -128,6 +128,11 @@ function SearchPageContent() {
               ? "sin-local"
               : "amplia";
   const comercioSinLocal = isEmployer && placeLoaded && !placeError && !companyPlace;
+  // Buscar personas pide el mail confirmado (auditoría antes de la beta, W1).
+  // El servidor contestaría 403 y se abriría el cartel de «Confirmá tu email»
+  // apenas se entra: mejor no pedir y decirlo acá. La banda de arriba ya trae
+  // «Reenviar mail».
+  const sinConfirmar = isEmployer && !!user?.email_confirmation_required;
   // Quien no es comercio (el admin) y el comercio sin local le piden la ubicación al navegador.
   const pideUbicacion = !!user && (!isEmployer || comercioSinLocal);
   const center = vista.centro;
@@ -267,6 +272,14 @@ function SearchPageContent() {
 
   async function search() {
     if (!token || !filtersRestored) return;
+    if (sinConfirmar) {
+      searchSeq.current++;
+      setWorkers([]);
+      setHayMas(false);
+      setError(null);
+      setLoading(false);
+      return;
+    }
     if (origin === "esperando" || origin === "sin-local" || origin === "error") {
       if (origin === "sin-local" || origin === "error") {
         setWorkers([]);
@@ -303,7 +316,7 @@ function SearchPageContent() {
   useEffect(() => {
     search();
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [token, center, origin, filtersRestored]);
+  }, [token, center, origin, filtersRestored, sinConfirmar]);
 
   // Los filtros, de vidrio sobre el cielo del mapa (celular) y sobre el panel
   // (compu). Misma función y mismos nombres accesibles que antes.
@@ -391,6 +404,8 @@ function SearchPageContent() {
   const cerca = origin === "cerca" || origin === "aqui" ? "cerca tuyo" : origin === "amplia" ? "en Buenos Aires" : "cerca de tu local";
   const titulo = placeFailed
     ? "No pudimos ubicar tu local"
+    : sinConfirmar
+    ? "Confirmá tu email para buscar"
     : sinLocal
     ? "Falta la ubicación de tu local"
     : loading
@@ -442,7 +457,15 @@ function SearchPageContent() {
 
   const workerList = (
     <>
-      {placeFailed ? null : sinLocal ? (
+      {placeFailed ? null : sinConfirmar ? (
+        <div className="buscar-vacio" data-testid="buscar-sin-confirmar">
+          <EmptyState
+            icon={<UsersIcon size={28} />}
+            title="Confirmá tu email para buscar personas"
+            queHacer="Te mandamos un mail con el enlace. Si no lo encontrás, pedilo de nuevo con «Reenviar mail», acá arriba."
+          />
+        </div>
+      ) : sinLocal ? (
         <div className="buscar-vacio">
           <EmptyState
             icon={<MapPinIcon size={28} />}

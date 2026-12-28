@@ -248,8 +248,15 @@ async def test_public_worker_profile_shows_verified_identity(client, session_fac
     claim_id = pending.json()[0]["claim_id"]
     await client.post(f"/api/v1/identity/claims/{claim_id}/approve", headers=admin)
 
-    # Otro usuario (comercio) mira el perfil público: lo ve verificado.
+    # Otro usuario (comercio) mira el perfil público: lo ve verificado. Para
+    # abrir la ficha de alguien con quien no tuvo trato necesita el perfil de
+    # su local (`test_buscar_personas_quien_puede`).
     viewer = await auth_headers(client, "employer", "viewer-pub@test.com")
+    await client.post(
+        "/api/v1/companies/me/profile",
+        headers=viewer,
+        json={"name": "Bar que mira", "city": "Palermo"},
+    )
     public = await client.get(f"/api/v1/workers/{profile_id}", headers=viewer)
     assert public.status_code == 200
     body = public.json()
