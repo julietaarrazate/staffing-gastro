@@ -1,10 +1,26 @@
-// E. Urgente: marca desde la publicación, escalada a los 8 minutos, aviso a cercanos y «no cubierto».
+// E. Urgente: marca desde la publicación, qué es urgente y cuándo se vuelve a avisar (ADR-0054,
+// 2026-12-24), y «no cubierto».
+//
+// Hasta el 24/12, a los 8 minutos todo turno sin cubrir pasaba a «urgente». Desde entonces son dos
+// cosas: urgente es lo que marca el comercio o lo que empieza en menos de 6 horas; a los 8 minutos de
+// estar libre y sin nadie sale una segunda tanda de avisos, a más gente y más lejos, que no marca
+// nada. De 0 a 8 (hora argentina) no sale ninguna tanda que pueda esperar.
 import { kit, afirmar, igual, estado, contiene, turno, postular, esperar, avisos, texto, cuenta, tokenAdmin, verificarPorApi, leerTurno, despertarScheduler } from "./lib.mjs";
 
 export const letra = "E";
 export const titulo = "Urgente y no cubierto";
 
 const avisosDelTurno = (tipo, id) => Number(kit.db(`select count(*)::int as n from notifications where type = '${tipo}' and link = '/turno/${id}'`)[0].n);
+// Avisos de «turno cerca» de un turno, de los dos tipos.
+const avisosCerca = (id) => Number(kit.db(`select count(*)::int as n from notifications where type in ('new_shift_nearby', 'urgent_shift_nearby') and link = '/turno/${id}'`)[0].n);
+// Cómo quedó el turno en la base: `db()` devuelve todo como texto («t» / «f»).
+const marcas = (id) => {
+  const f = kit.db(`select urgent, (urgent_at is not null) as por_oido, (escalated_at is not null) as amplia from shifts where id = '${id}'`)[0];
+  return { urgente: f.urgent === "t", porOido: f.por_oido === "t", amplia: f.amplia === "t" };
+};
+// Hace cuántos minutos está libre: el reloj mira `searching_since` y, si falta, `published_at`.
+const libreHace = (id, min) => kit.db(`update shifts set published_at = now() - interval '${min} minutes', searching_since = now() - interval '${min} minutes' where id = '${id}'`);
+const horaArgentina = () => Number(new Intl.DateTimeFormat("en-GB", { timeZone: "America/Argentina/Buenos_Aires", hour: "2-digit", hourCycle: "h23" }).format(new Date()));
 
 export async function correr(ctx) {
   const marca = Math.random().toString(36).slice(2, 6);
@@ -14,13 +30,16 @@ export async function correr(ctx) {
 
   // ── Urgente desde la publicación ──
   let tu;
-  await ctx.paso("Un turno marcado «urgente» al publicar sale con el aviso «¡Urgente! Turno … cerca tuyo» a personas cercanas", async () => {
+  // Desde el 24/12 (#955) el turno que nace urgente avisa con el aviso urgente
+  // (`urgent_shift_nearby`, «¡Urgente! Mozo/a…»), no con el de turno cercano.
+  await ctx.paso("Un turno marcado «urgente» al publicar sale con el aviso urgente («¡Urgente! …») a personas cercanas, y no con el de turno común", async () => {
     tu = await turno(com, { inicioH: 1.5, urgent: true });
     afirmar((await leerTurno(com.token, tu.id)).urgent === true, "el turno no quedó urgente");
-    const n = await esperar(async () => avisosDelTurno("new_shift_nearby", tu.id) || null, "avisos de turno cercano", 15000);
+    const n = await esperar(async () => avisosDelTurno("urgent_shift_nearby", tu.id) || null, "avisos del turno urgente", 15000);
     afirmar(n >= 1 && n <= 20, `esperaba entre 1 y 20 avisos y hay ${n}`);
-    const titulos = kit.db(`select distinct title from notifications where type = 'new_shift_nearby' and link = '/turno/${tu.id}'`).map((r) => r.title);
+    const titulos = kit.db(`select distinct title from notifications where type = 'urgent_shift_nearby' and link = '/turno/${tu.id}'`).map((r) => r.title);
     afirmar(titulos.every((t) => /Urgente/.test(t)), `el aviso de un turno urgente no dice «Urgente»: ${JSON.stringify(titulos)}`);
+    igual(avisosDelTurno("new_shift_nearby", tu.id), 0, "avisos de turno común para un turno que nació urgente");
   }, { critico: true });
 
   const sw = await ctx.sesion({ name: "ens-e-persona", viewport: "mobile", theme: "light", geo: { lat: -34.5775, lng: -58.4256 } });
@@ -37,43 +56,83 @@ export async function correr(ctx) {
   });
   await ctx.pantallaLimpia(sw, "Inicio con un turno urgente");
 
-  // ── Escalada a los 8 minutos ──
-  const t7 = await turno(com, { inicioH: 5, position: "bartender" });
-  const t9 = await turno(com, { inicioH: 5, position: "barista" });
-  await ctx.paso("Reloj adelantado (db(), turnos propios): uno se publicó hace 7 min y otro hace 9 min; se despierta al scheduler", async () => {
-    kit.db(`update shifts set published_at = now() - interval '7 minutes' where id = '${t7.id}'`);
-    kit.db(`update shifts set published_at = now() - interval '9 minutes' where id = '${t9.id}'`);
+  // ── Qué es urgente y cuándo se vuelve a avisar (ADR-0054) ──
+  // Dos turnos que empiezan en 2 horas (no pueden esperar a la mañana) y dos para dentro de 3 días.
+  const pronto9 = await turno(com, { inicioH: 2 });
+  const pronto7 = await turno(com, { inicioH: 2 });
+  const lejos9 = await turno(com, { inicioH: 72 });
+  const lejos7 = await turno(com, { inicioH: 72 });
+  const todos = [pronto9, pronto7, lejos9, lejos7];
+  const antes = {};
+  await ctx.paso("La primera tanda sale al publicar, a quienes están más cerca, y todavía no salió la amplia", async () => {
+    for (const t of todos) {
+      antes[t.id] = await esperar(async () => avisosCerca(t.id) || null, "la primera tanda de avisos", 15000);
+      afirmar(!marcas(t.id).amplia, "el arnés no tiene a nadie en el círculo chico: la tanda amplia salió al publicar y este escenario no puede medir la espera de 8 minutos");
+    }
+  }, { critico: true });
+  await ctx.paso("Urgente es lo que empieza en menos de 6 horas (lo marca Oído y anota cuándo), no lo que lleva minutos publicado: uno para dentro de 3 días no lo es", async () => {
+    await esperar(async () => marcas(pronto9.id).urgente && marcas(pronto7.id).urgente, "la marca de urgente de los que empiezan en 2 horas", 100000);
+    afirmar(marcas(pronto9.id).porOido && marcas(pronto7.id).porOido, "la marca la puso Oído y no quedó anotado cuándo (urgent_at)");
+    igual(marcas(lejos9.id).urgente, false, "el turno para dentro de 3 días");
+    igual(marcas(lejos7.id).urgente, false, "el otro turno para dentro de 3 días");
+  });
+  await ctx.paso("Reloj adelantado (db(), turnos propios): unos están libres hace 9 min y otros hace 7; se despierta al scheduler", async () => {
+    libreHace(pronto9.id, 9);
+    libreHace(lejos9.id, 9);
+    libreHace(pronto7.id, 7);
+    libreHace(lejos7.id, 7);
     await despertarScheduler(com);
   });
-  await ctx.paso("A los 9 minutos el turno sube a urgente solo y avisa a un círculo más amplio («urgent_shift_nearby»)", async () => {
-    await esperar(async () => (await leerTurno(com.token, t9.id)).urgent === true, "escalada del turno de 9 min", 100000);
-    const t = await leerTurno(com.token, t9.id);
-    afirmar(t.status === "publicado" || t.status === "buscando_personal", `estado ${t.status}`);
-    const n = await esperar(async () => avisosDelTurno("urgent_shift_nearby", t9.id) || null, "avisos urgentes", 15000);
-    afirmar(n >= 1 && n <= 20, `esperaba entre 1 y 20 avisos de la escalada y hay ${n}`);
-    const titulos = kit.db(`select distinct title from notifications where type = 'urgent_shift_nearby' and link = '/turno/${t9.id}'`).map((r) => r.title);
-    afirmar(titulos.every((x) => /Urgente/.test(x)), `títulos ${JSON.stringify(titulos)}`);
+  await ctx.paso("A los 9 minutos de estar libre y sin nadie sale la segunda tanda, a más gente y más lejos, y dice «Sigue libre»", async () => {
+    await esperar(async () => marcas(pronto9.id).amplia, "la segunda tanda del turno libre hace 9 min", 100000);
+    const n = await esperar(async () => (avisosCerca(pronto9.id) > antes[pronto9.id] ? avisosCerca(pronto9.id) : null), "los avisos de la segunda tanda", 15000);
+    afirmar(n - antes[pronto9.id] <= 40, `la segunda tanda avisó a ${n - antes[pronto9.id]} personas y el tope es 40`);
+    const ultimo = kit.db(`select title, message from notifications where link = '/turno/${pronto9.id}' and type in ('new_shift_nearby', 'urgent_shift_nearby') order by created_at desc limit 1`)[0];
+    contiene(`${ultimo.title} ${ultimo.message}`, /Sigue libre|todavía busca/i, "el aviso de la segunda tanda no dice que sigue libre");
   });
-  await ctx.paso("A los 7 minutos todavía NO escaló: sigue sin ser urgente y no hay avisos urgentes", async () => {
-    const t = await leerTurno(com.token, t7.id);
-    igual(t.urgent, false, "el turno de 7 min");
-    igual(avisosDelTurno("urgent_shift_nearby", t7.id), 0, "avisos urgentes del turno de 7 min");
+  await ctx.paso("A los 7 minutos todavía NO: no hay segunda tanda ni avisos nuevos", async () => {
+    igual(marcas(pronto7.id).amplia, false, "segunda tanda del turno libre hace 7 min");
+    igual(avisosCerca(pronto7.id), antes[pronto7.id], "avisos del turno libre hace 7 min");
   });
-  await ctx.paso("El turno escalado aparece como urgente en el feed de las personas", async () => {
-    let hallado = null;
-    for (let off = 0; off < 300 && !hallado; off += 50) {
-      const f = estado(await kit.api("GET", `/shifts/feed?scope=all&limit=50&offset=${off}&position=barista`, { token: w.token }), 200, "feed");
-      hallado = f.find((s) => s.id === t9.id);
+  // La misma pasada del scheduler que avisó del de 2 horas ya miró a los de 3 días.
+  const deMadrugada = horaArgentina() < 8;
+  if (deMadrugada) {
+    await ctx.paso("De madrugada (0 a 8, hora argentina) la segunda tanda de un turno que puede esperar NO sale: espera a las 8. La del que empieza en 2 horas salió igual", async () => {
+      igual(marcas(lejos9.id).amplia, false, "segunda tanda de madrugada del turno para dentro de 3 días");
+      igual(avisosCerca(lejos9.id), antes[lejos9.id], "avisos de madrugada del turno para dentro de 3 días");
+      afirmar(marcas(pronto9.id).amplia, "el turno que empieza en 2 horas no puede esperar a las 8 y no avisó");
+    });
+    ctx.noCubierto?.("De día, un turno para dentro de 3 días recibe su segunda tanda a los 9 minutos", "el ensayo se corrió entre las 0 y las 8 de Argentina: a esa hora esa tanda espera a las 8. Correrlo de día para cubrirlo.");
+  } else {
+    await ctx.paso("De día, un turno para dentro de 3 días también recibe su segunda tanda a los 9 minutos, y no a los 7", async () => {
+      await esperar(async () => marcas(lejos9.id).amplia, "la segunda tanda del turno para dentro de 3 días", 100000);
+      afirmar(avisosCerca(lejos9.id) > antes[lejos9.id], "la segunda tanda no dejó avisos nuevos");
+      igual(marcas(lejos7.id).amplia, false, "segunda tanda del turno libre hace 7 min");
+    });
+    ctx.noCubierto?.("De madrugada (0 a 8) la segunda tanda de un turno que puede esperar no sale", "el ensayo se corrió de día. Lo cubre la prueba del servidor de las tandas de avisos.");
+  }
+  await ctx.paso("La segunda tanda no marca nada: el turno para dentro de 3 días sigue sin ser urgente", async () => {
+    igual(marcas(lejos9.id).urgente, false, "el turno para dentro de 3 días, libre hace 9 min");
+    igual(marcas(lejos7.id).urgente, false, "el turno para dentro de 3 días, libre hace 7 min");
+    igual(avisosDelTurno("urgent_shift_nearby", lejos9.id), 0, "avisos urgentes de un turno que no es urgente");
+  });
+  await ctx.paso("En el feed de las personas, el que empieza en 2 horas figura urgente y el de dentro de 3 días no", async () => {
+    const enFeed = {};
+    for (let off = 0; off < 300; off += 50) {
+      const f = estado(await kit.api("GET", `/shifts/feed?scope=all&limit=50&offset=${off}&position=mozo`, { token: w.token }), 200, "feed");
+      for (const s of f) enFeed[s.id] = s;
       if (f.length < 50) break;
     }
-    afirmar(hallado, "el turno escalado no aparece en el feed de «barista»");
-    igual(hallado.urgent, true, "marca urgente en el feed");
+    afirmar(enFeed[pronto9.id], "el turno que empieza en 2 horas no aparece en el feed de «mozo»");
+    afirmar(enFeed[lejos9.id], "el turno para dentro de 3 días no aparece en el feed de «mozo»");
+    igual(enFeed[pronto9.id].urgent, true, "marca urgente en el feed del que empieza en 2 horas");
+    igual(enFeed[lejos9.id].urgent, false, "marca urgente en el feed del de dentro de 3 días");
   });
-  await ctx.paso("Una escalada no se repite: el turno no vuelve a avisar en la pasada siguiente", async () => {
-    const antes = avisosDelTurno("urgent_shift_nearby", t9.id);
+  await ctx.paso("Una tanda no se repite: en la pasada siguiente el turno no vuelve a avisar (entre dos amplias pasan al menos 2 horas)", async () => {
+    const habia = avisosCerca(pronto9.id);
     await despertarScheduler(com);
     await kit.sleep(35000);
-    igual(avisosDelTurno("urgent_shift_nearby", t9.id), antes, "avisos urgentes tras otra pasada del scheduler");
+    igual(avisosCerca(pronto9.id), habia, "avisos tras otra pasada del scheduler");
   });
 
   // ── No cubierto ──

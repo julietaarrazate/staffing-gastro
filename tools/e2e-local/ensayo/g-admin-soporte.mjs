@@ -113,10 +113,12 @@ export async function correr(ctx) {
   const sw = await ctx.sesion({ name: "ens-g-persona", viewport: "mobile", theme: "light" });
   const asunto = `No me aparece el pago ${marca}`;
   let ticketId;
-  await ctx.paso("UI · La persona abre /support, toca «Nuevo», escribe el problema y lo envía", async () => {
+  await ctx.paso("UI · La persona abre /support, toca «Hacer una consulta», escribe el problema y lo envía", async () => {
     await kit.loginAs(sw.page, w);
     await sw.page.goto("/support");
-    await sw.page.getByRole("button", { name: /Nuevo|Abrir un ticket|Escribinos/ }).first().click({ timeout: 15000 });
+    await sw.page.waitForLoadState("networkidle").catch(() => {});
+    // Con la lista vacía el botón es «Hacer una consulta»; con consultas, «Nuevo».
+    await sw.page.getByRole("button", { name: /^(Nuevo|Hacer una consulta)$/ }).first().click({ timeout: 15000 });
     await sw.page.getByPlaceholder("Resumen corto de tu problema").fill(asunto);
     await sw.page.getByPlaceholder("Describí el problema con el mayor detalle posible").fill("Trabajé el sábado y el comercio dice que pagó pero no lo veo reflejado.");
     await sw.shot("g-ticket-nuevo");
@@ -161,9 +163,10 @@ export async function correr(ctx) {
   });
   await ctx.pantallaLimpia(a, "ticket de soporte (admin)");
   await ctx.pantallaLimpia(sw, "ticket de soporte (persona)");
-  await ctx.paso("UI · La admin cierra el ticket (con confirmación) y después lo reabre", async () => {
-    await a.page.getByRole("button", { name: "Cerrar ticket" }).click({ timeout: 10000 });
-    await a.page.getByRole("dialog").getByRole("button").last().click();
+  await ctx.paso("UI · La admin cierra la consulta (con confirmación) y después la reabre", async () => {
+    // En la compu el botón está al pie de «Datos de la consulta»; en el celular, arriba. Se toca el que se ve.
+    await a.page.getByRole("button", { name: "Cerrar consulta", exact: true }).filter({ visible: true }).first().click({ timeout: 10000 });
+    await a.page.getByRole("dialog").getByRole("button", { name: "Sí, cerrar", exact: true }).click();
     await esperar(async () => (await kit.api("GET", `/support/tickets/${ticketId}`, { token: admTok })).data?.status === "cerrado", "ticket cerrado", 15000);
     await a.page.getByRole("button", { name: "Reabrir" }).click({ timeout: 15000 });
     await esperar(async () => (await kit.api("GET", `/support/tickets/${ticketId}`, { token: admTok })).data?.status === "abierto", "ticket reabierto", 15000);

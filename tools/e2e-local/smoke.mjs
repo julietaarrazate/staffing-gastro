@@ -111,7 +111,8 @@ await step("buscador de direcciones (Nominatim simulado) + mapa base", async () 
   const search = page.getByPlaceholder("Buscá la dirección de tu local");
   await search.waitFor({ timeout: 20000 });
   await search.fill("Gorriti 4800");
-  const result = page.getByRole("button", { name: /4800, Gorriti, Palermo/ });
+  // El resultado se muestra como «Gorriti 4800, …» (calle y altura primero).
+  const result = page.getByRole("button", { name: /^Gorriti 4800/ });
   await result.first().waitFor({ timeout: 15000 });
   const count = await page.locator("ul li button").count();
   shots.geocoder = await comercio.shot("04-geocoder-resultados");
@@ -245,7 +246,9 @@ await step("documentos privados: DNI + selfie por la UI → el admin los ve con 
     const uploaded = waitForUpload(page);
     await files.nth(index).setInputFiles(file);
     const { body } = await uploaded;
-    assert(body?.type === "private" && /^oido\/identidad\/[0-9a-f]{32}$/.test(body.public_id), `subida privada: ${JSON.stringify(body).slice(0, 300)}`);
+    // Desde el 19/11 suben como `authenticated`: ni el original ni una versión transformada
+    // se entregan sin firma (`private` protegía sólo el original).
+    assert(body?.type === "authenticated" && /^oido\/identidad\/[0-9a-f]{32}$/.test(body.public_id), `subida protegida: tipo ${body?.type}, id ${body?.public_id}`);
     assert(body.bytes > 10000, `el archivo llegó vacío o cortado al simulado (${body.bytes} bytes)`);
   }
   const submitted = page.waitForResponse((r) => r.url().endsWith("/identity/me/document") && r.request().method() === "POST", { timeout: 20000 });
@@ -255,8 +258,10 @@ await step("documentos privados: DNI + selfie por la UI → el admin los ve con 
 
   // El original privado NO se entrega por res.cloudinary.com.
   const ref = db(`select e.file_public_id as id from identity_evidences e join identity_claims c on c.id = e.claim_id join users u on u.id = c.user_id where u.email = '${worker.email}' limit 1`);
-  const direct = await fetch(`http://127.0.0.1:8901/res/oido-e1/image/private/${ref[0]?.id}.jpg`);
-  assert(direct.status === 401, `el archivo privado se pudo bajar por la URL pública (${direct.status})`);
+  for (const forma of [`image/authenticated/${ref[0]?.id}.jpg`, `image/authenticated/w_2000/${ref[0]?.id}.jpg`]) {
+    const direct = await fetch(`http://127.0.0.1:8901/res/oido-e1/${forma}`);
+    assert(direct.status === 401, `el archivo protegido se pudo bajar sin firma por la URL pública (${forma} → ${direct.status})`);
+  }
 
   const admin = adminS.page;
   await admin.goto("/admin/verificacion");
@@ -264,7 +269,7 @@ await step("documentos privados: DNI + selfie por la UI → el admin los ve con 
   await evidence.first().waitFor({ timeout: 20000 });
   await admin.waitForFunction(() => [...document.querySelectorAll('img[src*="/image/download"]')].some((el) => el.complete && el.naturalWidth > 0), null, { timeout: 15000 });
   shots.verificacion = await adminS.shot("13-admin-verificacion");
-  return `${await evidence.count()} evidencias visibles para el admin; URL pública del privado → 401`;
+  return `${await evidence.count()} evidencias visibles para el admin; sin firma, el original y el transformado → 401`;
 });
 
 await step("captación de comercios: importar un barrio (Overpass simulado)", async () => {
@@ -291,6 +296,9 @@ await step("botón de Google simulado da de alta una cuenta", async () => {
   shots.login = await google.shot("11-login-con-google-simulado");
   await button.click();
   await page.getByText("¿Buscás trabajo o buscás personal?").waitFor({ timeout: 15000 });
+  // Sin fecha de nacimiento (mayores de 18) y sin los términos, los dos botones quedan apagados.
+  assert(await page.getByRole("button", { name: "Busco trabajo", exact: true }).isDisabled(), "se puede elegir el rol sin fecha de nacimiento ni términos");
+  await page.locator('input[name="bday"]').fill("1990-05-10");
   await page.locator('input[type="checkbox"]').check();
   await page.getByRole("button", { name: "Busco trabajo", exact: true }).click();
   await page.waitForURL("**/bienvenida", { timeout: 20000 });
@@ -298,7 +306,8 @@ await step("botón de Google simulado da de alta una cuenta", async () => {
   shots.googleBienvenida = await google.shot("12-bienvenida-google");
   const row = db(`select role, is_verified from users where email = '${googleEmail}'`);
   assert(row[0]?.role === "worker" && row[0]?.is_verified === "t", `fila: ${JSON.stringify(row)}`);
-  const welcome = await waitForMail(googleEmail, { subject: /Bienvenid/i });
+  // La bienvenida de quien trabaja se llama «Ya estás en Oído: 3 cosas para que te lleguen turnos».
+  const welcome = await waitForMail(googleEmail, { subject: /Ya estás en Oído/i });
   return `${googleEmail} creada como trabajador verificado · llegó «${welcome.subject}»`;
 });
 
