@@ -1,7 +1,7 @@
 # ADR-0034 — Carril urgente: «Puedo ir ya» y confirmación directa (P4)
 
 **Estado:** aceptado (Julieta, 2026-11-27), detrás de `URGENTE_DIRECTO`
-(apagado) · **Fecha:** 2026-11-27 ·
+(prendido en producción el 2026-12-28, pedido de Abril) · **Fecha:** 2026-11-27 ·
 **Origen:** mejora P4 del [tablero de la beta](../planning/BETA_TABLERO.md) y
 [`PROPUESTA_URGENTE_Y_PROGRAMADO.md`](../planning/PROPUESTA_URGENTE_Y_PROGRAMADO.md) §2.
 Completa el [ADR-0031](./ADR-0031-orden-de-postulantes-y-reconfirmacion.md).
