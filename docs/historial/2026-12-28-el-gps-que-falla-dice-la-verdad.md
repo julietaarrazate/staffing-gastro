@@ -8,8 +8,10 @@ falla decía «No pudimos acceder a tu ubicación. Activá los permisos de ubica
 permiso dado y el teléfono sin señal bajo techo. Al marcar la llegada adentro de un local, la
 persona iba a buscar un ajuste que no tenía nada mal.
 
-**Qué cambió:** `frontend/lib/geolocation.ts` (lo usan la llegada y la salida, «Usar mi ubicación»
-del perfil y del local, y el mapa):
+**Qué cambió:** `frontend/lib/geolocation.ts`. Lo usan la llegada y la salida, «Usar mi ubicación»
+del perfil y del local, el mapa, «Estoy acá» (`lib/current-location.ts`), «Va en camino»
+(`lib/use-en-route-sharing.ts`) y «Disponible ahora» (`lib/use-available-now.ts`). Estos dos
+últimos mandan la posición al servidor: con el segundo intento puede tener hasta un minuto.
 
 - Si el primer intento falla por algo que no es el permiso, hay un segundo que acepta la posición
   por wifi o antenas y una de hace hasta un minuto, siempre que el teléfono informe un error de

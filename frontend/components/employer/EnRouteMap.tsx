@@ -63,8 +63,10 @@ export default function EnRouteMap({
   );
   const arrivalMin = estimateArrivalMin(distanceKm);
 
-  // El reloj propio hace falta justo cuando no llega nada: sin posiciones
-  // nuevas el panel no vuelve a dibujar esto, y la señal no "envejecería".
+  // Reloj propio: la señal "envejece" aunque el panel no traiga nada nuevo
+  // (sin red, por ejemplo, el panel no se vuelve a dibujar). Se compara con la
+  // hora del dispositivo: uno con el reloj más de cinco minutos adelantado
+  // leería «Sin señal» siempre; es el mismo límite que ya tiene el «hace N».
   const [ahora, setAhora] = useState(() => Date.now());
   useEffect(() => {
     const id = window.setInterval(() => setAhora(Date.now()), 30_000);

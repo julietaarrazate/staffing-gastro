@@ -10,7 +10,12 @@ teléfono en el bolsillo deja de avisar. El comercio seguía leyendo «~12 min»
 **Qué cambió:** `frontend/components/employer/EnRouteMap.tsx`: con la última señal de hace más de
 cinco minutos, los minutos no se muestran y el renglón dice «Sin señal desde hace 25 min. Estaba a
 6,0 km.». El mapa sigue mostrando dónde estaba. La tarjeta lleva su propio reloj (cada 30
-segundos), porque justo cuando no llega nada el panel no la vuelve a dibujar.
+segundos), para que la señal envejezca también si el panel no trae nada nuevo (sin red, por
+ejemplo).
+
+**Límite conocido:** la edad de la señal se mide con la hora del dispositivo del comercio. Con el
+reloj más de cinco minutos adelantado se leería «Sin señal» siempre. Es el mismo límite que ya
+tenía el «hace N».
 
 **Pruebas:** `frontend/e2e/en-camino-encuadre.spec.ts`, tres casos nuevos: señal de hace 12
 minutos (sin minutos, con «Sin señal»), señal de hace 1 minuto (con minutos) y la señal que

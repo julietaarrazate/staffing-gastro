@@ -39,8 +39,12 @@ def _turno(**cambios) -> Shift:
 def test_la_lista_del_servidor_es_la_del_selector():
     """La copia del servidor tiene los mismos puntos que `locations.ts`."""
     ts = Path(__file__).resolve().parents[2] / "frontend" / "lib" / "locations.ts"
-    pares = re.findall(r"lat:\s*(-?\d+(?:\.\d+)?),\s*lng:\s*(-?\d+(?:\.\d+)?)", ts.read_text())
+    texto = ts.read_text()
+    pares = re.findall(r"lat:\s*(-?\d+(?:\.\d+)?),\s*lng:\s*(-?\d+(?:\.\d+)?)", texto)
     assert len(pares) > 40
+    # Toda entrada con `lat:` se leyó: una escrita con otra forma (la longitud
+    # primero, por ejemplo) no pasa de largo.
+    assert len(pares) == len(re.findall(r"\blat:\s*-?\d", texto))
     assert {(float(lat), float(lng)) for lat, lng in pares} == set(CENTROS_DE_ZONA)
 
 

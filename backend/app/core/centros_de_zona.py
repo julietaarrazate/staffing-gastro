@@ -7,8 +7,10 @@ cerca, pero no para medir si alguien llegó: la plaza del barrio puede quedar a
 un kilómetro del centro que tiene anotado.
 
 La lista vive en el frontend porque es la del selector; ésta es su copia para
-el servidor. `tests/test_centros_de_zona.py` compara las dos: si se suma una
-ciudad allá y no acá, falla.
+el servidor. Dos pruebas comparan las dos, porque en GitHub cada lado corre
+sólo cuando cambia lo suyo: `tests/test_centros_de_zona.py` (cuando cambia el
+backend) y `frontend/lib/locations.test.ts` (cuando cambia el frontend). Si se
+suma una ciudad allá y no acá, falla la del frontend.
 """
 
 # Latitud y longitud, tal como las guarda el selector.
