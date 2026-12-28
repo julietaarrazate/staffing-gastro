@@ -9,11 +9,17 @@
  * verdad de `latitude/longitude`**; la dirección/ciudad vienen del resultado
  * elegido pero quedan editables.
  *
+ * **Se busca al tocar «Buscar»** (o la tecla «Buscar» del teclado), nunca
+ * mientras se escribe (2026-12-28): el servicio no permite sugerir a cada
+ * tecla, y la lista que aparecía y cambiaba sola confundía. Salen hasta tres
+ * direcciones cortas, la calle con su altura arriba y el barrio abajo, y por
+ * ahora sólo de Capital.
+ *
  * Si el geocoder falla (red/disponibilidad) se muestra un aviso y se ofrece
  * volver al `LocationPicker` clásico vía `onFallback` — el alta nunca queda
  * bloqueada por una dependencia externa caída.
  */
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState, type KeyboardEvent } from "react";
 import { Marker, type MapRef, type MarkerDragEvent } from "@vis.gl/react-maplibre";
 import MapView from "@/components/map/MapView";
 import { flyToPoint } from "@/lib/map/camera";
@@ -24,7 +30,8 @@ import { SearchIcon, MapPinIcon, AlertTriangleIcon, XCircleIcon } from "@/compon
 import { cn } from "@/lib/cn";
 import { CENTRO_CABA, ZOOM_AMPLIO } from "@/lib/map/centro-del-mapa";
 
-const DEBOUNCE_MS = 400;
+/** Con menos letras no se busca: no alcanza para una calle. */
+const MINIMO_PARA_BUSCAR = 3;
 /** Sin pin todavía: CABA de lejos y sin marcador (la vista amplia de
  *  `centroDelMapa`), hasta que haya una búsqueda o un pin previo. */
 const DEFAULT_CENTER = CENTRO_CABA;
@@ -73,62 +80,55 @@ export default function MapAddressPicker({
   const [justPickedFromSearch, setJustPickedFromSearch] = useState(false);
 
   const mapRef = useRef<MapRef | null>(null);
-  const debounceRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const abortRef = useRef<AbortController | null>(null);
-  // No dispara una búsqueda al precargar la dirección ya guardada del perfil.
-  const skipNextSearchRef = useRef(Boolean(initial?.address));
 
-  useEffect(
-    () => () => {
-      if (debounceRef.current) clearTimeout(debounceRef.current);
-      abortRef.current?.abort();
-    },
-    []
-  );
+  useEffect(() => () => abortRef.current?.abort(), []);
 
-  useEffect(() => {
-    // Lo pendiente se cancela siempre (también cuando la selección se salta la
-    // búsqueda); si no, un timer viejo dispara igual y reabre la lista encima.
-    if (debounceRef.current) clearTimeout(debounceRef.current);
+  const puedeBuscar = query.trim().length >= MINIMO_PARA_BUSCAR;
+
+  /** Un pedido por búsqueda, cuando la persona lo pide. */
+  function buscar() {
+    const texto = query.trim();
+    if (texto.length < MINIMO_PARA_BUSCAR) return;
     abortRef.current?.abort();
-    if (skipNextSearchRef.current) {
-      skipNextSearchRef.current = false;
-      return;
-    }
+    const controller = new AbortController();
+    abortRef.current = controller;
+    setResults([]);
+    setStatus("loading");
+    searchAddress(texto, controller.signal)
+      .then((found) => {
+        if (controller.signal.aborted) return;
+        setResults(found);
+        setStatus(found.length ? "success" : "empty");
+      })
+      .catch(() => {
+        if (controller.signal.aborted) return;
+        setResults([]);
+        setStatus("error");
+      });
+  }
 
-    // Query corta: no se dispara pedido ni se resetea estado acá (evita
-    // setState síncrono en el cuerpo del efecto) — el render ya oculta el
-    // dropdown para queries < 3 caracteres, ver `showDropdown` más abajo.
-    const trimmed = query.trim();
-    if (trimmed.length < 3) return;
+  /** Escribir no busca: sólo descarta lo que se había encontrado para el
+   *  texto anterior (una lista vieja debajo de otro texto engaña). */
+  function escribir(value: string) {
+    abortRef.current?.abort();
+    setQuery(value);
+    setResults([]);
+    setStatus("idle");
+  }
 
-    debounceRef.current = setTimeout(() => {
-      const controller = new AbortController();
-      abortRef.current = controller;
-      setStatus("loading");
-      searchAddress(trimmed, controller.signal)
-        .then((found) => {
-          if (controller.signal.aborted) return;
-          setResults(found);
-          setStatus(found.length ? "success" : "empty");
-        })
-        .catch(() => {
-          if (controller.signal.aborted) return;
-          setResults([]);
-          setStatus("error");
-        });
-    }, DEBOUNCE_MS);
-  }, [query]);
+  function alTeclear(e: KeyboardEvent<HTMLInputElement>) {
+    if (e.key !== "Enter") return;
+    // El buscador vive adentro del formulario del perfil: Enter busca, no guarda.
+    e.preventDefault();
+    buscar();
+  }
 
   const handleLoad = useCallback((map: MapRef) => {
     mapRef.current = map;
   }, []);
 
   function selectResult(result: GeocodeResult) {
-    // El cambio de texto que hace esta selección no tiene que reabrir la lista
-    // (el efecto de búsqueda se dispararía con el texto elegido). Si el texto no
-    // cambia, el efecto no corre y el flag quedaría armado para la próxima tecla.
-    if (result.address !== query) skipNextSearchRef.current = true;
     setQuery(result.address);
     setAddress(result.address);
     setCity(result.city);
@@ -193,37 +193,74 @@ export default function MapAddressPicker({
   return (
     <div className="flex flex-col gap-3">
       <div className="relative">
-        <div className="foco-contenedor flex items-center gap-2 rounded-[var(--radius-input)] bg-card px-3.5 ring-1 ring-line">
-          <SearchIcon size={17} className="shrink-0 text-ink-mute" />
-          <input
-            value={query}
-            onChange={(e) => setQuery(e.target.value)}
-            placeholder="Buscá la dirección de tu local"
-            aria-label="Buscar dirección"
-            data-foco-contenedor
-            className="min-h-[48px] w-full bg-transparent text-body text-ink outline-none placeholder:text-ink-mute"
-          />
-          {status === "loading" && (
-            <span className="h-4 w-4 shrink-0 animate-spin rounded-full border-2 border-primary border-t-transparent" />
-          )}
-          {query && status !== "loading" && (
-            <button
-              type="button"
-              aria-label="Borrar búsqueda"
-              onClick={() => {
-                setQuery("");
-                setResults([]);
-                setStatus("idle");
-              }}
-              className="shrink-0 text-ink/25 hover:text-ink-mute"
-            >
-              <XCircleIcon size={17} />
-            </button>
-          )}
+        <div className="flex items-stretch gap-2">
+          <div className="foco-contenedor flex min-w-0 flex-1 items-center gap-2 rounded-[var(--radius-input)] bg-card px-3.5 ring-1 ring-line">
+            <SearchIcon size={17} className="shrink-0 text-ink-mute" />
+            <input
+              value={query}
+              onChange={(e) => escribir(e.target.value)}
+              onKeyDown={alTeclear}
+              // El teclado del teléfono muestra «Buscar» en vez de «Intro».
+              enterKeyHint="search"
+              placeholder="Buscá la dirección de tu local"
+              aria-label="Buscar dirección"
+              aria-describedby="buscador-direcciones-ayuda"
+              data-foco-contenedor
+              className="min-h-[48px] w-full bg-transparent text-body text-ink outline-none placeholder:text-ink-mute"
+            />
+            {query && status !== "loading" && (
+              <button
+                type="button"
+                aria-label="Borrar búsqueda"
+                onClick={() => escribir("")}
+                className="shrink-0 text-ink/25 hover:text-ink-mute"
+              >
+                <XCircleIcon size={17} />
+              </button>
+            )}
+          </div>
+          {/* Quieto a propósito: la acción de la pantalla es guardar el perfil. */}
+          <button
+            type="button"
+            onClick={buscar}
+            disabled={!puedeBuscar || status === "loading"}
+            aria-busy={status === "loading"}
+            data-testid="buscar-direccion"
+            className="inline-flex min-h-[48px] min-w-[88px] shrink-0 items-center justify-center gap-2 rounded-[var(--radius-relieve)] bg-card px-4 text-sm font-semibold text-ink ring-1 ring-line hover:bg-surface disabled:opacity-60"
+          >
+            {status === "loading" ? (
+              <>
+                <span
+                  aria-hidden
+                  className="h-4 w-4 animate-spin rounded-full border-2 border-current border-t-transparent"
+                />
+                <span className="sr-only">Buscando…</span>
+              </>
+            ) : (
+              "Buscar"
+            )}
+          </button>
         </div>
+        {status === "empty" ? (
+          <p
+            id="buscador-direcciones-ayuda"
+            role="status"
+            className="mt-1.5 px-1 text-xs font-medium text-ink"
+          >
+            No la encontramos. Revisá la altura. Si tu local no está en Capital, usá tu ubicación
+            actual o cargala a mano.
+          </p>
+        ) : (
+          <p id="buscador-direcciones-ayuda" className="mt-1.5 px-1 text-xs text-ink-soft">
+            Escribí la calle con la altura y tocá «Buscar». Por ahora busca direcciones de Capital.
+          </p>
+        )}
 
-        {query.trim().length >= 3 && status === "success" && results.length > 0 && (
-          <ul className="absolute z-10 mt-1.5 w-full overflow-hidden rounded-2xl bg-card py-1 shadow-[var(--shadow-float)] ring-1 ring-line">
+        {status === "success" && results.length > 0 && (
+          <ul
+            aria-label="Direcciones encontradas"
+            className="absolute z-10 mt-1.5 w-full overflow-hidden rounded-2xl bg-card py-1 shadow-[var(--shadow-float)] ring-1 ring-line"
+          >
             {results.map((result, idx) => (
               <li key={`${result.latitude}-${result.longitude}-${idx}`}>
                 <button
@@ -244,11 +281,6 @@ export default function MapAddressPicker({
           </ul>
         )}
 
-        {query.trim().length >= 3 && status === "empty" && (
-          <p className="mt-1.5 px-1 text-xs text-ink-soft">
-            No encontramos esa dirección. Probá con otro texto (calle y altura) o ajustá el pin a mano.
-          </p>
-        )}
       </div>
 
       {status === "error" && (

@@ -31,3 +31,26 @@ Google Business Profile) — es un motor de adquisición, se evalúa después.
 A favor: menos fricción, geolocalización correcta (mejor matching), se siente
 moderno. En contra: dependencia del geocoder gratis (mitigada por el fallback y
 el pin manual); rate-limits de Nominatim (mitigados con debounce + uso propio).
+
+## Actualización 2026-12-28: se busca al tocar «Buscar», y por ahora sólo Capital
+
+**Pedido:** Abril (dibujo «hoy / propuesta» número 9 de la auditoría antes de la beta).
+
+- **Ya no hay búsqueda mientras se escribe.** La política de Nominatim no permite
+  sugerir a cada tecla, con o sin pausa: lo que acá decía «debounce en el input» no
+  alcanzaba. Ahora sale **un pedido por búsqueda**, cuando la persona toca «Buscar» o
+  la tecla «Buscar» del teclado (`MapAddressPicker`). Se mantiene el piso de un pedido
+  por segundo y se suma un tiempo máximo de 8 segundos; si no contesta, la pantalla
+  ofrece cargar la dirección a mano, como antes.
+- **Resultados cortos, con el barrio.** Hasta tres, sin repetir: la calle con su altura
+  arriba («Thames 1810») y el barrio abajo, como lo guarda el resto de la app («Palermo,
+  CABA»). El barrio sale del que nombra el servicio si está en la lista de
+  `lib/locations.ts`; si no, la comuna; si tampoco, el barrio cuyo centro queda más
+  cerca. El campo queda editable.
+- **Por ahora sólo Capital**, porque la beta abre ahí: el pedido va acotado al
+  rectángulo de la ciudad y se descarta lo que no sea de CABA. Un local de otro lado
+  usa «Usar mi ubicación actual» o carga la dirección a mano. Cuando se abra otra zona
+  se cambia en `lib/geocoder.ts`.
+- **Queda para después:** pasar al servicio oficial de direcciones del Estado (Georef),
+  que normaliza mejor las alturas. Cambiar de proveedor obliga a nombrarlo en
+  `/privacidad`, así que va con la próxima versión de los textos legales.

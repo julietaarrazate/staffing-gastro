@@ -52,7 +52,10 @@ listados más abajo.
   Passkeys (WebAuthn, "huella/PIN") queda **diseñado en detalle pero sin
   construir** (Feature 3 del mismo doc).
 - **Alta de local desde el mapa** (ADR-0006): geocoder Nominatim/OSM gratis +
-  pin arrastrable como fuente de verdad de lat/lng.
+  pin arrastrable como fuente de verdad de lat/lng. Desde el 2026-12-28 se busca
+  al tocar «Buscar» (no mientras se escribe), salen hasta tres direcciones con su
+  barrio y, por ahora, sólo de Capital; fuera de CABA se usa la ubicación actual
+  o la carga a mano.
 - **Suscripciones Fase 1** al comercio (ADR-0005; sin plan gratis desde
   ADR-0020): planes inicial ($9.900)/básico/pro,
   pantalla "Mi plan", gating de publicación por tope mensual de **turnos
