@@ -243,13 +243,16 @@ describe("el título cuando hay turnos: «a la vuelta» sólo si es verdad", () 
     expect(tituloConTurnos(Number.NaN)).toEqual(["Hay turnos", "abiertos"]);
   });
 
-  it("la lista de abajo se llama «Cerca tuyo» sólo si el más cercano lo está", () => {
-    // Lo encontró el revisor: arriba «Hay turno a 12 km» y abajo «Cerca tuyo».
-    expect(tituloDeLosDemas(0.4)).toBe("Cerca tuyo");
-    expect(tituloDeLosDemas(2.99)).toBe("Cerca tuyo");
-    expect(tituloDeLosDemas(3)).toBe("Más turnos");
-    expect(tituloDeLosDemas(12.4)).toBe("Más turnos");
-    expect(tituloDeLosDemas(null)).toBe("Más turnos");
+  it("la lista de abajo se llama «Cerca tuyo» sólo si todos sus turnos lo están", () => {
+    // Lo encontró el revisor, dos veces: arriba «Hay turno a 12 km» y abajo
+    // «Cerca tuyo»; y después, el cercano en la tarjeta y la lista con uno a 30 km.
+    expect(tituloDeLosDemas([0.4])).toBe("Cerca tuyo");
+    expect(tituloDeLosDemas([0.4, 2.99])).toBe("Cerca tuyo");
+    expect(tituloDeLosDemas([3])).toBe("Más turnos");
+    expect(tituloDeLosDemas([0.4, 30])).toBe("Más turnos");
+    expect(tituloDeLosDemas([0.4, null])).toBe("Más turnos");
+    expect(tituloDeLosDemas([Number.NaN])).toBe("Más turnos");
+    expect(tituloDeLosDemas([])).toBe("Más turnos");
   });
 });
 

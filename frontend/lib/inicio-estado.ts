@@ -199,12 +199,14 @@ export function decidirInicio(entrada: InicioEntrada): InicioEstado {
 export const A_LA_VUELTA_KM = 3;
 
 /** Cómo se llama la lista de los demás turnos del Inicio: «Cerca tuyo» sólo
- *  si el más cercano de los que se muestran lo está. Va con el título: con
- *  «Hay turno a 12 km» arriba, la lista de abajo no puede decir «Cerca tuyo». */
-export function tituloDeLosDemas(distanciaKm: number | null): string {
-  return distanciaKm != null && Number.isFinite(distanciaKm) && distanciaKm < A_LA_VUELTA_KM
-    ? "Cerca tuyo"
-    : "Más turnos";
+ *  si todos los de la lista lo están (`distanciasKm`: la de cada uno, `null`
+ *  si no se pudo medir). Con uno a 30 km adentro, o debajo de «Hay turno a 12
+ *  km», decir «Cerca tuyo» es prometer lo que no es: va «Más turnos». */
+export function tituloDeLosDemas(distanciasKm: (number | null)[]): string {
+  const todosCerca =
+    distanciasKm.length > 0 &&
+    distanciasKm.every((km) => km != null && Number.isFinite(km) && km < A_LA_VUELTA_KM);
+  return todosCerca ? "Cerca tuyo" : "Más turnos";
 }
 
 /** Los dos renglones del título cuando hay turnos para mostrar. */

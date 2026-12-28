@@ -661,6 +661,11 @@ function WorkerFeedPanel() {
   const diaPedido = assistantDate ? formatShiftDayLong(`${assistantDate}T12:00:00-03:00`) : null;
   const heroShift = visibleShifts[0];
   const restShifts = useMemo(() => visibleShifts.slice(1), [visibleShifts]);
+  // La lista de abajo se llama «Cerca tuyo» sólo si todos sus turnos lo están.
+  const tituloDeLaLista = useMemo(
+    () => tituloDeLosDemas(restShifts.map((s) => distanceOf(s, origin))),
+    [restShifts, origin]
+  );
   const isDesktop = useIsDesktop();
   // La compu en tarjetas (ADR-0033, desde `lg`): otra composición con la misma lógica.
   const compu = useEsCompu();
@@ -1094,7 +1099,7 @@ function WorkerFeedPanel() {
                   <NearbyRow
                     shifts={restShifts}
                     distanceOf={distanceFromOrigin}
-                    title={tituloDeLosDemas(distanciaAlMasCercano)}
+                    title={tituloDeLaLista}
                   />
                 </div>
               ) : (

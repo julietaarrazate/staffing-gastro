@@ -26,9 +26,10 @@ const ANCHO_SIN_HOJA = 768;
  *
  * Dónde abre lo decide `vista` (`centroDelMapa`, el criterio único de las
  * pantallas con mapa): el local, la ubicación de quien busca o CABA de lejos
- * sin punto. Con personas cerca, encuadra la referencia y a todas: quien
- * está ahora y cada círculo de zona (el mapa de turnos encuadra sólo los tres
- * más cercanos; acá el título dice cuántas son y se tienen que ver).
+ * sin punto. Con personas, encuadra la referencia y a todas las que trajo la
+ * búsqueda, con el radio que tenga: quien está ahora y cada círculo de zona
+ * (el mapa de turnos encuadra sólo los tres más cercanos; acá el título dice
+ * cuántas son y se tienen que ver).
  */
 export default function WorkerSearchMap({
   vista,

@@ -215,6 +215,30 @@ test("B lejos: con el turno más cercano a 12 km dice «Hay turno a 12 km», en 
   expect(alto).toBeGreaterThanOrEqual(92);
 });
 
+// Lo encontró el revisor: con el turno cercano arriba, la lista de abajo se
+// llamaba «Cerca tuyo» aunque adentro hubiera uno a 30 km.
+test("la lista de abajo se llama «Cerca tuyo» sólo si todos sus turnos lo están; si no, «Más turnos»", async ({ page }) => {
+  const turno = (id: string, latitude: number) => ({ id, latitude, start_at: ar("2026-11-21", "20:00"), end_at: ar("2026-11-22", "02:00") });
+  // El perfil del contrato está en -34.58, -58.43: uno al lado y dos a 1 km.
+  await inicio(page, { feed: deContrato("feed", [turno("f1", -34.58), turno("f2", -34.589), turno("f3", -34.571)]) });
+  await page.setViewportSize({ width: 390, height: 800 });
+  await page.goto("/feed");
+  await expect(titulo(page)).toHaveAccessibleName("Hay turno a la vuelta");
+  await expect(page.getByRole("region", { name: "Cerca tuyo" })).toBeVisible();
+  await expect(page.getByRole("region", { name: "Más turnos" })).toHaveCount(0);
+});
+
+test("con el turno cercano arriba y uno a 30 km en la lista, la lista se llama «Más turnos»", async ({ page }) => {
+  const turno = (id: string, latitude: number) => ({ id, latitude, start_at: ar("2026-11-21", "20:00"), end_at: ar("2026-11-22", "02:00") });
+  // 0,27° de latitud son 30 km.
+  await inicio(page, { feed: deContrato("feed", [turno("f1", -34.58), turno("f2", -34.589), turno("f3", -34.85)]) });
+  await page.setViewportSize({ width: 390, height: 800 });
+  await page.goto("/feed");
+  await expect(titulo(page)).toHaveAccessibleName("Hay turno a la vuelta");
+  await expect(page.getByRole("region", { name: "Más turnos" })).toBeVisible();
+  await expect(page.getByRole("region", { name: "Cerca tuyo" })).toHaveCount(0);
+});
+
 test("B sin desde dónde medir: sin zona en el perfil dice «Hay turnos abiertos»", async ({ page }) => {
   await inicio(page, { feed: feedUno(), perfil: { latitude: null, longitude: null } });
   await page.goto("/feed");

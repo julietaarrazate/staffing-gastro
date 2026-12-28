@@ -134,23 +134,33 @@ describe("puntosDelEncuadre", () => {
     expect(puntosDelEncuadre(v, resultados)).toEqual([gps, [-34.598, -58.41], [-34.61, -58.41]]);
   });
 
-  it("«Buscar personas» pide todos: entran los cuatro, no sólo los tres más cercanos", () => {
+  it("«Buscar personas» pide todos: entran los cuatro y el de 25 km, no sólo los tres más cercanos", () => {
+    // Lo segundo lo encontró el revisor: la búsqueda admite hasta 100 km de
+    // radio, y con el corte de 15 km un círculo a 25 km quedaba fuera.
     const v = centroDelMapa("worker", { ubicacion: gps });
-    const cuatro = [
+    const cinco = [
       { latitude: -34.598, longitude: -58.41 },
       { latitude: -34.61, longitude: -58.41 },
       { latitude: -34.62, longitude: -58.41 },
       { latitude: -34.63, longitude: -58.41 },
-      { latitude: -31.42, longitude: -64.18 }, // Córdoba: afuera igual
+      { latitude: -34.815, longitude: -58.41 }, // ~25 km
     ];
-    expect(puntosDelEncuadre(v, cuatro)).toHaveLength(4); // la referencia y tres
-    expect(puntosDelEncuadre(v, cuatro, { todos: true })).toEqual([
+    expect(puntosDelEncuadre(v, cinco)).toHaveLength(4); // la referencia y tres
+    expect(puntosDelEncuadre(v, cinco, { todos: true })).toEqual([
       gps,
       [-34.598, -58.41],
       [-34.61, -58.41],
       [-34.62, -58.41],
       [-34.63, -58.41],
+      [-34.815, -58.41],
     ]);
+  });
+
+  it("en la vista amplia, pedir todos no encuadra el país: sigue el corte de 15 km", () => {
+    const v = centroDelMapa("admin", { ubicacion: null });
+    const puntos = puntosDelEncuadre(v, resultados, { todos: true });
+    expect(puntos).toHaveLength(2);
+    expect(puntos).not.toContainEqual([-31.42, -64.18]);
   });
 
   it("en la vista amplia: los más cercanos al centro de CABA, sin punto propio", () => {
