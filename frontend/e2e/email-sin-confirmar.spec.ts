@@ -201,14 +201,14 @@ for (const tema of ["light", "dark"] as const) {
     await setTheme(page, tema);
     await preparar(page, ANA);
     await page.route("**/api/v1/auth/me/resend-verification", (r) =>
-      r.fulfill(json({ outcome: "too_soon", retry_at: "2026-12-28T17:35:00Z" }, 202))
+      r.fulfill(json({ outcome: "too_soon", retry_at: "2026-12-28T17:34:54Z" }, 202))
     );
 
     await page.goto("/feed");
     const banda = page.getByTestId("banda-email-sin-confirmar");
     await banda.getByRole("button", { name: "Reenviar mail" }).click();
     await expect(page.getByTestId("banda-email-aviso")).toHaveText(
-      "Ya te mandamos uno hace unos minutos. Revisá tu correo y el spam; podés pedir otro a las 14:35."
+      "Ya pedimos uno hace unos minutos. Revisá tu correo y el spam; podés pedir otro a las 14:35."
     );
     await expect(page.getByTestId("banda-email-pedido")).toHaveCount(0);
     await expect(banda.getByRole("button", { name: "Reenviar mail" })).toBeEnabled();
@@ -228,7 +228,7 @@ test("con el tope del día la banda dice cuándo se libera", async ({ page }) =>
   await page.goto("/feed");
   await page.getByTestId("banda-email-sin-confirmar").getByRole("button", { name: "Reenviar mail" }).click();
   await expect(page.getByTestId("banda-email-aviso")).toContainText(
-    /Ya pediste varios mails hoy\. Buscá el último en tu correo y en el spam\. Podés pedir otro (hoy|mañana) a las \d\d:\d\d\./
+    /Ya pediste varios mails hoy\. Revisá tu correo y el spam\. Podés pedir otro (hoy|mañana) a las \d\d:\d\d\./
   );
   await expect(page.getByTestId("banda-email-pedido")).toHaveCount(0);
 });

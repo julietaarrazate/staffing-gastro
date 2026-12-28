@@ -51,11 +51,22 @@ describe("AvisoMail", () => {
     fireEvent.click(screen.getByRole("button", { name: "Pedir el mail de nuevo" }));
     await waitFor(() =>
       expect(screen.getByTestId("aviso-mail-aviso")).toHaveTextContent(
-        "Ya te mandamos uno hace unos minutos. Revisá tu correo y el spam; podés pedir otro a las 14:35."
+        "Ya pedimos uno hace unos minutos. Revisá tu correo y el spam; podés pedir otro a las 14:35."
       )
     );
     expect(screen.queryByTestId("aviso-mail-pedido")).toBeNull();
     expect(screen.getByRole("button", { name: "Pedir el mail de nuevo" })).toBeEnabled();
+  });
+
+  it("si el mail ya estaba confirmado, lo dice y no sigue ofreciendo mandarlo", async () => {
+    post.mockResolvedValue({ outcome: "already_verified", retry_at: null });
+    render(<AvisoMail email="ana@correo.com" />);
+    fireEvent.click(screen.getByRole("button", { name: "Pedir el mail de nuevo" }));
+    await waitFor(() =>
+      expect(screen.getByTestId("aviso-mail-aviso")).toHaveTextContent("Tu email ya está confirmado.")
+    );
+    expect(screen.getByTestId("aviso-mail")).not.toHaveTextContent("Estamos mandando");
+    expect(screen.queryByRole("button", { name: "Pedir el mail de nuevo" })).toBeNull();
   });
 
   it("si el límite de intentos corta, lo dice y deja volver a probar", async () => {

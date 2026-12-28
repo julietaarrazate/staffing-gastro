@@ -1386,14 +1386,9 @@ class IdentityService:
         await self._verification_tokens.tomar_turno(user.id)
         try:
             now = datetime.now(timezone.utc)
-            latest = await self._verification_tokens.get_latest_unused_for_user(user.id)
-            if latest is not None and latest.created_within(
-                EMAIL_VERIFICATION_RESEND_WINDOW, now
-            ):
-                return ResendVerificationResult(
-                    ResendVerificationOutcome.TOO_SOON,
-                    _desde(latest.created_at, EMAIL_VERIFICATION_RESEND_WINDOW),
-                )
+            # El tope del día se mira antes que la espera: con el quinto
+            # enlace recién salido, contestar «muy pronto» prometía otro
+            # mail en cinco minutos, y a esa hora lo iba a frenar el tope.
             recientes = await self._verification_tokens.list_latest_for_user(
                 user.id, EMAIL_VERIFICATION_MAX_PER_DAY
             )
@@ -1410,6 +1405,14 @@ class IdentityService:
                 return ResendVerificationResult(
                     ResendVerificationOutcome.DAILY_CAP,
                     _desde(mas_viejo, EMAIL_VERIFICATION_DAY),
+                )
+            latest = await self._verification_tokens.get_latest_unused_for_user(user.id)
+            if latest is not None and latest.created_within(
+                EMAIL_VERIFICATION_RESEND_WINDOW, now
+            ):
+                return ResendVerificationResult(
+                    ResendVerificationOutcome.TOO_SOON,
+                    _desde(latest.created_at, EMAIL_VERIFICATION_RESEND_WINDOW),
                 )
             await self._send_verification_email(user)
             return ResendVerificationResult(ResendVerificationOutcome.SENDING)

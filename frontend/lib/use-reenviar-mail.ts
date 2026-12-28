@@ -27,15 +27,24 @@ type Respuesta = { outcome?: string; retry_at?: string | null } | null | undefin
 
 /** Qué decir cuando el pedido se aceptó pero no salió ningún mail. `null` si
  *  salió (o si el servidor no lo dice). */
+/** La hora se muestra sin segundos: se lleva al minuto que sigue, para no
+ *  prometer un minuto antes de lo que el servidor va a dejar. */
+function alMinutoQueSigue(iso: string | null | undefined): string | null {
+  const t = iso ? new Date(iso).getTime() : NaN;
+  return Number.isNaN(t) ? null : new Date(Math.ceil(t / 60_000) * 60_000).toISOString();
+}
+
 export function avisoDelReenvio(respuesta: Respuesta, now: Date = new Date()): string | null {
-  const cuando = respuesta?.retry_at;
+  const cuando = alMinutoQueSigue(respuesta?.retry_at);
   switch (respuesta?.outcome) {
+    // «Ya pedimos», no «ya te mandamos»: que haya un enlace no dice que el
+    // mail salió (el envío es aparte y puede haber fallado).
     case "too_soon":
-      return `Ya te mandamos uno hace unos minutos. Revisá tu correo y el spam; podés pedir otro ${
+      return `Ya pedimos uno hace unos minutos. Revisá tu correo y el spam; podés pedir otro ${
         cuando ? `a las ${formatShiftTime(cuando)}` : "en unos minutos"
       }.`;
     case "daily_cap":
-      return `Ya pediste varios mails hoy. Buscá el último en tu correo y en el spam. Podés pedir otro ${
+      return `Ya pediste varios mails hoy. Revisá tu correo y el spam. Podés pedir otro ${
         cuando ? formatShiftStartPhrase(cuando, now) : "mañana"
       }.`;
     case "already_verified":
@@ -50,6 +59,7 @@ export function useReenviarMail() {
   const [enviando, setEnviando] = useState(false);
   const [pedido, setPedido] = useState(false);
   const [aviso, setAviso] = useState<string | null>(null);
+  const [confirmado, setConfirmado] = useState(false);
   const [limitado, setLimitado] = useState(false);
   const [fallo, setFallo] = useState(false);
 
@@ -68,6 +78,7 @@ export function useReenviarMail() {
       // Ya estaba confirmado (lo confirmó en otra pestaña o en otro
       // dispositivo): se relee la cuenta y la banda se va sola.
       if (respuesta?.outcome === "already_verified") {
+        setConfirmado(true);
         try {
           await refreshUser();
         } catch {
@@ -82,5 +93,5 @@ export function useReenviarMail() {
     }
   }
 
-  return { enviando, pedido, aviso, limitado, fallo, reenviar };
+  return { enviando, pedido, aviso, confirmado, limitado, fallo, reenviar };
 }

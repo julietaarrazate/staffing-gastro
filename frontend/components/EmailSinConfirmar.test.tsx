@@ -146,12 +146,12 @@ describe("EmailSinConfirmar", () => {
   // sale sólo si de verdad hay un mail saliendo.
   it("si ya salió uno hace poco no dice «Lo pedimos»: dice desde cuándo se puede pedir otro", async () => {
     conCuenta();
-    post.mockResolvedValue({ outcome: "too_soon", retry_at: "2026-12-28T17:35:00Z" });
+    post.mockResolvedValue({ outcome: "too_soon", retry_at: "2026-12-28T17:34:54.120Z" });
     render(<EmailSinConfirmar />);
     fireEvent.click(screen.getByRole("button", { name: "Reenviar mail" }));
     await waitFor(() =>
       expect(screen.getByTestId("banda-email-aviso")).toHaveTextContent(
-        "Ya te mandamos uno hace unos minutos. Revisá tu correo y el spam; podés pedir otro a las 14:35."
+        "Ya pedimos uno hace unos minutos. Revisá tu correo y el spam; podés pedir otro a las 14:35."
       )
     );
     expect(screen.queryByTestId("banda-email-pedido")).toBeNull();
@@ -161,12 +161,12 @@ describe("EmailSinConfirmar", () => {
   it("con el tope del día lo dice, con el día y la hora en que se libera", async () => {
     conCuenta();
     vi.useFakeTimers({ toFake: ["Date"], now: new Date("2026-12-28T15:00:00Z") });
-    post.mockResolvedValue({ outcome: "daily_cap", retry_at: "2026-12-29T13:20:00Z" });
+    post.mockResolvedValue({ outcome: "daily_cap", retry_at: "2026-12-29T13:19:10Z" });
     render(<EmailSinConfirmar />);
     fireEvent.click(screen.getByRole("button", { name: "Reenviar mail" }));
     await waitFor(() =>
       expect(screen.getByTestId("banda-email-aviso")).toHaveTextContent(
-        "Ya pediste varios mails hoy. Buscá el último en tu correo y en el spam. Podés pedir otro mañana a las 10:20."
+        "Ya pediste varios mails hoy. Revisá tu correo y el spam. Podés pedir otro mañana a las 10:20."
       )
     );
     expect(screen.queryByTestId("banda-email-pedido")).toBeNull();

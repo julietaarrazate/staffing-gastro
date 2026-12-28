@@ -11,7 +11,23 @@ import { REENVIO_FALLO, useReenviarMail } from "@/lib/use-reenviar-mail";
  * y pedirlo de nuevo, con la sesión: `lib/use-reenviar-mail.ts`).
  */
 export default function AvisoMail({ email }: { email: string }) {
-  const { enviando, pedido, aviso, limitado, fallo, reenviar } = useReenviarMail();
+  const { enviando, pedido, aviso, confirmado, limitado, fallo, reenviar } = useReenviarMail();
+
+  // Ya lo había confirmado (en otra pestaña o en otro dispositivo): no queda
+  // nada por mandar ni por pedir.
+  if (confirmado) {
+    return (
+      <div
+        role="status"
+        data-testid="aviso-mail"
+        className="mb-4 rounded-2xl bg-[var(--suave-campo)] px-4 py-3 text-sm text-ink-soft"
+      >
+        <p data-testid="aviso-mail-aviso" className="font-medium text-ink">
+          {aviso}
+        </p>
+      </div>
+    );
+  }
 
   return (
     <div

@@ -23,11 +23,16 @@ que esconder.
 - `POST /auth/me/resend-verification` (con sesión) lo contesta (`outcome` y `retry_at`). La ruta
   sin sesión, `POST /auth/resend-verification`, sigue contestando siempre lo mismo.
 - `frontend/lib/use-reenviar-mail.ts`, `components/EmailSinConfirmar.tsx` (banda y cartel) y
-  `components/acceso/AvisoMail.tsx`: «Lo pedimos» sale sólo si hay un mail saliendo. Si ya salió
-  uno hace poco: «Ya te mandamos uno hace unos minutos. Revisá tu correo y el spam; podés pedir
-  otro a las 14:35». Con el tope del día: «Ya pediste varios mails hoy. Buscá el último en tu
-  correo y en el spam. Podés pedir otro mañana a las 10:20». Si ya estaba confirmado: «Tu email
-  ya está confirmado», y se relee la cuenta. En los tres casos el botón queda a la vista.
+  `components/acceso/AvisoMail.tsx`: «Lo pedimos» sale sólo si hay un mail saliendo. Si ya se
+  pidió uno hace poco: «Ya pedimos uno hace unos minutos. Revisá tu correo y el spam; podés pedir
+  otro a las 14:35». Con el tope del día: «Ya pediste varios mails hoy. Revisá tu correo y el
+  spam. Podés pedir otro mañana a las 10:20». Si ya estaba confirmado: «Tu email ya está
+  confirmado», y se relee la cuenta (en la bienvenida queda sólo esa frase). Con los dos frenos
+  el botón queda a la vista.
+- Lo que encontró quien lo revisó, ya corregido: los textos decían «ya te mandamos uno», y que
+  haya un enlace guardado no dice que el mail salió; con el quinto enlace recién salido se
+  prometía otro mail en cinco minutos (ahora se mira primero el tope del día); y la hora se
+  mostraba sin los segundos, un minuto antes (ahora se lleva al minuto que sigue).
 - Con un servidor que todavía no manda `outcome` (mientras se despliega), la pantalla se
   comporta como antes.
 

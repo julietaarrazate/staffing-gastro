@@ -461,6 +461,32 @@ async def test_reenviar_desde_adentro_dice_cuando_se_llego_al_tope_del_dia(
     assert len(fake_email_sender.sent) == tope
 
 
+async def test_reenviar_con_el_tope_recien_alcanzado_no_promete_cinco_minutos(
+    client: AsyncClient,
+    fake_email_sender: FakeEmailSender,
+    session_factory: async_sessionmaker[AsyncSession],
+):
+    """Lo encontró quien revisó X13: con el quinto enlace recién salido, el
+    pedido contestaba «muy pronto» y la pantalla prometía otro mail en cinco
+    minutos. A esa hora el tope del día lo iba a frenar igual."""
+    tope = identity_services.EMAIL_VERIFICATION_MAX_PER_DAY
+    await register_user(client, email="verdad_quinto@staffya.com")
+    sesion = await login(client, "verdad_quinto@staffya.com")
+    headers = {"Authorization": f"Bearer {sesion['access_token']}"}
+    for _ in range(tope - 1):
+        await _envejecer_enlaces(session_factory, timedelta(minutes=10))
+        res = await client.post("/api/v1/auth/me/resend-verification", headers=headers)
+        assert res.json()["outcome"] == "sending"
+
+    # Enseguida, sin esperar: el quinto enlace tiene segundos.
+    res = await client.post("/api/v1/auth/me/resend-verification", headers=headers)
+    assert res.status_code == 202
+    body = res.json()
+    assert body["outcome"] == "daily_cap"
+    assert timedelta(hours=23) < _faltan(body) < identity_services.EMAIL_VERIFICATION_DAY
+    assert len(fake_email_sender.sent) == tope
+
+
 async def test_reenviar_desde_adentro_con_el_mail_ya_confirmado_lo_dice(
     client: AsyncClient, fake_email_sender: FakeEmailSender
 ):
