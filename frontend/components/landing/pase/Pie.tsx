@@ -42,7 +42,6 @@ export default function Pie() {
             <br />
             Todos los derechos reservados.
           </p>
-          <p className="mt-4 text-sm leading-snug sm:text-base">Las personas, los locales y los pagos que ves son de ejemplo.</p>
         </div>
         <div className="lg:-mb-3">
           {/* `role="list"` explícito: sin viñetas, Safari le saca a la lista su rol. */}

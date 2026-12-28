@@ -383,21 +383,18 @@ test("en la compu, la comanda acompaña al título: cada puesto sale con su pedi
   }
 });
 
-// Julieta, 2026-12-27: las tarjetas dicen «Identidad verificada» y un puntaje; tiene que poder saberse que son inventadas.
-for (const [width, height] of [[320, 568], [390, 844], [1440, 900]]) {
-  test(`el pie dice que las personas, los locales y los pagos son de ejemplo, a ${width}x${height}`, async ({ page }) => {
-    await page.setViewportSize({ width, height });
-    await sinSesion(page);
-    await page.goto("/");
-    await pasarApertura(page);
-    const aviso = page.locator("footer").getByText("Las personas, los locales y los pagos que ves son de ejemplo.", { exact: true });
-    await aviso.scrollIntoViewIfNeeded();
-    await expect(aviso).toBeVisible();
-    const caja = (await aviso.boundingBox())!;
-    expect(caja.x).toBeGreaterThanOrEqual(0);
-    expect(caja.x + caja.width).toBeLessThanOrEqual(width);
-  });
-}
+// Abril, 2026-12-28: el aviso de que las personas, los locales y los pagos son de ejemplo no va
+// (lo había sacado el 21/12 y había vuelto al pie el 27/12).
+test("el pie no lleva el aviso de que lo que se ve es de ejemplo", async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await sinSesion(page);
+  await page.goto("/");
+  await pasarApertura(page);
+  const pie = page.locator("footer");
+  await pie.scrollIntoViewIfNeeded();
+  await expect(pie.getByText("Todos los derechos reservados.")).toBeVisible();
+  await expect(pie).not.toContainText("de ejemplo");
+});
 
 // Julieta, 2026-12-24: el papel arrugado sí, el bollo no. Hay una hoja corta y una larga, según el alto de la ventana.
 // 719 y 720 son los dos lados del corte: con la larga en 1366x680, el sello pisaba lo que se paga.
