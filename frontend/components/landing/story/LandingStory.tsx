@@ -11,7 +11,6 @@ import BandaOido from "./BandaOido";
 import { ActoLlegada, ActoLlegadaStatic } from "./ActoLlegada";
 import Confianza from "./Confianza";
 import Resultado from "./Resultado";
-import Carta from "./Carta";
 import LandingFooter from "./LandingFooter";
 import { setReloj } from "./relojStore";
 import { StoryContext } from "./Stage";
@@ -58,7 +57,9 @@ export default function LandingStory() {
         {enhanced ? <ActoLlegada /> : <ActoLlegadaStatic />}
         <Confianza />
         <Resultado />
-        <Carta />
+        {/* Sin la carta de planes desde el 2026-12-28: mostraba tres precios
+            con «Elegir» mientras la portada y `/precios` dicen que durante la
+            beta no se cobra. `Carta.tsx` queda para cuando se anuncien. */}
         <LandingFooter />
       </div>
     </StoryContext.Provider>

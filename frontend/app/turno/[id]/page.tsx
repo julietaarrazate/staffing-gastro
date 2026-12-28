@@ -7,7 +7,7 @@ import { SITE_URL } from "@/lib/site";
 import { cldOgImage } from "@/lib/cloudinary";
 import { OG_IMAGE_URL, X_IMAGE_URL } from "@/lib/og";
 import { getTurnoPublico } from "@/lib/turno-publico";
-import { jobPostingDe, jsonLd } from "@/lib/seo";
+import { jobPostingDe, jsonLd, robotsDelTurno } from "@/lib/seo";
 
 /**
  * Página pública de un turno (sin autenticación) — pensada para compartirse
@@ -74,6 +74,8 @@ export async function generateMetadata({
     title: { absolute: title },
     description,
     alternates: { canonical: url },
+    // Sin verificar el comercio, la página no se indexa (se abre por el enlace).
+    robots: robotsDelTurno(shift),
     openGraph: {
       title,
       description,
@@ -107,7 +109,8 @@ export default async function PublicShiftPage({
   }
 
   // Oferta de trabajo para buscadores (Google for Jobs). Sólo con el nombre
-  // del comercio: quien contrata es el comercio, nunca Oído.
+  // del comercio, y sólo si está verificado: quien contrata es el comercio,
+  // nunca Oído.
   const oferta = jobPostingDe(turno.shift, getPublicUrl(id));
   return (
     <>

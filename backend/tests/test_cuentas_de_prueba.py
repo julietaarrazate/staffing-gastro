@@ -39,7 +39,7 @@ from tests._turno_completado import (
     publicar,
     trabajador_en_palermo,
 )
-from tests.conftest import TEST_GUEST_PIN, access_token_of, make_admin
+from tests.conftest import TEST_GUEST_PIN, access_token_of, make_admin, verificar_comercio
 
 pytestmark = pytest.mark.asyncio
 
@@ -287,7 +287,10 @@ async def test_feed_detalle_y_postulacion_no_cruzan_el_arenero(
     propia = await client.post(f"{API}/applications/shifts/{turno_prueba}", headers=prueba_w)
     assert propia.status_code == 201, propia.text
 
-    # El mapa del sitio no lista turnos de prueba.
+    # El mapa del sitio no lista turnos de prueba (los dos comercios están
+    # verificados: lo que deja afuera al de prueba es ser de prueba).
+    await verificar_comercio(session_factory, "cp_bar_real@staffya.com")
+    await verificar_comercio(session_factory, "cp_bar_prueba@staffya.com")
     indice = await client.get(f"{API}/shifts/public-index")
     assert {s["id"] for s in indice.json()} == {turno_real}
 

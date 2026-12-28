@@ -333,6 +333,20 @@ listados más abajo.
   ruta, fresca 60 s y vigente 10 min) no cambia: no guarda nada de sesión, sólo
   hay más datos públicos (una dirección corregida tarda a lo sumo ese rato en
   verse sin sesión). Las coordenadas siguen viajando a toda sesión como antes.
+- **Qué se anuncia de un turno a los buscadores** (2026-12-28): sólo los turnos
+  de **comercios verificados** (ADR-0011) entran al mapa del sitio
+  (`GET /shifts/public-index`) y llevan la oferta de trabajo que lee Google
+  (`jobPostingDe`, `frontend/lib/seo.ts`). El turno de un comercio sin
+  verificar se sigue abriendo por su enlace (`/turno/[id]`, con la vista previa
+  de WhatsApp), pero su página lleva `noindex` (`robotsDelTurno`) y ninguna
+  oferta: el nombre lo escribe la cuenta, y nadie comprobó que el local sea
+  suyo. `ShiftPublicResponse.company_verified` dice cuál es el caso. Además,
+  **los textos que escribe el comercio no salen para afuera con un contacto
+  adentro**: si el nombre, la vestimenta, la dirección o la zona traen un
+  teléfono, un enlace, un mail o un usuario de redes, ese dato va vacío en la
+  respuesta pública (`backend/app/modules/shift/domain/texto_publico.py`, con
+  el filtro que comparten el chat y las reseñas). No cambia lo que se guarda
+  ni lo que ve quien tiene sesión.
 - **"Disponible ahora"** (ADR-0014): el trabajador prende su posición real
   —una sola captura, no un seguimiento— para que el comercio (mapa y
   matching de un turno) mida la distancia desde ahí y no desde su domicilio.
