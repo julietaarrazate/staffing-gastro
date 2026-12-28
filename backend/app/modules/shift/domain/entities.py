@@ -10,6 +10,7 @@ from decimal import ROUND_HALF_UP, Decimal
 from enum import Enum
 from uuid import UUID, uuid4
 
+from app.core.centros_de_zona import es_centro_de_zona
 from app.core.dt import naive as _naive
 from app.core.geo import haversine_km
 from app.core.tz import format_desde_art, format_duracion, format_inicio_art
@@ -1071,10 +1072,19 @@ class Shift:
     @property
     def has_exact_location(self) -> bool:
         """Si el punto del turno es un lugar exacto y no el centro de un
-        barrio. Lo dice la dirección escrita: la lleva el turno (o el evento)
-        publicado EN el local; uno «en otra zona» sólo eligió el barrio y
-        guarda su centro como punto, para avisar a quien está cerca."""
-        return bool(self.address and self.address.strip())
+        barrio. Hacen falta tres cosas. La dirección escrita: la lleva el
+        turno (o el evento) publicado EN el local; uno «en otra zona» sólo
+        eligió el barrio y guarda su centro como punto, para avisar a quien
+        está cerca. Un punto contra el que medir. Y que ese punto no sea el
+        centro de un barrio: un local que escribió su calle y eligió la zona
+        con «Cargala a mano» tiene las dos cosas, y medir contra el centro
+        dejaba afuera a quien estaba en la puerta («estás a 946 metros»,
+        repaso de geolocalización del 2026-12-28)."""
+        if not (self.address and self.address.strip()):
+            return False
+        if self.latitude is None or self.longitude is None:
+            return False
+        return not es_centro_de_zona(self.latitude, self.longitude)
 
     def _ensure_at_venue(
         self, latitude: float, longitude: float, action: str, *, que_hacer: str = ""
