@@ -74,8 +74,9 @@ No persiste entidades; calcula un score puro y ordenable.
   que pide el turno, y su cuenta tiene que ser de **trabajador** y estar
   **activa** (un admin con un perfil viejo de pruebas o un suspendido no
   salen como candidatos, ni en el mapa, ni reciben el aviso de turno cerca).
-- **Factores y pesos de siempre** (`DEFAULT_WEIGHTS`: la búsqueda de personas
-  y el aviso «Turno cerca tuyo» de un turno programado):
+- **Factores y pesos de siempre** (`DEFAULT_WEIGHTS`: el aviso «Turno cerca
+  tuyo» de un turno programado; «Buscar personas» no usa el puntaje, ordena
+  por «Disponible ahora» y distancia):
 
   | Factor | Peso | Idea |
   |--------|------|------|

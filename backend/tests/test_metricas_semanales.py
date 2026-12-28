@@ -145,6 +145,7 @@ async def test_cada_turno_cuenta_en_la_semana_en_que_se_publico(
     # Los pedidos para ya también vienen por semana (LOG3).
     assert s0["urgent_published"] == 0
     assert s0["urgent_not_covered"] == 0
+    assert s0["urgent_withdrawn"] == 0
     assert s0["urgent_covered_in_10_pct"] is None
 
     assert (s1["shifts_published"], s1["shifts_covered"], s1["fulfilled"]) == (1, 1, 0)

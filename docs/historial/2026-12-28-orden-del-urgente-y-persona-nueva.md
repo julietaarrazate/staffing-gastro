@@ -22,14 +22,15 @@ escrita en [ADR-0060](../adr/ADR-0060-orden-del-urgente-y-persona-nueva.md).
   ausencias; después lo de siempre (turnos hechos, calificación, puntualidad, cantidad).
 - **Sin datos, la calificación vale neutro** (`matching/domain/scoring.py`,
   `REPUTACION_SIN_DATOS = 0.5`): sin turnos hechos, o sin ninguna calificación todavía. Vale para
-  avisos, recomendados y búsqueda. Lo que el comercio ve de la persona no cambia.
+  avisos y recomendados («Buscar personas» no usa el puntaje). Lo que el comercio ve de la
+  persona no cambia.
 - **En el carril urgente pesan los turnos hechos en el puesto, no los años declarados**
   (`value_objects.py`, `URGENTE_WEIGHTS`): lo usan los recomendados de un turno urgente
   (`matching/application/services.py`) y el orden de a quién avisarle de un turno urgente
   (`shift/application/tandas.py`, que ahora cuenta los turnos terminados en ese puesto).
 
-**Lo que no se tocó:** el carril programado; el aviso de un turno programado y la búsqueda
-(siguen con los pesos de siempre, sin un puesto contra el cual contar turnos); el cupo de avisos
+**Lo que no se tocó:** el carril programado; el aviso de un turno programado (sigue con los
+pesos de siempre); «Buscar personas», que no usa el puntaje; el cupo de avisos
 reservado a gente nueva verificada; el interruptor del carril urgente (`URGENTE_DIRECTO`), que
 sigue apagado hasta que Abril lo confirme.
 

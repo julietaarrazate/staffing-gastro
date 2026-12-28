@@ -79,12 +79,15 @@ class ShiftPeriodStats:
     # sobre TODOS ellos, también los que nadie tomó: `urgent_covered_in_*` son
     # los confirmados dentro de 10, 30 y 60 minutos de publicados (cada uno
     # incluye al anterior) y `urgent_not_covered`, los que llegaron a su hora
-    # de inicio sin que nadie confirmara.
+    # de inicio sin que nadie confirmara. `urgent_withdrawn`: los que el
+    # comercio canceló antes de que nadie confirmara; van aparte y NO están en
+    # `urgent_published` (no se sabe si fue una corrección o un «nadie venía»).
     urgent_published: int = 0
     urgent_covered_in_10: int = 0
     urgent_covered_in_30: int = 0
     urgent_covered_in_60: int = 0
     urgent_not_covered: int = 0
+    urgent_withdrawn: int = 0
 
 
 @dataclass

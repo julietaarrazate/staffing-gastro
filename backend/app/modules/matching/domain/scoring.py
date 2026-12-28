@@ -5,8 +5,9 @@ desempeño, según el spec del motor de matching de Oído. Con qué peso entra
 cada uno depende del carril (ADR-0031, ADR-0060): en el urgente pesa la
 distancia y, en vez de los años declarados, los turnos hechos en el puesto
 (`URGENTE_WEIGHTS`); en el programado la distancia sólo filtra y pesa la
-experiencia comprobada en el puesto (`PROGRAMADO_WEIGHTS`). Sin turno contra
-el cual medir (la búsqueda), los de siempre (`DEFAULT_WEIGHTS`).
+experiencia comprobada en el puesto (`PROGRAMADO_WEIGHTS`). El aviso de un
+turno programado usa los de siempre (`DEFAULT_WEIGHTS`). «Buscar personas» no
+pasa por acá: ordena por «Disponible ahora» y distancia.
 """
 
 from collections.abc import Callable

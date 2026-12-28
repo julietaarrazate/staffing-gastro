@@ -38,7 +38,8 @@ privado de crecimiento, no acá.
 2. **Sin datos, la calificación vale neutro (0,5)** en el puntaje (`REPUTACION_SIN_DATOS`): sin
    turnos hechos, o con turnos hechos y todavía sin ninguna calificación. Las estrellas van de 1
    a 5, así que un promedio de 0 es «nadie la calificó». Vale para todo lo que usa el puntaje:
-   avisos, recomendados y búsqueda.
+   los avisos y los recomendados. «Buscar personas» no lo usa (ordena por «Disponible ahora» y
+   distancia), así que ahí no cambia nada.
 3. **En el carril urgente, el 15 % de los años declarados pasa a los turnos terminados en Oído
    en ese puesto** (`URGENTE_WEIGHTS`): distancia 0,30, calificación 0,25, puntualidad 0,15,
    desempeño 0,15, experiencia comprobada 0,15, años declarados 0. Lo usan los recomendados de
@@ -48,8 +49,8 @@ privado de crecimiento, no acá.
 
 - El carril programado (orden de postulantes y `PROGRAMADO_WEIGHTS`), donde los años declarados
   siguen pesando 0,15.
-- El aviso de un turno programado y la búsqueda de personas, que no tienen un puesto contra el
-  cual contar turnos: siguen con `DEFAULT_WEIGHTS`.
+- El aviso de un turno programado: sigue con `DEFAULT_WEIGHTS`.
+- «Buscar personas», que no usa el puntaje.
 - El cupo reservado a gente nueva verificada en los avisos (`cupo_de_avisos.py`).
 - Qué se le muestra al comercio de cada persona: la calificación que ve es la misma («sin
   calificaciones todavía» cuando no hay); lo neutro es sólo para ordenar.

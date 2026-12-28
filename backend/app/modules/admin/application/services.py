@@ -219,15 +219,18 @@ def _rate_pct(numerator: int, denominator: int) -> float | None:
 def _pedidos_para_ya(s: ShiftPeriodStats) -> dict:
     """Los pedidos para ya de un período (publicados con menos de 6 horas):
     cuántos quedaron confirmados en 10, 30 y 60 minutos y cuántos no se
-    cubrieron. El porcentaje es sobre TODOS los pedidos: uno que nadie tomó lo
-    baja. Antes «cubierto en menos de 10 min» se sacaba sólo sobre los
-    cubiertos y mezclaba los urgentes con los de la semana siguiente."""
+    cubrieron. El porcentaje es sobre TODOS los pedidos que siguieron en pie:
+    uno que nadie tomó lo baja. Los que el comercio canceló antes de que nadie
+    confirmara van aparte (`urgent_withdrawn`) y no entran al porcentaje. Antes
+    «cubierto en menos de 10 min» se sacaba sólo sobre los cubiertos y mezclaba
+    los urgentes con los de la semana siguiente."""
     return {
         "urgent_published": s.urgent_published,
         "urgent_covered_in_10": s.urgent_covered_in_10,
         "urgent_covered_in_30": s.urgent_covered_in_30,
         "urgent_covered_in_60": s.urgent_covered_in_60,
         "urgent_not_covered": s.urgent_not_covered,
+        "urgent_withdrawn": s.urgent_withdrawn,
         "urgent_covered_in_10_pct": _rate_pct(s.urgent_covered_in_10, s.urgent_published),
     }
 

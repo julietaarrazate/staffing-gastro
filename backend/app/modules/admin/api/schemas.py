@@ -414,6 +414,7 @@ class PeriodSummaryResponse(BaseModel):
     urgent_covered_in_30: int = 0
     urgent_covered_in_60: int = 0
     urgent_not_covered: int = 0
+    urgent_withdrawn: int = 0
     urgent_covered_in_10_pct: float | None = None
     fulfilled: int = 0
     fulfilled_pct: float | None = None
@@ -463,6 +464,7 @@ class WeekSummaryResponse(BaseModel):
     urgent_covered_in_30: int = 0
     urgent_covered_in_60: int = 0
     urgent_not_covered: int = 0
+    urgent_withdrawn: int = 0
     urgent_covered_in_10_pct: float | None = None
     active_companies: int
     companies_with_covered: int

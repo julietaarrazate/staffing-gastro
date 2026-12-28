@@ -95,7 +95,7 @@ function PeriodSection({ token }: { token: string | null }) {
     />
   );
   const tarjetas = !cur || !prev ? (
-    !error && Array.from({ length: 7 }, (_, i) => <StatCardSkeleton key={i} span={i < 4 ? "admin-c3" : "admin-c4"} />)
+    !error && Array.from({ length: 8 }, (_, i) => <StatCardSkeleton key={i} span="admin-c3" />)
   ) : (
           <>
             <DeltaStatCard
@@ -186,8 +186,8 @@ function PeriodSection({ token }: { token: string | null }) {
   const cortes = "Los días se cortan a la medianoche de Argentina.";
 
   if (compu) {
-    // ADR-0033: el período como un encabezado de sección con su selector, siete
-    // indicadores (4 + 3) y la tabla de altas por origen.
+    // ADR-0033: el período como un encabezado de sección con su selector, ocho
+    // indicadores (4 + 4) y la tabla de altas por origen.
     return (
       <div className="contents">
         <div className="admin-seccion-compu">

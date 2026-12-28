@@ -1499,11 +1499,23 @@ class SqlAlchemyShiftRepository(ShiftRepository):
             counted = in_window & _counts_for_coverage()
             covered = counted & confirmed.is_not(None)
             short_notice = covered & (notice_minutes <= SHORT_NOTICE_MINUTES)
-            # Pedidos para ya: todos, cubiertos o no. Si el porcentaje se saca
-            # sólo sobre los cubiertos, un turno que nadie tomó no lo baja.
-            para_ya = counted & (notice_minutes <= URGENT_NOTICE_MINUTES)
+            # Pedidos para ya: todos los que siguieron en pie, cubiertos o no.
+            # Si el porcentaje se saca sólo sobre los cubiertos, un turno que
+            # nadie tomó no lo baja.
+            a_seis_horas = counted & (notice_minutes <= URGENT_NOTICE_MINUTES)
+            # El que el comercio canceló antes de que nadie confirmara no es ni
+            # cubierto ni sin cubrir: va aparte y no entra al porcentaje. No se
+            # guarda cuándo se canceló, así que no se distingue una corrección
+            # al minuto de un «nadie venía»: por eso se muestra y no se esconde.
+            retirado = and_(
+                a_seis_horas,
+                confirmed.is_(None),
+                ShiftModel.status == ShiftStatus.CANCELADO.value,
+            )
+            para_ya = a_seis_horas & not_(retirado)
             para_ya_cubierto = para_ya & confirmed.is_not(None)
             columns += [
+                func.sum(case((retirado, 1), else_=0)).label(f"{key}_ya_retirados"),
                 func.sum(case((para_ya, 1), else_=0)).label(f"{key}_ya"),
                 func.sum(case((para_ya_cubierto & (minutes <= 10), 1), else_=0)).label(f"{key}_ya_10"),
                 func.sum(case((para_ya_cubierto & (minutes <= 30), 1), else_=0)).label(f"{key}_ya_30"),
@@ -1581,6 +1593,7 @@ class SqlAlchemyShiftRepository(ShiftRepository):
                 urgent_covered_in_30=getattr(row, f"{key}_ya_30") or 0,
                 urgent_covered_in_60=getattr(row, f"{key}_ya_60") or 0,
                 urgent_not_covered=getattr(row, f"{key}_ya_sin") or 0,
+                urgent_withdrawn=getattr(row, f"{key}_ya_retirados") or 0,
             )
 
         return [_stats(i) for i in range(len(windows))]

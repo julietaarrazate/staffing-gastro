@@ -1087,12 +1087,15 @@ export interface PeriodSummary {
   /** Pedidos para ya: publicados con menos de 6 horas de anticipación. Los
    *  `urgent_covered_in_*` son los confirmados dentro de 10, 30 y 60 minutos
    *  (cada uno incluye al anterior); el porcentaje es sobre TODOS los pedidos,
-   *  también los que nadie tomó. Opcionales: un servidor anterior no los manda. */
+   *  también los que nadie tomó. `urgent_withdrawn`: los que el comercio canceló
+   *  antes de que nadie confirmara; van aparte, fuera de `urgent_published`.
+   *  Opcionales: un servidor anterior no los manda. */
   urgent_published?: number;
   urgent_covered_in_10?: number;
   urgent_covered_in_30?: number;
   urgent_covered_in_60?: number;
   urgent_not_covered?: number;
+  urgent_withdrawn?: number;
   urgent_covered_in_10_pct?: number | null;
   /** Cubiertos con check-in en el local. */
   fulfilled: number;
@@ -1144,12 +1147,15 @@ export interface WeekSummary {
   /** Pedidos para ya: publicados con menos de 6 horas de anticipación. Los
    *  `urgent_covered_in_*` son los confirmados dentro de 10, 30 y 60 minutos
    *  (cada uno incluye al anterior); el porcentaje es sobre TODOS los pedidos,
-   *  también los que nadie tomó. Opcionales: un servidor anterior no los manda. */
+   *  también los que nadie tomó. `urgent_withdrawn`: los que el comercio canceló
+   *  antes de que nadie confirmara; van aparte, fuera de `urgent_published`.
+   *  Opcionales: un servidor anterior no los manda. */
   urgent_published?: number;
   urgent_covered_in_10?: number;
   urgent_covered_in_30?: number;
   urgent_covered_in_60?: number;
   urgent_not_covered?: number;
+  urgent_withdrawn?: number;
   urgent_covered_in_10_pct?: number | null;
 }
 

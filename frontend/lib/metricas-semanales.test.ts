@@ -84,6 +84,22 @@ describe("detalleDePedidosParaYa", () => {
     ).toBe("1 de 5 · en 30 min: 2 · en 60 min: 3 · sin cubrir: 1");
   });
 
+  it("los que el comercio canceló antes de que nadie confirmara van aparte, al final", () => {
+    expect(
+      detalleDePedidosParaYa({
+        urgent_published: 5,
+        urgent_covered_in_10: 1,
+        urgent_covered_in_30: 2,
+        urgent_covered_in_60: 3,
+        urgent_not_covered: 1,
+        urgent_withdrawn: 2,
+      })
+    ).toBe("1 de 5 · en 30 min: 2 · en 60 min: 3 · sin cubrir: 1 · cancelados por el comercio: 2");
+    expect(detalleDePedidosParaYa({ urgent_published: 0, urgent_withdrawn: 1 })).toBe(
+      "sin pedidos para ya en el período · cancelados por el comercio: 1"
+    );
+  });
+
   it("sin pedidos (o con un servidor que todavía no los manda) lo dice", () => {
     expect(detalleDePedidosParaYa({ urgent_published: 0 })).toBe("sin pedidos para ya en el período");
     expect(detalleDePedidosParaYa({})).toBe("sin pedidos para ya en el período");
@@ -97,7 +113,7 @@ describe("serieACsv", () => {
     expect(serieACsv([S1]).startsWith("﻿semana,en curso,publicados")).toBe(true);
     expect(filas).toHaveLength(3);
     // Un servidor anterior no manda los pedidos para ya: van en cero y sin porcentaje.
-    expect(filas[1].startsWith("2026-11-09,no,4,3,75,2,66.7,8.3,1,,0,0,0,0,0,,2,1,1,1,")).toBe(true);
+    expect(filas[1].startsWith("2026-11-09,no,4,3,75,2,66.7,8.3,1,,0,0,0,0,0,0,,2,1,1,1,")).toBe(true);
     expect(filas[2].startsWith("2026-11-16,sí,4,3,,2,66.7,,1,")).toBe(true);
   });
 
@@ -108,15 +124,16 @@ describe("serieACsv", () => {
       urgent_covered_in_30: 2,
       urgent_covered_in_60: 3,
       urgent_not_covered: 1,
+      urgent_withdrawn: 2,
       urgent_covered_in_10_pct: 20,
     });
     const [encabezado, fila] = serieACsv([conPedidos]).replace(/^\uFEFF/, "").split("\n");
     expect(encabezado).toContain(
       "aviso corto en menos de 10 min %,pedidos para ya,para ya confirmados en 10 min," +
         "para ya confirmados en 30 min,para ya confirmados en 60 min,para ya sin cubrir," +
-        "para ya confirmados en 10 min %,locales activos"
+        "para ya cancelados por el comercio,para ya confirmados en 10 min %,locales activos"
     );
-    expect(fila.startsWith("2026-11-23,no,4,3,75,2,66.7,8.3,1,,5,1,2,3,1,20,2,1,0,0")).toBe(true);
+    expect(fila.startsWith("2026-11-23,no,4,3,75,2,66.7,8.3,1,,5,1,2,3,1,2,20,2,1,0,0")).toBe(true);
   });
 
   it("suma una columna por origen y rol, en el orden de la serie", () => {

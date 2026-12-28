@@ -173,6 +173,7 @@ function period(days: number) {
       urgent_covered_in_30: days === 7 ? 2 : 0,
       urgent_covered_in_60: days === 7 ? 3 : 0,
       urgent_not_covered: days === 7 ? 1 : 0,
+      urgent_withdrawn: days === 7 ? 1 : 0,
       urgent_covered_in_10_pct: days === 7 ? 20 : null,
     },
     previous: {
@@ -469,7 +470,10 @@ test("Métricas cuenta los pedidos para ya sobre todos, también los que nadie t
   const card = (label: string) => page.getByText(label, { exact: true }).first().locator("..");
   const tarjeta = card("Pedidos para ya, confirmados en 10 min");
   await expect(tarjeta).toContainText("20");
-  await expect(tarjeta).toContainText("1 de 5 · en 30 min: 2 · en 60 min: 3 · sin cubrir: 1");
+  // El que el comercio canceló antes de que nadie confirmara va aparte.
+  await expect(tarjeta).toContainText(
+    "1 de 5 · en 30 min: 2 · en 60 min: 3 · sin cubrir: 1 · cancelados por el comercio: 1"
+  );
   // Bajar de 50 % a 20 % es malo (rojo).
   await expect(tarjeta.getByText("↓ 60 %")).toHaveClass(/text-danger-text/);
 

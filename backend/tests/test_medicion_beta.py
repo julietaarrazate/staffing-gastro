@@ -188,8 +188,17 @@ async def test_los_pedidos_para_ya_se_cuentan_todos_tambien_los_que_nadie_tomo(c
     # Y uno para dentro de tres días, cubierto en 2 minutos: no es «para ya».
     programado = await _published_shift(client, bar)
     await _cubrir(session_factory, programado, published=cur, minutes=2, notice_hours=72)
+    # Uno que el comercio canceló antes de que nadie confirmara (se equivocó y
+    # lo publicó de nuevo, o desistió): ni cubierto ni sin cubrir, va aparte.
+    cancelado = await _published_shift(client, bar)
+    assert (await client.post(f"/api/v1/shifts/{cancelado}/cancel", headers=bar)).status_code == 200
+    await _set(
+        session_factory, cancelado, published_at=cur,
+        start_at=cur + timedelta(hours=2), end_at=cur + timedelta(hours=8),
+    )
 
     current = (await _period(client, admin))["current"]
+    assert current["urgent_withdrawn"] == 1
     assert current["urgent_published"] == 5
     assert current["urgent_covered_in_10"] == 1
     assert current["urgent_covered_in_30"] == 2
@@ -220,6 +229,7 @@ async def test_sin_pedidos_para_ya_no_hay_porcentaje(client, session_factory):
     admin = await _make_admin(client, session_factory, "mb_ya3_admin@test.com")
     current = (await _period(client, admin))["current"]
     assert current["urgent_published"] == 0
+    assert current["urgent_withdrawn"] == 0
     assert current["urgent_covered_in_10_pct"] is None
 
 

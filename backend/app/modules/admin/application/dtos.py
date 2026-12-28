@@ -383,6 +383,7 @@ class PeriodSummary:
     urgent_covered_in_30: int = 0
     urgent_covered_in_60: int = 0
     urgent_not_covered: int = 0
+    urgent_withdrawn: int = 0
     urgent_covered_in_10_pct: float | None = None
 
 
@@ -472,6 +473,7 @@ class WeekSummary:
     urgent_covered_in_30: int = 0
     urgent_covered_in_60: int = 0
     urgent_not_covered: int = 0
+    urgent_withdrawn: int = 0
     urgent_covered_in_10_pct: float | None = None
 
     @property

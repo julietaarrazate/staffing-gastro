@@ -51,22 +51,30 @@ export function altasDelOrigen(
 const numero = (n: number | null) => (n === null ? "" : String(Math.round(n * 10) / 10));
 
 /** El renglón chico de la tarjeta «Pedidos para ya»: de cuántos se habla y
- *  cómo terminó el resto. Sin pedidos, lo dice (el número grande va en «—»). */
+ *  cómo terminó el resto. Sin pedidos, lo dice (el número grande va en «—»).
+ *  Los que el comercio canceló antes de que nadie confirmara van al final,
+ *  aparte: no están en el «de N» ni en el porcentaje. */
 export function detalleDePedidosParaYa(s: {
   urgent_published?: number;
   urgent_covered_in_10?: number;
   urgent_covered_in_30?: number;
   urgent_covered_in_60?: number;
   urgent_not_covered?: number;
+  urgent_withdrawn?: number;
 }): string {
   const pedidos = s.urgent_published ?? 0;
-  if (pedidos === 0) return "sin pedidos para ya en el período";
-  return [
-    `${s.urgent_covered_in_10 ?? 0} de ${pedidos}`,
-    `en 30 min: ${s.urgent_covered_in_30 ?? 0}`,
-    `en 60 min: ${s.urgent_covered_in_60 ?? 0}`,
-    `sin cubrir: ${s.urgent_not_covered ?? 0}`,
-  ].join(" · ");
+  const cancelados = s.urgent_withdrawn ?? 0;
+  const partes =
+    pedidos === 0
+      ? ["sin pedidos para ya en el período"]
+      : [
+          `${s.urgent_covered_in_10 ?? 0} de ${pedidos}`,
+          `en 30 min: ${s.urgent_covered_in_30 ?? 0}`,
+          `en 60 min: ${s.urgent_covered_in_60 ?? 0}`,
+          `sin cubrir: ${s.urgent_not_covered ?? 0}`,
+        ];
+  if (cancelados > 0) partes.push(`cancelados por el comercio: ${cancelados}`);
+  return partes.join(" · ");
 }
 
 /** Una fila por semana, de la más vieja a la más nueva (como la quiere un
@@ -89,6 +97,7 @@ export function serieACsv(semanas: WeekSummary[]): string {
     "para ya confirmados en 30 min",
     "para ya confirmados en 60 min",
     "para ya sin cubrir",
+    "para ya cancelados por el comercio",
     "para ya confirmados en 10 min %",
     "locales activos",
     "locales con un turno cubierto",
@@ -115,6 +124,7 @@ export function serieACsv(semanas: WeekSummary[]): string {
     String(s.urgent_covered_in_30 ?? 0),
     String(s.urgent_covered_in_60 ?? 0),
     String(s.urgent_not_covered ?? 0),
+    String(s.urgent_withdrawn ?? 0),
     numero(s.urgent_covered_in_10_pct ?? null),
     String(s.active_companies),
     String(s.companies_with_covered),
