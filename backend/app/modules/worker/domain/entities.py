@@ -83,6 +83,9 @@ class WorkerProfile:
     # lo marcó manualmente como no presentado. Señal más grave, se pondera
     # aparte (ver `matching/domain/scoring.py` y `worker/domain/rules.py`).
     no_shows: int = 0
+    # Cuántas veces avisó que llegó sin ubicación (ADR-0061). No pesa en nada:
+    # es para que la administración vea si alguien lo usa seguido.
+    arrival_reports: int = 0
     badges: list[WorkerBadge] = field(default_factory=list)
     level: GamificationLevel = GamificationLevel.BRONCE
 

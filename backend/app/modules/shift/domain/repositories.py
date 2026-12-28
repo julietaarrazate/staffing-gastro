@@ -454,6 +454,12 @@ class ShiftRepository(ABC):
         (ADR-0057)."""
 
     @abstractmethod
+    async def list_with_arrival_in_review(self) -> list[Shift]:
+        """Turnos con una llegada avisada sin ubicación que el comercio no
+        contestó y pasó a revisión (ADR-0061), del más viejo al más nuevo, sin
+        paginar: los lee la administración para resolverlos."""
+
+    @abstractmethod
     async def list_with_open_problem(self) -> list[Shift]:
         """Turnos con un aviso de problema sin resolver (ADR-0057), del más
         viejo al más nuevo, sin paginar: los lee la administración para

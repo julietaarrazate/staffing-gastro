@@ -66,6 +66,7 @@ def _to_entity(model: WorkerProfileModel) -> WorkerProfile:
         notice_window_started_at=model.notice_window_started_at,
         notice_cancellations_used=model.notice_cancellations_used,
         no_shows=model.no_shows,
+        arrival_reports=model.arrival_reports or 0,
         badges=[WorkerBadge(b) for b in (model.badges or [])],
         level=GamificationLevel(model.level),
         created_at=model.created_at,
@@ -276,6 +277,15 @@ class SqlAlchemyWorkerProfileRepository(WorkerProfileRepository):
             return
         model.no_shows += 1
         self._recompute_badges_and_level(model)
+        await self._session.commit()
+
+    async def record_arrival_report(self, profile_id: UUID) -> None:
+        # UPDATE atómico: dos avisos a la vez (dos turnos) suman los dos.
+        await self._session.execute(
+            update(WorkerProfileModel)
+            .where(WorkerProfileModel.id == profile_id)
+            .values(arrival_reports=WorkerProfileModel.arrival_reports + 1)
+        )
         await self._session.commit()
 
     async def list_with_available_now_set(self) -> list[WorkerProfile]:

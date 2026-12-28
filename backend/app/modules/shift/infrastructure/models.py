@@ -156,6 +156,17 @@ class ShiftModel(Base):
     arrival_on_time: Mapped[bool | None] = mapped_column(Boolean, nullable=True)
     # ADR-0047: «¿Llegó a horario?» respondido al cerrar sin llegada marcada.
     arrival_on_time_at_close: Mapped[bool | None] = mapped_column(Boolean, nullable=True)
+    # ADR-0061: llegada avisada sin ubicación, su recordatorio al comercio y
+    # cuándo pasó a revisión de la administración.
+    arrival_reported_at: Mapped[datetime | None] = mapped_column(
+        DateTime(timezone=True), nullable=True
+    )
+    arrival_report_reminder_sent_at: Mapped[datetime | None] = mapped_column(
+        DateTime(timezone=True), nullable=True
+    )
+    arrival_review_at: Mapped[datetime | None] = mapped_column(
+        DateTime(timezone=True), nullable=True
+    )
     # ADR-0048: cuándo se sumó al uso del plan (turno completado con alguien).
     plan_usage_counted_at: Mapped[datetime | None] = mapped_column(
         DateTime(timezone=True), nullable=True

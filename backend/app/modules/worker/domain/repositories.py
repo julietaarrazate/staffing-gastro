@@ -129,6 +129,12 @@ class WorkerProfileRepository(ABC):
         """
 
     @abstractmethod
+    async def record_arrival_report(self, profile_id: UUID) -> None:
+        """Suma un aviso de llegada sin ubicación (ADR-0061). No toca la
+        reputación ni las insignias: es sólo un contador para la
+        administración."""
+
+    @abstractmethod
     async def record_no_show(self, profile_id: UUID) -> None:
         """Registra que el comercio marcó al trabajador como no presentado
         en un turno ya confirmado (ADR-0007). Incrementa `no_shows` en 1 y

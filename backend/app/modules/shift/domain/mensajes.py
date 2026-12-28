@@ -255,6 +255,20 @@ def no_se_puede(accion: str, estado: S) -> str:
     return _TEXTOS.get(accion, {}).get(estado, _GENERICO)
 
 
+# --- Llegada avisada sin ubicación (ADR-0061) ----------------------------------
+
+SIN_AVISO_DE_LLEGADA = "Este turno no tiene un aviso de llegada para responder."
+# Al reloj, que iba a marcar la ausencia: se saltea ese turno.
+LLEGADA_AVISADA_SIN_RESPUESTA = (
+    "La persona avisó que llegó: falta que el comercio o la administración lo confirmen."
+)
+LLEGADA_AVISADA_CON_EL_TURNO_TERMINADO = (
+    "Este turno ya terminó: no se puede avisar la llegada. Si lo trabajaste, "
+    "escribinos desde Soporte."
+)
+SIN_LLEGADA_EN_REVISION = "Este turno no tiene una llegada en revisión."
+
+
 # --- Salida y plazo para confirmar (ADR-0053) ---------------------------------
 
 SALIDA_ANTES_SIN_UBICACION = (

@@ -146,7 +146,11 @@ from app.modules.shift.domain.plazo_de_respuesta import (
     paso_de_confirmacion,
 )
 from app.modules.shift.domain.problema import ESPERA_PARA_COMPLETAR, se_cierra_solo_el
-from app.modules.shift.domain.punctuality import recordatorio_pendiente
+from app.modules.shift.domain.punctuality import (
+    ESPERA_MINIMA_ANTES_DE_REVISAR,
+    RECORDATORIO_DE_LLEGADA_AVISADA,
+    recordatorio_pendiente,
+)
 from app.modules.shift.domain.reconfirmacion import PasoReconfirmacion, paso_pendiente
 from app.modules.shift.domain.salida import PasoDeSalida, paso_de_salida
 from app.modules.shift.domain.exceptions import (
@@ -336,6 +340,14 @@ async def run_attendance_check() -> datetime | None:
             # U080), el momento en que confirmó. A quien lo toma a las 21:10
             # no se le cuenta la ausencia desde las 20:00.
             expected = _naive(shift.expected_from)
+            if shift.arrival_report_pending:
+                # Avisó que llegó sin ubicación (ADR-0061): no le tocan los
+                # recordatorios de llegada ni la ausencia automática.
+                next_deadline = _earlier(
+                    next_deadline,
+                    await _llegada_avisada(session, service, shift, now, expected),
+                )
+                continue
             no_show_at = expected + NO_SHOW_GRACE_PERIOD
             elapsed = now - expected
             if elapsed >= NO_SHOW_GRACE_PERIOD:
@@ -386,6 +398,35 @@ async def run_attendance_check() -> datetime | None:
             # Lo próximo que le puede tocar: otro recordatorio o la ausencia.
             next_deadline = _earlier(next_deadline, proxima or no_show_at)
         return next_deadline
+
+
+async def _llegada_avisada(
+    session, service: ShiftService, shift, now: datetime, expected: datetime
+) -> datetime | None:
+    """Lo que le toca a un turno cuya persona avisó que llegó sin ubicación
+    (ADR-0061), y cuándo volver a mirarlo: un recordatorio al comercio que no
+    contestó; el pase a revisión de la administración a la hora en que hubiera
+    caído la ausencia automática (nunca antes de `ESPERA_MINIMA_ANTES_DE_REVISAR`
+    desde el aviso); y, si nadie lo resuelve, el cierre solo."""
+    assert shift.arrival_reported_at is not None
+    cierra = shift.arrival_review_closes_at
+    if cierra is not None:
+        cierra = _naive(cierra)
+        if now < cierra:
+            return cierra
+        return await _act(session, service.close_unresolved_arrival, shift.id)
+    avisado = _naive(shift.arrival_reported_at)
+    proxima: datetime | None = None
+    if shift.arrival_report_reminder_sent_at is None:
+        recordar = avisado + RECORDATORIO_DE_LLEGADA_AVISADA
+        if now < recordar:
+            proxima = recordar
+        else:
+            proxima = await _act(session, service.send_arrival_report_reminder, shift.id)
+    revisar = max(expected + NO_SHOW_GRACE_PERIOD, avisado + ESPERA_MINIMA_ANTES_DE_REVISAR)
+    if now < revisar:
+        return _earlier(proxima, revisar)
+    return _earlier(proxima, await _act(session, service.send_arrival_to_review, shift.id))
 
 
 async def run_reconfirmation_check() -> datetime | None:

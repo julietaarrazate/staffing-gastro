@@ -27,6 +27,19 @@ PASO_AVISO_AL_COMERCIO = 2
 # avisa al comercio, que puede decir «Ya llegó» o «No se presentó».
 RECORDATORIO_AL_REEMPLAZO = timedelta(minutes=20)
 
+# Llegada avisada sin ubicación (ADR-0061): la persona avisó que llegó porque
+# su teléfono no pudo ubicarse, y falta que el comercio diga si es así.
+# - Si no contestó, se le recuerda una vez, a este rato del aviso.
+# - Si a la hora de la ausencia automática sigue sin contestar, el turno pasa
+#   a revisión de la administración en vez de quedar como ausencia; nunca
+#   antes de este otro rato desde el aviso, para que el comercio haya tenido
+#   tiempo de verlo.
+# - Si nadie lo resuelve, se cierra solo sin efectos para ninguna de las dos
+#   partes (ADR-0053: nada queda esperando para siempre).
+RECORDATORIO_DE_LLEGADA_AVISADA = timedelta(minutes=10)
+ESPERA_MINIMA_ANTES_DE_REVISAR = timedelta(minutes=30)
+PLAZO_PARA_REVISAR_LA_LLEGADA = timedelta(days=7)
+
 
 def arrived_on_time(check_in_at: datetime | None, start_at: datetime) -> bool:
     """Puntual = marcó hasta 5 min después del inicio; antes, siempre.

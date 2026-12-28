@@ -40,6 +40,7 @@ from app.modules.notification.domain.repositories import NotificationRepository
 from app.modules.notification.domain.value_objects import NotificationType
 from app.modules.shift.application.dtos import EventData, EventResult, ShiftData
 from app.modules.shift.application.invitaciones import InvitacionesMixin
+from app.modules.shift.application.llegada_avisada import LlegadaAvisadaMixin
 from app.modules.shift.application.plazos import PlazosMixin
 from app.modules.shift.application.problemas import ProblemasMixin
 from app.modules.shift.application.scheduler_signal import notify_scheduler
@@ -212,6 +213,7 @@ def _hora(moment: datetime) -> str:
 
 class ShiftService(
     InvitacionesMixin,
+    LlegadaAvisadaMixin,
     PlazosMixin,
     ProblemasMixin,
     TandasMixin,
@@ -603,6 +605,7 @@ class ShiftService(
         left_worker_profile_id: UUID | None,
         motivo: MotivoDesasignacion | None,
         automatic: bool = False,
+        por_revision: bool = False,
     ) -> None:
         """Segunda mitad: **un** aviso al comercio que dice qué pasó y qué
         sigue y, a quienes están cerca, que el turno está libre: si se reofreció,
@@ -624,6 +627,7 @@ class ShiftService(
             left_worker_profile_id=left_worker_profile_id,
             motivo=motivo,
             automatic=automatic,
+            por_revision=por_revision,
         )
         if outcome is Reapertura.REOFRECIDO:
             await self._notify_reoffer(updated)
@@ -638,6 +642,7 @@ class ShiftService(
         left_worker_profile_id: UUID | None,
         motivo: MotivoDesasignacion | None,
         automatic: bool,
+        por_revision: bool = False,
     ) -> None:
         """El aviso al comercio cuando quien tenía su turno lo dejó. Uno
         solo por reapertura, con qué pasó y qué sigue.
@@ -651,7 +656,15 @@ class ShiftService(
 
         if motivo is MotivoDesasignacion.AUSENCIA:
             quien = await self._worker_name(left_worker_profile_id) or "la persona confirmada"
-            if automatic:
+            if por_revision:
+                # Avisó que llegó sin ubicación, el comercio no contestó y lo
+                # resolvió la administración (ADR-0061).
+                paso = (
+                    f"Revisamos el aviso de llegada de {quien} a \"{turno}\": "
+                    "no se presentó."
+                )
+                titulo = "Revisamos una llegada sin confirmar"
+            elif automatic:
                 paso = f"No registramos la llegada de {quien} a \"{turno}\"."
                 titulo = "No registramos la llegada a tu turno"
             else:
@@ -1022,12 +1035,15 @@ class ShiftService(
         `last_no_show_worker_profile_id`) y notifica al trabajador para que
         pueda ver/disputar el evento.
 
-        `_trigger` distingue en el log de negocio si lo marcó el comercio
-        (default, endpoint real) o el scheduler (`auto_mark_no_show`) — no
-        es parte del contrato público, sólo etiqueta el evento."""
+        `_trigger` distingue quién lo marcó: el comercio (default, endpoint
+        real), el scheduler (`"automatic"`, `auto_mark_no_show`) o la
+        administración al revisar una llegada avisada que el comercio no
+        contestó (`"review"`, ADR-0061). No es parte del contrato público:
+        etiqueta el evento y elige el texto de los avisos. La del reloj no
+        corre para quien avisó que llegó (`Shift.auto_no_show`)."""
         shift = await self._get_owned(company_id, shift_id)
         absent_worker_profile_id = shift.worker_profile_id
-        outcome = shift.no_show()
+        outcome = shift.auto_no_show() if _trigger == "automatic" else shift.no_show()
         updated = await self._shifts.update(shift)
         logger.info(
             "worker.no_show",
@@ -1059,6 +1075,12 @@ class ShiftService(
                     f"No registramos tu llegada al turno \"{nombre}\" y quedó "
                     "como ausencia. Si fue un error, escribinos desde Soporte."
                 )
+            elif _trigger == "review":
+                title = "Revisamos tu aviso de llegada"
+                message = (
+                    f"Revisamos tu aviso de llegada al turno \"{nombre}\" y quedó "
+                    "como ausencia. Si fue un error, escribinos desde Soporte."
+                )
             else:
                 title = "Te marcaron como no presentado"
                 message = (
@@ -1084,6 +1106,7 @@ class ShiftService(
             left_worker_profile_id=absent_worker_profile_id,
             motivo=MotivoDesasignacion.AUSENCIA,
             automatic=_trigger == "automatic",
+            por_revision=_trigger == "review",
         )
         return updated
 
@@ -1110,6 +1133,11 @@ class ShiftService(
         ):
             return shift
         if shift.checkin_reminder_step >= paso:
+            return shift
+        # Ya avisó que llegó (ADR-0061): no se le pide que marque, ni se le
+        # dice al comercio que no marcó. Sin guardar el paso: si el comercio
+        # dice «Todavía no llegó», los recordatorios siguen donde estaban.
+        if shift.arrival_report_pending:
             return shift
         avisar_al_comercio = (
             paso >= PASO_AVISO_AL_COMERCIO

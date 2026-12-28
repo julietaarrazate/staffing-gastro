@@ -193,6 +193,12 @@ class ShiftResponse(BaseModel):
     # llegada la marcó el comercio y qué dijo (a horario o tarde).
     arrival_marked_by_company_at: datetime | None = None
     arrival_on_time: bool | None = None
+    # Llegada avisada sin ubicación (ADR-0061). De las partes: cuándo avisó la
+    # persona que llegó y si, por falta de respuesta del comercio, lo está
+    # revisando la administración. Con el turno todavía sin llegada marcada,
+    # el aviso espera respuesta; después queda como registro.
+    arrival_reported_at: datetime | None = None
+    arrival_in_review: bool | None = None
     # ADR-0047. De las partes: lo que respondió el comercio al calificar
     # («¿Llegó a horario?»), si todavía le toca responderlo (no hubo llegada
     # marcada o la persona la marcó tarde) y cuántos minutos tarde la marcó.
@@ -325,6 +331,8 @@ WORKER_DATA_FIELDS = (
     "confirm_by",
     "arrival_marked_by_company_at",
     "arrival_on_time",
+    "arrival_reported_at",
+    "arrival_in_review",
     "arrival_on_time_at_close",
     "asks_arrival_at_close",
     "arrival_late_minutes",
@@ -671,6 +679,34 @@ class ReportProblemRequest(BaseModel):
 
 class ResolveProblemRequest(BaseModel):
     resolution: ResultadoDeProblema
+
+
+class ResolveArrivalReviewRequest(BaseModel):
+    """La administración dice qué pasó con una llegada avisada que el comercio
+    no contestó (ADR-0061): llegó, o no se presentó."""
+
+    arrived: bool
+
+
+class ArrivalReviewResponse(BaseModel):
+    """Una llegada avisada sin ubicación en revisión, para la administración:
+    el turno, las dos partes, cuándo avisó, cuántas veces esa persona ya avisó
+    así y cuándo se cierra solo si nadie lo resuelve."""
+
+    shift_id: UUID
+    title: str | None
+    position: WorkerSkill
+    start_at: datetime
+    end_at: datetime
+    status: ShiftStatus
+    company_name: str | None
+    company_user_id: UUID | None
+    worker_name: str | None
+    worker_user_id: UUID | None
+    worker_arrival_reports: int
+    reported_at: datetime
+    review_since: datetime
+    closes_alone_at: datetime
 
 
 class ShiftProblemResponse(BaseModel):

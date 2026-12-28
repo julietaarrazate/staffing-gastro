@@ -177,6 +177,9 @@ def _to_entity(model: ShiftModel) -> Shift:
         arrival_marked_by_company_at=model.arrival_marked_by_company_at,
         arrival_on_time=model.arrival_on_time,
         arrival_on_time_at_close=model.arrival_on_time_at_close,
+        arrival_reported_at=model.arrival_reported_at,
+        arrival_report_reminder_sent_at=model.arrival_report_reminder_sent_at,
+        arrival_review_at=model.arrival_review_at,
         plan_usage_counted_at=model.plan_usage_counted_at,
         departure_reminder_sent_at=model.departure_reminder_sent_at,
         finish_reminder_sent_at=model.finish_reminder_sent_at,
@@ -254,6 +257,9 @@ def _apply_fields(model: ShiftModel, shift: Shift) -> None:
     model.arrival_marked_by_company_at = shift.arrival_marked_by_company_at
     model.arrival_on_time = shift.arrival_on_time
     model.arrival_on_time_at_close = shift.arrival_on_time_at_close
+    model.arrival_reported_at = shift.arrival_reported_at
+    model.arrival_report_reminder_sent_at = shift.arrival_report_reminder_sent_at
+    model.arrival_review_at = shift.arrival_review_at
     # `plan_usage_counted_at` es marca de sistema (`mark_plan_usage_counted`):
     # la entidad no la escribe, así que no se pisa acá.
     # La marca del recordatorio de salida la escribe el scheduler sin subir la
@@ -874,6 +880,21 @@ class SqlAlchemyShiftRepository(ShiftRepository):
         # ni se le recuerda al comercio que lo cierre ni lo cierra el reloj.
         stmt = select(ShiftModel).where(
             ShiftModel.status == ShiftStatus.CHECK_OUT.value, _sin_problema_abierto()
+        )
+        result = await self._session.execute(stmt)
+        return [_to_entity(m) for m in result.scalars().all()]
+
+    async def list_with_arrival_in_review(self) -> list[Shift]:
+        stmt = (
+            select(ShiftModel)
+            .where(
+                ShiftModel.arrival_review_at.is_not(None),
+                ShiftModel.arrival_reported_at.is_not(None),
+                ShiftModel.status.in_(
+                    [ShiftStatus.CONFIRMADO.value, ShiftStatus.EN_CAMINO.value]
+                ),
+            )
+            .order_by(ShiftModel.arrival_review_at)
         )
         result = await self._session.execute(stmt)
         return [_to_entity(m) for m in result.scalars().all()]
