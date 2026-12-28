@@ -32,7 +32,17 @@ ubicación.
    presentó». Ahora primero contesta el aviso (la pantalla no lo ofrece y el servidor lo
    rechaza).
 4. Una confirmación tardía (la administración, al tercer día) dejaba al comercio fuera del
-   plazo de pago. Ahora el plazo cuenta desde la confirmación (`Shift.payment_due_from`).
+   plazo de pago. Ahora el plazo cuenta desde la confirmación (`Shift.payment_due_from`),
+   también en el recordatorio de cierre.
+5. Segunda vuelta: «Todavía no llegó» y enseguida «No se presentó» la dejaban ausente con
+   dos toques. Ahora, después de un «Todavía no llegó», la persona tiene 30 minutos para
+   marcar la llegada o avisar de nuevo y en ese rato nadie la marca ausente
+   (`Shift.no_show_blocked_until`).
+6. Segunda vuelta: en un turno corto, «Todavía no llegó» cerca del fin borraba el aviso
+   cuando ya no se podía avisar de nuevo. Ahora el tiempo que queda se mide también contra
+   el fin del turno, y ese caso va a la administración.
+7. Segunda vuelta: al comercio se le decía «llegó 20 min tarde» de una llegada avisada, que
+   no entra en la puntualidad. Ya no (`llegadaDe` en `frontend/lib/shift-next-step.ts`).
 
 Lo técnico ([ADR-0061](../adr/ADR-0061-llegada-avisada-sin-ubicacion.md)):
 

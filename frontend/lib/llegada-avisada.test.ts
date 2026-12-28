@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
+  ausenciaEnEspera,
   comercioDijoQueNo,
   lineaParaElComercio,
   lineaParaLaPersona,
@@ -74,5 +75,15 @@ describe("llegada avisada sin ubicación (ADR-0061)", () => {
     );
     // Con la llegada ya confirmada, lo que dijo antes no cuenta.
     expect(comercioDijoQueNo({ ...turno, status: "check_in" as const })).toBe(false);
+  });
+
+  it("después de «Todavía no llegó», «No se presentó» espera el rato que se le dio a la persona", () => {
+    const hasta = "2026-12-28T22:15:00Z";
+    const antes = new Date("2026-12-28T22:14:59Z").getTime();
+    const despues = new Date("2026-12-28T22:15:00Z").getTime();
+    expect(ausenciaEnEspera({ no_show_blocked_until: hasta }, antes)).toBe(true);
+    expect(ausenciaEnEspera({ no_show_blocked_until: hasta }, despues)).toBe(false);
+    expect(ausenciaEnEspera({ no_show_blocked_until: null }, antes)).toBe(false);
+    expect(ausenciaEnEspera({}, antes)).toBe(false);
   });
 });

@@ -194,13 +194,17 @@ class ShiftResponse(BaseModel):
     arrival_marked_by_company_at: datetime | None = None
     arrival_on_time: bool | None = None
     # Llegada avisada sin ubicación (ADR-0061). De las partes: cuándo avisó la
-    # persona que llegó, si lo está revisando la administración y, en ese
-    # caso, si el comercio dijo «Todavía no llegó» (`arrival_declined_at`).
+    # persona que llegó, si lo está revisando la administración y cuándo el
+    # comercio dijo «Todavía no llegó» (`arrival_declined_at`).
     # Con el turno todavía sin llegada marcada, el aviso espera respuesta;
     # después queda como registro.
     arrival_reported_at: datetime | None = None
     arrival_in_review: bool | None = None
     arrival_declined_at: datetime | None = None
+    # Hasta cuándo el comercio no puede marcar «No se presentó» porque acaba
+    # de decir «Todavía no llegó» a un aviso: el rato que tiene la persona
+    # para marcar la llegada o avisar de nuevo.
+    no_show_blocked_until: datetime | None = None
     # ADR-0047. De las partes: lo que respondió el comercio al calificar
     # («¿Llegó a horario?»), si todavía le toca responderlo (no hubo llegada
     # marcada o la persona la marcó tarde) y cuántos minutos tarde la marcó.
@@ -336,6 +340,7 @@ WORKER_DATA_FIELDS = (
     "arrival_reported_at",
     "arrival_in_review",
     "arrival_declined_at",
+    "no_show_blocked_until",
     "arrival_on_time_at_close",
     "asks_arrival_at_close",
     "arrival_late_minutes",

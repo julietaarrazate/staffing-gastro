@@ -227,6 +227,10 @@ export interface Shift {
   /** El comercio dijo «Todavía no llegó» cuando ya no quedaba tiempo para
    *  borrar el aviso sin dejarla ausente: decide el equipo de Oído. */
   arrival_declined_at?: string | null;
+  /** Hasta cuándo el comercio no puede marcar «No se presentó» porque acaba
+   *  de decir «Todavía no llegó»: el rato que tiene la persona para marcar la
+   *  llegada o avisar de nuevo. */
+  no_show_blocked_until?: string | null;
   /** ADR-0047 (sólo para las partes): lo que respondió el comercio a «¿Llegó
    *  a horario?» al cerrar sin llegada marcada, y si todavía le toca. */
   arrival_on_time_at_close?: boolean | null;

@@ -294,9 +294,10 @@ class Shift:
     # `arrival_report_reminder_sent_at`: se le recordó al comercio.
     # `arrival_review_at`: pasó a revisión de la administración, en vez de
     # quedar como ausencia automática.
-    # `arrival_declined_at`: el comercio dijo «Todavía no llegó» cuando ya no
-    # quedaba tiempo para borrar el aviso sin dejarla ausente; la
-    # administración lo ve al decidir.
+    # `arrival_declined_at`: cuándo el comercio dijo «Todavía no llegó». Con
+    # el aviso todavía puesto (no quedaba tiempo para borrarlo sin dejarla
+    # ausente), la administración lo ve al decidir. Con el aviso borrado,
+    # marca el rato en que el comercio no puede poner «No se presentó».
     arrival_reported_at: datetime | None = None
     arrival_report_reminder_sent_at: datetime | None = None
     arrival_review_at: datetime | None = None
@@ -1001,10 +1002,19 @@ class Shift:
             )
         if self.arrival_report_pending:
             # Avisó que llegó (ADR-0061): es su palabra contra la del comercio.
-            # El comercio primero contesta el aviso; si dice «Todavía no
-            # llegó» a tiempo, después puede marcar la ausencia como siempre.
+            # El comercio primero contesta el aviso.
             raise InvalidShiftTransitionError(AUSENCIA_CON_LLEGADA_AVISADA)
         now = now or datetime.now(timezone.utc)
+        espera = self.no_show_blocked_until
+        if espera is not None and _naive(now) < _naive(espera):
+            # Recién le dijo «Todavía no llegó» y a la persona se le avisó
+            # «marcá tu llegada o avisá de nuevo»: se le da ese rato. Sin
+            # esto, dos toques seguidos del comercio la dejaban ausente.
+            raise InvalidShiftTransitionError(
+                "Le acabamos de avisar que todavía no la viste llegar. Podés marcar "
+                f"que no se presentó {format_desde_art(espera, now)}, si no marca la "
+                "llegada ni avisa de nuevo."
+            )
         habilitado = _naive(self.expected_from) + NO_SHOW_EARLIEST_AFTER_START
         if _naive(now) < habilitado:
             desde = (
@@ -1263,6 +1273,17 @@ class Shift:
         )
 
     @property
+    def no_show_blocked_until(self) -> datetime | None:
+        """Hasta cuándo el comercio no puede marcar «No se presentó» porque
+        acaba de decir «Todavía no llegó» a un aviso (que se borró): el rato
+        que tiene la persona para marcar la llegada o avisar de nuevo. `None`
+        si no hubo un «no» así. La ausencia automática no puede caer adentro
+        de ese rato: el aviso sólo se borra con ese margen por delante."""
+        if self.arrival_reported_at is not None or self.arrival_declined_at is None:
+            return None
+        return self.arrival_declined_at + ESPERA_MINIMA_ANTES_DE_REVISAR
+
+    @property
     def automatic_absence_at(self) -> datetime:
         """Cuándo el reloj marca la ausencia si nadie hizo nada (ADR-0008)."""
         return self.expected_from + NO_SHOW_GRACE_PERIOD
@@ -1326,22 +1347,25 @@ class Shift:
 
         **Con tiempo por delante**, el aviso se borra y el turno sigue como si
         no lo hubiera dado: la persona puede marcar la llegada o avisar de
-        nuevo, y si no hace nada corre la ausencia de siempre.
+        nuevo, y si no hace nada corre la ausencia de siempre. Queda anotado
+        cuándo lo dijo (`arrival_declined_at`): durante ese rato el comercio
+        no puede marcar «No se presentó» (`no_show_blocked_until`).
 
         **Sin tiempo** (faltan menos de `ESPERA_MINIMA_ANTES_DE_REVISAR` para
-        la ausencia automática, ya pasó, o el turno ya está en revisión)
-        borrarlo sería marcarle la ausencia en la próxima pasada del reloj a
-        alguien que dijo que llegó, sin que pueda hacer nada. Ahí el aviso
-        queda, con la respuesta del comercio anotada (`arrival_declined_at`),
-        y decide la administración con las dos versiones."""
+        la ausencia automática o para el fin del turno, después del cual ya
+        no se puede avisar; ya pasaron; o el turno ya está en revisión)
+        borrarlo sería marcarle la ausencia a alguien que dijo que llegó, sin
+        que pueda hacer nada. Ahí el aviso queda, con la respuesta del
+        comercio anotada (`arrival_declined_at`), y decide la administración
+        con las dos versiones."""
         if not self.arrival_report_pending:
             raise InvalidShiftTransitionError(SIN_AVISO_DE_LLEGADA)
         now = now or datetime.now(timezone.utc)
-        queda_tiempo = _naive(now) + ESPERA_MINIMA_ANTES_DE_REVISAR <= _naive(
-            self.automatic_absence_at
-        )
+        limite = min(_naive(self.automatic_absence_at), _naive(self.end_at))
+        queda_tiempo = _naive(now) + ESPERA_MINIMA_ANTES_DE_REVISAR <= limite
         if self.arrival_review_at is None and queda_tiempo:
             self._clear_arrival_report()
+            self.arrival_declined_at = now
             return True
         if self.arrival_declined_at is None:
             self.arrival_declined_at = now

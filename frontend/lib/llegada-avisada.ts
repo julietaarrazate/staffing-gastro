@@ -30,6 +30,24 @@ export function comercioDijoQueNo(shift: ConAviso): boolean {
   return llegadaEnRevision(shift) && Boolean(shift.arrival_declined_at);
 }
 
+/** El comercio acaba de decir «Todavía no llegó» y a la persona se le dio un
+ *  rato para marcar la llegada o avisar de nuevo: en ese rato no se ofrece
+ *  «No se presentó» (el servidor lo rechaza, `Shift.no_show_blocked_until`). */
+export function ausenciaEnEspera(shift: Pick<Shift, "no_show_blocked_until">, now: number = Date.now()): boolean {
+  if (!shift.no_show_blocked_until) return false;
+  const hasta = new Date(shift.no_show_blocked_until).getTime();
+  return Number.isFinite(hasta) && now < hasta;
+}
+
+/** La llegada de este turno es un aviso sin ubicación que confirmó el comercio
+ *  o el equipo de Oído: no entra en la puntualidad, así que no se dice «llegó
+ *  a horario» ni «llegó tarde». Espeja `Shift.arrival_confirmed_from_report`. */
+export function llegadaConfirmadaDeUnAviso(
+  shift: Pick<Shift, "arrival_reported_at" | "arrival_marked_by_company_at" | "arrival_on_time">,
+): boolean {
+  return Boolean(shift.arrival_reported_at) && Boolean(shift.arrival_marked_by_company_at) && shift.arrival_on_time == null;
+}
+
 /** El cartelito de estado del turno: el de siempre, salvo con un aviso de
  *  llegada sin contestar, que es lo que está pasando. */
 export function rotuloDeEstado(shift: ConAviso, soy: "persona" | "comercio"): string {

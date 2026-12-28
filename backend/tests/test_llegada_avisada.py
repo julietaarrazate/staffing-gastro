@@ -190,9 +190,14 @@ def test_todavia_no_llego_con_justo_media_hora_por_delante_si_borra_el_aviso():
     turno = _turno(empieza_en=timedelta(0))
     turno.report_arrival(AHORA + timedelta(minutes=2))
 
-    assert turno.decline_reported_arrival(AHORA + timedelta(hours=1, minutes=30)) is True
+    dicho = AHORA + timedelta(hours=1, minutes=30)
+    assert turno.decline_reported_arrival(dicho) is True
     assert turno.arrival_reported_at is None
-    assert turno.arrival_declined_at is None
+    assert turno.arrival_review_at is None
+    # Queda anotado cuándo lo dijo: es el rato que tiene la persona.
+    assert turno.arrival_declined_at == dicho
+    # Y la ausencia automática cae justo cuando ese rato termina, no antes.
+    assert turno.no_show_blocked_until == turno.automatic_absence_at
 
 
 def test_un_aviso_nuevo_no_arrastra_el_no_de_antes():
@@ -227,10 +232,58 @@ def test_con_un_aviso_sin_contestar_no_cae_la_ausencia_ni_del_reloj_ni_del_comer
     assert turno.status is ShiftStatus.CONFIRMADO
     assert turno.no_show_at is None
 
-    # Dijo «Todavía no llegó» a tiempo: ahí sí puede marcar la ausencia.
-    assert turno.decline_reported_arrival(AHORA + timedelta(minutes=30)) is True
-    turno.no_show(AHORA + timedelta(minutes=31))
+    # Dijo «Todavía no llegó» a tiempo: a la persona se le dan 30 minutos
+    # para marcar la llegada o avisar de nuevo. Antes, dos toques seguidos
+    # del comercio la dejaban ausente sin que pudiera hacer nada.
+    dicho = AHORA + timedelta(minutes=30)
+    assert turno.decline_reported_arrival(dicho) is True
+    assert turno.no_show_blocked_until == dicho + timedelta(minutes=30)
+    for despues in (timedelta(seconds=1), timedelta(minutes=29)):
+        with pytest.raises(InvalidShiftTransitionError, match="Le acabamos de avisar"):
+            turno.no_show(dicho + despues)
+    assert turno.no_show_at is None
+    # Pasado ese rato sin llegada ni aviso nuevo, la ausencia es la de siempre.
+    turno.no_show(dicho + timedelta(minutes=30))
     assert turno.no_show_at is not None
+    assert turno.arrival_declined_at is None
+
+
+def test_si_avisa_de_nuevo_en_ese_rato_vuelve_a_esperar_la_respuesta_del_comercio():
+    turno = _turno(empieza_en=-timedelta(minutes=20))
+    turno.report_arrival(AHORA)
+    turno.decline_reported_arrival(AHORA + timedelta(minutes=5))
+
+    assert turno.report_arrival(AHORA + timedelta(minutes=10)) is True
+
+    assert turno.no_show_blocked_until is None
+    with pytest.raises(InvalidShiftTransitionError, match="Primero contestá el aviso"):
+        turno.no_show(AHORA + timedelta(minutes=50))
+
+
+@pytest.mark.parametrize(
+    "dicho_a",
+    [
+        # Faltan menos de 30 minutos para que termine: no le queda rato.
+        timedelta(minutes=35),
+        # El turno ya terminó: no puede avisar de nuevo.
+        timedelta(minutes=70),
+    ],
+)
+def test_en_un_turno_corto_todavia_no_llego_cerca_del_fin_va_a_revision(dicho_a):
+    """El tiempo que queda se mide también contra el fin del turno: pasado
+    el fin ya no se puede avisar, así que borrar el aviso la dejaba sin
+    salida hasta la ausencia automática."""
+    turno = _turno(empieza_en=timedelta(0))
+    turno.end_at = turno.start_at + timedelta(hours=1)
+    turno.report_arrival(AHORA + timedelta(minutes=1))
+
+    assert turno.decline_reported_arrival(AHORA + dicho_a) is False
+
+    assert turno.arrival_reported_at is not None
+    assert turno.arrival_in_review is True
+    with pytest.raises(InvalidShiftTransitionError, match="avisó que llegó"):
+        turno.auto_no_show(AHORA + timedelta(hours=2, minutes=1))
+    assert turno.no_show_at is None
 
 
 def test_la_ausencia_de_la_revision_solo_vale_con_el_turno_en_revision():
@@ -832,10 +885,24 @@ async def test_con_un_aviso_sin_contestar_el_comercio_no_puede_marcar_no_se_pres
     assert fila.no_show_at is None
     assert (await _perfil_de(session_factory, shift_id)).no_shows == 0
 
-    # Contesta que todavía no (con tiempo por delante) y ahí sí puede.
-    await client.post(f"{API}/shifts/{shift_id}/decline-arrival", headers=employer)
+    # Contesta que todavía no (con tiempo por delante): a la persona se le
+    # dan 30 minutos, y en ese rato el comercio no la puede dejar ausente.
+    dicho = await client.post(f"{API}/shifts/{shift_id}/decline-arrival", headers=employer)
+    assert dicho.json()["no_show_blocked_until"] is not None
+    enseguida = await client.post(f"{API}/shifts/{shift_id}/no-show", headers=employer)
+    assert enseguida.status_code == 400, enseguida.text
+    assert "Le acabamos de avisar" in enseguida.json()["detail"]
+    assert (await _perfil_de(session_factory, shift_id)).no_shows == 0
+    [aviso] = await _notices(client, worker, "arrival_report_answered")
+    assert "tenés 30 minutos" in aviso["message"]
+
+    # Pasado ese rato sin llegada ni aviso nuevo, sí puede.
+    await _mover(session_factory, shift_id, arrival_declined_at=_now() - timedelta(minutes=31))
     despues = await client.post(f"{API}/shifts/{shift_id}/no-show", headers=employer)
     assert despues.status_code == 200, despues.text
+    fila = await _fila(session_factory, shift_id)
+    assert fila.no_show_at is not None
+    assert fila.arrival_declined_at is None
 
 
 @pytest.mark.asyncio
@@ -943,6 +1010,13 @@ async def test_despues_de_todavia_no_llego_vuelve_a_correr_la_ausencia_de_siempr
     perfil_id = (await _fila(session_factory, shift_id)).worker_profile_id
     await _mover(session_factory, shift_id, start_at=_now() - timedelta(hours=2, minutes=5))
 
+    # Dentro del rato que se le dio para marcar o avisar de nuevo, ni el reloj
+    # la deja ausente (no debería llegar a darse: el aviso sólo se borra con
+    # ese margen por delante).
+    await scheduler.run_attendance_check()
+    assert (await _fila(session_factory, shift_id)).no_show_at is None
+
+    await _mover(session_factory, shift_id, arrival_declined_at=_now() - timedelta(minutes=31))
     await scheduler.run_attendance_check()
 
     fila = await _fila(session_factory, shift_id)

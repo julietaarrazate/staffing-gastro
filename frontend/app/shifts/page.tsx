@@ -513,7 +513,7 @@ function MyShiftsPanel() {
         cambiarTurno(id, (s) => withFreshState(s, actualizado));
         if (llego) contestar(id, accion);
         else if (llegadaEnRevision(actualizado)) toast("Anotado. Lo revisa el equipo de Oído.", "success");
-        else toast("Listo: le avisamos que todavía no la viste llegar.", "success");
+        else toast("Listo: le avisamos que todavía no la viste llegar. Tiene 30 minutos para marcar la llegada.", "success");
         await listaAlDia();
       } catch (err) {
         toast(getErrorMessage(err, "No se pudo registrar tu respuesta"), "error");

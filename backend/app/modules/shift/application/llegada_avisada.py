@@ -14,13 +14,14 @@ from datetime import datetime, timezone
 from uuid import UUID
 
 from app.core.dt import naive as _naive
-from app.core.tz import format_inicio_art, to_art
+from app.core.tz import format_duracion, format_inicio_art, to_art
 from app.modules.notification.domain.admin_alerts import AdminAlert, AdminAlertKind
 from app.modules.notification.domain.value_objects import NotificationType
 from app.modules.shift.application.scheduler_signal import notify_scheduler
 from app.modules.shift.domain.entities import Shift
 from app.modules.shift.domain.exceptions import InvalidShiftTransitionError
 from app.modules.shift.domain.mensajes import SIN_LLEGADA_EN_REVISION
+from app.modules.shift.domain.punctuality import ESPERA_MINIMA_ANTES_DE_REVISAR
 
 logger = logging.getLogger("app.business")
 
@@ -125,7 +126,8 @@ class LlegadaAvisadaMixin:
                     (
                         f"{await self._shift_name_with_company(updated)}: avisaste que "
                         "llegaste y el local dijo que todavía no. Cuando estés adentro, "
-                        "marcá tu llegada o avisá de nuevo."
+                        "marcá tu llegada o avisá de nuevo: tenés "
+                        f"{format_duracion(ESPERA_MINIMA_ANTES_DE_REVISAR)}."
                     ),
                     link=f"/my-shifts?turno={updated.id}",
                 )

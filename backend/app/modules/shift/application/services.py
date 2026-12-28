@@ -2552,7 +2552,7 @@ class ShiftService(
             # El pago registrado después de `PAYMENT_TOLERANCE` desde el fin
             # cuenta como tardío (`_was_paid_on_time`): se dice antes de que
             # pase, con la fecha (Julieta, 2026-11-18).
-            paid_on_time_until = updated.end_at + PAYMENT_TOLERANCE
+            paid_on_time_until = updated.payment_due_from + PAYMENT_TOLERANCE
             if _naive(now) < _naive(paid_on_time_until):
                 pago = (
                     "Para que cuente como pago a tiempo, registralo hasta "

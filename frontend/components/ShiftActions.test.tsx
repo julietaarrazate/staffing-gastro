@@ -218,6 +218,21 @@ describe("ShiftActions", () => {
     expect(screen.queryByRole("button", { name: /Todavía no llegó/ })).toBeNull();
     expect(screen.queryByRole("button", { name: /No se presentó/ })).toBeNull();
     expect(screen.getByRole("button", { name: "Sí, llegó" })).toBeInTheDocument();
+
+    // Dijo «Todavía no llegó» con tiempo: el aviso se borró y a la persona se
+    // le dieron 30 minutos. En ese rato tampoco se ofrece «No se presentó»
+    // (antes, dos toques seguidos la dejaban ausente).
+    const reciénDijoQueNo = {
+      ...sinAviso,
+      arrival_declined_at: new Date().toISOString(),
+      no_show_blocked_until: new Date(Date.now() + 29 * MIN).toISOString(),
+    } as Shift;
+    rerender(<ShiftActions shift={reciénDijoQueNo} {...base} />);
+    expect(screen.queryByRole("button", { name: /No se presentó/ })).toBeNull();
+    // Pasado el rato, vuelve.
+    const pasoElRato = { ...reciénDijoQueNo, no_show_blocked_until: new Date(Date.now() - MIN).toISOString() } as Shift;
+    rerender(<ShiftActions shift={pasoElRato} {...base} />);
+    expect(screen.getByRole("button", { name: /No se presentó/ })).toBeInTheDocument();
   });
 
   it("sin aviso de llegada no hay «Sí, llegó», y sin `onLlegadaAvisada` tampoco", () => {

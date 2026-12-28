@@ -212,12 +212,36 @@ test("comercio: con un aviso sin contestar no se ofrece «No se presentó»; pri
   await mas.click();
   await expect(page.getByRole("button", { name: "Todavía no llegó" }).locator("visible=true")).toBeVisible();
   await expect(page.getByRole("button", { name: "No se presentó" }).locator("visible=true")).toHaveCount(0);
+
+  // Dice «Todavía no llegó»: el aviso se borra y a la persona se le dan 30
+  // minutos. En ese rato «No se presentó» sigue sin ofrecerse (antes, dos
+  // toques seguidos la dejaban ausente).
+  await page.route("**/api/v1/shifts/t1/decline-arrival", (r) => {
+    estado.actual = {
+      ...empezado,
+      arrival_declined_at: AHORA_JUEVES.toISOString(),
+      no_show_blocked_until: new Date(AHORA_JUEVES.getTime() + 30 * 60_000).toISOString(),
+    };
+    return r.fulfill(json(turno(estado.actual)));
+  });
+  await page.getByRole("button", { name: "Todavía no llegó" }).locator("visible=true").click();
+  await expect(page.getByText("Tiene 30 minutos para marcar la llegada.")).toBeVisible();
+  await mas.click();
+  await expect(page.getByRole("link", { name: "Duplicar turno" }).locator("visible=true")).toBeVisible();
+  await expect(page.getByRole("button", { name: "No se presentó" }).locator("visible=true")).toHaveCount(0);
+
+  // Pasado ese rato, vuelve.
+  estado.actual = { ...estado.actual, no_show_blocked_until: new Date(AHORA_JUEVES.getTime() - 60_000).toISOString() };
+  await page.reload();
+  await mas.click();
+  await expect(page.getByRole("button", { name: "No se presentó" }).locator("visible=true")).toBeVisible();
 });
 
-test("comercio: «Todavía no llegó» sin tiempo por delante deja el aviso para el equipo de Oído", async ({ page }) => {
+for (const tema of ["light", "dark"] as const) {
+test(`comercio · ${tema}: «Todavía no llegó» sin tiempo por delante deja el aviso para el equipo de Oído`, async ({ page }) => {
   const tarde = { ...AVISADA, start_at: isoEnDias(0, "09:50") };
   const estado = { actual: { ...tarde } as Record<string, unknown> };
-  const pedidos = await conTurno(page, "comercio", "light", estado);
+  const pedidos = await conTurno(page, "comercio", tema, estado);
   // El servidor no borra el aviso: lo deja en revisión con lo que dijo el comercio.
   await page.route("**/api/v1/shifts/t1/decline-arrival", (r) => {
     pedidos.push({ ruta: "decline-arrival", body: r.request().postDataJSON() });
@@ -238,14 +262,15 @@ test("comercio: «Todavía no llegó» sin tiempo por delante deja el aviso para
   ).toBeVisible();
   // Puede decir que sí, pero no repetir el «no» ni marcar la ausencia.
   await expect(page.getByRole("button", { name: "Sí, llegó" }).locator("visible=true")).toBeVisible();
+  await captura(page, "llegada-comercio-dijo-que-no", tema, 390);
   await mas.click();
   await expect(page.getByRole("button", { name: "Todavía no llegó" }).locator("visible=true")).toHaveCount(0);
   await expect(page.getByRole("button", { name: "No se presentó" }).locator("visible=true")).toHaveCount(0);
   expect(pedidos).toEqual([{ ruta: "decline-arrival", body: null }]);
 });
 
-test("administración: si el comercio dijo que todavía no había llegado, la lista lo dice", async ({ page }) => {
-  await prepararGuardian(page, "admin", "light");
+test(`administración · ${tema}: si el comercio dijo que todavía no había llegado, la lista lo dice`, async ({ page }) => {
+  await prepararGuardian(page, "admin", tema);
   await page.route("**/api/v1/admin/shift-problems", (r) => r.fulfill(json([])));
   await page.route("**/api/v1/admin/arrival-reviews", (r) =>
     r.fulfill(json(LLEGADAS_SIN_CONFIRMAR().map((l) => ({ ...l, declined_at: l.review_since })))),
@@ -257,7 +282,9 @@ test("administración: si el comercio dijo que todavía no había llegado, la li
     /A las \d{2}:\d{2} el comercio dijo que todavía no había llegado\./,
   );
   await expect(fila).not.toContainText("El comercio no contestó.");
+  await captura(page, "llegada-admin-dijo-que-no", tema, 390);
 });
+}
 
 test("quien trabaja: el teléfono no encuentra la posición (con el permiso dado) y «Probar de nuevo» vuelve a intentar", async ({ page }) => {
   const estado = { actual: {} as Record<string, unknown> };

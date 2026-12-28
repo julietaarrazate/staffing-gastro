@@ -350,6 +350,15 @@ async def run_attendance_check() -> datetime | None:
                 continue
             no_show_at = expected + NO_SHOW_GRACE_PERIOD
             elapsed = now - expected
+            espera = shift.no_show_blocked_until
+            if espera is not None and now < _naive(espera) and elapsed >= NO_SHOW_GRACE_PERIOD:
+                # El comercio acaba de decir «Todavía no llegó» a un aviso
+                # (ADR-0061) y a la persona se le dio un rato para marcar o
+                # avisar de nuevo: la ausencia espera a que ese rato termine.
+                # No debería darse (el aviso sólo se borra con ese margen por
+                # delante), pero el reloj no es quien lo rompe.
+                next_deadline = _earlier(next_deadline, _naive(espera))
+                continue
             if elapsed >= NO_SHOW_GRACE_PERIOD:
                 # Se resolvió (salió de CONFIRMADO/EN_CAMINO): no aporta deadline,
                 # salvo que haya fallado y toque reintentar.

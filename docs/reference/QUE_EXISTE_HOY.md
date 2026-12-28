@@ -137,10 +137,12 @@ listados más abajo.
   automática ni el comercio puede marcar «No se presentó» (primero contesta el
   aviso): a esa hora el turno pasa a la administración (`/admin/problemas` →
   «Llegadas sin confirmar»), que dice si llegó o no se presentó; si nadie lo
-  resuelve en 7 días, se cierra solo y sin efectos. Un «Todavía no llegó» con
-  menos de 30 minutos antes de la ausencia automática (o ya en revisión) no borra
-  el aviso: queda para la administración, con lo que dijo cada parte. Cada aviso
-  se cuenta en la ficha de la persona, sin pesar en nada.
+  resuelve en 7 días, se cierra solo y sin efectos. Después de un «Todavía no
+  llegó» la persona tiene 30 minutos para marcar la llegada o avisar de nuevo, y
+  en ese rato no se la puede marcar ausente. Si no quedan esos 30 minutos antes
+  de la ausencia automática o del fin del turno (o ya está en revisión), el aviso
+  no se borra: queda para la administración, con lo que dijo cada parte. Cada
+  aviso se cuenta en la ficha de la persona, sin pesar en nada.
 - **La persona dice si cobró** (2026-11-27): en un turno terminado, «¿Ya
   cobraste este turno?» con «Sí, cobré» (definitivo) y «Todavía no» (una vez;
   desde que el comercio marca «pagado», o 24 h después del fin si no marcó

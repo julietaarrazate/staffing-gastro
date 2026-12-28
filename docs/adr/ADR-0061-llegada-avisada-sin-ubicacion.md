@@ -39,12 +39,16 @@ en la reputación de alguien que estaba trabajando, y el turno otra vez publicad
      puntualidad de ese turno **no suma ni resta**, haya avisado temprano o tarde. Esa
      hora la declaró la persona; ningún teléfono la midió.
    - **«Todavía no llegó»**, con tiempo por delante: el aviso se borra, a la persona se
-     le avisa, y el turno vuelve a las reglas de siempre (puede marcar con ubicación,
-     avisar de nuevo, y corre la ausencia automática).
+     le avisa («marcá tu llegada o avisá de nuevo: tenés 30 minutos»), y el turno vuelve
+     a las reglas de siempre (puede marcar con ubicación, avisar de nuevo, y corre la
+     ausencia automática). **Durante esos 30 minutos el comercio no puede marcar «No se
+     presentó»** (`Shift.no_show_blocked_until`), ni el reloj: sin eso, dos toques
+     seguidos del comercio la dejaban ausente sin que pudiera hacer nada. Si avisa de
+     nuevo, el comercio vuelve a tener que contestar.
    - **«Todavía no llegó»**, sin tiempo: si faltan menos de 30 minutos para la hora de la
-     ausencia automática, si ya pasó, o si el turno ya está en revisión, el aviso **no se
-     borra**. Borrarlo le marcaría la ausencia en la pasada siguiente del reloj a alguien
-     que dijo que llegó, sin que pueda hacer nada. Queda anotado que el comercio dijo que
+     ausencia automática o para el fin del turno (pasado el fin ya no se puede avisar), si
+     ya pasaron, o si el turno ya está en revisión, el aviso **no se borra**. Borrarlo le
+     marcaría la ausencia a alguien que dijo que llegó, sin que pueda hacer nada. Queda anotado que el comercio dijo que
      no (`arrival_declined_at`), el turno pasa a revisión (o sigue ahí) y decide la
      administración, que ve las dos versiones. A la persona se le dice que el local dijo
      que todavía no la vio y que no cuenta como ausencia. El comercio todavía puede decir
@@ -75,9 +79,10 @@ en la reputación de alguien que estaba trabajando, y el turno otra vez publicad
   «todavía no marcó la llegada» al comercio: ya se sabe por qué no la marcó.
 - **Con un aviso sin contestar el comercio no puede marcar «No se presentó»** (ADR-0007)
   de un toque: la pantalla no lo ofrece y el servidor lo rechaza. Primero contesta el
-  aviso. Si dice «Todavía no llegó» con tiempo, después puede marcar la ausencia como
-  siempre; sin tiempo, decide la administración. Así nadie queda ausente sólo por la
-  palabra de una de las dos partes después de haber dicho que llegó.
+  aviso. Si dice «Todavía no llegó» con tiempo, puede marcar la ausencia recién 30 minutos
+  después, si la persona no marcó la llegada ni avisó de nuevo; sin tiempo, decide la
+  administración. Así quien dijo que llegó nunca queda ausente sin haber tenido un rato
+  para contestar o sin que alguien de Oído mire el caso.
 - **El plazo de pago cuenta desde la confirmación tardía.** Si «Sí, llegó» (del comercio
   o de la administración) llega con el turno ya terminado, el «pago a tiempo» del
   comercio y el «todavía no cobré» de la persona corren desde ese momento, no desde el
