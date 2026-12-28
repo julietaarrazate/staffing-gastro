@@ -1,3 +1,4 @@
+import { lineaParaElComercio } from "@/lib/llegada-avisada";
 import { lineaDeAlcance } from "@/lib/alcance";
 import { formatShiftStartPhrase } from "@/lib/datetime";
 import {
@@ -248,6 +249,10 @@ export function nextStepFor(shift: Shift, now: number = Date.now()): NextStep {
   // En pausa por un aviso de problema (ADR-0057) el comercio no lo cierra: el
   // servidor lo rechaza. La pausa la dice su propia caja (`EstadoDelProblema`).
   if (enPausa(shift) && shift.status === "check_out") return { hint: "", action: null };
+  // Llegada avisada sin ubicación (ADR-0061): lo que pasa es que falta su
+  // respuesta. El botón («Sí, llegó») lo pone `ShiftActions`.
+  const avisada = lineaParaElComercio(shift, name);
+  if (avisada) return { hint: avisada, action: null };
   const porLaHora = pasoPorLaHora(shift, name, now);
   if (porLaHora) return porLaHora;
   const status = effectiveStatus(shift);

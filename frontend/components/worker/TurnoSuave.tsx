@@ -1,8 +1,9 @@
 "use client";
 
+import { rotuloDeEstado } from "@/lib/llegada-avisada";
 import dynamic from "next/dynamic";
 import Link from "next/link";
-import { SKILL_LABELS, STATUS_LABELS, Shift } from "@/lib/types";
+import { SKILL_LABELS, Shift } from "@/lib/types";
 import { Badge, Button, NubesCielo, variantePorId } from "@/components/ui";
 import { CalendarPlusIcon, CheckIcon, FlameIcon, NavigationIcon, ShieldIcon } from "@/components/icons";
 import { formatDuration, formatShiftWhenLive, shiftDurationMinutes } from "@/lib/datetime";
@@ -121,7 +122,7 @@ export default function TurnoSuave({
   const estado = (
     <>
       {tono === "verde" && <CheckIcon size={14} aria-hidden />}
-      <span data-testid="shift-status">{STATUS_LABELS[shift.status]}</span>
+      <span data-testid="shift-status">{rotuloDeEstado(shift, "persona")}</span>
     </>
   );
 

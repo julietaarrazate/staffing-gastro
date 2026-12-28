@@ -493,6 +493,35 @@ function MyShiftsPanel() {
     });
   }
 
+  /** Llegada avisada sin ubicación (ADR-0061): la persona avisó que llegó y
+   *  su teléfono no pudo ubicarse. «Sí, llegó» deja la llegada con la hora del
+   *  aviso; «Todavía no llegó» lo borra, sin contarle nada a nadie. */
+  async function responderLlegada(id: string, llego: boolean) {
+    if (!token) return;
+    const accion = llego ? "siLlego" : "noLlego";
+    await tapGuard.run(async () => {
+      setBusy(`${id}:${accion}`);
+      try {
+        const actualizado = await api.post<Shift>(
+          `/shifts/${id}/${llego ? "confirm-arrival" : "decline-arrival"}`,
+          undefined,
+          token,
+        );
+        cambiarTurno(id, (s) => withFreshState(s, actualizado));
+        if (llego) contestar(id, accion);
+        else toast("Listo: le avisamos que todavía no la viste llegar.", "success");
+        await listaAlDia();
+      } catch (err) {
+        toast(getErrorMessage(err, "No se pudo registrar tu respuesta"), "error");
+        // Sin respuesta que aplicar a la fila: se espera a la lista entera.
+        await load({ silent: true });
+      } finally {
+        setBusy(null);
+        soltarRespuesta();
+      }
+    });
+  }
+
   async function confirmNoShow(id: string) {
     setConfirmNoShowId(null);
     await run(id, "noShow");
@@ -883,6 +912,7 @@ function MyShiftsPanel() {
               onMarkPaid={() => askMarkPaid(shift.id)}
               onNoShow={() => setConfirmNoShowId(shift.id)}
               onYaLlego={(aHorario) => void yaLlego(shift.id, aHorario)}
+              onLlegadaAvisada={(llego) => void responderLlegada(shift.id, llego)}
               onOtraPersona={() => void tapGuard.run(() => setConfirmUnassignId(shift.id))}
               onCancel={() => void askCancel(shift.id)}
               onChanged={() => load({ silent: true })}
@@ -1140,6 +1170,7 @@ function MyShiftsPanel() {
                           onMarkPaid={() => askMarkPaid(shift.id)}
                           onNoShow={() => setConfirmNoShowId(shift.id)}
                           onYaLlego={(aHorario) => void yaLlego(shift.id, aHorario)}
+                          onLlegadaAvisada={(llego) => void responderLlegada(shift.id, llego)}
                           onOtraPersona={() => void tapGuard.run(() => setConfirmUnassignId(shift.id))}
                           onCancel={() => void askCancel(shift.id)}
                           onChanged={() => load({ silent: true })}

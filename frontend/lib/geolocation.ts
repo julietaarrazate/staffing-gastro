@@ -58,6 +58,12 @@ function permisoNegado(error: unknown): boolean {
   return (error as { code?: number } | null)?.code === PERMISO_NEGADO;
 }
 
+/** ¿El error de `getCurrentPosition` es que falta el permiso de ubicación (y
+ *  no que el teléfono no logró ubicarse)? */
+export function faltaElPermiso(error: unknown): boolean {
+  return error instanceof Error && error.message === MENSAJE_PERMISO;
+}
+
 export async function getCurrentPosition(): Promise<Posicion> {
   if (!navigator.geolocation) {
     throw new Error("Tu navegador no soporta geolocalización");

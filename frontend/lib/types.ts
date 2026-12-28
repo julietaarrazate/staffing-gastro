@@ -219,6 +219,11 @@ export interface Shift {
    *  («Ya llegó») y qué dijo, a horario (`true`) o tarde (`false`). */
   arrival_marked_by_company_at?: string | null;
   arrival_on_time?: boolean | null;
+  /** Llegada avisada sin ubicación (ADR-0061, sólo para las partes): cuándo
+   *  avisó la persona que llegó y si, por falta de respuesta del comercio, lo
+   *  está revisando el equipo de Oído. Ver `lib/llegada-avisada.ts`. */
+  arrival_reported_at?: string | null;
+  arrival_in_review?: boolean | null;
   /** ADR-0047 (sólo para las partes): lo que respondió el comercio a «¿Llegó
    *  a horario?» al cerrar sin llegada marcada, y si todavía le toca. */
   arrival_on_time_at_close?: boolean | null;
@@ -652,6 +657,8 @@ export type NotificationType =
   | "checkin_reminder"
   | "worker_not_checked_in"
   | "arrival_marked_by_company"
+  | "arrival_reported"
+  | "arrival_report_answered"
   | "departure_reminder"
   | "reconfirm_request"
   | "worker_not_reconfirmed"

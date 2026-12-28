@@ -11,6 +11,7 @@ import {
   AlertTriangleIcon,
   CheckCircleIcon,
   CheckIcon,
+  ClockIcon,
   CopyIcon,
   LogOutIcon,
   MessageIcon,
@@ -20,6 +21,7 @@ import {
   WalletIcon,
 } from "@/components/icons";
 import { isCancellable } from "@/lib/cancelar-turno";
+import { llegadaAvisada } from "@/lib/llegada-avisada";
 import { canceladoTrasLaLlegada } from "@/lib/plazos-turno";
 import { enPausa, lineaDeLaPausa } from "@/lib/problema";
 import { autoFinishPhrase, firstNameOf, nextStepFor, type PrimaryAction } from "@/lib/shift-next-step";
@@ -47,13 +49,18 @@ import type { Shift } from "@/lib/types";
 
 /** Cómo contesta cada acción: el ícono, qué dice mientras manda y qué dice
  *  cuando salió bien (`palabraDeListo`). */
-const CONTESTA: Record<PrimaryAction | "yaLlego", { Icono: typeof CheckIcon; tono: "tomate" | "verde"; va?: string; listo?: string }> = {
+const CONTESTA: Record<
+  PrimaryAction | "yaLlego" | "siLlego",
+  { Icono: typeof CheckIcon; tono: "tomate" | "verde"; va?: string; listo?: string }
+> = {
   publish: { Icono: PlusIcon, tono: "tomate", va: "Publicando…", listo: "Publicado" },
   candidates: { Icono: UserCheckIcon, tono: "tomate" },
   checkOut: { Icono: LogOutIcon, tono: "verde", va: "Anotando…", listo: "Salida anotada" },
   finish: { Icono: CheckIcon, tono: "verde", va: "Cerrando…", listo: "Turno cerrado" },
   markPaid: { Icono: WalletIcon, tono: "verde", va: "Anotando…", listo: "Pagado" },
   yaLlego: { Icono: CheckIcon, tono: "verde", va: "Anotando…", listo: "Llegada anotada" },
+  // «Sí, llegó»: confirma la llegada que la persona avisó sin ubicación (ADR-0061).
+  siLlego: { Icono: CheckIcon, tono: "verde", va: "Anotando…", listo: "Llegada confirmada" },
 };
 
 /** Lo que dice el botón un instante después de una acción que salió bien. */
@@ -88,7 +95,13 @@ export function pistaDelTurno(shift: Shift, now: number, conLlegada: boolean): s
   // En pausa por un aviso de problema (ADR-0057) no hay otra cosa que decir.
   if (enPausa(shift)) return lineaDeLaPausa(shift, "comercio", firstNameOf(shift.worker_name));
   const step = nextStepFor(shift, now);
-  const llegada = conLlegada && NO_SHOW_ELIGIBLE.includes(shift.status) && puedeMarcarLlegada(shift, now);
+  // Con un aviso de llegada sin contestar (ADR-0061) la línea es la del aviso,
+  // no «todavía no marcó la llegada»: la persona ya dijo que está.
+  const llegada =
+    conLlegada &&
+    !llegadaAvisada(shift) &&
+    NO_SHOW_ELIGIBLE.includes(shift.status) &&
+    puedeMarcarLlegada(shift, now);
   // Pasada la hora y sin llegada marcada, «Confirmó. Te avisamos cuando salga
   // para allá» ya no es lo que pasa: se dice lo que falta.
   const hint =
@@ -113,6 +126,7 @@ export default function ShiftActions({
   onNoShow,
   onCancel,
   onYaLlego,
+  onLlegadaAvisada,
   onOtraPersona,
   onChanged,
   compacta = false,
@@ -133,6 +147,9 @@ export default function ShiftActions({
   /** «Ya llegó»: el comercio marca la llegada de quien no la marcó y dice si
    *  fue a horario (puntualidad real). Sin esto, la opción no se ofrece. */
   onYaLlego?: (aHorario: boolean) => void;
+  /** Llegada avisada sin ubicación (ADR-0061): «Sí, llegó» (`true`) o
+   *  «Todavía no llegó» (`false`). Sin esto, ninguna de las dos se ofrece. */
+  onLlegadaAvisada?: (llego: boolean) => void;
   /** «Elegir a otra persona»: no esperar más a quien se eligió y todavía no
    *  confirmó (ADR-0053). Pregunta antes. Sin esto, la opción no se ofrece. */
   onOtraPersona?: () => void;
@@ -163,8 +180,12 @@ export default function ShiftActions({
   const canNoShow = NO_SHOW_ELIGIBLE.includes(shift.status) && puedeMarcarAusencia(shift, now);
   // Desde la hora de inicio, si la persona no marcó la llegada, el comercio
   // tiene la última palabra: «Ya llegó» (acá) o «No se presentó» (en «Más»).
+  // La persona avisó que llegó y su teléfono no pudo ubicarse (ADR-0061): el
+  // comercio contesta con un toque. Gana sobre «Ya llegó», que es para quien
+  // no dijo nada y por eso pregunta si fue a horario.
+  const conAviso = Boolean(onLlegadaAvisada) && llegadaAvisada(shift);
   const canYaLlego =
-    Boolean(onYaLlego) && NO_SHOW_ELIGIBLE.includes(shift.status) && puedeMarcarLlegada(shift, now);
+    !conAviso && Boolean(onYaLlego) && NO_SHOW_ELIGIBLE.includes(shift.status) && puedeMarcarLlegada(shift, now);
   // En pausa, la línea la reemplaza la caja de `EstadoDelProblema`.
   const hint = compacta || enPausa(shift) ? "" : pistaDelTurno(shift, now, Boolean(onYaLlego));
   const canReportProblem = shift.can_report_problem === true && Boolean(onChanged);
@@ -227,6 +248,19 @@ export default function ShiftActions({
             disabled={locked}
           >
             {step.actionLabel}
+          </Button>
+        ) : conAviso ? (
+          <Button
+            size="sm"
+            variant="surface"
+            className={`boton-hondo ${compacta ? "shrink-0" : "flex-1 basis-44"}`}
+            leftIcon={icono("siLlego")}
+            textoCargando={CONTESTA.siLlego.va}
+            onClick={() => onLlegadaAvisada?.(true)}
+            loading={busy === `${shift.id}:siLlego`}
+            disabled={locked}
+          >
+            Sí, llegó
           </Button>
         ) : canYaLlego ? (
           <Button
@@ -335,6 +369,17 @@ export default function ShiftActions({
           <MenuLink href={`/shifts/new?duplicate=${shift.id}`}>
             <CopyIcon size={15} /> Duplicar turno
           </MenuLink>
+          {conAviso && (
+            <MenuButton
+              disabled={locked}
+              onClick={() => {
+                setMenuOpen(false);
+                onLlegadaAvisada?.(false);
+              }}
+            >
+              <ClockIcon size={15} /> Todavía no llegó
+            </MenuButton>
+          )}
           {canNoShow && (
             <MenuButton
               disabled={locked}

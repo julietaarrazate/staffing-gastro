@@ -1,5 +1,6 @@
 "use client";
 
+import { llegadaAvisada, rotuloDeEstado } from "@/lib/llegada-avisada";
 import { useState } from "react";
 import Link from "next/link";
 import AIAssistantBar from "@/components/AIAssistantBar";
@@ -215,7 +216,9 @@ function Protagonista({
     ? shift.urgent
       ? "Urgente · sin cubrir"
       : "Sin cubrir"
-    : STATUS_LABELS[effectiveStatus(shift)];
+    : llegadaAvisada(shift)
+      ? rotuloDeEstado(shift, "comercio")
+      : STATUS_LABELS[effectiveStatus(shift)];
   return (
     <section
       data-testid="panel-protagonista"
@@ -504,7 +507,8 @@ function EnMarcha({
                   {SKILL_LABELS[s.position]}
                 </span>
                 <span className="block text-caption text-ink-soft">
-                  {STATUS_LABELS[effectiveStatus(s)]} · {formatShiftTime(s.start_at)} – {formatShiftTime(s.end_at)}
+                  {llegadaAvisada(s) ? rotuloDeEstado(s, "comercio") : STATUS_LABELS[effectiveStatus(s)]} ·{" "}
+                  {formatShiftTime(s.start_at)} – {formatShiftTime(s.end_at)}
                 </span>
               </span>
             </button>
@@ -686,7 +690,7 @@ function FilaTurnoCompu({
         <div className="fila-compu-der">
           <span className={`pastilla-compu ${PASTILLA[shift.urgent && buscando ? "rojo" : tono]}`}>
             {tono === "verde" && <CheckIcon size={13} aria-hidden />}
-            <span data-testid="shift-status">{STATUS_LABELS[shift.status]}</span>
+            <span data-testid="shift-status">{rotuloDeEstado(shift, "comercio")}</span>
           </span>
           {caja && (
             <button
