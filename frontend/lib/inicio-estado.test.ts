@@ -1,5 +1,5 @@
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import { A_LA_VUELTA_KM, tituloConTurnos, decidirInicio, relojNecesario, type InicioEntrada } from "@/lib/inicio-estado";
+import { A_LA_VUELTA_KM, tituloConTurnos, tituloDeLosDemas, decidirInicio, relojNecesario, type InicioEntrada } from "@/lib/inicio-estado";
 import type { Shift, ShiftStatus } from "@/lib/types";
 
 /** Hora de Argentina (UTC-3) a ISO. */
@@ -241,6 +241,15 @@ describe("el título cuando hay turnos: «a la vuelta» sólo si es verdad", () 
   it("sin desde dónde medir no promete cercanía", () => {
     expect(tituloConTurnos(null)).toEqual(["Hay turnos", "abiertos"]);
     expect(tituloConTurnos(Number.NaN)).toEqual(["Hay turnos", "abiertos"]);
+  });
+
+  it("la lista de abajo se llama «Cerca tuyo» sólo si el más cercano lo está", () => {
+    // Lo encontró el revisor: arriba «Hay turno a 12 km» y abajo «Cerca tuyo».
+    expect(tituloDeLosDemas(0.4)).toBe("Cerca tuyo");
+    expect(tituloDeLosDemas(2.99)).toBe("Cerca tuyo");
+    expect(tituloDeLosDemas(3)).toBe("Más turnos");
+    expect(tituloDeLosDemas(12.4)).toBe("Más turnos");
+    expect(tituloDeLosDemas(null)).toBe("Más turnos");
   });
 });
 

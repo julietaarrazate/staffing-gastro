@@ -386,10 +386,12 @@ listados más abajo.
 - **«Cerca» es un límite, no una preferencia** (2026-11-13): el aviso
   «Turno cerca tuyo» sale sólo a quien está a 25 km o menos del turno (40 km
   en las tandas que siguen), y lo mismo los recomendados que ve el comercio.
-  **«Cerca tuyo» y «a la vuelta» se dicen sólo a menos de 3 km** (2026-12-28):
-  más lejos, el aviso dice «a 12 km de tu zona» (o «de donde estás», con
-  «Disponible ahora») y el Inicio, «Hay turno a 12 km»; sin desde dónde medir,
-  «Hay turnos abiertos».
+  **En el aviso y en el Inicio, «cerca tuyo» y «a la vuelta» se dicen sólo a
+  menos de 3 km** (2026-12-28): más lejos, el aviso dice «a 12 km de tu zona»
+  (o «de donde estás», con «Disponible ahora») y el Inicio, «Hay turno a 12
+  km», con la lista de abajo como «Más turnos» en vez de «Cerca tuyo»; sin
+  desde dónde medir, «Hay turnos abiertos». El título del Mapa («3 turnos
+  cerca tuyo») sigue igual: ahí cada turno se ve en su lugar.
   El Inicio y el Mapa del trabajador muestran sólo los turnos a 40 km o
   menos de la **zona de su perfil**, o de donde está si tiene "Disponible
   ahora" prendido y vigente (ADR-0043, 2026-12-19); Buscar muestra todo. Sin

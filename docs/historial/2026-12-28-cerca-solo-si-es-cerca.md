@@ -17,13 +17,26 @@ de error que informa el teléfono, hasta 300 m más). Son GEO7 y parte de GEO2 d
 - **El título del Inicio** (`lib/inicio-estado.ts`, `tituloConTurnos`): «Hay turno a la vuelta»
   sólo si el más cercano de los que se muestran está a menos de 3 km; más lejos, «Hay turno a 12
   km»; y si no hay desde dónde medir (sin zona ni ubicación), «Hay turnos abiertos». La distancia
-  sale del mismo origen que la de las tarjetas.
+  sale del mismo origen que la de las tarjetas. La lista de abajo se llama «Cerca tuyo» sólo si
+  el más cercano lo está; si no, «Más turnos» (`tituloDeLosDemas`).
 - **El aviso** (`shift/application/tandas.py`, `_donde`): «cerca tuyo» a menos de 3 km; más
   lejos, «a 12 km de tu zona» o, con «Disponible ahora», «a 12 km de donde estás»; sin distancia
   medida (entró por la ciudad), «en tu zona». Es la distancia con la que se decidió avisarle.
 - **La llegada y la salida anticipada** (`Shift._ensure_at_venue`): la app manda el error que
   informa el teléfono (`accuracy`, en metros) y se suma al radio de 300 m, con tope en 300 m más.
   Una app vieja no lo manda y para ella nada cambia. El dato no se guarda.
+
+**Lo que encontró el revisor (otro agente) y quedó arreglado:** la lista del Inicio seguía
+llamándose «Cerca tuyo» debajo de «Hay turno a 12 km»; y el pedido de llegada rechazaba un error
+del teléfono de más de 100 km (una compu ubicada por la red), cuando el margen ya tiene su tope.
+
+**Lo que no se tocó:** el título del Mapa de quien trabaja sigue diciendo «N turnos cerca tuyo»
+(hasta 40 km). Ahí cada turno se ve en su lugar; cambiarlo es una decisión de texto aparte.
+
+**El mapa de «Buscar personas» abre mostrando a todas** (Abril, 2026-12-28): antes encuadraba el
+local y las tres marcas más cercanas, la regla del mapa de turnos, y con «4 de la zona» en el
+título un círculo podía quedar fuera. Ahora entran quien está ahora y todos los círculos de zona
+(`puntosDelEncuadre(..., { todos: true })`). El mapa de turnos sigue con los tres más cercanos.
 
 **Lo que queda de C32:** marcar la llegada «sin ubicación» cuando el teléfono no logra ubicarse,
 para que el comercio la confirme con «Ya llegó». Cambia una pantalla: va con su dibujo.

@@ -198,6 +198,15 @@ export function decidirInicio(entrada: InicioEntrada): InicioEstado {
  *  (repaso de geolocalización, 2026-12-28). */
 export const A_LA_VUELTA_KM = 3;
 
+/** Cómo se llama la lista de los demás turnos del Inicio: «Cerca tuyo» sólo
+ *  si el más cercano de los que se muestran lo está. Va con el título: con
+ *  «Hay turno a 12 km» arriba, la lista de abajo no puede decir «Cerca tuyo». */
+export function tituloDeLosDemas(distanciaKm: number | null): string {
+  return distanciaKm != null && Number.isFinite(distanciaKm) && distanciaKm < A_LA_VUELTA_KM
+    ? "Cerca tuyo"
+    : "Más turnos";
+}
+
 /** Los dos renglones del título cuando hay turnos para mostrar. */
 export function tituloConTurnos(distanciaKm: number | null): [string, string] {
   if (distanciaKm == null || !Number.isFinite(distanciaKm)) return ["Hay turnos", "abiertos"];

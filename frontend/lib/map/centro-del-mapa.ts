@@ -112,13 +112,21 @@ export function origenDeLaVista(vista: VistaDelMapa): Coordenadas | null {
  * la vista amplia, los más cercanos al centro de CABA, sin punto propio.
  * Vacío si no hay nada cerca o si todavía se espera la referencia: el mapa se
  * queda en `vista.centro` con `vista.zoom`.
+ *
+ * `todos`: entran todos los resultados (dentro de los mismos 15 km), no sólo
+ * tres. Es lo de «Buscar personas»: el título dice cuántas personas hay y el
+ * mapa tiene que mostrarlas a todas; son pocas marcas, porque la gente de la
+ * zona va junta en un círculo por barrio (Abril, 2026-12-28).
  */
 export function puntosDelEncuadre(
   vista: VistaDelMapa,
-  resultados: { latitude?: number | null; longitude?: number | null }[]
+  resultados: { latitude?: number | null; longitude?: number | null }[],
+  { todos = false }: { todos?: boolean } = {}
 ): Coordenadas[] {
   if (vista.estado === "esperando") return [];
-  const cercanos = turnosParaEncuadrar(resultados, vista.centro);
+  const cercanos = todos
+    ? turnosParaEncuadrar(resultados, vista.centro, Infinity)
+    : turnosParaEncuadrar(resultados, vista.centro);
   if (cercanos.length === 0) return [];
   return vista.conPunto ? [vista.centro, ...cercanos] : cercanos;
 }

@@ -26,8 +26,9 @@ const ANCHO_SIN_HOJA = 768;
  *
  * Dónde abre lo decide `vista` (`centroDelMapa`, el criterio único de las
  * pantallas con mapa): el local, la ubicación de quien busca o CABA de lejos
- * sin punto. Con personas cerca, encuadra la referencia y las más cercanas,
- * como el mapa de turnos.
+ * sin punto. Con personas cerca, encuadra la referencia y a todas: quien
+ * está ahora y cada círculo de zona (el mapa de turnos encuadra sólo los tres
+ * más cercanos; acá el título dice cuántas son y se tienen que ver).
  */
 export default function WorkerSearchMap({
   vista,
@@ -78,7 +79,7 @@ export default function WorkerSearchMap({
   }, []);
 
   // Apertura (la misma regla que `ShiftMap`): mientras se espera la referencia
-  // no se mueve; con personas cerca encuadra la referencia y las más cercanas
+  // no se mueve; con personas cerca encuadra la referencia y a todas ellas
   // UNA vez; sin nadie cerca, vuela a `vista.centro` con `vista.zoom` (el local
   // de cerca o CABA de lejos). `MapView` no es controlada: se mueve a mano.
   const encuadradoRef = useRef(false);
@@ -97,7 +98,7 @@ export default function WorkerSearchMap({
     }
     if (!ready || !map || encuadradoRef.current || personaMovioRef.current) return;
     if (estado === "esperando") return;
-    const puntos = puntosDelEncuadre(vista, located);
+    const puntos = puntosDelEncuadre(vista, located, { todos: true });
     if (puntos.length === 0) {
       const clave = `${lat},${lng},${zoom}`;
       if (vueloRef.current === clave) return;

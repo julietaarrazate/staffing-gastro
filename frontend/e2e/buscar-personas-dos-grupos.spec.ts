@@ -132,6 +132,35 @@ test("sólo gente disponible ahora: el título lo dice y no aparece «De la zona
   await expect(panel.getByRole("link", { name: /Valentina Ríos/ })).toContainText("a 2,4 km");
 });
 
+for (const ancho of [390, 1280]) {
+  test(`${ancho}px: el mapa abre mostrando a todas: quien está ahora y cada círculo de zona`, async ({ page }) => {
+    // Antes encuadraba el local y los tres más cercanos (la regla del mapa de
+    // turnos): el título decía «4 de la zona» y un círculo quedaba fuera.
+    const gente = [
+      ahora("w1", "Sofía Ramírez"),
+      deLaZona("w2", "Lucas Medina", "Palermo, CABA"),
+      deLaZona("w3", "Camila Ortiz", "Villa Crespo, CABA"),
+      deLaZona("w4", "Martín Paz", "Chacarita, CABA"),
+      deLaZona("w5", "Rocío Sosa", "Belgrano, CABA"),
+    ];
+    await buscar(page, gente, { ancho });
+    const mapa = page.locator(".maplibregl-map").filter({ visible: true }).first();
+    await expect(page.getByTestId("zona-en-el-mapa")).toHaveCount(4);
+    await page.waitForTimeout(1800); // vuelo y encuadre
+    const caja = (await mapa.boundingBox())!;
+    const marcas = mapa.locator(".maplibregl-marker");
+    const n = await marcas.count();
+    expect(n).toBeGreaterThanOrEqual(5); // la persona, los cuatro círculos (y el local)
+    for (let i = 0; i < n; i++) {
+      const b = (await marcas.nth(i).boundingBox())!;
+      expect(b.x + b.width / 2).toBeGreaterThan(caja.x);
+      expect(b.x + b.width / 2).toBeLessThan(caja.x + caja.width);
+      expect(b.y + b.height / 2).toBeGreaterThan(caja.y);
+      expect(b.y + b.height / 2).toBeLessThan(caja.y + caja.height);
+    }
+  });
+}
+
 test("quien no cargó zona va en «De la zona» sin inventarle una, y no va al mapa", async ({ page }) => {
   await buscar(page, [deLaZona("w6", "Persona Sin Zona", null), deLaZona("w7", "Zona Rara", "Barrio Inventado")]);
   const filas = page.locator("aside").getByTestId("buscar-grupo-zona").getByRole("link");

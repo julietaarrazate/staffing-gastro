@@ -19,7 +19,7 @@ import { esPerfilInexistente } from "@/lib/perfil-faltante";
 import { bienvenidaHref } from "@/lib/safe-next";
 import PerfilFaltanteCard from "@/components/PerfilFaltanteCard";
 import { argentinaDateOf, formatShiftDayLong, isTodayInArgentina } from "@/lib/datetime";
-import { decidirInicio, esDeHoy, relojNecesario } from "@/lib/inicio-estado";
+import { decidirInicio, esDeHoy, relojNecesario, tituloDeLosDemas } from "@/lib/inicio-estado";
 import { useAhora } from "@/lib/use-ahora";
 import { useLiveRefresh } from "@/lib/live-refresh";
 import {
@@ -1091,7 +1091,11 @@ function WorkerFeedPanel() {
                       <ChevronRightIcon size={18} className="shrink-0 text-ink-soft" />
                     </button>
                   </div>
-                  <NearbyRow shifts={restShifts} distanceOf={distanceFromOrigin} />
+                  <NearbyRow
+                    shifts={restShifts}
+                    distanceOf={distanceFromOrigin}
+                    title={tituloDeLosDemas(distanciaAlMasCercano)}
+                  />
                 </div>
               ) : (
                 emptyState

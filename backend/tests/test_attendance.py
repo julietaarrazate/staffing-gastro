@@ -853,6 +853,18 @@ async def test_sin_el_error_del_telefono_el_radio_es_el_de_siempre(client: Async
     assert negativo.status_code == 422
 
 
+async def test_un_error_enorme_no_rechaza_el_pedido(client: AsyncClient):
+    """Una compu ubicada por la red informa cientos de km de error (lo encontró
+    el revisor): el pedido vale, y el margen sigue siendo de 300 m."""
+    shift_id, _e, worker = await _confirmed_shift(
+        client, "margen_e5@staffya.com", "margen_w5@staffya.com", **LOCAL
+    )
+    lejos = await _check_con_error(client, shift_id, worker, "check-in", 0.009, 150_000)
+    assert lejos.status_code == 400  # a 1 km sigue afuera, pero no es un 422
+    en_el_local = await _check_con_error(client, shift_id, worker, "check-in", 0.00045, 150_000)
+    assert en_el_local.status_code == 200
+
+
 async def test_el_margen_vale_tambien_para_la_salida_anticipada(client: AsyncClient):
     shift_id, _e, worker = await _confirmed_shift(
         client, "margen_e4@staffya.com", "margen_w4@staffya.com", **LOCAL, **_en_curso()

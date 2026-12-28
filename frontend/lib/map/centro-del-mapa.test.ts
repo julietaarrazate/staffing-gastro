@@ -134,6 +134,25 @@ describe("puntosDelEncuadre", () => {
     expect(puntosDelEncuadre(v, resultados)).toEqual([gps, [-34.598, -58.41], [-34.61, -58.41]]);
   });
 
+  it("«Buscar personas» pide todos: entran los cuatro, no sólo los tres más cercanos", () => {
+    const v = centroDelMapa("worker", { ubicacion: gps });
+    const cuatro = [
+      { latitude: -34.598, longitude: -58.41 },
+      { latitude: -34.61, longitude: -58.41 },
+      { latitude: -34.62, longitude: -58.41 },
+      { latitude: -34.63, longitude: -58.41 },
+      { latitude: -31.42, longitude: -64.18 }, // Córdoba: afuera igual
+    ];
+    expect(puntosDelEncuadre(v, cuatro)).toHaveLength(4); // la referencia y tres
+    expect(puntosDelEncuadre(v, cuatro, { todos: true })).toEqual([
+      gps,
+      [-34.598, -58.41],
+      [-34.61, -58.41],
+      [-34.62, -58.41],
+      [-34.63, -58.41],
+    ]);
+  });
+
   it("en la vista amplia: los más cercanos al centro de CABA, sin punto propio", () => {
     const v = centroDelMapa("admin", { ubicacion: null });
     const puntos = puntosDelEncuadre(v, resultados);
