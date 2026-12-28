@@ -17,6 +17,7 @@
  * horas más» es volver a prenderlo: se toma la posición de ese momento.
  */
 
+import { useState } from "react";
 import { MapPinIcon } from "@/components/icons";
 import { Button, ErrorBanner } from "@/components/ui";
 import { formatShiftTime } from "@/lib/datetime";
@@ -62,6 +63,14 @@ export default function AvailableNowToggle({
       ? "Estás disponible ahora"
       : "Avisá que estás disponible ahora";
   const texto = asking ? textoPreguntando(until) : active ? textoPrendido(until) : TEXTO_APAGADO;
+  // Lo que se toca contesta: el que gira es el botón que se tocó.
+  const [siguiendo, setSiguiendo] = useState(false);
+  const seguir = () => {
+    setSiguiendo(true);
+    void start().finally(() => setSiguiendo(false));
+  };
+  const cargandoSeguir = loading && siguiendo;
+  const cargandoOtro = loading && !siguiendo;
 
   if (enTarjeta) {
     return (
@@ -80,21 +89,29 @@ export default function AvailableNowToggle({
         {asking && (
           <button
             type="button"
-            onClick={start}
+            onClick={seguir}
             disabled={loading}
+            aria-busy={cargandoSeguir}
             className={`boton-compu mt-4 w-full ${quieta ? "boton-compu-sec" : "boton-compu-ambar"} disabled:opacity-60`}
           >
-            {SEGUIR}
+            {cargandoSeguir ? (
+              <>
+                <span className="h-5 w-5 animate-spin rounded-full border-2 border-current border-t-transparent" />
+                <span className="sr-only">Cargando…</span>
+              </>
+            ) : (
+              SEGUIR
+            )}
           </button>
         )}
         <button
           type="button"
           onClick={active ? stop : start}
           disabled={loading}
-          aria-busy={loading}
+          aria-busy={cargandoOtro}
           className={`boton-compu ${asking ? "mt-2" : "mt-4"} w-full ${active || quieta ? "boton-compu-sec" : "boton-compu-ambar"} disabled:opacity-60`}
         >
-          {loading ? (
+          {cargandoOtro ? (
             <>
               <span className="h-5 w-5 animate-spin rounded-full border-2 border-current border-t-transparent" />
               <span className="sr-only">Cargando…</span>
@@ -139,8 +156,9 @@ export default function AvailableNowToggle({
           variant={quieta ? "surface" : "primary"}
           size="sm"
           fullWidth
+          loading={cargandoSeguir}
           disabled={loading}
-          onClick={start}
+          onClick={seguir}
           className={quieta ? "boton-quieto mt-3" : "mt-3"}
         >
           {SEGUIR}
@@ -150,7 +168,8 @@ export default function AvailableNowToggle({
         variant={active || quieta ? "surface" : "primary"}
         size="sm"
         fullWidth
-        loading={loading}
+        loading={cargandoOtro}
+        disabled={loading}
         onClick={active ? stop : start}
         className={`${active || quieta ? "boton-quieto " : ""}${asking ? "mt-2" : "mt-3"}`}
       >

@@ -25,7 +25,7 @@ import MapView from "@/components/map/MapView";
 import { flyToPoint } from "@/lib/map/camera";
 import { getCurrentPosition } from "@/lib/geolocation";
 import { searchAddress, type GeocodeResult } from "@/lib/geocoder";
-import { TextField } from "@/components/ui";
+import { Button, TextField } from "@/components/ui";
 import { SearchIcon, MapPinIcon, AlertTriangleIcon, XCircleIcon } from "@/components/icons";
 import { cn } from "@/lib/cn";
 import { CENTRO_CABA, ZOOM_AMPLIO } from "@/lib/map/centro-del-mapa";
@@ -89,7 +89,8 @@ export default function MapAddressPicker({
   /** Un pedido por búsqueda, cuando la persona lo pide. */
   function buscar() {
     const texto = query.trim();
-    if (texto.length < MINIMO_PARA_BUSCAR) return;
+    // Con una búsqueda en curso, otro Enter no manda un pedido más.
+    if (texto.length < MINIMO_PARA_BUSCAR || status === "loading") return;
     abortRef.current?.abort();
     const controller = new AbortController();
     abortRef.current = controller;
@@ -220,26 +221,15 @@ export default function MapAddressPicker({
             )}
           </div>
           {/* Quieto a propósito: la acción de la pantalla es guardar el perfil. */}
-          <button
-            type="button"
+          <Button
+            variant="surface"
             onClick={buscar}
-            disabled={!puedeBuscar || status === "loading"}
-            aria-busy={status === "loading"}
-            data-testid="buscar-direccion"
-            className="inline-flex min-h-[48px] min-w-[88px] shrink-0 items-center justify-center gap-2 rounded-[var(--radius-relieve)] bg-card px-4 text-sm font-semibold text-ink ring-1 ring-line hover:bg-surface disabled:opacity-60"
+            disabled={!puedeBuscar}
+            loading={status === "loading"}
+            className="boton-quieto shrink-0"
           >
-            {status === "loading" ? (
-              <>
-                <span
-                  aria-hidden
-                  className="h-4 w-4 animate-spin rounded-full border-2 border-current border-t-transparent"
-                />
-                <span className="sr-only">Buscando…</span>
-              </>
-            ) : (
-              "Buscar"
-            )}
-          </button>
+            Buscar
+          </Button>
         </div>
         {status === "empty" ? (
           <p
