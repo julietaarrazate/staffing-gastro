@@ -1,4 +1,4 @@
-# «Cerca» sólo si es cerca, y la llegada con el margen de error del teléfono
+# «Cerca» sólo si es cerca, y la llegada con el margen de error del teléfono (#985)
 
 **Pedido:** Abril (2026-12-28), al aprobar la tabla de geolocalización: C34 («a la vuelta» sólo a
 menos de 3 km; si no, «a N km») y la segunda parte de C32 (sumar al radio de la llegada el margen
