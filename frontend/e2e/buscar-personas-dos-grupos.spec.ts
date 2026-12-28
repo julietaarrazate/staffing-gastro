@@ -108,7 +108,11 @@ test("el mapa: un pin con foto por persona que está ahora y un círculo con el 
   await expect(page.locator(".zona-nombre")).toHaveText(["Palermo", "Chacarita"]);
   await expect(page.getByRole("button", { name: "2 personas de la zona Palermo, tocá para acercar" })).toHaveText("2");
   await expect(page.getByRole("button", { name: "1 persona de la zona Chacarita, tocá para acercar" })).toHaveText("1");
-  // El círculo se puede tocar con el dedo.
+  // El círculo se puede tocar con el dedo. Entra con un rebote (`markerPop`):
+  // se mide cuando terminó, no a mitad de camino (daba 43,5 cada tanto).
+  await zonas.first().evaluate((el) =>
+    Promise.all((el.parentElement ?? el).getAnimations({ subtree: true }).map((a) => a.finished))
+  );
   const caja = await zonas.first().boundingBox();
   expect(caja!.width).toBeGreaterThanOrEqual(44);
   expect(caja!.height).toBeGreaterThanOrEqual(44);

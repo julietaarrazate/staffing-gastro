@@ -15,6 +15,10 @@ apellido, foto y zona se encuentra a alguien fuera de la app.
   misma salvedad que publicar (a quien el mail nunca le pudo salir no se la frena); sin el local,
   400 con «Primero creá el perfil de tu local para buscar personas.». La pantalla
   (`frontend/app/search/page.tsx`) no pide la lista si falta confirmar: lo dice.
+- **Al comercio que todavía no creó su perfil, la pantalla se lo dice y lo lleva a crearlo**
+  («Falta el perfil de tu local», «Crear el perfil»). Antes veía «No pudimos cargar la ubicación
+  de tu local» con «Reintentar», que no arreglaba nada: `useCompanyPlace`
+  (`frontend/lib/company-place.ts`) ahora separa «no tiene perfil» (404) de «falló el pedido».
 - **La ficha de alguien con quien no hubo trato pide lo mismo** (`get_profile`, en
   `worker/api/routes.py`). Se decide antes de buscar el perfil: la respuesta es la misma exista o
   no ese id.
@@ -37,7 +41,7 @@ frena a quien la pide sin parar. Lo que cuida a las personas es quién puede bus
 apellido no viaje. La presentación, las cancelaciones y las ausencias siguen a la vista en la
 ficha: sirven para decidir a quién invitar y no eran parte de la decisión.
 
-**Pruebas:** `backend/tests/test_buscar_personas_quien_puede.py` (22) y
-`frontend/e2e/buscar-quien-puede.spec.ts`. Se actualizaron `test_favorite.py` (el favorito sin
+**Pruebas:** `backend/tests/test_buscar_personas_quien_puede.py` (22),
+`frontend/e2e/buscar-quien-puede.spec.ts` (claro y oscuro) y `frontend/lib/company-place.test.ts`. Se actualizaron `test_favorite.py` (el favorito sin
 trato va con el nombre de pila) y `test_verification.py` (el comercio que mira una ficha ahora
 tiene el perfil de su local).

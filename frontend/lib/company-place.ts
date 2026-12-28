@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { api } from "@/lib/api";
+import { ApiError, api } from "@/lib/api";
 import type { CompanyProfile } from "@/lib/types";
 
 /**
@@ -40,12 +40,16 @@ export function companyPlaceFromProfile(
  * o sin red, `place` queda en `null` y `error` en true: el asistente y el
  * evento lo tratan como «sin local» (el comercio elige la zona a mano), pero
  * `/search` muestra el error con `retry`, porque ahí «sin local» no busca.
+ * `sinPerfil` separa los dos casos: el comercio todavía no creó su perfil (el
+ * servidor contesta 404), que no se arregla reintentando sino creándolo.
  */
 export function useCompanyPlace(token: string | null): {
   place: CompanyPlace | null;
   loaded: boolean;
   /** true si el pedido falló: «no sé dónde está el local», distinto de «no tiene». */
   error: boolean;
+  /** true si falló porque el comercio todavía no creó su perfil (404). */
+  sinPerfil: boolean;
   /** La dirección escrita del local cuando no tiene coordenadas («no la pudimos
    *  ubicar»), para no decirle que no la cargó. `null` si no hay dirección. */
   direccionSinUbicar: string | null;
@@ -55,12 +59,14 @@ export function useCompanyPlace(token: string | null): {
   const [direccionSinUbicar, setDireccionSinUbicar] = useState<string | null>(null);
   const [loaded, setLoaded] = useState(false);
   const [error, setError] = useState(false);
+  const [sinPerfil, setSinPerfil] = useState(false);
   const [attempt, setAttempt] = useState(0);
 
   useEffect(() => {
     if (!token) return;
     let cancelled = false;
     setError(false);
+    setSinPerfil(false);
     setLoaded(false);
     api
       .get<CompanyProfile>("/companies/me/profile", token)
@@ -70,8 +76,10 @@ export function useCompanyPlace(token: string | null): {
         setPlace(lugar);
         setDireccionSinUbicar(lugar ? null : company.address?.trim() || null);
       })
-      .catch(() => {
-        if (!cancelled) setError(true);
+      .catch((err) => {
+        if (cancelled) return;
+        setError(true);
+        setSinPerfil(err instanceof ApiError && err.status === 404);
       })
       .finally(() => {
         if (!cancelled) setLoaded(true);
@@ -81,5 +89,5 @@ export function useCompanyPlace(token: string | null): {
     };
   }, [token, attempt]);
 
-  return { place, loaded, error, direccionSinUbicar, retry: () => setAttempt((n) => n + 1) };
+  return { place, loaded, error, sinPerfil, direccionSinUbicar, retry: () => setAttempt((n) => n + 1) };
 }

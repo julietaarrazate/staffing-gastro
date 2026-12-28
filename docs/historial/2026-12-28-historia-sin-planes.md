@@ -8,6 +8,9 @@ mostraba tres planes con precio y botones «Elegir», mientras la portada y `/pr
 dicen que durante la beta no se cobra. Se le sacó esa parte. El pie sigue llevando a
 `/precios`, que no tiene montos. `frontend/components/landing/story/LandingStory.tsx`
 deja de usar `Carta.tsx`; el archivo queda en la carpeta para cuando se anuncien.
+Además decía «Desde $9.900 por mes» en dos lugares más (bajo los botones del comienzo
+y en la banda del final): ahora dicen «Durante la beta no se cobra», como `/precios`.
+Lo encontró la prueba nueva al correrla.
 
 **Cómo se probó:** prueba nueva en `frontend/e2e/landing.spec.ts` («/historia no
 muestra planes con precio ni los pide»), que falla con el código de antes.

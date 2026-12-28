@@ -93,6 +93,10 @@ for (const tema of ["light", "dark"] as const) {
     await expect(hoja).toContainText("Te mandamos el mail para confirmar a la dirección nueva.");
     await expect(hoja.getByLabel("Email", { exact: true })).toHaveValue(MAL);
     await expect(hoja).toContainText("Así sabemos que sos vos.");
+    // La hoja sube con una animación: entera a la vista antes de seguir.
+    // El botón tiene que quedar entero adentro de la pantalla, sin deslizar.
+    const guardar = hoja.getByRole("button", { name: "Guardar y mandar el mail" });
+    await expect(guardar).toBeInViewport({ ratio: 1 });
     if (process.env.CAPTURAS_MAIL) {
       await page.screenshot({ path: `${process.env.CAPTURAS_MAIL}/corregir-hoja-${tema}.png` });
     }
@@ -103,7 +107,9 @@ for (const tema of ["light", "dark"] as const) {
     await expect(hoja.getByRole("alert")).toHaveText("Es la dirección que ya tenías. Escribí la correcta.");
     expect(pedido).toBeNull();
 
-    await hoja.getByLabel("Email", { exact: true }).fill(BIEN);
+    // Con el error a la vista, el nombre del campo lo incluye («Email Es la
+    // dirección que ya tenías…»): se busca por cómo empieza.
+    await hoja.getByRole("textbox", { name: /^Email/ }).fill(BIEN);
     await hoja.getByRole("button", { name: "Guardar y mandar el mail" }).click();
 
     await expect(hoja).toHaveCount(0);

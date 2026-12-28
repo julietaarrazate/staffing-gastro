@@ -597,7 +597,8 @@ listados más abajo.
   disponibles con nombre y apellido, foto y zona. Ahora «Buscar personas»
   pide **el mail confirmado y el perfil del local creado** (con la misma
   salvedad que publicar: a quien el mail nunca le pudo salir no se la frena);
-  sin el mail confirmado la pantalla lo dice y no pide la lista. Abrir la
+  sin el mail confirmado la pantalla lo dice y no pide la lista, y sin el
+  perfil del local dice «Falta el perfil de tu local» y lleva a crearlo. Abrir la
   ficha de alguien con quien no hubo trato pide lo mismo. Y **el nombre
   completo se ve sólo cuando hubo trato**: la persona se postuló a un turno
   de ese comercio, el comercio la invitó o la tiene (o tuvo) asignada; si no,

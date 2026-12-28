@@ -5,7 +5,8 @@ import { blockExternalHosts, injectSession, mockEmptyNotifications, setTheme, sk
  * Quién puede buscar personas (auditoría antes de la beta, W1): hace falta el
  * mail confirmado y el perfil del local. Sin el mail confirmado la pantalla
  * no le pide nada al servidor: lo dice, y la banda de arriba tiene «Reenviar
- * mail». Sin el perfil del local, muestra lo que contesta el servidor.
+ * mail». Sin el perfil del local tampoco pide nada: dice que falta y lleva a
+ * crearlo (el servidor contestaría 400).
  */
 const json = (body: unknown, status = 200) => ({ status, contentType: "application/json", body: JSON.stringify(body) });
 
@@ -90,26 +91,49 @@ test("con el mail confirmado, busca como siempre", async ({ page }) => {
   await expect(page.getByTestId("buscar-sin-confirmar")).toHaveCount(0);
 });
 
-test("sin el perfil del local, muestra lo que contesta el servidor", async ({ browser }) => {
-  const context = await browser.newContext({
-    geolocation: { latitude: -34.5875, longitude: -58.4257 },
-    permissions: ["geolocation"],
+for (const tema of ["light", "dark"] as const) {
+  test(`sin el perfil del local, lo dice, lleva a crearlo y no pide la lista (${tema})`, async ({ browser }) => {
+    // Con permiso de ubicación a propósito: antes de este cambio el comercio
+    // sin perfil veía «No pudimos cargar la ubicación de tu local» con
+    // «Reintentar», que no arreglaba nada.
+    const context = await browser.newContext({
+      geolocation: { latitude: -34.5875, longitude: -58.4257 },
+      permissions: ["geolocation"],
+      viewport: { width: 390, height: 844 },
+    });
+    const page = await context.newPage();
+    await setTheme(page, tema);
+    const busquedas = await preparar(page, { ...DUENIO, is_verified: true, email_confirmation_required: false });
+    await page.route("**/api/v1/companies/me/profile", (r) =>
+      r.fulfill(json({ detail: "Perfil de comercio no encontrado" }, 404))
+    );
+
+    await page.goto("/search");
+
+    await expect(page.getByRole("heading", { level: 1, name: "Falta el perfil de tu local" })).toBeAttached();
+    await expect(page.getByTestId("buscar-sin-perfil").first()).toContainText("Primero creá el perfil de tu local");
+    // No es un error para reintentar.
+    await expect(page.getByText("No pudimos cargar la ubicación de tu local.")).toHaveCount(0);
+    await expect(page.getByRole("button", { name: "Reintentar" })).toHaveCount(0);
+    if (process.env.CAPTURAS_MAIL) {
+      await page.screenshot({ path: `${process.env.CAPTURAS_MAIL}/buscar-sin-perfil-${tema}.png` });
+    }
+    // Al servidor no se le pide la lista: la contestaría con un 400.
+    expect(busquedas).toEqual([]);
+
+    await page.getByRole("link", { name: "Crear el perfil del local" }).click();
+    await expect(page).toHaveURL(/\/profile\/edit$/);
+    await context.close();
   });
-  const page = await context.newPage();
-  await skipSplash(page);
-  await injectSession(page);
-  await blockExternalHosts(page);
-  await mockEmptyNotifications(page);
-  await page.route("**/api/v1/auth/me", (r) =>
-    r.fulfill(json({ ...DUENIO, is_verified: true, email_confirmation_required: false }))
-  );
-  await page.route("**/api/v1/companies/me/profile", (r) => r.fulfill(json({ detail: "Perfil no encontrado" }, 404)));
-  await page.route("**/api/v1/matching/search**", (r) =>
-    r.fulfill(json({ detail: "Primero creá el perfil de tu local para buscar personas." }, 400))
-  );
+}
+
+test("si el perfil del local no se pudo cargar (no es que falte), se sigue pudiendo reintentar", async ({ page }) => {
+  const busquedas = await preparar(page, { ...DUENIO, is_verified: true, email_confirmation_required: false });
+  await page.route("**/api/v1/companies/me/profile", (r) => r.fulfill(json({ detail: "Error interno" }, 500)));
 
   await page.goto("/search");
 
-  await expect(page.getByText("Primero creá el perfil de tu local para buscar personas.").first()).toBeAttached();
-  await context.close();
+  await expect(page.getByText("No pudimos cargar la ubicación de tu local.").first()).toBeAttached();
+  await expect(page.getByTestId("buscar-sin-perfil")).toHaveCount(0);
+  expect(busquedas).toEqual([]);
 });

@@ -103,7 +103,13 @@ function SearchPageContent() {
   // ubicación del local». Admin: donde está → CABA de lejos, sin punto, buscando
   // en la ciudad (antes, el Obelisco con el punto azul como si estuviera ahí).
   const isEmployer = user?.role === "employer";
-  const { place: companyPlace, loaded: placeLoaded, error: placeError, retry: retryPlace } = useCompanyPlace(isEmployer ? token : null);
+  const {
+    place: companyPlace,
+    loaded: placeLoaded,
+    error: placeError,
+    sinPerfil: comercioSinPerfil,
+    retry: retryPlace,
+  } = useCompanyPlace(isEmployer ? token : null);
   // Lo que respondió el navegador: `undefined` mientras no se sabe, `null` si no hay.
   const [gps, setGps] = useState<Fuente>(undefined);
   const localLat = companyPlace?.latitude ?? null;
@@ -112,9 +118,14 @@ function SearchPageContent() {
     const local: Fuente = !placeLoaded ? undefined : localLat != null && localLng != null ? [localLat, localLng] : null;
     return centroDelMapa(isEmployer ? "employer" : "admin", { local, ubicacion: gps });
   }, [isEmployer, placeLoaded, localLat, localLng, gps]);
-  const origin: "esperando" | "local" | "sin-local" | "error" | "cerca" | "aqui" | "amplia" = !user
+  const origin: "esperando" | "local" | "sin-perfil" | "sin-local" | "error" | "cerca" | "aqui" | "amplia" = !user
     ? "esperando"
-    : isEmployer && placeLoaded && placeError
+    : isEmployer && placeLoaded && comercioSinPerfil
+      ? // Todavía no creó el perfil de su local: buscar personas lo pide
+        // (auditoría antes de la beta, W1). No es un error que se arregle
+        // reintentando: se dice y se lleva a crearlo.
+        "sin-perfil"
+      : isEmployer && placeLoaded && placeError
       ? "error"
       : vista.estado === "esperando"
         ? "esperando"
@@ -280,8 +291,8 @@ function SearchPageContent() {
       setLoading(false);
       return;
     }
-    if (origin === "esperando" || origin === "sin-local" || origin === "error") {
-      if (origin === "sin-local" || origin === "error") {
+    if (origin === "esperando" || origin === "sin-perfil" || origin === "sin-local" || origin === "error") {
+      if (origin !== "esperando") {
         setWorkers([]);
         setHayMas(false);
         setLoading(false);
@@ -393,6 +404,7 @@ function SearchPageContent() {
   );
 
   const sinLocal = origin === "sin-local";
+  const sinPerfil = origin === "sin-perfil";
   const placeFailed = origin === "error";
   // Dos grupos (ADR-0059): de quien está «Disponible ahora» se sabe dónde
   // está; el resto eligió una zona al registrarse.
@@ -406,6 +418,8 @@ function SearchPageContent() {
     ? "No pudimos ubicar tu local"
     : sinConfirmar
     ? "Confirmá tu email para buscar"
+    : sinPerfil
+    ? "Falta el perfil de tu local"
     : sinLocal
     ? "Falta la ubicación de tu local"
     : loading
@@ -439,6 +453,11 @@ function SearchPageContent() {
         <MapPinIcon size={13} className="shrink-0" />
         No pudimos ubicarte: se busca en toda la ciudad
       </p>
+    ) : sinPerfil && !sinConfirmar ? (
+      // Como el de «sin local», acá abajo: en mobile la hoja arranca replegada.
+      <Link href="/profile/edit" className="pointer-events-auto inline-flex min-h-[44px] items-center text-sm font-semibold underline">
+        Crear el perfil del local
+      </Link>
     ) : sinLocal ? (
       // En mobile la hoja arranca replegada y el botón del estado vacío queda
       // abajo. El cielo no recibe toques (el mapa se mueve por debajo): este
@@ -463,6 +482,15 @@ function SearchPageContent() {
             icon={<UsersIcon size={28} />}
             title="Confirmá tu email para buscar personas"
             queHacer="Te mandamos un mail con el enlace. Si no lo encontrás, pedilo de nuevo con «Reenviar mail», acá arriba."
+          />
+        </div>
+      ) : sinPerfil ? (
+        <div className="buscar-vacio" data-testid="buscar-sin-perfil">
+          <EmptyState
+            icon={<UsersIcon size={28} />}
+            title="Primero creá el perfil de tu local"
+            subtitle="Para buscar personas necesitamos saber quién busca y dónde queda tu local. Es un minuto."
+            primaryAction={{ label: "Crear el perfil", onClick: () => router.push("/profile/edit") }}
           />
         </div>
       ) : sinLocal ? (
