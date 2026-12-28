@@ -27,7 +27,7 @@ _DOMICILIO = (-34.5875, -58.4251)
 _LOCAL = (-34.6037, -58.3816)
 
 
-async def _pin(client: AsyncClient, employer: dict) -> tuple[float, float]:
+async def _en_el_mapa(client: AsyncClient, employer: dict) -> dict:
     found = await client.get(
         "/api/v1/matching/search",
         headers=employer,
@@ -35,7 +35,7 @@ async def _pin(client: AsyncClient, employer: dict) -> tuple[float, float]:
     )
     assert found.status_code == 200
     [worker] = found.json()
-    return worker["latitude"], worker["longitude"]
+    return worker
 
 
 @pytest.mark.asyncio
@@ -68,12 +68,20 @@ async def test_un_punto_conocido_no_deshace_el_desplazamiento_del_domicilio(
         json={"latitude": _LOCAL[0], "longitude": _LOCAL[1]},
     )
     assert on.status_code == 200
-    pin_vivo = await _pin(client, employer)
-    vector = (pin_vivo[0] - _LOCAL[0], pin_vivo[1] - _LOCAL[1])
+    en_vivo = await _en_el_mapa(client, employer)
+    vector = (en_vivo["latitude"] - _LOCAL[0], en_vivo["longitude"] - _LOCAL[1])
 
-    # Lo apaga (o vence a las 4 h): el mapa vuelve a la zona del perfil.
+    # Lo apaga (o vence a las 4 h): vuelve a ser alguien de la zona. Desde el
+    # ADR-0059 el punto de la zona ya no sale del servidor: no hay pin de la
+    # casa al que restarle el vector.
     await client.delete("/api/v1/workers/me/available-now", headers=worker)
-    pin_casa = await _pin(client, employer)
+    apagado = await _en_el_mapa(client, employer)
+    assert (apagado["latitude"], apagado["longitude"]) == (None, None)
+
+    # Y si algún día vuelve a salir, sigue sin poder deducirse: el pin de la
+    # casa se arma con el mismo `fuzz_point` y la misma semilla que usa la
+    # búsqueda (el id del perfil).
+    pin_casa = fuzz_point(_DOMICILIO[0], _DOMICILIO[1], en_vivo["profile_id"])
     deducido = (pin_casa[0] - vector[0], pin_casa[1] - vector[1])
 
     error_km = haversine_km(deducido[0], deducido[1], _DOMICILIO[0], _DOMICILIO[1])

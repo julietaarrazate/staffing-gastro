@@ -12,8 +12,9 @@ function persona(datos: Partial<WorkerMapResult> = {}): WorkerMapResult {
     photo_url: null,
     rating: 0,
     skills: ["mozo"],
-    latitude: -34.58,
-    longitude: -58.43,
+    // Como lo manda el servidor: de quien no está ahora no viene ningún punto.
+    latitude: null,
+    longitude: null,
     distance_km: null,
     is_live: false,
     position_updated_at: null,
@@ -22,7 +23,8 @@ function persona(datos: Partial<WorkerMapResult> = {}): WorkerMapResult {
   };
 }
 
-const ahora = (datos: Partial<WorkerMapResult> = {}) => persona({ is_live: true, distance_km: 0.6, ...datos });
+const ahora = (datos: Partial<WorkerMapResult> = {}) =>
+  persona({ is_live: true, distance_km: 0.6, latitude: -34.58, longitude: -58.43, ...datos });
 
 describe("los dos grupos de «Buscar personas» (ADR-0059)", () => {
   it("separa a quien está disponible ahora de la gente de la zona, sin cambiar el orden", () => {
@@ -80,27 +82,55 @@ describe("la gente de la zona en el mapa: un número por zona", () => {
     expect([sinTilde.latitude, sinTilde.longitude]).toEqual([-34.5934, -58.4884]);
   });
 
-  it("una zona que no conocemos va en el medio de los puntos de su gente", () => {
-    const [zona] = zonasEnElMapa([
-      persona({ zone: "Barrio Inventado", latitude: -34.0, longitude: -58.0 }),
-      persona({ zone: "Barrio Inventado", latitude: -34.2, longitude: -58.4 }),
+  it("reconoce la zona como la guarda la app, con su provincia («Palermo, CABA»)", () => {
+    // Lo encontró el revisor: el selector guarda «Barrio, Provincia» y el mapa
+    // buscaba el centro por el nombre a secas, así que no lo encontraba nunca.
+    const [zona] = zonasEnElMapa([persona({ zone: "Palermo, CABA", latitude: -34.7, longitude: -58.5 })]);
+    expect([zona.latitude, zona.longitude]).toEqual([-34.5775, -58.4256]);
+    expect(zona.nombre).toBe("Palermo");
+    // Fuera de CABA, y con el nombre largo de la provincia.
+    const [tandil] = zonasEnElMapa([persona({ zone: "Tandil, Buenos Aires", latitude: 0, longitude: 0 })]);
+    expect([tandil.latitude, tandil.longitude]).toEqual([-37.3217, -59.1332]);
+    const [largo] = zonasEnElMapa([
+      persona({ zone: "Recoleta, Ciudad Autónoma de Buenos Aires", latitude: 0, longitude: 0 }),
     ]);
-    expect(zona.latitude).toBeCloseTo(-34.1, 5);
-    expect(zona.longitude).toBeCloseTo(-58.2, 5);
+    expect(largo.nombre).toBe("Recoleta");
   });
 
-  it("quien no tiene zona conocida ni punto no va al mapa", () => {
-    expect(zonasEnElMapa([persona({ zone: "Barrio Inventado", latitude: null, longitude: null })])).toEqual([]);
-    expect(zonasEnElMapa([persona({ zone: null, latitude: null, longitude: null })])).toEqual([]);
+  it("«Palermo» y «Palermo, CABA» son la misma zona: un solo círculo", () => {
+    const zonas = zonasEnElMapa([
+      persona({ zone: "Palermo, CABA" }),
+      persona({ zone: "Palermo" }),
+      persona({ zone: "palermo, caba" }),
+      persona({ zone: "Chacarita, CABA" }),
+    ]);
+    expect(zonas.map((z) => [z.nombre, z.personas])).toEqual([
+      ["Palermo", 3],
+      ["Chacarita", 1],
+    ]);
+    expect(nombreDeZonaEnElMapa(zonas[0])).toBe("3 personas de la zona Palermo");
+  });
+
+  it("un barrio con una provincia que no es la suya no se adivina", () => {
+    // «Palermo, Córdoba» no es el Palermo de CABA: no se la pone en ningún lado.
+    expect(zonasEnElMapa([persona({ zone: "Palermo, Córdoba" })])).toEqual([]);
+  });
+
+  it("quien no tiene una zona del selector no va al mapa (sigue en la lista)", () => {
+    expect(zonasEnElMapa([persona({ zone: "Barrio Inventado" })])).toEqual([]);
+    expect(zonasEnElMapa([persona({ zone: null })])).toEqual([]);
+    expect(zonasEnElMapa([persona({ zone: "  " })])).toEqual([]);
+    // Aunque llegara un punto, no se dibuja: de esa persona no se sabe dónde está.
+    expect(zonasEnElMapa([persona({ zone: "Barrio Inventado", latitude: -34.0, longitude: -58.0 })])).toEqual([]);
   });
 
   it("el círculo se lee: cuántas personas y de qué zona", () => {
-    const [palermo, sinZona] = zonasEnElMapa([
+    const [palermo, chacarita] = zonasEnElMapa([
       persona({ zone: "Palermo" }),
       persona({ zone: "Palermo" }),
-      persona({ zone: null }),
+      persona({ zone: "Chacarita, CABA" }),
     ]);
     expect(nombreDeZonaEnElMapa(palermo)).toBe("2 personas de la zona Palermo");
-    expect(nombreDeZonaEnElMapa(sinZona)).toBe("1 persona sin zona cargada");
+    expect(nombreDeZonaEnElMapa(chacarita)).toBe("1 persona de la zona Chacarita");
   });
 });

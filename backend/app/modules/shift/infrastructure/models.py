@@ -208,6 +208,9 @@ class ShiftModel(Base):
     notified_count: Mapped[int | None] = mapped_column(Integer, nullable=True)
     # ADR-0059: de los avisados, cuántos estaban «Disponible ahora».
     notified_live_count: Mapped[int | None] = mapped_column(Integer, nullable=True)
+    # ADR-0059: a cuántas personas que no abren la app hace rato les llegó
+    # también. No se cuentan ni se le dicen al comercio.
+    notified_dormant_count: Mapped[int | None] = mapped_column(Integer, nullable=True)
     # Venció con la cuenta del comercio suspendida: fuera de las métricas de
     # cobertura (ADR-0024, actualización 2026-11-18).
     not_covered_while_suspended: Mapped[bool] = mapped_column(

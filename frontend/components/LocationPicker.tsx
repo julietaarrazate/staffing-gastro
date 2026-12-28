@@ -7,7 +7,7 @@
  * la ubicación actual del dispositivo y precisar las coordenadas.
  */
 import { useId, useState } from "react";
-import { PROVINCES } from "@/lib/locations";
+import { PROVINCES, shortProvince } from "@/lib/locations";
 import { getCurrentPosition } from "@/lib/geolocation";
 import { haversineKm } from "@/lib/map/geo";
 import { MapPinIcon } from "@/components/icons";
@@ -18,12 +18,6 @@ export type LocationSelection = {
   latitude: number;
   longitude: number;
 };
-
-function shortProvince(name: string): string {
-  if (name.startsWith("Ciudad Autónoma")) return "CABA";
-  if (name.startsWith("Buenos Aires")) return "Buenos Aires";
-  return name;
-}
 
 /** Radio máximo para ponerle nombre de barrio/ciudad a la ubicación del GPS. */
 const MAX_NAME_DISTANCE_KM = 50;

@@ -330,8 +330,12 @@ class MatchingService:
                         photo_url=candidate.photo_url,
                         rating=candidate.rating,
                         skills=candidate.skills,
-                        latitude=fuzzed_lat,
-                        longitude=fuzzed_lng,
+                        # El punto (desplazado) también: el de quien no está
+                        # ahora es el de la zona que eligió, y con él se saca la
+                        # misma distancia que no se dice. El mapa la ubica por
+                        # el nombre de su zona.
+                        latitude=fuzzed_lat if en_vivo else None,
+                        longitude=fuzzed_lng if en_vivo else None,
                         # La distancia sólo se dice cuando es desde donde la
                         # persona está ahora. La de la zona que eligió al
                         # registrarse filtra y ordena, pero no se muestra:

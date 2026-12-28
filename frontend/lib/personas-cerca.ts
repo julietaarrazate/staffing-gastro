@@ -1,4 +1,4 @@
-import { PROVINCES } from "@/lib/locations";
+import { PROVINCES, shortProvince } from "@/lib/locations";
 import type { WorkerMapResult } from "@/lib/types";
 
 /**
@@ -53,14 +53,36 @@ const sinTildes = (texto: string) =>
     .trim()
     .toLowerCase();
 
-const CENTROS = new Map(
-  PROVINCES.flatMap((provincia) => provincia.localities).map((l) => [sinTildes(l.name), l] as const)
+const LOCALIDADES = PROVINCES.flatMap((provincia) =>
+  provincia.localities.map((l) => ({
+    ...l,
+    nombre: sinTildes(l.name),
+    provincias: [sinTildes(shortProvince(provincia.name)), sinTildes(provincia.name)],
+  }))
 );
+
+/**
+ * El barrio o la ciudad del selector que corresponde a una zona guardada. La
+ * app la guarda con su provincia («Palermo, CABA», `LocationPicker`); también
+ * vale el nombre a secas («Palermo»), por las cuentas de antes.
+ */
+function localidadDe(zona: string) {
+  const texto = sinTildes(zona);
+  if (!texto) return null;
+  const corte = texto.lastIndexOf(", ");
+  if (corte > 0) {
+    const nombre = texto.slice(0, corte).trim();
+    const provincia = texto.slice(corte + 2).trim();
+    const conProvincia = LOCALIDADES.find((l) => l.nombre === nombre && l.provincias.includes(provincia));
+    if (conProvincia) return conProvincia;
+  }
+  return LOCALIDADES.find((l) => l.nombre === texto) ?? null;
+}
 
 export type ZonaEnElMapa = {
   /** Clave estable para React y para los tests. */
   clave: string;
-  /** El nombre como lo escribió la primera persona del grupo («Palermo»). */
+  /** El barrio o la ciudad del selector («Palermo»). */
   nombre: string;
   personas: number;
   latitude: number;
@@ -69,29 +91,31 @@ export type ZonaEnElMapa = {
 
 /**
  * La gente de la zona, junta por zona, para el mapa: un círculo con el número
- * en el centro del barrio. Si la zona no es de las que conocemos, va en el
- * medio de los puntos (ya desplazados) de esas personas. Quien no tiene zona
- * ni punto no va al mapa: sigue en la lista.
+ * en el centro del barrio. De ella el servidor no manda ningún punto (no se
+ * sabe dónde está): se la ubica por el nombre de su zona. Quien no tiene zona,
+ * o la tiene escrita de una forma que el selector no conoce, no va al mapa:
+ * sigue en la lista.
  */
 export function zonasEnElMapa(zona: WorkerMapResult[]): ZonaEnElMapa[] {
-  const grupos = new Map<string, WorkerMapResult[]>();
+  // «Palermo» y «Palermo, CABA» son la misma zona: se juntan por el barrio
+  // del selector.
+  const grupos = new Map<string, { centro: ReturnType<typeof localidadDe>; personas: WorkerMapResult[] }>();
   for (const persona of zona) {
-    const clave = sinTildes(persona.zone ?? "");
-    grupos.set(clave, [...(grupos.get(clave) ?? []), persona]);
+    const centro = localidadDe(persona.zone ?? "");
+    const clave = centro ? `${centro.nombre}|${centro.provincias[0]}` : sinTildes(persona.zone ?? "");
+    const grupo = grupos.get(clave) ?? { centro, personas: [] };
+    grupo.personas.push(persona);
+    grupos.set(clave, grupo);
   }
   const zonas: ZonaEnElMapa[] = [];
-  for (const [clave, personas] of grupos) {
-    const centro = CENTROS.get(clave);
-    const conPunto = personas.filter(
-      (p): p is WorkerMapResult & { latitude: number; longitude: number } => p.latitude != null && p.longitude != null
-    );
-    if (!centro && conPunto.length === 0) continue;
+  for (const [clave, { centro, personas }] of grupos) {
+    if (!centro) continue;
     zonas.push({
-      clave: clave || "sin-zona",
-      nombre: personas[0].zone?.trim() || "",
+      clave,
+      nombre: centro.name,
       personas: personas.length,
-      latitude: centro ? centro.lat : conPunto.reduce((suma, p) => suma + p.latitude, 0) / conPunto.length,
-      longitude: centro ? centro.lng : conPunto.reduce((suma, p) => suma + p.longitude, 0) / conPunto.length,
+      latitude: centro.lat,
+      longitude: centro.lng,
     });
   }
   return zonas;
@@ -100,5 +124,5 @@ export function zonasEnElMapa(zona: WorkerMapResult[]): ZonaEnElMapa[] {
 /** Lo que lee un lector de pantalla en el círculo: «4 personas de la zona Palermo». */
 export function nombreDeZonaEnElMapa(zona: ZonaEnElMapa): string {
   const cuantas = zona.personas === 1 ? "1 persona" : `${zona.personas} personas`;
-  return zona.nombre ? `${cuantas} de la zona ${zona.nombre}` : `${cuantas} sin zona cargada`;
+  return `${cuantas} de la zona ${zona.nombre}`;
 }

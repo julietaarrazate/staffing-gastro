@@ -12,13 +12,15 @@ import { blockExternalHosts, injectSession, mockEmptyNotifications, setTheme, sk
 const json = (body: unknown) => ({ status: 200, contentType: "application/json", body: JSON.stringify(body) });
 const EMPLOYER = { id: "u-e", email: "e@oido.test", full_name: "Julieta Demo", role: "employer", status: "activo", is_active: true, is_verified: true };
 // Como la manda el servidor desde el ADR-0059: la gente de la zona viene sin
-// distancia y con su zona; quien está «Disponible ahora» (`enVivo`), con la suya.
+// distancia ni punto y con su zona; quien está «Disponible ahora» (`enVivo`),
+// con su distancia y su punto.
 const trabajador = (id: string, nombre: string, extra: Record<string, unknown> = {}) => ({
-  profile_id: id, user_id: `u-${id}`, full_name: nombre, photo_url: null, rating: 4.6, distance_km: null, latitude: -34.585, longitude: -58.43,
-  skills: ["mozo"], is_live: false, position_updated_at: null, zone: "Palermo", ...extra,
+  profile_id: id, user_id: `u-${id}`, full_name: nombre, photo_url: null, rating: 4.6, distance_km: null, latitude: null, longitude: null,
+  skills: ["mozo"], is_live: false, position_updated_at: null, zone: "Palermo, CABA", ...extra,
 });
 const enVivo = (extra: Record<string, unknown> = {}) => ({
-  is_live: true, distance_km: 1.2, position_updated_at: new Date(Date.now() - 5 * 60_000).toISOString(), ...extra,
+  is_live: true, distance_km: 1.2, latitude: -34.585, longitude: -58.43,
+  position_updated_at: new Date(Date.now() - 5 * 60_000).toISOString(), ...extra,
 });
 
 async function buscar(page: Page, theme: "light" | "dark", gente: unknown[] | null = null, ancho = 1280) {

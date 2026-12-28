@@ -14,22 +14,24 @@ import { blockExternalHosts, injectSession, mockEmptyNotifications, setTheme, sk
 const json = (body: unknown) => ({ status: 200, contentType: "application/json", body: JSON.stringify(body) });
 const EMPLOYER = { id: "u-e", email: "e@oido.test", full_name: "Julieta Demo", role: "employer", status: "activo", is_active: true, is_verified: true };
 
-/** Como la manda el servidor: de la zona, sin distancia y con su zona. */
+/** Como la manda el servidor: de la zona, sin distancia ni punto, y con su zona. */
 const deLaZona = (id: string, nombre: string, zone: string | null, extra: Record<string, unknown> = {}) => ({
   profile_id: id, user_id: `u-${id}`, full_name: nombre, photo_url: null, rating: 4.6, distance_km: null,
-  latitude: -34.585, longitude: -58.43, skills: ["mozo"], is_live: false, position_updated_at: null, zone, ...extra,
+  latitude: null, longitude: null, skills: ["mozo"], is_live: false, position_updated_at: null, zone, ...extra,
 });
 const ahora = (id: string, nombre: string, extra: Record<string, unknown> = {}) =>
-  deLaZona(id, nombre, "Caballito", {
+  deLaZona(id, nombre, "Caballito, CABA", {
     is_live: true, distance_km: 0.6, latitude: -34.5872, longitude: -58.4335,
     position_updated_at: new Date(Date.now() - 5 * 60_000).toISOString(), ...extra,
   });
 
 const GENTE = [
   ahora("w1", "Sofía Ramírez"),
-  deLaZona("w2", "Lucas Medina", "Palermo"),
+  // La zona, como la guarda la app: con su provincia. Una cuenta de antes
+  // puede traerla a secas: es la misma zona.
+  deLaZona("w2", "Lucas Medina", "Palermo, CABA"),
   deLaZona("w3", "Camila Ortiz", "Palermo", { rating: 0 }),
-  deLaZona("w4", "Martín Paz", "Chacarita"),
+  deLaZona("w4", "Martín Paz", "Chacarita, CABA"),
 ];
 
 async function buscar(page: Page, gente: unknown[], { theme = "light", ancho = 1280 }: { theme?: "light" | "dark"; ancho?: number } = {}) {
@@ -78,8 +80,8 @@ for (const ancho of [390, 1280]) {
     // La gente de la zona: su zona, sin metros ni kilómetros.
     const filas = grupoZona.getByRole("link");
     await expect(filas).toHaveCount(3);
-    await expect(filas.nth(0)).toContainText("Zona: Palermo");
-    await expect(filas.nth(2)).toContainText("Zona: Chacarita");
+    await expect(filas.nth(0)).toContainText("Zona: Palermo, CABA");
+    await expect(filas.nth(2)).toContainText("Zona: Chacarita, CABA");
     for (const i of [0, 1, 2]) {
       await expect(filas.nth(i)).not.toContainText(/\d\s?(m|km)\b/);
       await expect(filas.nth(i)).not.toContainText("Disponible ahora");
@@ -100,8 +102,10 @@ test("el mapa: un pin con foto por persona que está ahora y un círculo con el 
   // De la gente de la zona no hay pin: no se sabe dónde está.
   await expect(page.getByLabel("Ver perfil de Lucas Medina")).toHaveCount(0);
 
+  // «Palermo, CABA» y «Palermo» van en un solo círculo, con el nombre del barrio.
   const zonas = page.getByTestId("zona-en-el-mapa");
   await expect(zonas).toHaveCount(2);
+  await expect(page.locator(".zona-nombre")).toHaveText(["Palermo", "Chacarita"]);
   await expect(page.getByRole("button", { name: "2 personas de la zona Palermo, tocá para acercar" })).toHaveText("2");
   await expect(page.getByRole("button", { name: "1 persona de la zona Chacarita, tocá para acercar" })).toHaveText("1");
   // El círculo se puede tocar con el dedo.
@@ -128,12 +132,17 @@ test("sólo gente disponible ahora: el título lo dice y no aparece «De la zona
   await expect(panel.getByRole("link", { name: /Valentina Ríos/ })).toContainText("a 2,4 km");
 });
 
-test("quien no cargó zona va en «De la zona» sin inventarle una", async ({ page }) => {
-  await buscar(page, [deLaZona("w6", "Persona Sin Zona", null)]);
-  const fila = page.locator("aside").getByTestId("buscar-grupo-zona").getByRole("link");
-  await expect(fila).toContainText("Persona Sin Zona");
-  await expect(fila.getByTestId("persona-zona")).toHaveCount(0);
-  await expect(fila).not.toContainText("Zona:");
+test("quien no cargó zona va en «De la zona» sin inventarle una, y no va al mapa", async ({ page }) => {
+  await buscar(page, [deLaZona("w6", "Persona Sin Zona", null), deLaZona("w7", "Zona Rara", "Barrio Inventado")]);
+  const filas = page.locator("aside").getByTestId("buscar-grupo-zona").getByRole("link");
+  await expect(filas).toHaveCount(2);
+  await expect(filas.nth(0)).toContainText("Persona Sin Zona");
+  await expect(filas.nth(0).getByTestId("persona-zona")).toHaveCount(0);
+  await expect(filas.nth(0)).not.toContainText("Zona:");
+  await expect(filas.nth(1)).toContainText("Zona: Barrio Inventado");
+  // De ninguna se sabe dónde ponerla: siguen en la lista, sin círculo ni pin.
+  await expect(page.getByTestId("zona-en-el-mapa")).toHaveCount(0);
+  await expect(page.locator(".pin-trabajador")).toHaveCount(0);
 });
 
 for (const theme of ["light", "dark"] as const) {

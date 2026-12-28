@@ -23,7 +23,7 @@ from app.modules.shift.application import scheduler
 from app.modules.shift.application.services import ShiftService
 from tests._plazos import API, EN_EL_LOCAL, accion, avisos, comercio, ver
 from tests._tandas import a_las, son
-from tests.conftest import auth_headers, login
+from tests.conftest import auth_headers, login, make_admin
 
 pytestmark = pytest.mark.asyncio
 
@@ -136,6 +136,9 @@ async def test_a_la_gente_de_la_zona_no_se_le_ponen_metros(client: AsyncClient):
     assert persona["zone"] == "Palermo"
     # No se sabe dónde está: decir «a 400 m» era prometerla.
     assert persona["distance_km"] is None
+    # Ni el punto: con él se sacaba la misma distancia.
+    assert persona["latitude"] is None
+    assert persona["longitude"] is None
 
 
 async def test_quien_esta_disponible_ahora_va_primero_y_con_su_distancia(
@@ -152,8 +155,11 @@ async def test_quien_esta_disponible_ahora_va_primero_y_con_su_distancia(
     assert primera["is_live"] is True
     assert 2 < primera["distance_km"] < 4
     assert primera["zone"] == "Caballito"
+    # De quien está ahora sí va el punto (desplazado, como siempre).
+    assert primera["latitude"] is not None and primera["longitude"] is not None
     assert segunda["is_live"] is False
     assert segunda["distance_km"] is None
+    assert segunda["latitude"] is None and segunda["longitude"] is None
 
 
 async def test_el_radio_sigue_dejando_afuera_a_la_zona_que_queda_lejos(
@@ -365,3 +371,84 @@ async def test_el_evento_tampoco_cuenta_a_la_dormida_y_dice_cuantas_estan_ahora(
     assert resp.json()["notified_count"] == 2
     assert resp.json()["notified_live_count"] == 1
     assert await _le_llego(client, dormida)
+
+
+# --- Lo que encontró el revisor: el aviso que no se cuenta también salió -----------
+
+
+async def _editar(client: AsyncClient, turno: str, duenio: dict, **cambios):
+    actual = await ver(client, turno, duenio)
+    campos = (
+        "title position quantity start_at end_at pay_amount currency tips meal dress_code urgent "
+        "address city latitude longitude description"
+    ).split()
+    return await client.put(
+        f"{API}/shifts/{turno}",
+        headers=duenio,
+        json={c: actual[c] for c in campos} | cambios,
+    )
+
+
+async def _cuantos_avisos(client: AsyncClient, quien: dict) -> int:
+    return sum(
+        1
+        for a in await avisos(client, quien)
+        if a["type"] in ("new_shift_nearby", "urgent_shift_nearby")
+    )
+
+
+async def test_cambiar_la_zona_no_le_repite_el_aviso_a_quien_no_abre_la_app(
+    client: AsyncClient, session_factory
+):
+    """Con sólo gente dormida cerca el turno queda en «0 personas», y con 0 cada
+    cambio de zona o de puesto sale en el momento («no hay a quién cansar»). A
+    ella el aviso le llegó: no se le repite en cada edición."""
+    duenio = await comercio(client, "edita_bar1@staffya.com")
+    dormida = await _de_la_zona(client, "edita_dormida1@staffya.com", 2)
+    await _sin_abrir_la_app(session_factory, "edita_dormida1@staffya.com", dias=20)
+    turno = (await _turno(client, duenio))["id"]
+    assert await _cuantos_avisos(client, dormida) == 1
+
+    # El primer cambio desde que está libre sale en el momento, como para cualquiera.
+    primero = await _editar(client, turno, duenio, **_a(8))
+    assert primero.status_code == 200, primero.text
+    assert primero.json()["notified_count"] == 0
+    assert await _cuantos_avisos(client, dormida) == 2
+
+    # El segundo espera al reloj: ir y volver no le manda un aviso por cambio.
+    segundo = await _editar(client, turno, duenio, **_a(16))
+    assert segundo.status_code == 200, segundo.text
+    assert await _cuantos_avisos(client, dormida) == 2
+
+
+async def test_si_no_le_llego_a_nadie_cada_cambio_sigue_saliendo_en_el_momento(
+    client: AsyncClient,
+):
+    """La otra mitad: sin nadie (tampoco dormida), el segundo cambio avisa ya."""
+    duenio = await comercio(client, "edita_bar2@staffya.com")
+    turno = (await _turno(client, duenio))["id"]
+    assert (await _editar(client, turno, duenio, **_a(8))).status_code == 200
+    llega = await _de_la_zona(client, "edita_llega2@staffya.com", 17)
+
+    segundo = await _editar(client, turno, duenio, **_a(16))
+
+    assert segundo.json()["notified_count"] == 1
+    assert await _cuantos_avisos(client, llega) == 1
+
+
+async def test_la_administracion_lee_que_el_aviso_solo_le_llego_a_gente_dormida(
+    client: AsyncClient, session_factory
+):
+    admin = await make_admin(client, session_factory, "dormidas_admin@staffya.com")
+    duenio = await comercio(client, "dormidas_bar@staffya.com")
+    await _de_la_zona(client, "dormidas_una@staffya.com", 2)
+    await _sin_abrir_la_app(session_factory, "dormidas_una@staffya.com", dias=20)
+
+    await _turno(client, duenio)
+
+    [aviso] = [a for a in await avisos(client, admin, "admin_alert") if "en-vivo" in a["link"]]
+    assert aviso["title"] == "No hay gente cerca para Mozo/a"
+    assert aviso["message"].endswith(
+        "no encontramos a quién avisarle. "
+        "El aviso sólo le llegó a 1 persona que no abre la app hace más de 14 días."
+    )

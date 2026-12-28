@@ -32,22 +32,32 @@ en el documento privado de crecimiento, no acá.
 2. **Los metros se dicen sólo de quien está disponible ahora.** A la gente de la zona se la
    muestra por su zona («Zona: Palermo»). La distancia a su zona se sigue calculando, porque
    corta por radio, ordena y entra al puntaje, pero no sale del servidor: `distance_km` va
-   vacía cuando `is_live` es falso, en `/matching/search` y en `/shifts/{id}/candidates`.
+   vacía cuando `is_live` es falso, en `/matching/search` y en `/shifts/{id}/candidates`. En
+   `/matching/search` tampoco sale su punto (`latitude` y `longitude` van vacíos): con el punto
+   desplazado de la zona se sacaba la misma distancia que no se dice. Lo que sigue pudiendo
+   saberse es lo que la búsqueda no puede esconder: que su zona cae dentro del radio pedido.
 3. **Primero quien está.** En «Buscar personas» van primero las disponibles ahora, por
    distancia, y después la gente de la zona.
 4. **En el mapa, un pin con foto es una persona que está ahí ahora.** La gente de la zona va
-   junta, en un círculo con el número de personas por zona.
+   junta, en un círculo con el número de personas por zona. El círculo se pone en el centro
+   del barrio, que la pantalla saca del nombre de la zona como lo guarda el selector
+   («Palermo, CABA»; también vale «Palermo» a secas). Quien no tiene zona, o la tiene escrita
+   de otra forma, queda en la lista y no va al mapa.
 5. **Quien no abre la app hace 14 días no sale ni se cuenta** (`SIN_ABRIR_LA_APP`). No aparece
    en «Buscar personas» ni en «Recomendados», y no entra en el «Le avisamos a N». Vuelve sola
    apenas entra: nadie tiene que reactivarla.
 6. **El aviso le sigue llegando.** Es lo que la puede traer de vuelta. Pero el cupo de avisos
    es primero de quien está: a la que no abre la app le toca un lugar sólo si sobra. Y si en el
    círculo chico sólo hay gente así, se mira más lejos en el momento, igual que cuando no hay
-   nadie.
+   nadie. El turno guarda a cuántas de ellas les llegó (`shifts.notified_dormant_count`, que
+   no se le muestra a nadie del comercio): si sólo les llegó a ellas el comercio lee «todavía
+   no encontramos gente cerca» y la administración recibe su aviso de «no hay gente cerca»,
+   que dice a cuántas les llegó igual; pero cambiar la zona o el puesto no les repite el aviso
+   en cada edición, como no se le repite a nadie (ADR-0054).
 7. **«Le avisamos a 5 personas: 1 disponible ahora y 4 de la zona.»** El turno guarda, junto
    con el total, cuántas de esas personas estaban disponibles ahora
-   (`shifts.notified_live_count`, migración 0087). Las dos cifras son de la misma tanda, la
-   que más alcanzó. En los turnos de antes queda vacía y la app dice sólo el total.
+   (`shifts.notified_live_count`, migración 0087, la misma que agrega
+   `notified_dormant_count`). Las dos cifras son de la misma tanda, la que más alcanzó. En los turnos de antes queda vacía y la app dice sólo el total.
 
 ### Cómo se sabe si alguien abrió la app
 

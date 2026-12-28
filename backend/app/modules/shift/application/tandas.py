@@ -19,7 +19,7 @@ from app.modules.application.domain.value_objects import ApplicationStatus
 from app.modules.matching.domain.entities import MatchResult, ShiftRequirement
 from app.modules.matching.domain.repositories import NearArea
 from app.modules.matching.domain.scoring import DEFAULT_MAX_RADIUS_KM, rank_candidates
-from app.modules.matching.domain.value_objects import ESCALATION_RADIUS_KM
+from app.modules.matching.domain.value_objects import ESCALATION_RADIUS_KM, SIN_ABRIR_LA_APP
 from app.modules.notification.domain.admin_alerts import AdminAlert, AdminAlertKind
 from app.modules.notification.domain.entities import Notification
 from app.modules.notification.domain.value_objects import NotificationType
@@ -161,12 +161,18 @@ class TandasMixin:
             )
             return None
 
-    async def _avisar_que_no_hay_gente(self, solos: list[Shift], *, de: list[Shift]) -> None:
+    async def _avisar_que_no_hay_gente(
+        self, solos: list[Shift], *, de: list[Shift], dormidas: int = 0
+    ) -> None:
         """Esta tanda salió a buscar para `de` y para `solos` no había a quién
         avisarle: la administración se entera en el momento y puede buscar por su
         lado. Uno por búsqueda y por día: reabrirse o cambiar la zona o el puesto
         arranca otra (`searching_since`). De un comercio de prueba no: nadie
-        espera a esa persona."""
+        espera a esa persona.
+
+        `dormidas`: a cuántas personas que no abren la app hace rato les llegó
+        igual el aviso de esos turnos (ADR-0059). No cuentan como gente cerca,
+        pero la administración tiene que leer lo que pasó."""
         if not solos or self._admin_alerts is None:
             return
         primero = solos[0]
@@ -183,6 +189,12 @@ class TandasMixin:
             mensaje = (
                 f"Es {cuando}. No encontramos a quién avisarle para: {_puestos(solos)}."
             )
+        if dormidas:
+            dias = SIN_ABRIR_LA_APP.days
+            a_quienes = (
+                "1 persona que no abre" if dormidas == 1 else f"{dormidas} personas que no abren"
+            )
+            mensaje += f" El aviso sólo le llegó a {a_quienes} la app hace más de {dias} días."
         busca_desde = max(
             (naive(s.searching_since) for s in solos if s.searching_since is not None),
             default=None,
@@ -261,6 +273,10 @@ class TandasMixin:
         alcance: dict[UUID, int] = {}
         # De esas personas, cuántas estaban «Disponible ahora» (ADR-0059).
         en_vivo: dict[UUID, int] = {}
+        # Y a cuántas que no abren la app hace rato les llega además: no se
+        # cuentan, pero el aviso les sale.
+        dormidas: dict[UUID, int] = {}
+        todas_las_dormidas: dict[UUID, set[UUID]] = {}
         # Entre todos los turnos, sin repetir: las que se cuentan y, de esas,
         # las disponibles ahora.
         contadas: set[UUID] = set()
@@ -284,6 +300,8 @@ class TandasMixin:
             estan = _las_que_estan(cerca)
             alcance[shift.id] = len(estan)
             en_vivo[shift.id] = sum(1 for m in estan if m.is_live)
+            todas_las_dormidas[shift.id] = {m.user_id for m in cerca if not m.activa}
+            dormidas[shift.id] = len(todas_las_dormidas[shift.id])
             contadas.update(m.user_id for m in estan)
             contadas_en_vivo.update(m.user_id for m in estan if m.is_live)
             for match in cerca:
@@ -316,7 +334,7 @@ class TandasMixin:
                     )
                 )
             await self._notifications.add_many(avisos)
-        await self._shifts.record_notified(alcance, en_vivo)
+        await self._shifts.record_notified(alcance, en_vivo, dormidas)
         for shift in shifts:
             # Lo mismo que quedó guardado: los números de la tanda que más alcanzó.
             if shift.id in alcance and (
@@ -324,6 +342,8 @@ class TandasMixin:
             ):
                 shift.notified_count = alcance[shift.id]
                 shift.notified_live_count = en_vivo[shift.id]
+            if dormidas.get(shift.id, 0) > (shift.notified_dormant_count or 0):
+                shift.notified_dormant_count = dormidas[shift.id]
         logger.info(
             "shift.notified",
             extra={
@@ -334,8 +354,11 @@ class TandasMixin:
                 "again": otra_vez,
             },
         )
+        solos = [s for s in shifts if alcance.get(s.id) == 0]
         await self._avisar_que_no_hay_gente(
-            [s for s in shifts if alcance.get(s.id) == 0], de=shifts
+            solos,
+            de=shifts,
+            dormidas=len(set().union(*(todas_las_dormidas.get(s.id, set()) for s in solos))),
         )
         return Avisados(personas=len(contadas), en_vivo=len(contadas_en_vivo))
 

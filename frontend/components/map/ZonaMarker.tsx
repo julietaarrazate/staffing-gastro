@@ -50,11 +50,9 @@ function ZonaMarker({
         >
           {zona.personas}
         </button>
-        {zona.nombre && (
-          <span aria-hidden className="zona-nombre max-w-28 truncate rounded-full bg-card px-2 py-0.5 text-caption font-semibold text-ink">
-            {zona.nombre}
-          </span>
-        )}
+        <span aria-hidden className="zona-nombre max-w-28 truncate rounded-full bg-card px-2 py-0.5 text-caption font-semibold text-ink">
+          {zona.nombre}
+        </span>
       </div>
     </Marker>
   );

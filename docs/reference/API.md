@@ -203,8 +203,9 @@ alta guarda un borrador y el reintento es el camino normal del asistente.
   «Disponible ahora» y después la gente de la zona, cada grupo por distancia
   (Haversine en Python; no hay PostGIS todavía), calculada después de traer
   los candidatos filtrados por SQL. `distance_km` sale sólo cuando `is_live`
-  es verdadero; a la gente de la zona se la muestra por `zone` (ADR-0059).
-  Lo mismo en `/shifts/{id}/candidates`. Ninguno de los dos trae a quien no
+  es verdadero; a la gente de la zona se la muestra por `zone` (ADR-0059), y
+  en la búsqueda viene además sin `latitude` ni `longitude`.
+  Lo mismo con la distancia en `/shifts/{id}/candidates`. Ninguno de los dos trae a quien no
   abre la app hace 14 días. Ahí `limit`/`offset` se aplican **después**
   de ordenar (slice en Python), porque paginar antes de ordenar por distancia
   devolvería una página con los trabajadores equivocados. Documentado en

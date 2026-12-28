@@ -365,7 +365,8 @@ listados más abajo.
   personas» va en dos grupos: «Disponibles ahora», con su distancia, y «De la
   zona», con la zona que eligieron al registrarse y sin metros. En el mapa, un
   pin con foto es alguien que está ahí ahora; la gente de la zona va junta, en
-  un círculo con cuántas son por zona. En «Recomendados», «A 600 m de tu
+  un círculo con cuántas son por zona, en el centro del barrio (de ella el
+  servidor no manda ningún punto). En «Recomendados», «A 600 m de tu
   local» sale sólo de quien está disponible ahora; del resto, «Zona: Palermo».
   Quien no abre la app hace 14 días deja de salir y de contarse (el aviso le
   llega igual, y vuelve sola cuando entra). Al publicar, el comercio lee «Le

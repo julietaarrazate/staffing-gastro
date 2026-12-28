@@ -491,12 +491,18 @@ class ShiftRepository(ABC):
 
     @abstractmethod
     async def record_notified(
-        self, reach: Mapping[UUID, int], live: Mapping[UUID, int] | None = None
+        self,
+        reach: Mapping[UUID, int],
+        live: Mapping[UUID, int] | None = None,
+        dormant: Mapping[UUID, int] | None = None,
     ) -> None:
         """Anota a cuántas personas les llegó el aviso de cada turno
         (`Shift.notified_count`). Queda el de la tanda que más alcanzó, desde
         que está libre. `live` dice cuántas de esas estaban «Disponible ahora»
         (`Shift.notified_live_count`, ADR-0059) y se guarda junto con su total.
+        `dormant`, a cuántas que no abren la app hace rato les llegó además
+        (`Shift.notified_dormant_count`): queda el mayor, aunque el total no
+        haya subido.
 
         Marca de sistema, sin versión (ADR-0016): no genera conflictos."""
 
