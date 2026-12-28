@@ -28,7 +28,7 @@ Una línea por PR abierto: quién, área, PR. Se agrega al abrir el PR y se borr
 mismo PR que se mergea (`CLAUDE.md` → «Dos cuentas, un repo»). Si vas a tocar un área
 de esta lista que no es tuya, avisá primero.
 
-- **Abril** · Auditoría antes de la beta: lo que Julieta encontró probando el 27/12 y la lista de arreglos (fila 9 de la tabla de abajo y las que sigan). Del #981 al #986, el #989 y el #990 ya están en producción (28/12). Sigue el tercer grupo: quién puede listar personas, avisos falsos en la página pública de un turno y corregir un mail mal escrito. Lo que viene toca el Panel del comercio con un evento (`/shifts`), «Buscar» y «Publicar un turno»: avisar antes de tocar esas tres pantallas.
+- **Abril** · Auditoría antes de la beta: lo que Julieta encontró probando el 27/12 y la lista de arreglos (fila 9 de la tabla de abajo y las que sigan). Del #981 al #986, el #989 y el #990 ya están en producción (28/12). **PR #991 abierto** (tercer grupo): quién puede buscar personas y con qué nombre las ve, avisos falsos en la página pública de un turno, corregir un mail mal escrito y `/historia` sin precios; toca «Buscar», el registro, la banda «Confirmá tu email» y la bienvenida. Lo que viene toca el Panel del comercio con un evento (`/shifts`), «Buscar» y «Publicar un turno»: avisar antes de tocar esas tres pantallas.
 
 ---
 
