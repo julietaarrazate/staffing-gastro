@@ -30,6 +30,8 @@ from app.modules.notification.domain.value_objects import (
     deep_link_for,
 )
 from app.modules.shift.application import scheduler
+from app.modules.shift.infrastructure.repositories import SqlAlchemyShiftRepository
+from app.modules.worker.application.services import WorkerProfileService
 from app.modules.worker.infrastructure.models import WorkerProfileModel
 from app.modules.worker.infrastructure.repositories import SqlAlchemyWorkerProfileRepository
 from tests.conftest import auth_headers
@@ -465,3 +467,111 @@ async def test_apagado_o_vencido_no_queda_anotada_la_pregunta(
         assert model.available_now_asked_at is None
     # Vencido no se pregunta de nuevo.
     assert len(await _preguntas(client, headers)) == 1
+
+
+async def test_la_pasada_no_apaga_a_quien_siguio_mientras_tanto(
+    client: AsyncClient, session_factory: async_sessionmaker[AsyncSession], monkeypatch
+):
+    """La pasada lista a la persona ya vencida y, antes de apagarla, ella toca
+    «Sí, 2 horas más». Apagar con la copia vieja le borraba la ventana recién
+    prendida mientras su pantalla decía «disponible hasta las X»."""
+    monkeypatch.setattr(scheduler, "AsyncSessionLocal", session_factory)
+    headers = await _worker_with_profile(
+        client, "disp26@staffya.com", latitude=-34.58, longitude=-58.43
+    )
+    await client.post(
+        "/api/v1/workers/me/available-now",
+        headers=headers,
+        json={"latitude": -34.58, "longitude": -58.43},
+    )
+    await _expire_available_now(session_factory, "disp26@staffya.com")
+
+    renovado: dict = {}
+    listar = SqlAlchemyWorkerProfileRepository.list_with_available_now_set
+
+    async def listar_y_que_ella_siga(self):
+        perfiles = await listar(self)
+        if not renovado:
+            respuesta = await client.post(
+                "/api/v1/workers/me/available-now",
+                headers=headers,
+                json={"latitude": -34.70, "longitude": -58.30},
+            )
+            renovado.update(respuesta.json())
+        return perfiles
+
+    monkeypatch.setattr(
+        SqlAlchemyWorkerProfileRepository,
+        "list_with_available_now_set",
+        listar_y_que_ella_siga,
+    )
+    await scheduler.run_available_now_cleanup()
+
+    estado = (await client.get("/api/v1/workers/me/available-now", headers=headers)).json()
+    assert estado["active"] is True
+    assert estado["until"] == renovado["until"]
+    assert (estado["latitude"], estado["longitude"]) == (-34.70, -58.30)
+
+    # La pasada siguiente ya la ve con la ventana nueva: se despierta para preguntar.
+    monkeypatch.setattr(
+        SqlAlchemyWorkerProfileRepository, "list_with_available_now_set", listar
+    )
+    siguiente = await scheduler.run_available_now_cleanup()
+    assert siguiente is not None
+
+
+async def test_seguir_borra_la_pregunta_que_el_reloj_anoto_en_el_mismo_instante(
+    client: AsyncClient, session_factory: async_sessionmaker[AsyncSession], monkeypatch
+):
+    """Ella toca «Sí, 2 horas más» y, entre que el servidor lee su perfil y lo
+    guarda, el reloj le anota la pregunta. La ventana nueva no tiene que quedar
+    como ya preguntada: si no, se apaga sin avisarle.
+
+    Es un resguardo, no una falla que se haya visto: con el guardado de antes
+    este orden también salía bien (releía la fila antes de escribir) y quedaba
+    un hueco de milésimas entre esa lectura y la escritura, que desde afuera
+    no se puede forzar. `save_available_now` escribe los cuatro datos en una
+    sola instrucción, y el hueco deja de existir."""
+    headers = await _worker_with_profile(
+        client, "disp27@staffya.com", latitude=-34.58, longitude=-58.43
+    )
+    await client.post(
+        "/api/v1/workers/me/available-now",
+        headers=headers,
+        json={"latitude": -34.58, "longitude": -58.43},
+    )
+    await _vence_en(session_factory, "disp27@staffya.com", timedelta(minutes=10))
+
+    async with session_factory() as sesion_de_ella, session_factory() as sesion_del_reloj:
+        del_reloj = SqlAlchemyWorkerProfileRepository(sesion_del_reloj)
+        anotadas: list[bool] = []
+
+        class ConElRelojEnElMedio(SqlAlchemyWorkerProfileRepository):
+            """El servidor lee el perfil y, antes de que guarde, pasa el reloj."""
+
+            async def get_by_user_id(self, user_id):
+                perfil = await super().get_by_user_id(user_id)
+                anotadas.append(
+                    await del_reloj.claim_available_now_ask(
+                        perfil.id, perfil.available_now_until, datetime.now(timezone.utc)
+                    )
+                )
+                return perfil
+
+        user = await SqlAlchemyUserRepository(sesion_de_ella).get_by_email("disp27@staffya.com")
+        servicio = WorkerProfileService(
+            ConElRelojEnElMedio(sesion_de_ella), SqlAlchemyShiftRepository(sesion_de_ella)
+        )
+        guardado = await servicio.go_available_now(user.id, -34.70, -58.30)
+
+    assert anotadas == [True]
+    assert guardado.available_now_asked_at is None
+    estado = (await client.get("/api/v1/workers/me/available-now", headers=headers)).json()
+    assert (estado["latitude"], estado["longitude"]) == (-34.70, -58.30)
+    async with session_factory() as session:
+        model = (
+            await session.execute(
+                select(WorkerProfileModel).where(WorkerProfileModel.user_id == user.id)
+            )
+        ).scalar_one()
+        assert model.available_now_asked_at is None

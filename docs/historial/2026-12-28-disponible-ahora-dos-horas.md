@@ -25,3 +25,13 @@ a preguntar; no pregunta a quien lo apagó o lo renovó mientras tanto) y de la 
 (pasa a preguntar sin pedirle nada al servidor; «Sí, 2 horas más» manda la posición de
 ese momento; el texto apagado dice dos horas), en claro y en oscuro. Las pruebas nuevas
 fallan con el código de antes.
+
+**Lo que encontró la revisión (otro agente, 2026-12-28):** el apagado automático decidía
+sobre una copia. Si la persona tocaba «Sí, 2 horas más» justo cuando vencía, el reloj
+podía borrarle la ventana recién prendida mientras su pantalla decía «disponible hasta
+las X». Ahora apaga con condición (sólo si sigue venciendo a la hora que vio), igual que
+la pregunta; y prender, seguir y apagar a mano escriben sus cuatro datos en una sola
+instrucción. Además, el aviso al teléfono vivía 30 minutos y podía llegar con una hora
+que ya había pasado: ahora vive 10, menos que lo que falta para que se apague. Tres
+pruebas nuevas; dos fallan con el código de antes y la tercera es un resguardo (ese
+orden ya salía bien y lo dice su comentario).

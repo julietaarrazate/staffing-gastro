@@ -154,6 +154,20 @@ class WorkerProfileRepository(ABC):
         había preguntado. Toca un solo dato: no pisa el resto del perfil."""
 
     @abstractmethod
+    async def save_available_now(self, profile: WorkerProfile) -> WorkerProfile:
+        """Guarda lo que la persona hizo con «Disponible ahora» (prenderlo,
+        seguir o apagarlo): la posición, hasta cuándo, y la pregunta en blanco.
+        Escribe esos cuatro datos SIEMPRE y nada más del perfil, para que una
+        pregunta anotada por el reloj en el mismo instante no quede pegada a la
+        ventana nueva. Devuelve el perfil como quedó."""
+
+    @abstractmethod
+    async def expire_available_now(self, profile_id: UUID, until: datetime) -> bool:
+        """Apaga «Disponible ahora» porque venció, y dice si lo apagó. Sólo si
+        sigue venciendo en `until`: si la persona tocó «Sí, 2 horas más» entre
+        que la pasada la listó y este momento, no se toca nada (ADR-0062)."""
+
+    @abstractmethod
     async def list_with_available_now_set(self) -> list[WorkerProfile]:
         """Perfiles con "Disponible ahora" (ADR-0014) alguna vez prendido y
         todavía no limpiado — sea que siga vigente o que ya haya vencido su

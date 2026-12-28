@@ -75,12 +75,21 @@ def test_aviso_sobre_un_turno_vence_a_las_12_horas_con_urgencia_alta(tipo: Notif
         _N.WORKER_EN_ROUTE,
         _N.CHECKIN_REMINDER,
         _N.DEPARTURE_REMINDER,
-        _N.AVAILABLE_NOW_EXPIRING,
     ],
 )
 def test_aviso_que_solo_vale_en_el_momento_vence_a_los_30_minutos(tipo: NotificationType):
     politica = push_policy_for(tipo)
     assert politica.ttl_seconds == 30 * 60
+    assert politica.urgency is PushUrgency.HIGH
+
+
+def test_la_pregunta_de_si_sigue_disponible_vive_menos_que_lo_que_falta_para_apagarse():
+    """ADR-0062: sale 15 minutos antes de que se apague. Un push que llega
+    después diría «se apaga a las 21:00» a las 21:10."""
+    from app.modules.worker.domain.entities import AVAILABLE_NOW_ASK_BEFORE
+
+    politica = push_policy_for(_N.AVAILABLE_NOW_EXPIRING)
+    assert politica.ttl_seconds < AVAILABLE_NOW_ASK_BEFORE.total_seconds()
     assert politica.urgency is PushUrgency.HIGH
 
 

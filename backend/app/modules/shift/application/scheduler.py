@@ -706,6 +706,20 @@ async def _preguntar_si_sigue_disponible(
     )
 
 
+async def _apagar_lo_vencido(
+    workers: SqlAlchemyWorkerProfileRepository, profile: WorkerProfile
+) -> None:
+    """Borra la posición de quien venció. Con condición: la pasada decide
+    sobre una copia, y si la persona tocó «Sí, 2 horas más» después de que la
+    listaran, apagar con esa copia le borraba la ventana recién prendida
+    mientras su pantalla decía «disponible hasta las X». Si ya no vence a esa
+    hora no se toca nada: prender despierta al reloj, y la pasada siguiente
+    decide con lo nuevo."""
+    hasta = profile.available_now_until
+    if hasta is not None:
+        await workers.expire_available_now(profile.id, hasta)
+
+
 async def run_available_now_cleanup() -> datetime | None:
     """Una pasada de "Disponible ahora" (ADR-0014 y ADR-0062). Público para
     poder testearlo sin el loop. Hace dos cosas:
@@ -726,9 +740,10 @@ async def run_available_now_cleanup() -> datetime | None:
         for profile in profiles:
             deadline: datetime | None = _naive(profile.available_now_until)
             if now >= deadline:
-                profile.stop_available_now()
                 deadline = await _act(
-                    session, lambda _id, profile=profile: workers.update(profile), profile.id
+                    session,
+                    lambda _id, profile=profile: _apagar_lo_vencido(workers, profile),
+                    profile.id,
                 )
             elif profile.available_now_ask_is_due(now):
                 reintento = await _act(

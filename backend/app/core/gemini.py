@@ -677,7 +677,7 @@ usuario. Devolvé:
   reembolsos, tiempos de resolución exactos) — si hace falta algo así, sugerí pedir más info o
   escalar en vez de prometerlo. No te identifiques como IA en el texto de `suggested_reply` (lo
   firma la persona de soporte).
-Donde dice [dato] había un mail o un número (teléfono, documento, cuenta) que se tapó antes de mandarte el texto: no lo inventes ni lo completes; si hace falta, decí «el dato que nos pasaste»."""
+Donde dice [dato] había un mail o un número largo (teléfono, documento, cuenta; a veces un monto escrito sin el signo $) que se tapó antes de mandarte el texto: no lo inventes ni lo completes; si hace falta, decí «el dato que nos pasaste»."""
 
 _SUPPORT_RESPONSE_SCHEMA = {
     "type": "OBJECT",
@@ -707,15 +707,57 @@ _PRECEDENTE_MAX_CHARS = 600
 _TRANSCRIPT_MAX_CHARS = 6000
 
 
-# Un mail, o una tira larga de dígitos (teléfono, CUIT, CBU, DNI): datos de
-# OTRA persona que no hacen falta para tomar el criterio de una respuesta.
-_DATO_PERSONAL = re.compile(r"[\w.+-]+@[\w-]+(?:\.[\w-]+)+|\+?\d[\d\s().-]{6,}\d")
+# Un mail, o una tira larga de dígitos (teléfono, CUIT, CBU, DNI): datos que no
+# hacen falta para tomar el criterio de una respuesta.
+_MAIL = re.compile(r"[\w.+-]+@[\w-]+(?:\.[\w-]+)+")
+# La tira, con los separadores con que la gente escribe un teléfono, un
+# documento o una cuenta: espacio, punto, paréntesis, barra y guiones (también
+# el largo, que pone solo el teclado del teléfono).
+_TIRA = re.compile(r"\+?\(?\d[\d\s().\-–—/]*\d")
+# Desde siete dígitos: un DNI viejo escrito sin puntos.
+_TIRA_DIGITOS_MINIMOS = 7
+_FECHA_ISO = re.compile(r"(\d{4})-(\d{1,2})-(\d{1,2})")
+_FECHA = re.compile(r"(\d{1,2})[/-](\d{1,2})(?:[/-](\d{2}|\d{4}))?")
+_HORA = re.compile(r"(\d{1,2})\.(\d{2})")
+_GUIONES = frozenset("-–—")
+_PLATA_ANTES = re.compile(r"(?:\$|\bars|\busd|u\$s)\s*$", re.IGNORECASE)
+_PLATA_DESPUES = re.compile(r"\s*(?:pesos|ars\b|usd\b|d[oó]lares|mil\b|millones)", re.IGNORECASE)
+
+
+def _es_fecha_u_hora(pedazo: str) -> bool:
+    """«2026-12-28», «28/12», «28/12/2026», «20.00» o el guion suelto de
+    «20.00 - 02.00»: con eso se cuenta un turno, y no es de nadie."""
+    if pedazo in _GUIONES:
+        return True
+    if m := _FECHA_ISO.fullmatch(pedazo):
+        return 1 <= int(m[2]) <= 12 and 1 <= int(m[3]) <= 31
+    if m := _FECHA.fullmatch(pedazo):
+        return 1 <= int(m[1]) <= 31 and 1 <= int(m[2]) <= 12
+    if m := _HORA.fullmatch(pedazo):
+        return int(m[1]) <= 24 and int(m[2]) <= 59
+    return False
+
+
+def _tapar_tira(m: re.Match[str]) -> str:
+    tira = m.group(0)
+    if sum(c.isdigit() for c in tira) < _TIRA_DIGITOS_MINIMOS:
+        return tira
+    if all(_es_fecha_u_hora(pedazo) for pedazo in tira.split()):
+        return tira
+    # Un monto dicho como monto («$ 1.500.000», «1.500.000 pesos») queda: es lo
+    # que se reclama. Sin esa marca no se distingue de un documento, y se tapa.
+    antes = m.string[max(0, m.start() - 6) : m.start()]
+    despues = m.string[m.end() : m.end() + 12]
+    if _PLATA_ANTES.search(antes) or _PLATA_DESPUES.match(despues):
+        return tira
+    return "[dato]"
 
 
 def _sin_datos_personales(texto: str) -> str:
     """Tapa los mails y las tiras largas de dígitos de un texto que sale del
-    servidor. Los nombres no se pueden tapar con una regla: quedan."""
-    return _DATO_PERSONAL.sub("[dato]", texto)
+    servidor. Quedan las fechas, los horarios y los montos dichos como monto.
+    Los nombres no se pueden tapar con una regla: quedan."""
+    return _TIRA.sub(_tapar_tira, _MAIL.sub("[dato]", texto))
 
 
 def _dato_de_terceros(texto: str) -> str:

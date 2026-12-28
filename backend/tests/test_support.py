@@ -667,6 +667,51 @@ async def test_la_consulta_viaja_a_la_ia_sin_mails_ni_numeros(
     assert "[dato]" in instruccion
 
 
+@pytest.mark.parametrize(
+    "texto",
+    [
+        "mi cel es 11 5555-4444",
+        # El guion largo lo pone solo el teclado del teléfono.
+        "llamame al 11 4567–8901",
+        "llamame al 11/4567-8901",
+        "+54 9 11 4567-8901",
+        "(011) 4567-8901",
+        "DNI 30.111.222",
+        # Un DNI viejo, de siete cifras y sin puntos.
+        "DNI 3012345",
+        "CUIT 20-30111222-7",
+        "CBU 0000003100012345678901",
+        "escribime a ana.perez@mail.com",
+    ],
+)
+async def test_tapa_los_datos_personales_como_la_gente_los_escribe(texto: str):
+    from app.core.gemini import _sin_datos_personales
+
+    tapado = _sin_datos_personales(texto)
+    assert "[dato]" in tapado
+    assert not any(c.isdigit() for c in tapado), tapado
+    assert "@" not in tapado
+
+
+@pytest.mark.parametrize(
+    "texto",
+    [
+        "Me deben 45000 pesos.",
+        "Me deben $ 1.500.000 del evento",
+        "Eran 1.500.000 pesos",
+        "El turno fue el 2026-12-28",
+        "El turno fue el 28/12/2026 de 20.00 - 02.00",
+        "Trabajé el 28/12 de 20.00 a 02.00 y me pagaron 15.000",
+    ],
+)
+async def test_no_tapa_las_fechas_los_horarios_ni_los_montos(texto: str):
+    """Tapados, la IA recibía «[dato]» donde iba lo que se reclama, y la
+    instrucción le decía que ahí había un teléfono o un documento."""
+    from app.core.gemini import _sin_datos_personales
+
+    assert _sin_datos_personales(texto) == texto
+
+
 async def test_la_consulta_de_una_cuenta_eliminada_no_sale_de_ejemplo(
     client: AsyncClient, session_factory: async_sessionmaker[AsyncSession], configured_gemini
 ):

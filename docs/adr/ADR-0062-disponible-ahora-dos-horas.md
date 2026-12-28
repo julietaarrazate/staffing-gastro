@@ -62,7 +62,8 @@ sigue siendo cierto.
   (`claim_available_now_ask`), y recién después sale el aviso. Si el aviso falla no se
   repite: se apaga sola.
 - Aviso nuevo, `available_now_expiring`. Abre el Perfil, donde está la tarjeta. Vence a
-  los 30 minutos: más tarde ya se apagó.
+  los 10 minutos, menos que lo que falta para que se apague: un teléfono que recupera la
+  señal más tarde no lo recibe con una hora que ya pasó.
 - `GET /workers/me/available-now` devuelve `ask_from`, desde cuándo pregunta la pantalla.
   La regla vive en el servidor.
 - Quien lo tenía prendido al salir este cambio conserva su hora de apagado.

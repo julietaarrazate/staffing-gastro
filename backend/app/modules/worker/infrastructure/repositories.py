@@ -308,6 +308,45 @@ class SqlAlchemyWorkerProfileRepository(WorkerProfileRepository):
         await self._session.commit()
         return result.rowcount == 1
 
+    async def save_available_now(self, profile: WorkerProfile) -> WorkerProfile:
+        # UPDATE explícito y no `update(profile)`: guardando el modelo, un dato
+        # que quedó igual a como se leyó no se escribe, y la pregunta que el
+        # reloj anotó mientras tanto sobrevivía en la ventana nueva.
+        await self._session.execute(
+            update(WorkerProfileModel)
+            .where(WorkerProfileModel.id == profile.id)
+            .values(
+                available_now_latitude=profile.available_now_latitude,
+                available_now_longitude=profile.available_now_longitude,
+                available_now_until=profile.available_now_until,
+                available_now_asked_at=profile.available_now_asked_at,
+            )
+        )
+        await self._session.commit()
+        model = await self._session.get(
+            WorkerProfileModel, profile.id, populate_existing=True
+        )
+        if model is None:
+            raise ValueError("El perfil no existe")
+        return _to_entity(model)
+
+    async def expire_available_now(self, profile_id: UUID, until: datetime) -> bool:
+        result = await self._session.execute(
+            update(WorkerProfileModel)
+            .where(
+                WorkerProfileModel.id == profile_id,
+                WorkerProfileModel.available_now_until == until,
+            )
+            .values(
+                available_now_latitude=None,
+                available_now_longitude=None,
+                available_now_until=None,
+                available_now_asked_at=None,
+            )
+        )
+        await self._session.commit()
+        return result.rowcount == 1
+
     async def list_with_available_now_set(self) -> list[WorkerProfile]:
         stmt = select(WorkerProfileModel).where(
             WorkerProfileModel.available_now_until.is_not(None)
