@@ -1,4 +1,4 @@
-# Métricas: los pedidos para ya se cuentan todos, también los que nadie tomó
+# Métricas: los pedidos para ya se cuentan todos, también los que nadie tomó (#986)
 
 **Pedido:** Abril (2026-12-28), al aprobar las recomendaciones del repaso de la lógica del motor
 («si me recomendás eso, sí»). Es LOG3 de la lista privada. No cambia ninguna regla del producto:

@@ -1,4 +1,4 @@
-# En un turno urgente, primero la gente del local y quien nunca faltó; y una persona nueva no vale «cero estrellas»
+# En un turno urgente, primero la gente del local y quien nunca faltó; y una persona nueva no vale «cero estrellas» (#986)
 
 **Pedido:** Abril (2026-12-28), al aprobar las recomendaciones C37 y C39 del repaso de la lógica
 del motor («si me recomendás eso, sí»). Son LOG1 y LOG4 de la lista privada. La decisión quedó
