@@ -36,6 +36,10 @@ en el documento privado de crecimiento, no acá.
    `/matching/search` tampoco sale su punto (`latitude` y `longitude` van vacíos): con el punto
    desplazado de la zona se sacaba la misma distancia que no se dice. Lo que sigue pudiendo
    saberse es lo que la búsqueda no puede esconder: que su zona cae dentro del radio pedido.
+   Quien repita la búsqueda achicando el radio desde varios puntos puede acercarse a ese punto
+   de la zona. No es más de lo que ya se veía antes de esta decisión, y sigue siendo el punto
+   desplazado (ADR-0014), nunca el domicilio. Si hiciera falta cerrarlo, se redondea el radio
+   que acepta la búsqueda.
 3. **Primero quien está.** En «Buscar personas» van primero las disponibles ahora, por
    distancia, y después la gente de la zona.
 4. **En el mapa, un pin con foto es una persona que está ahí ahora.** La gente de la zona va
