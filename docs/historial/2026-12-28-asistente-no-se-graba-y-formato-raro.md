@@ -21,6 +21,9 @@ pueda. Son el IA2 y parte del IA11 de la lista privada (repaso de los asistentes
 - `frontend/app/assistant/page.tsx`: la pregunta y la respuesta llevan `ph-no-capture`, la misma
   marca del chat y de soporte. El botón de la respuesta («Ver en el panel») se sigue midiendo: su
   texto es fijo.
+- Lo que se va dictando por voz, que se muestra mientras la persona habla, lleva la misma marca en
+  el asistente y en «Publicar turno» (`frontend/app/shifts/new/page.tsx`). Lo encontró quien revisó
+  el cambio: era el mismo texto, a la vista un momento antes.
 - `backend/app/core/gemini.py`: `_lista()` lee como «no mandó nada» cualquier cosa que no sea una
   lista, y se usa en `del_historial`, `event_positions` y `positions`; los puestos además tienen
   que ser texto. `_radio_km()` acepta sólo un número mayor que 0 y de hasta 500 km; lo demás se
@@ -29,7 +32,8 @@ pueda. Son el IA2 y parte del IA11 de la lista privada (repaso de los asistentes
   conversación con el asistente.
 
 **Pruebas:** `frontend/e2e/asistente-no-se-graba.spec.ts` (comercio y trabajador; falla con el
-código de antes) y cuatro pruebas nuevas en `backend/tests/test_assistant.py` (15 casos; 8 fallaban
+código de antes), una afirmación nueva sobre el dictado en `asistente-dictado.spec.ts` y en
+`shift-ai-parse.spec.ts` y cuatro pruebas nuevas en `backend/tests/test_assistant.py` (15 casos; 8 fallaban
 antes). Las pruebas del asistente del servidor: 176 pasan. En pantalla, los seis archivos del
 asistente y el de tarjetas de uso pasan.
 

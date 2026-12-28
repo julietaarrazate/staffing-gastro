@@ -62,6 +62,9 @@ for (const [quien, cuenta] of Object.entries(CUENTAS)) {
       r.onresult({ results: [{ 0: { transcript: "mozo para el sábado" }, isFinal: false }] });
     });
     await expect(page.getByTestId("dictado-en-vivo")).toContainText("mozo para el sábado");
+    // Lo que se va dictando tampoco se graba ni se mide (ADR-0044): es lo mismo
+    // que después queda en la burbuja de la pregunta.
+    await expect(page.getByTestId("dictado-en-vivo")).toHaveClass(/ph-no-capture/);
     await page.evaluate(() => {
       const r = (window as unknown as { __dictado: { onresult: (e: unknown) => void } }).__dictado;
       r.onresult({ results: [{ 0: { transcript: "mozo para el sábado" }, isFinal: true }] });

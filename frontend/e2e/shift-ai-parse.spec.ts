@@ -259,6 +259,8 @@ test("lo dictado se ve mientras se habla, queda en el renglón y pide revisarlo"
   await decir(page, [{ t: "necesito un mozo", final: false }]);
   // Todavía no está confirmado: se muestra aparte, no en el renglón.
   await expect(page.getByTestId("dictado-en-vivo")).toContainText("necesito un mozo");
+  // Lo que se va dictando no se graba ni se mide (ADR-0044).
+  await expect(page.getByTestId("dictado-en-vivo")).toHaveClass(/ph-no-capture/);
   await expect(renglon).toHaveValue("");
 
   await decir(page, [{ t: "necesito un mozo el sábado", final: true }]);

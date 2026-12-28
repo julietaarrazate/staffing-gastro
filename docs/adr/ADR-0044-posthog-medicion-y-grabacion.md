@@ -78,8 +78,9 @@ compartidas: se miden sin identificar.
     turno y tickets de soporte) y el campo donde se escribe el chat
     (`app/chats/[shiftId]/page.tsx`);
   - el último mensaje de cada chat en la lista (`app/chats/MarcoChats.tsx`);
-  - lo que se le pide al asistente y lo que contesta (`app/assistant/page.tsx`,
-    desde el 2026-12-28: puede nombrar a una persona);
+  - lo que se le pide al asistente y lo que contesta, y lo que se va dictando
+    por voz ahí y en «Publicar turno» (`app/assistant/page.tsx`,
+    `app/shifts/new/page.tsx`; desde el 2026-12-28: puede nombrar a una persona);
   - la tarjeta de verificación de identidad entera y la vista previa de cada
     foto del DNI y la selfie (`components/worker/IdentityVerificationCard.tsx`);
   - la tarjeta de verificación del comercio
