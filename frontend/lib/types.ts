@@ -734,6 +734,11 @@ export interface Review {
   created_at: string;
 }
 
+/** Una reseña en el perfil de una persona o de un comercio, como la ve
+ *  cualquiera con sesión (`GET /reviews/workers/{id}` y
+ *  `/reviews/companies/{id}`): sin autor y sin turno. */
+export type PublicReview = Pick<Review, "id" | "rating" | "comment" | "comment_hidden" | "created_at">;
+
 /** Una reseña en la ficha de una persona (`GET /admin/users/{id}/reviews`). */
 export interface AdminReview {
   id: string;

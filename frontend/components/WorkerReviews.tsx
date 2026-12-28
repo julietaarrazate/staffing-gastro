@@ -4,7 +4,7 @@ import { useCallback, useEffect, useState } from "react";
 import { api } from "@/lib/api";
 import { getErrorMessage } from "@/lib/errors";
 import { useAuth } from "@/lib/auth-context";
-import { Review } from "@/lib/types";
+import { PublicReview } from "@/lib/types";
 import StarRating from "@/components/StarRating";
 import { Skeleton } from "@/components/ui";
 import { formatReviewDate, formatShiftDate } from "@/lib/datetime";
@@ -42,7 +42,7 @@ export default function WorkerReviews({
   onCount?: (cantidad: number) => void;
 }) {
   const { token } = useAuth();
-  const [reviews, setReviews] = useState<Review[]>([]);
+  const [reviews, setReviews] = useState<PublicReview[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
 
@@ -51,7 +51,7 @@ export default function WorkerReviews({
     setLoading(true);
     setError(null);
     api
-      .get<Review[]>(`/reviews/workers/${workerProfileId}`, token)
+      .get<PublicReview[]>(`/reviews/workers/${workerProfileId}`, token)
       .then((data) => {
         setReviews(data);
         onCount?.(data.length);

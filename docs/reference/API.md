@@ -141,7 +141,9 @@ Hasta el 2026-11-12 sólo respondía 200 en `publicado` y todo lo demás era 404
 |--------|------|----------|
 | POST | `/reviews` | Dejar una reseña de un turno cerrado |
 | GET | `/received` | Reseñas recibidas |
-| GET | `/shifts/{shift_id}` | Reseñas de un turno |
+| GET | `/shifts/{shift_id}` | Reseñas de un turno (sólo sus dos partes) |
+| GET | `/workers/{worker_profile_id}` | Reseñas de una persona, para cualquiera con sesión. **Sin autor y sin turno**: sólo `id`, `rating`, `comment`, `comment_hidden` (siempre `false`) y `created_at` |
+| GET | `/companies/{company_id}` | Reseñas de un comercio, para cualquiera con sesión. Mismos campos |
 
 ### `admin` — `/admin` (sólo rol admin)
 | Método | Ruta | Qué hace |
