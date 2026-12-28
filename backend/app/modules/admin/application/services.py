@@ -604,9 +604,11 @@ class AdminService:
 
     async def _company_subscription(self, user_id: UUID):
         """Suscripción del comercio de `user_id` (la crea si falta). Un
-        usuario inexistente, que no es comercio o sin perfil es 404."""
+        usuario inexistente, que no es comercio o sin perfil es 404. También
+        una cuenta que su dueña eliminó: ya no es de nadie, y crearle de nuevo
+        la suscripción que la baja borró la metería en los números del panel."""
         user = await self._users.get_by_id(user_id)
-        if user is None or user.role != UserRole.EMPLOYER:
+        if user is None or user.is_deleted or user.role != UserRole.EMPLOYER:
             raise TargetCompanyNotFoundError()
         company = await self._companies.get_by_user_id(user.id)
         if company is None:

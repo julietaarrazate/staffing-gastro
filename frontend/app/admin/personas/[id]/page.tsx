@@ -461,7 +461,7 @@ export default function AdminPersonPage() {
     </>
   );
 
-  const plan = detail.company && detail.subscription && token && (
+  const plan = !eliminada && detail.company && detail.subscription && token && (
     <PlanCompromiso
       userId={detail.user.id}
       token={token}

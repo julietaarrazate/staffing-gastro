@@ -19,9 +19,22 @@ siempre), y la ficha de esa cuenta también. «Reintentar» no lo arreglaba.
   «Hacer admin» ni la marca de prueba: el servidor ya contestaba «no existe» a todas. Tampoco
   muestra «Email sin confirmar» (`frontend/app/admin/personas/[id]/page.tsx`).
 
-**Pruebas:** `backend/tests/test_admin_personas.py` (un caso nuevo: lista y ficha con una cuenta
-eliminada; fallaba con el código de antes) y `frontend/e2e/admin-personas.spec.ts` (la ficha de
-una cuenta eliminada, con capturas en claro y oscuro, en teléfono y en compu).
+**Lo que encontró el revisor, ya corregido.** Con la ficha a la vista se abrían dos caminos que
+antes tapaba el error:
+
+- La ficha de un **comercio** eliminado ofrecía «Registrar compromiso» y el servidor lo aceptaba:
+  volvía a crear la suscripción que la baja había borrado, y ese compromiso entraba en los
+  números del panel. Ahora la ficha no muestra el bloque «Plan» y el servidor contesta «no
+  existe» (`AdminService._company_subscription`).
+- En la lista de Personas, la cuenta eliminada figuraba con «Email sin confirmar» y salía en el
+  filtro «Sin confirmar». Ya no (`frontend/app/admin/personas/page.tsx`,
+  `SqlAlchemyUserRepository.list_all`).
+
+**Pruebas:** `backend/tests/test_admin_personas.py` (tres casos nuevos: lista y ficha con una
+cuenta eliminada, el compromiso de pago de un comercio eliminado y el filtro «sin confirmar»;
+los tres fallaban con el código de antes) y `frontend/e2e/admin-personas.spec.ts` (la ficha de
+una cuenta eliminada, con capturas en claro y oscuro, en teléfono y en compu; la de un comercio
+eliminado; la fila de la lista).
 
 **Queda abierto:** el resto de lo que encontró ese repaso (motivo al suspender, deshacer «Hacer
 admin», corregir un nombre desde el panel) está en la lista privada; nada de eso frena la apertura.

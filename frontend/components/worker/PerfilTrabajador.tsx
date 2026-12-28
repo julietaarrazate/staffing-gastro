@@ -81,21 +81,27 @@ export default function PerfilTrabajador() {
       .finally(() => setLoading(false));
   }, [token]);
 
-  useEffect(() => {
+  // Aparte del perfil: si falla, la pantalla igual se ve completa sin las
+  // ganancias, en vez de tapar toda la reputación por esto.
+  const pedirGanancias = useCallback(() => {
     if (!token) return;
-    pedirPerfil();
-    // Aparte del perfil: si falla, la pantalla igual se ve completa sin las
-    // ganancias, en vez de tapar toda la reputación por esto.
     api
       .get<WorkerEarnings>("/workers/me/earnings", token)
       .then(setEarnings)
       .catch(() => {});
-  }, [token, pedirPerfil]);
+  }, [token]);
+
+  useEffect(() => {
+    pedirPerfil();
+    pedirGanancias();
+  }, [pedirPerfil, pedirGanancias]);
 
   function reintentar() {
     setError(null);
     setLoading(true);
     pedirPerfil();
+    // Lo que tumbó al perfil suele tumbar también a las ganancias: se piden de nuevo.
+    if (earnings === null) pedirGanancias();
   }
 
   async function savePhoto(url: string) {
@@ -140,7 +146,9 @@ export default function PerfilTrabajador() {
     .join(" · ");
 
   // Un solo tomate por pantalla: con el formulario de verificación a la vista,
-  // la acción sigue siendo «Enviar a revisión» y este botón va quieto.
+  // la acción sigue siendo «Enviar a revisión» y este botón va quieto. Sin ese
+  // formulario (identidad en revisión o ya verificada), este cartel es la
+  // acción y «Disponible ahora» va quieta.
   const cartelSinPerfil = sinPerfil && (
     <PerfilFaltanteCard
       title="Te falta completar tu perfil"
@@ -263,7 +271,7 @@ export default function PerfilTrabajador() {
           </div>
 
           <div className="col-span-4 flex min-w-0 flex-col gap-5">
-            <AvailableNowToggle token={token} quieta={verificacionALaVista} enTarjeta />
+            <AvailableNowToggle token={token} quieta={verificacionALaVista || sinPerfil} enTarjeta />
 
             {profile && (hasHistory || hasStrikes) && (
               <section aria-label="Ganancias y cancelaciones" className="tarjeta-compu">
@@ -435,7 +443,7 @@ export default function PerfilTrabajador() {
           </div>
 
           <div className="mt-5 flex flex-col gap-5 lg:col-span-4 lg:mt-0">
-            <AvailableNowToggle token={token} quieta={verificacionALaVista} />
+            <AvailableNowToggle token={token} quieta={verificacionALaVista || sinPerfil} />
 
             {profile && (hasHistory || hasStrikes) && (
               <div>

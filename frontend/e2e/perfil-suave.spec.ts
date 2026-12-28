@@ -357,3 +357,28 @@ for (const theme of ["light", "dark"] as const) {
     await page.screenshot({ path: `test-results/perfil-sin-perfil-compu-${theme}.png`, fullPage: true });
   });
 }
+
+// Lo encontró el revisor: sin perfil y con la identidad ya enviada (o
+// verificada) no hay formulario a la vista, y quedaban dos acciones en tomate:
+// «Completar mi perfil» y «Estoy disponible ahora».
+for (const estado of ["pendiente", "verificada"] as const) {
+  test(`sin perfil y con la identidad ${estado}, la única acción en tomate es completar el perfil`, async ({ page }) => {
+    await perfil(page, { claims: [claim(estado)] });
+    await page.route("**/api/v1/workers/me/profile", (r) =>
+      r.fulfill({
+        status: 404,
+        contentType: "application/json",
+        body: JSON.stringify({ detail: "Todavía no creaste tu perfil de trabajador" }),
+      })
+    );
+    await page.goto("/profile");
+
+    const completar = page.getByTestId("perfil-faltante").getByRole("link", { name: "Completar mi perfil" });
+    await expect(completar).toBeVisible();
+    await expect(page.getByRole("button", { name: "Enviar a revisión" })).toHaveCount(0);
+    const disponible = page.getByRole("button", { name: "Estoy disponible ahora" });
+    await expect(disponible).toBeVisible();
+    expect(await disponible.evaluate((el) => getComputedStyle(el).backgroundImage)).toBe("none");
+    expect(await ambares(page)).toBe(1);
+  });
+}

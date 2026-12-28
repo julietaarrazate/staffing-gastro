@@ -16,6 +16,10 @@ falla, sin un botón para completarlo.
   perfil»), que lleva a la bienvenida y vuelve a «Perfil». Con el formulario de verificación a
   la vista el botón va quieto, para que la pantalla siga con una sola acción en tomate.
 
-**Pruebas:** `frontend/e2e/perfil-suave.spec.ts`, tres casos nuevos (reintentar; el cartel en
-claro y en oscuro, en teléfono y en compu). Con el código de antes no había «Reintentar» ni
-cartel.
+- Sin ese formulario (identidad en revisión o ya verificada) el cartel es la acción y «Estoy
+  disponible ahora» va quieta: el revisor encontró que quedaban las dos en tomate.
+- «Reintentar» vuelve a pedir también las ganancias, si no habían llegado.
+
+**Pruebas:** `frontend/e2e/perfil-suave.spec.ts`, cinco casos nuevos (reintentar; el cartel en
+claro y en oscuro, en teléfono y en compu; sin perfil con la identidad en revisión y con la
+identidad verificada). Con el código de antes no había «Reintentar» ni cartel.

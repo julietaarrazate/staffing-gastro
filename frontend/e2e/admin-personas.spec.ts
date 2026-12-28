@@ -276,15 +276,83 @@ const BAJA = {
   photo_url: null,
 };
 
-async function setupBaja(page: Page) {
+async function setupBaja(page: Page, extra: object = {}) {
   await setup(page);
   await page.route("**/api/v1/admin/users/u-baja", (route) =>
     route.fulfill(
-      json({ user: BAJA, worker: null, company: null, identity_status: null, recent_shifts: [], tickets: [] })
+      json({
+        user: BAJA,
+        worker: null,
+        company: null,
+        identity_status: null,
+        recent_shifts: [],
+        tickets: [],
+        ...extra,
+      })
     )
   );
   await page.route("**/api/v1/admin/users/u-baja/*", (route) => route.fulfill(json([])));
 }
+
+// Lo encontró el revisor: con la ficha ya a la vista, la de un comercio
+// eliminado ofrecía «Registrar compromiso» (el bloque «Plan»), en tomate.
+const COMERCIO_DE_BAJA = {
+  company: {
+    name: "Bodegón Don Pepe",
+    city: "Palermo",
+    address: null,
+    category: null,
+    rating: 0,
+    events_published: 0,
+    on_time_payment_rate: 0,
+    payments_recorded: 0,
+    late_cancellations: 0,
+  },
+  subscription: {
+    plan_code: "free",
+    plan_name: "Gratis",
+    chosen_plan_code: null,
+    chosen_plan_name: null,
+    chosen_plan_at: null,
+    commitment: null,
+  },
+};
+
+test("la ficha de un comercio eliminado no ofrece registrar un compromiso de pago", async ({ page }) => {
+  // El mismo comercio, todavía activo, sí lo ofrece: así la prueba no pasa
+  // porque el bloque «Plan» no se haya dibujado por otro motivo.
+  await setupBaja(page, { ...COMERCIO_DE_BAJA, user: { ...BAJA, role: "employer", status: "active" } });
+  await page.goto("/admin/personas/u-baja");
+  await expect(page.getByText("Compromiso de pago")).toBeVisible();
+
+  await page.unroute("**/api/v1/admin/users/u-baja");
+  await page.route("**/api/v1/admin/users/u-baja", (route) =>
+    route.fulfill(
+      json({
+        user: { ...BAJA, role: "employer" },
+        worker: null,
+        identity_status: null,
+        recent_shifts: [],
+        tickets: [],
+        ...COMERCIO_DE_BAJA,
+      })
+    )
+  );
+  await page.reload();
+  await expect(page.getByTestId("cuenta-eliminada")).toBeVisible();
+  await expect(page.getByText("Compromiso de pago")).toHaveCount(0);
+});
+
+test("en la lista, una cuenta eliminada no figura con el mail «sin confirmar»", async ({ page }) => {
+  await setup(page);
+  await page.route(/\/api\/v1\/admin\/users\?/, (route) => route.fulfill(json([BAJA, ANA])));
+  await page.goto("/admin/personas");
+  const fila = page.getByRole("link", { name: /Cuenta eliminada/ });
+  await expect(fila).toContainText("Eliminado");
+  await expect(fila).not.toContainText("sin confirmar");
+  // La que sí tiene que confirmar lo sigue diciendo.
+  await expect(page.getByRole("link", { name: /Ana Mozo/ })).toContainText("Email sin confirmar");
+});
 
 test("la ficha de una cuenta eliminada lo dice y no ofrece nada que dé error", async ({ page }) => {
   await setupBaja(page);

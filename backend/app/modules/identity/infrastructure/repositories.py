@@ -438,6 +438,11 @@ class SqlAlchemyUserRepository(UserRepository):
             stmt = stmt.where(UserModel.status == status.value)
         if verified is not None:
             stmt = stmt.where(UserModel.is_verified.is_(verified))
+            if not verified and status is None:
+                # Una cuenta eliminada queda «sin confirmar» (la dirección que
+                # le queda no es de nadie), pero no es alguien a quien le falte
+                # confirmar el mail.
+                stmt = stmt.where(UserModel.status != UserStatus.DELETED.value)
         if roles is not None:
             stmt = stmt.where(UserModel.role.in_([r.value for r in roles]))
         if created_before is not None:

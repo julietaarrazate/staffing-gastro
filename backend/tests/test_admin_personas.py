@@ -293,3 +293,53 @@ async def test_una_cuenta_eliminada_no_rompe_personas_ni_su_ficha(client, sessio
     ficha = await client.get(f"/api/v1/admin/users/{worker_id}", headers=p["admin"])
     assert ficha.status_code == 200, ficha.text
     assert ficha.json()["user"]["email"] == f"baja-{worker_id}@eliminada.invalid"
+
+
+async def test_a_un_comercio_eliminado_no_se_le_registra_un_compromiso_de_pago(
+    client, session_factory
+):
+    """Lo encontró el revisor del arreglo de arriba: con la ficha de una cuenta
+    eliminada ya a la vista, «Registrar compromiso» seguía andando sobre un
+    comercio que ya no es de nadie. Volvía a crear la suscripción que la baja
+    había borrado y ese compromiso entraba en los números del panel."""
+    p = await _people(client, session_factory)
+    employer_id = await _user_id(session_factory, "bodegon@staffya.com")
+    baja = await client.post(
+        "/api/v1/auth/me/delete", headers=p["employer"], json={"password": DEFAULT_PASSWORD}
+    )
+    assert baja.status_code == 204, baja.text
+
+    ficha = await client.get(f"/api/v1/admin/users/{employer_id}", headers=p["admin"])
+    assert ficha.status_code == 200, ficha.text
+    assert ficha.json()["user"]["status"] == "deleted"
+
+    url = f"/api/v1/admin/users/{employer_id}/payment-commitment"
+    registrar = await client.put(
+        url, headers=p["admin"], json={"plan_code": "pro", "price_ars": 30000}
+    )
+    assert registrar.status_code == 404, registrar.text
+    assert (await client.delete(url, headers=p["admin"])).status_code == 404
+
+
+async def test_sin_confirmar_no_trae_a_las_cuentas_eliminadas(client, session_factory):
+    """Una cuenta eliminada queda con el mail «sin confirmar» (la dirección que
+    le queda no es de nadie), pero no es alguien a quien le falte confirmarlo:
+    no va en ese filtro de Personas."""
+    p = await _people(client, session_factory)
+    worker_id = await _user_id(session_factory, "ana.mozo@staffya.com")
+    baja = await client.post(
+        "/api/v1/auth/me/delete", headers=p["worker"], json={"password": DEFAULT_PASSWORD}
+    )
+    assert baja.status_code == 204, baja.text
+
+    todas = await client.get("/api/v1/admin/users", headers=p["admin"])
+    assert worker_id in [u["id"] for u in todas.json()]
+    eliminada = next(u for u in todas.json() if u["id"] == worker_id)
+    assert eliminada["is_verified"] is False
+
+    sin_confirmar = await client.get("/api/v1/admin/users?verified=false", headers=p["admin"])
+    assert sin_confirmar.status_code == 200, sin_confirmar.text
+    assert worker_id not in [u["id"] for u in sin_confirmar.json()]
+    # El filtro «Eliminados» no existe en la pantalla, pero el estado sí filtra.
+    eliminadas = await client.get("/api/v1/admin/users?status=deleted", headers=p["admin"])
+    assert [u["id"] for u in eliminadas.json()] == [worker_id]

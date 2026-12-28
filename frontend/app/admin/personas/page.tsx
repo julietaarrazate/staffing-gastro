@@ -210,7 +210,9 @@ export default function AdminPeoplePage() {
     />
   );
   const filas = users.map((u) => {
-    const marcaEmail = emailBadge(u.role, u.is_verified);
+    // A una cuenta eliminada no le falta confirmar nada: la dirección que le
+    // queda no es de nadie.
+    const marcaEmail = u.status === "deleted" ? null : emailBadge(u.role, u.is_verified);
     return (
     <li key={u.id}>
       <Link
