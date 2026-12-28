@@ -1147,10 +1147,17 @@ class SqlAlchemyShiftRepository(ShiftRepository):
                 or_(ShiftModel.latitude.is_(None), ShiftModel.longitude.is_(None)),
                 (d_lat * d_lat + d_lng * d_lng * lng_scale).asc(),
                 ShiftModel.created_at.desc(),
+                ShiftModel.id,
             )
         else:
             # Urgentes primero, luego los más recientes.
-            stmt = stmt.order_by(ShiftModel.urgent.desc(), ShiftModel.created_at.desc())
+            stmt = stmt.order_by(
+                ShiftModel.urgent.desc(), ShiftModel.created_at.desc(), ShiftModel.id
+            )
+        # El `id` desempata en los dos órdenes: los puestos de un evento
+        # comparten lugar, urgencia y hora de creación, y sin desempate la
+        # base los devuelve en cualquier orden. Con `offset`, la página
+        # siguiente repetía unos y salteaba otros.
         result = await self._session.execute(stmt.limit(limit).offset(offset))
         return [_to_entity(m) for m in result.scalars().all()]
 
@@ -1178,8 +1185,9 @@ class SqlAlchemyShiftRepository(ShiftRepository):
                 )
             )
         # Sin LIMIT a propósito (ver el puerto). Orden estable para que el
-        # resultado no dependa del motor.
-        stmt = stmt.order_by(ShiftModel.created_at.desc())
+        # resultado no dependa del motor: quien llama corta la página después
+        # de medir, y los puestos de un evento comparten hora de creación.
+        stmt = stmt.order_by(ShiftModel.created_at.desc(), ShiftModel.id)
         result = await self._session.execute(stmt)
         return [_to_entity(m) for m in result.scalars().all()]
 
