@@ -18,7 +18,10 @@ from app.core.config import settings
 from app.main import app
 from app.modules.identity.api import routes as identity_routes
 from app.modules.identity.application import services as identity_services
+from app.modules.identity.api.dependencies import get_google_verifier
 from app.modules.identity.domain.exceptions import EmailAlreadyConfirmedError
+from app.modules.identity.domain.google_verifier import GoogleIdentity
+from app.modules.identity.domain.value_objects import NO_PASSWORD_HASH
 from app.modules.identity.infrastructure.models import (
     EmailVerificationTokenModel,
     PasswordResetTokenModel,
@@ -28,6 +31,7 @@ from app.modules.identity.infrastructure.repositories import SqlAlchemyUserRepos
 from app.modules.notification.api.dependencies import get_email_sender
 from app.modules.notification.domain.email_sender import EmailPriority
 from app.modules.notification.infrastructure.fake_email_sender import FakeEmailSender
+from tests.test_google_auth import _FakeGoogleVerifier
 from tests.conftest import (
     DEFAULT_PASSWORD,
     access_token_of,
@@ -586,4 +590,154 @@ async def test_un_enlace_de_recuperacion_pedido_justo_antes_de_corregir_nace_ven
         assert enlace.email_version == cuenta.email_version - 1
 
     assert (await _usar_recuperacion(client, recuperacion)).status_code == 400
+
+
+async def test_despues_de_corregir_se_puede_pedir_la_recuperacion_sin_esperar_al_enlace_viejo(
+    client: AsyncClient, mails: FakeEmailSender
+):
+    """Lo encontró la segunda revisión: el enlace que salió a la dirección
+    vieja ya no sirve, pero seguía contando como «uno pedido hace menos de 5
+    minutos». Quien corregía y pedía la recuperación a la dirección buena
+    recibía un «listo» y ningún mail."""
+    headers = await _alta(client)
+    await _pedir_recuperacion(client, MAL)
+    assert (await _corregir(client, headers)).status_code == 200
+    antes = len(mails.sent)
+
+    await _pedir_recuperacion(client, BIEN)
+
+    assert len(mails.sent) == antes + 1
+    assert mails.sent[-1].to == BIEN
+    assert "/restablecer?token=" in mails.sent[-1].html
+    usado = await _usar_recuperacion(client, _token(mails.sent[-1].html))
+    assert usado.status_code in (200, 204), usado.text
+    # La espera sigue valiendo para los enlaces de la dirección de hoy.
+    antes = len(mails.sent)
+    await _pedir_recuperacion(client, BIEN)
+    await _pedir_recuperacion(client, BIEN)
+    assert len(mails.sent) == antes + 1
+
+
+async def test_los_pedidos_a_la_direccion_vieja_no_gastan_el_tope_del_dia_de_la_nueva(
+    client: AsyncClient,
+    mails: FakeEmailSender,
+    session_factory: async_sessionmaker[AsyncSession],
+):
+    headers = await _alta(client)
+    for _ in range(identity_services.PASSWORD_RESET_MAX_PER_DAY):
+        await _pedir_recuperacion(client, MAL)
+        # Fuera de la espera de 5 minutos, adentro del día.
+        async with session_factory() as session:
+            await session.execute(
+                update(PasswordResetTokenModel).values(
+                    created_at=datetime.now(timezone.utc) - timedelta(minutes=10)
+                )
+            )
+            await session.commit()
+    assert [m.to for m in mails.sent].count(MAL) == 1 + identity_services.PASSWORD_RESET_MAX_PER_DAY
+    assert (await _corregir(client, headers)).status_code == 200
+    antes = len(mails.sent)
+
+    await _pedir_recuperacion(client, BIEN)
+
+    assert len(mails.sent) == antes + 1
+    assert mails.sent[-1].to == BIEN
+
+
+async def test_entrar_con_google_y_corregir_a_la_vez_no_le_da_la_cuenta_a_la_casilla_vieja(
+    client: AsyncClient,
+    mails: FakeEmailSender,
+    session_factory: async_sessionmaker[AsyncSession],
+    monkeypatch,
+):
+    """La carrera con Google (segunda revisión): quien tiene la casilla de la
+    dirección mal escrita entra con Google; el ingreso lee la cuenta y, antes
+    de que la tome («verificada, sin contraseña, sesiones cerradas»), la
+    dueña corrige la dirección. Google probó la dirección vieja: no se queda
+    con la cuenta, que ya tiene otra."""
+    headers = await _alta(client)
+    escribir = SqlAlchemyUserRepository.change_credentials
+
+    async def la_duenia_corrige_justo_antes(self, user, *, now, consuming_reset_token=None):
+        async with session_factory() as session:
+            repo = SqlAlchemyUserRepository(session)
+            actual = await repo.get_by_id(user.id)
+            await repo.change_unconfirmed_email(actual, BIEN)
+        return await escribir(self, user, now=now, consuming_reset_token=consuming_reset_token)
+
+    monkeypatch.setattr(
+        SqlAlchemyUserRepository, "change_credentials", la_duenia_corrige_justo_antes
+    )
+    app.dependency_overrides[get_google_verifier] = lambda: _FakeGoogleVerifier(
+        GoogleIdentity(email=MAL, email_verified=True, full_name="Otra Persona")
+    )
+    try:
+        ingreso = await client.post("/api/v1/auth/google", json={"id_token": "tok"})
+    finally:
+        app.dependency_overrides.pop(get_google_verifier, None)
+
+    assert ingreso.status_code == 401, ingreso.text
+    assert "access_token" not in ingreso.text
+    async with session_factory() as session:
+        cuenta = (await session.execute(select(UserModel))).scalar_one()
+    assert cuenta.email == BIEN
+    assert cuenta.is_verified is False
+    assert cuenta.hashed_password != NO_PASSWORD_HASH
+    # La dueña sigue adentro y entra con su contraseña.
+    assert (await _yo(client, headers))["email"] == BIEN
+    assert "access_token" in await login(client, BIEN)
+
+
+async def test_sin_correccion_de_por_medio_google_sigue_tomando_la_cuenta_sin_confirmar(
+    client: AsyncClient, mails: FakeEmailSender, session_factory: async_sessionmaker[AsyncSession]
+):
+    """Lo de siempre no cambia: Google prueba la dirección de la cuenta y la
+    cuenta queda de quien la probó."""
+    await _alta(client, email=BIEN)
+    app.dependency_overrides[get_google_verifier] = lambda: _FakeGoogleVerifier(
+        GoogleIdentity(email=BIEN, email_verified=True, full_name="Ana Mozo")
+    )
+    try:
+        ingreso = await client.post("/api/v1/auth/google", json={"id_token": "tok"})
+    finally:
+        app.dependency_overrides.pop(get_google_verifier, None)
+
+    assert ingreso.status_code == 200, ingreso.text
+    async with session_factory() as session:
+        cuenta = (await session.execute(select(UserModel))).scalar_one()
+    assert cuenta.is_verified is True
+    assert cuenta.hashed_password == NO_PASSWORD_HASH
+
+
+async def test_corregir_borra_los_rechazos_que_eran_de_la_direccion_anterior(
+    client: AsyncClient,
+    mails: FakeEmailSender,
+    session_factory: async_sessionmaker[AsyncSession],
+):
+    """El proveedor rechazó tres veces la dirección mal escrita y la cuenta
+    quedó fuera del reintento automático. Si al corregir el mail justo no
+    sale, la dirección buena tiene que volver a entrar en ese reintento."""
+    headers = await _alta(client)
+    async with session_factory() as session:
+        await session.execute(
+            update(UserModel).values(
+                confirmation_sent_at=None,
+                confirmation_failed_attempts=3,
+                confirmation_last_attempt_at=datetime.now(timezone.utc),
+            )
+        )
+        await session.commit()
+    mails.blocked = set(EmailPriority)
+
+    response = await _corregir(client, headers)
+
+    assert response.json() == {"email": BIEN, "mail_sent": False}
+    async with session_factory() as session:
+        cuenta = (await session.execute(select(UserModel))).scalar_one()
+        pendientes = await SqlAlchemyUserRepository(session).list_unconfirmed_never_mailed(
+            max_failed_attempts=3, limit=10
+        )
+    # Los tres rechazos eran de la otra dirección: no cuentan contra ésta.
+    assert cuenta.confirmation_failed_attempts < 3
+    assert [u.email for u in pendientes] == [BIEN]
 

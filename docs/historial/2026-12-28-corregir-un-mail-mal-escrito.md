@@ -31,6 +31,16 @@ mismo lugar y la app no tenía dónde corregirla. Esa persona no podía postular
   (`password_reset_tokens.email_version`, en la misma migración): no sirve si la dirección cambió,
   y la escritura de la contraseña nueva lleva la versión leída, así que tampoco pasa si los dos
   pedidos llegan a la vez.
+- **Lo que pidió la segunda vuelta de la revisión:** el enlace de recuperación que salió a la
+  dirección vieja ya no cuenta para la espera de 5 minutos ni para el tope del día de la dirección
+  nueva (quien corregía y pedía la recuperación recibía un «listo» y ningún mail); entrar con
+  Google con la dirección vieja justo mientras la dueña corrige no se queda con la cuenta (la
+  escritura que la toma también lleva la versión leída, y el ingreso se corta); y al corregir se
+  borran los rechazos del proveedor, que eran de la dirección anterior, para que el reintento
+  automático vuelva a probar la buena si el mail no salió.
+- **Límite conocido:** dos correcciones de la misma cuenta que lleguen a la vez podrían pasar por
+  uno el tope de 5 enlaces por día (el turno se suelta antes de guardar el enlace nuevo). Las
+  correcciones tienen además su propio tope de 3 por día.
 - **Con los términos pendientes también se puede corregir:** la banda se ve en esas pantallas, igual
   que «Reenviar mail» (`test_freno_terminos_excepciones.py`).
 - **Lo que se dijo del pedido anterior se borra al corregir:** si antes había tocado «Reenviar
@@ -42,6 +52,6 @@ mismo lugar y la app no tenía dónde corregirla. Esa persona no podía postular
 **Lo que no cambia:** con el email confirmado la dirección no se cambia desde la app (sigue siendo
 por hola@oido.com.ar). Los recordatorios de los 3 y 7 días siguen contando desde el primer mail.
 
-**Pruebas:** `backend/tests/test_corregir_email.py` (27), `frontend/components/CorregirEmail.test.tsx`,
+**Pruebas:** `backend/tests/test_corregir_email.py` (32), `frontend/components/CorregirEmail.test.tsx`,
 `frontend/lib/mail-mal-escrito.test.ts`, casos nuevos en `EmailSinConfirmar.test.tsx` y
 `AvisoMail.test.tsx`, y `frontend/e2e/corregir-email.spec.ts` (claro y oscuro).

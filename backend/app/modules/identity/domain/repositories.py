@@ -106,7 +106,10 @@ class UserRepository(ABC):
         transacción (ADR-0041); `user.session_generation` queda con la nueva.
 
         Devuelve `False`, sin haber escrito nada, si el token ya no servía
-        (otro pedido lo gastó antes, o venció)."""
+        (otro pedido lo gastó antes, o venció) o si la cuenta corrigió su
+        dirección después de que se leyó `user` (`email_version` distinta):
+        quien llama probó ser dueño de una dirección que ya no es la de la
+        cuenta."""
 
     @abstractmethod
     async def get_by_id(self, user_id: UUID) -> User | None:

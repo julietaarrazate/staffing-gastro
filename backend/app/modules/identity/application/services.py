@@ -648,7 +648,15 @@ class IdentityService:
         # La contraseña vieja y las sesiones abiertas con ella se van juntas,
         # en una transacción: si quedara una sin la otra, quien creó la
         # cuenta seguiría adentro.
-        await self._users.change_credentials(user, now=datetime.now(timezone.utc))
+        claimed = await self._users.change_credentials(user, now=datetime.now(timezone.utc))
+        if not claimed:
+            # La cuenta corrigió su dirección entre que se la leyó y esta
+            # escritura (`correct_unconfirmed_email`): Google probó la
+            # dirección anterior, que ya no es la de la cuenta. No se
+            # escribió nada y no se entra; un intento nuevo ya no encuentra
+            # cuenta con esa dirección.
+            logger.info("google.claim_lost_to_email_correction", extra={"user_id": str(user.id)})
+            raise GoogleTokenInvalidError()
         await self._close_live_connections(user.id)
         logger.info("google.claimed_unverified_account", extra={"user_id": str(user.id)})
         await self._send_claimed_account_email(user)
@@ -1252,12 +1260,25 @@ class IdentityService:
         await self._reset_tokens.tomar_turno(user.id)
         try:
             now = datetime.now(timezone.utc)
+            # La espera y el tope del día cuentan los enlaces que salieron a la
+            # dirección de hoy. Los que salieron a una dirección que después
+            # se corrigió ya no sirven (`email_version`) y fueron a otra
+            # casilla: si contaran, quien corrige se quedaría sin poder
+            # recuperar la contraseña por culpa de un mail que nunca le llegó.
             latest = await self._reset_tokens.get_latest_unused_for_user(user.id)
-            if latest is not None and latest.created_within(PASSWORD_RESET_RESEND_WINDOW, now):
+            if (
+                latest is not None
+                and latest.email_version == user.email_version
+                and latest.created_within(PASSWORD_RESET_RESEND_WINDOW, now)
+            ):
                 return
-            recientes = await self._reset_tokens.list_latest_for_user(
-                user.id, PASSWORD_RESET_MAX_PER_DAY
-            )
+            recientes = [
+                t
+                for t in await self._reset_tokens.list_latest_for_user(
+                    user.id, PASSWORD_RESET_MAX_PER_DAY
+                )
+                if t.email_version == user.email_version
+            ]
             if len(recientes) >= PASSWORD_RESET_MAX_PER_DAY and all(
                 t.created_within(PASSWORD_RESET_DAY, now) for t in recientes
             ):

@@ -218,30 +218,23 @@ class SqlAlchemyUserRepository(UserRepository):
                     .execution_options(synchronize_session=False)
                 )
             changes = changed_since_read(user.persisted_state, _user_values(user))
-            if consuming_reset_token is not None:
-                # El enlace salió a una dirección: si la cuenta la corrigió
-                # entre que se leyó y esta escritura
-                # (`change_unconfirmed_email` sube `email_version`), el enlace
-                # quedó en una casilla que ya no es la suya. No se escribe
-                # nada: ni la contraseña, ni la confirmación, ni el gasto del
-                # enlace.
-                still_theirs = await self._session.execute(
-                    update(UserModel)
-                    .where(UserModel.id == user.id)
-                    .where(UserModel.email_version == user.email_version)
-                    .values(**(changes or {"email_version": user.email_version}))
-                    .execution_options(synchronize_session=False)
-                )
-                if still_theirs.rowcount != 1:
-                    await self._session.rollback()
-                    return False
-            elif changes:
-                await self._session.execute(
-                    update(UserModel)
-                    .where(UserModel.id == user.id)
-                    .values(**changes)
-                    .execution_options(synchronize_session=False)
-                )
+            # Quien llama probó ser dueño de la dirección que leyó: el enlace
+            # de recuperación salió a ella, o Google la verificó. Si la cuenta
+            # la corrigió entre esa lectura y esta escritura
+            # (`change_unconfirmed_email` sube `email_version`), la prueba es
+            # de una casilla que ya no es la de la cuenta. No se escribe nada:
+            # ni la contraseña, ni la confirmación, ni el gasto del enlace, ni
+            # el cierre de sesiones.
+            still_theirs = await self._session.execute(
+                update(UserModel)
+                .where(UserModel.id == user.id)
+                .where(UserModel.email_version == user.email_version)
+                .values(**(changes or {"email_version": user.email_version}))
+                .execution_options(synchronize_session=False)
+            )
+            if still_theirs.rowcount != 1:
+                await self._session.rollback()
+                return False
             generation = await _close_all_sessions(self._session, user.id, now)
             if generation is None:
                 raise ValueError("El usuario no existe")
@@ -352,7 +345,16 @@ class SqlAlchemyUserRepository(UserRepository):
                 .where(UserModel.id == user.id)
                 .where(UserModel.is_verified.is_(False))
                 .where(UserModel.email_version == user.email_version)
-                .values(email=new_email, email_version=UserModel.email_version + 1)
+                .values(
+                    email=new_email,
+                    email_version=UserModel.email_version + 1,
+                    # Los rechazos del proveedor eran de la dirección
+                    # anterior. Si el mail a la nueva no sale ahora, el
+                    # reintento automático (`list_unconfirmed_never_mailed`)
+                    # tiene que volver a probarla, y no darla por perdida.
+                    confirmation_failed_attempts=0,
+                    confirmation_last_attempt_at=None,
+                )
                 .execution_options(synchronize_session=False)
             )
             await self._session.commit()
