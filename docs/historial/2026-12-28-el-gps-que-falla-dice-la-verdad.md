@@ -1,4 +1,4 @@
-# Si el teléfono no logra ubicarse, se prueba de nuevo y se dice qué pasó (#PR)
+# Si el teléfono no logra ubicarse, se prueba de nuevo y se dice qué pasó (#983)
 
 **Pedido:** Abril (2026-12-28): repasar todo lo que tenga que ver con geolocalización antes de la
 beta y arreglar lo que se pueda. Es la segunda parte del GEO2 de la lista privada.

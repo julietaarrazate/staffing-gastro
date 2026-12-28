@@ -1,4 +1,4 @@
-# Quien está en la puerta marca la llegada aunque el local tenga el punto en el centro del barrio (#PR)
+# Quien está en la puerta marca la llegada aunque el local tenga el punto en el centro del barrio (#983)
 
 **Pedido:** Abril (2026-12-28): repasar todo lo que tenga que ver con geolocalización antes de la
 beta y arreglar lo que se pueda. Es el GEO2 de la lista privada.

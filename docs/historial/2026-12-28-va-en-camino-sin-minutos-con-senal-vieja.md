@@ -1,4 +1,4 @@
-# «Va en camino» no promete minutos con una señal vieja (#PR)
+# «Va en camino» no promete minutos con una señal vieja (#983)
 
 **Pedido:** Abril (2026-12-28): repasar todo lo que tenga que ver con geolocalización antes de la
 beta y arreglar lo que se pueda. Es el GEO6 de la lista privada.
