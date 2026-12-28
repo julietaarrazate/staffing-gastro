@@ -63,6 +63,7 @@ class AdminWorkerSummaryResponse(BaseModel):
     punctuality_samples: int = 0
     cancellations: int = 0
     no_shows: int = 0
+    arrival_reports: int = 0
     level: str
 
 
@@ -357,6 +358,7 @@ class TodayCountsResponse(BaseModel):
     urgent_uncovered: int
     no_shows_today: int
     open_problems: int = 0
+    arrival_reviews: int = 0
 
 
 class TodayNumbersResponse(BaseModel):

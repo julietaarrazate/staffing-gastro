@@ -24,6 +24,8 @@ export interface AdminInbox {
   noShowsToday: number | null;
   /** Turnos en pausa por un aviso de problema, de cualquier día (ADR-0057). */
   openProblems: number | null;
+  /** Llegadas avisadas sin ubicación que el comercio no contestó (ADR-0061). */
+  arrivalReviews: number | null;
 }
 
 const EMPTY: AdminInbox = {
@@ -33,6 +35,7 @@ const EMPTY: AdminInbox = {
   urgentUncovered: null,
   noShowsToday: null,
   openProblems: null,
+  arrivalReviews: null,
 };
 
 const AdminInboxContext = createContext<{
@@ -96,6 +99,7 @@ export function AdminInboxProvider({
       noShowsToday: today?.no_shows_today ?? null,
       // Viene en el mismo pedido. Un servidor anterior no lo manda: cero.
       openProblems: today ? (today.open_problems ?? 0) : null,
+      arrivalReviews: today ? (today.arrival_reviews ?? 0) : null,
     });
     setLoaded(true);
   }, [token]);

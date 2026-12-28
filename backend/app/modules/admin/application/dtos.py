@@ -153,6 +153,9 @@ class AdminWorkerSummary:
     cancellations: int
     no_shows: int
     level: str
+    # Cuántas veces avisó que llegó sin ubicación (ADR-0061). No pesa en nada:
+    # es para ver si alguien lo usa seguido.
+    arrival_reports: int = 0
 
 
 @dataclass
@@ -311,6 +314,8 @@ class TodayCounts:
     urgent_uncovered: int
     no_shows_today: int
     open_problems: int = 0
+    # Llegadas avisadas sin ubicación que esperan a la administración (ADR-0061).
+    arrival_reviews: int = 0
 
 
 @dataclass

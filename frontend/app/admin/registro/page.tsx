@@ -44,6 +44,7 @@ const ACCIONES: Record<string, { verbo: string; a: boolean }> = {
   corregir_nombre: { verbo: "corrigió el nombre de", a: false },
   cerrar_turno: { verbo: "cerró un turno", a: false },
   resolver_problema: { verbo: "resolvió el aviso de problema de un turno", a: false },
+  resolver_llegada: { verbo: "resolvió una llegada avisada sin ubicación", a: false },
   registrar_compromiso: { verbo: "registró el compromiso de pago de", a: false },
   borrar_compromiso: { verbo: "borró el compromiso de pago de", a: false },
   borrar_contacto_encuesta: { verbo: "borró el contacto de una respuesta de la encuesta", a: false },
@@ -89,6 +90,10 @@ function Fila({ accion }: { accion: AdminAction }) {
         (accion.action === "resolver_problema" ? (
           <p className="mt-0.5 text-sm text-ink-soft">
             Resultado: {RESULTADOS.find((r) => r.valor === accion.reason)?.texto ?? accion.reason}
+          </p>
+        ) : accion.action === "resolver_llegada" ? (
+          <p className="mt-0.5 text-sm text-ink-soft">
+            Resultado: {accion.reason === "llego" ? "Sí, llegó" : "No se presentó"}
           </p>
         ) : (
           <p className="mt-0.5 text-sm text-ink-soft">Motivo: {accion.reason}</p>

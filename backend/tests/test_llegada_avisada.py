@@ -423,6 +423,16 @@ async def test_a_las_dos_horas_sin_respuesta_no_queda_ausente_va_a_revision(
     for headers in (worker, employer):
         visto = (await client.get(f"{API}/shifts/{shift_id}", headers=headers)).json()
         assert visto["arrival_in_review"] is True
+    # La portada «Hoy» de la administración lo cuenta, aparte de los problemas.
+    hoy = (await client.get(f"{API}/admin/today", headers=admin)).json()
+    assert hoy["arrival_reviews"] == 1
+    assert hoy["open_problems"] == 0
+    # Y la ficha de la persona dice cuántas veces avisó sin ubicación.
+    ficha = (
+        await client.get(f"{API}/admin/users/{en_revision['worker_user_id']}", headers=admin)
+    ).json()
+    assert ficha["worker"]["arrival_reports"] == 1
+    assert ficha["worker"]["no_shows"] == 0
 
 
 @pytest.mark.asyncio

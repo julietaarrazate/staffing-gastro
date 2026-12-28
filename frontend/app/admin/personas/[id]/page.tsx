@@ -430,6 +430,10 @@ export default function AdminPersonPage() {
         <Fact label="Nivel" value={levelLabel(detail.worker.level)} />
         <Fact label="Cancelaciones" value={detail.worker.cancellations} />
         <Fact label="No se presentó" value={detail.worker.no_shows} />
+        {/* ADR-0061: sólo si lo usó, para ver quién avisa sin ubicación seguido. */}
+        {(detail.worker.arrival_reports ?? 0) > 0 && (
+          <Fact label="Avisó la llegada sin ubicación" value={detail.worker.arrival_reports ?? 0} />
+        )}
         <Fact label="Experiencia" value={`${detail.worker.years_experience} años`} />
         <Fact label="Disponible" value={detail.worker.is_available ? "Sí" : "No"} />
       </div>

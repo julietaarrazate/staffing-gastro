@@ -799,8 +799,8 @@ function MatchesContent() {
     // "Va en camino": debajo de "Llegué" y sólo con el turno confirmado. El
     // backend además exige estar dentro de las 2h previas al inicio, así que en
     // un turno de mañana el botón devuelve el error explicando desde cuándo se
-    // puede.
-    const enCamino = shift.status === "confirmado" && (
+    // puede. Si ya avisó que llegó (ADR-0061) no se ofrece: no está viajando.
+    const enCamino = shift.status === "confirmado" && !avisada && (
       <EnRouteToggle
         shiftId={shift.id}
         token={token}

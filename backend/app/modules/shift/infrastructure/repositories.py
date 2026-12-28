@@ -1366,10 +1366,23 @@ class SqlAlchemyShiftRepository(ShiftRepository):
                 ShiftModel.problem_resolved_at.is_(None),
             )
         )
+        # Los mismos que lista `list_with_arrival_in_review` (ADR-0061).
+        llegadas = await self._session.scalar(
+            select(func.count())
+            .select_from(ShiftModel)
+            .where(
+                ShiftModel.arrival_review_at.is_not(None),
+                ShiftModel.arrival_reported_at.is_not(None),
+                ShiftModel.status.in_(
+                    [ShiftStatus.CONFIRMADO.value, ShiftStatus.EN_CAMINO.value]
+                ),
+            )
+        )
         return ShiftTodayCounts(
             urgent_uncovered=row.urgent_uncovered or 0,
             no_shows_today=row.no_shows_today or 0,
             open_problems=abiertos or 0,
+            arrival_reviews=llegadas or 0,
         )
 
     async def count_day_activity(

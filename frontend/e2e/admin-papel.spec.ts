@@ -108,6 +108,8 @@ test("problemas: las salidas se tocan desde los renglones y se confirman", async
   const resueltos: unknown[] = [];
   await prepararGuardian(page, "admin", "light");
   await page.route("**/api/v1/admin/shift-problems", (r) => (resueltos.length ? r.fulfill(json([])) : r.fallback()));
+  // Acá no hay llegadas avisadas sin confirmar (ADR-0061): con alguna, la pantalla no dice «no hay nada».
+  await page.route("**/api/v1/admin/arrival-reviews", (r) => r.fulfill(json([])));
   await page.route("**/api/v1/admin/shift-problems/c7/resolve", (r) => {
     resueltos.push(r.request().postDataJSON());
     return r.fulfill({ status: 204 });

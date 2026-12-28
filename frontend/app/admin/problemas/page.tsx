@@ -5,6 +5,9 @@
 // por qué, lee la consulta, y lo cierra con uno de cuatro resultados. Mientras
 // no lo resuelve, el turno no se cierra ni le cambia la reputación a nadie; a
 // los 7 días se cierra solo, sin efectos.
+//
+// Arriba, sólo si hay alguna, las llegadas avisadas sin ubicación que el
+// comercio no contestó (ADR-0061): `LlegadasSinConfirmar`.
 
 import { useCallback, useEffect, useState } from "react";
 import Link from "next/link";
@@ -40,17 +43,8 @@ import BloqueAdmin, { Etiqueta, TarjetaPapel } from "@/components/admin/BloqueAd
 import { AdminHeading } from "@/components/admin/AdminStats";
 import { TarjetaAdmin } from "@/components/admin/CompuAdmin";
 import { useAdminInbox } from "@/components/admin/AdminInbox";
+import LlegadasSinConfirmar, { Persona } from "@/components/admin/LlegadasSinConfirmar";
 import { useEsCompu } from "@/lib/use-es-compu";
-
-function Persona({ nombre, userId, respaldo }: { nombre: string | null; userId: string | null; respaldo: string }) {
-  const texto = nombre ?? respaldo;
-  if (!userId) return <span className="font-semibold">{texto}</span>;
-  return (
-    <Link href={`/admin/personas/${userId}`} className="py-3 font-semibold underline underline-offset-2 lg:py-0">
-      {texto}
-    </Link>
-  );
-}
 
 type FilaDeProblema = {
   problema: ShiftProblem;
@@ -234,6 +228,9 @@ export default function AdminProblemasPage() {
   const [error, setError] = useState<string | null>(null);
   const [elegido, setElegido] = useState<{ problema: ShiftProblem; resultado: ResultadoDeProblema } | null>(null);
   const [resolviendo, setResolviendo] = useState(false);
+  // Llegadas avisadas sin confirmar (ADR-0061): con alguna pendiente, la
+  // pantalla no dice que no hay nada.
+  const [llegadas, setLlegadas] = useState(0);
   const compu = useEsCompu();
 
   const cargar = useCallback(async () => {
@@ -297,6 +294,8 @@ export default function AdminProblemasPage() {
         ))}
       </ul>
     );
+  // Sin problemas pero con llegadas pendientes: el «no hay nada» sobra.
+  const soloLlegadas = problemas !== null && problemas.length === 0 && llegadas > 0;
   const opcion = elegido ? RESULTADOS.find((r) => r.valor === elegido.resultado) : null;
   const confirmar = (
     <Modal
@@ -329,7 +328,8 @@ export default function AdminProblemasPage() {
             <ErrorBanner message={error} onRetry={() => void cargar()} />
           </div>
         )}
-        <TarjetaAdmin className="admin-c12">{lista}</TarjetaAdmin>
+        <LlegadasSinConfirmar compu onResuelta={recargarPendientes} onCantidad={setLlegadas} />
+        {!soloLlegadas && <TarjetaAdmin className="admin-c12">{lista}</TarjetaAdmin>}
         {confirmar}
       </div>
     );
@@ -341,11 +341,13 @@ export default function AdminProblemasPage() {
     ...(problemas?.length === 0
       ? []
       : [{ valor: primero ? cuantoFalta(primero) : null, rotulo: "Para que se cierre solo" }]),
+    ...(llegadas > 0 ? [{ valor: llegadas, rotulo: llegadas === 1 ? "Llegada sin confirmar" : "Llegadas sin confirmar" }] : []),
   ];
   return (
     <div>
       {encabezado}
       <BloqueAdmin titulo="Problemas" bajada={bajada} cifras={cifras} />
+      <LlegadasSinConfirmar compu={false} onResuelta={recargarPendientes} onCantidad={setLlegadas} />
       {error && (
         <div className="mt-3">
           <ErrorBanner message={error} onRetry={() => void cargar()} />
@@ -353,7 +355,7 @@ export default function AdminProblemasPage() {
       )}
       {problemas === null ? (
         !error && <div className="mt-3">{lista}</div>
-      ) : problemas.length === 0 ? (
+      ) : soloLlegadas ? null : problemas.length === 0 ? (
         <TarjetaPapel className="mt-3 pb-8 [&>[data-estado-vacio]]:mt-0 [&>[data-estado-vacio]]:pt-8">{lista}</TarjetaPapel>
       ) : (
         <ul className="mt-3 flex flex-col gap-6">

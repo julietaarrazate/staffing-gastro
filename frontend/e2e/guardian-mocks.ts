@@ -225,6 +225,26 @@ const PROBLEMAS = () => [
   },
 ];
 
+/** Una llegada avisada sin ubicación que el comercio no contestó (`GET /admin/arrival-reviews`, ADR-0061). */
+export const LLEGADAS_SIN_CONFIRMAR = () => [
+  {
+    shift_id: "c9",
+    title: null,
+    position: "bartender",
+    status: "confirmado",
+    start_at: haceMin(150),
+    end_at: haceMin(-330),
+    company_name: "Bar Lavalle",
+    company_user_id: "u1",
+    worker_name: "Ana Gómez",
+    worker_user_id: "u0",
+    worker_arrival_reports: 2,
+    reported_at: haceMin(155),
+    review_since: haceMin(30),
+    closes_alone_at: haceMin(-(7 * 24 * 60 - 30)),
+  },
+];
+
 const VACIABLES: RegExp[] = [
   /^\/shifts\/(feed|mine|me)$/,
   /^\/applications\/mine$/,
@@ -233,7 +253,7 @@ const VACIABLES: RegExp[] = [
   /^\/favorites$/,
   /^\/chats$/,
   /^\/support\/tickets(\/mine)?$/,
-  /^\/admin\/(leads|users|shift-problems)$/,
+  /^\/admin\/(leads|users|shift-problems|arrival-reviews)$/,
   /^\/identity\/claims\/pending$/,
 ];
 
@@ -302,6 +322,7 @@ function contestar(rol: Rol, route: Route, vacio = false) {
   if (ruta === "/identity/claims/pending/summary") return ok({ total: 2, oldest_submitted_at: "2026-10-20T12:00:00Z", waiting_application: 1 });
   if (ruta === "/admin/today") return ok({ urgent_uncovered: 2, no_shows_today: 1, open_problems: 1 });
   if (ruta === "/admin/shift-problems") return ok(PROBLEMAS());
+  if (ruta === "/admin/arrival-reviews") return ok(LLEGADAS_SIN_CONFIRMAR());
   if (ruta === "/admin/users") return ok(USERS);
   if (/^\/admin\/users\/[^/]+$/.test(ruta)) return ok(DETALLE_USUARIO);
   if (/^\/admin\/users\/[^/]+\/reviews$/.test(ruta)) return ok(RESENAS_DE_PERSONA);

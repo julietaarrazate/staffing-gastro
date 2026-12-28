@@ -157,6 +157,9 @@ class ShiftTodayCounts:
     # Turnos en pausa por un aviso de problema sin resolver (ADR-0057). No es
     # «de hoy»: cuenta todos los abiertos, porque esperan a la administración.
     open_problems: int = 0
+    # Llegadas avisadas sin ubicación que el comercio no contestó (ADR-0061):
+    # también esperan a la administración, de cualquier día.
+    arrival_reviews: int = 0
 
 
 class ShiftRepository(ABC):

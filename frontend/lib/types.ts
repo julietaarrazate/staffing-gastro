@@ -620,6 +620,26 @@ export interface ShiftProblem {
   closes_alone_at: string;
 }
 
+/** Una llegada avisada sin ubicación que el comercio no contestó, para la
+ *  administración (`GET /admin/arrival-reviews`, ADR-0061). */
+export interface ArrivalReview {
+  shift_id: string;
+  title: string | null;
+  position: WorkerSkill;
+  start_at: string;
+  end_at: string;
+  status: ShiftStatus;
+  company_name: string | null;
+  company_user_id: string | null;
+  worker_name: string | null;
+  worker_user_id: string | null;
+  /** Cuántas veces esa persona avisó sin ubicación, contando ésta. */
+  worker_arrival_reports: number;
+  reported_at: string;
+  review_since: string;
+  closes_alone_at: string;
+}
+
 export type NotificationType =
   | "shift_assigned"
   | "shift_confirmed"
@@ -838,6 +858,8 @@ export interface AdminWorkerSummary {
   punctuality_samples?: number;
   cancellations: number;
   no_shows: number;
+  /** Cuántas veces avisó que llegó sin ubicación (ADR-0061). Un servidor anterior no lo manda. */
+  arrival_reports?: number;
   level: string;
 }
 
@@ -1075,6 +1097,8 @@ export interface AdminTodayCounts {
   no_shows_today: number;
   /** Turnos en pausa por un aviso de problema (ADR-0057). Un servidor anterior no lo manda. */
   open_problems?: number;
+  /** Llegadas avisadas sin ubicación que el comercio no contestó (ADR-0061). Ídem. */
+  arrival_reviews?: number;
 }
 
 export interface PeriodSummary {

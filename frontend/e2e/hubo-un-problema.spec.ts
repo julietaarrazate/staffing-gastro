@@ -160,6 +160,8 @@ for (const [tema, ancho] of COMBOS) {
     );
     // Sin resolver contesta el guardián (un aviso); resuelto, la lista queda vacía.
     await page.route("**/api/v1/admin/shift-problems", (r) => (resueltos.length ? r.fulfill(json([])) : r.fallback()));
+    // Acá no hay llegadas avisadas sin confirmar (ADR-0061): con alguna, la pantalla no dice «no hay nada».
+    await page.route("**/api/v1/admin/arrival-reviews", (r) => r.fulfill(json([])));
     await page.route("**/api/v1/admin/shift-problems/c7/resolve", (r) => {
       resueltos.push(r.request().postDataJSON());
       return r.fulfill({ status: 204 });
