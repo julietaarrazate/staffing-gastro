@@ -13,6 +13,9 @@ from tests.conftest import auth_headers
 
 API = "/api/v1"
 EN_EL_LOCAL = {"latitude": -34.58, "longitude": -58.43}
+# La dirección escrita es lo que dice que el punto del turno es exacto: sin
+# ella (sólo el barrio) la llegada no se rechaza por distancia (J10, 2026-12-27).
+DIRECCION_DEL_LOCAL = "Honduras 5200, Palermo"
 EN_SU_CASA = {"latitude": -34.70, "longitude": -58.60}
 
 # Fechas que no son del reloj del turno: moverlas no simula nada.
@@ -59,6 +62,7 @@ async def publicado(
             "start_at": empieza.isoformat(),
             "end_at": (empieza + dura).isoformat(),
             "pay_amount": "70000.00",
+            "address": DIRECCION_DEL_LOCAL,
             "city": "Palermo",
             **EN_EL_LOCAL,
         },

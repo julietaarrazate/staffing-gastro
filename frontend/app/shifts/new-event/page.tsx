@@ -367,6 +367,9 @@ function NewEventWizard({
   const usingCompanyPlace = companyPlace != null && !changingPlace;
   const place = usingCompanyPlace ? companyPlace : pickedPlace;
   const city = place?.city ?? "";
+  // Sólo el local tiene dirección escrita; «en otra zona» es un barrio (igual
+  // que el turno suelto, `shifts/new`).
+  const address = usingCompanyPlace ? (companyPlace?.address ?? null) : null;
   const latitude = place?.latitude ?? null;
   const longitude = place?.longitude ?? null;
   const hasPlace = place != null && city.trim() !== "";
@@ -415,7 +418,7 @@ function NewEventWizard({
 
   async function submit(publicarIgual = false) {
     if (!token || !canSubmit) return;
-    const pedido = armarPedido({ name, startAt, endAt, city, latitude, longitude, dressCode, urgent, tips, meal, roles });
+    const pedido = armarPedido({ name, startAt, endAt, address, city, latitude, longitude, dressCode, urgent, tips, meal, roles });
     // Una key por pedido: el mismo pedido la reusa (hasta 23 h) y cualquier
     // cambio sale con otra.
     const intento = `create-event:${JSON.stringify(pedido)}`;
@@ -700,6 +703,9 @@ function NewEventWizard({
             ? "Marcá «Está todo bien» para publicar."
             : null;
   const canNext = faltaAlArmar === null;
+  // Si sólo falta el nombre, «Publicar evento» apagado lleva a escribirlo.
+  const soloFaltaElNombre =
+    faltaAlArmar === null && name.trim() === "" && (chequeo === null || confirmado) && !submitting && !tapGuard.locked;
   // Desde «Editar» el botón vuelve al chequeo igual: el motivo queda como aviso.
   const motivoSeguir = conMotivo(faltaAlArmar, volverAlChequeo ? "" : " para seguir");
   const motivo = ultimoPaso ? (puedePublicar ? null : motivoPublicar) : motivoSeguir;
@@ -776,6 +782,7 @@ function NewEventWizard({
           className={claseBoton}
           disabled={!puedePublicar || tapGuard.locked}
           aria-describedby={!puedePublicar && motivo ? idMotivo : undefined}
+          alTocarApagado={soloFaltaElNombre ? () => enfocar("evento-nombre") : undefined}
           loading={submitting && !confirmando}
           textoCargando="Publicando…"
           // Con chequeo previo, «Publicar» pide la confirmación final.

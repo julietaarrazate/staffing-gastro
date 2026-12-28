@@ -14,6 +14,7 @@ export interface Cuando {
 }
 
 export const FRANJAS = [
+  { id: "manana", nombre: "Mañana", entra: "08:00", sale: "16:00" },
   { id: "mediodia", nombre: "Mediodía", entra: "11:00", sale: "16:00" },
   { id: "tarde", nombre: "Tarde", entra: "16:00", sale: "20:00" },
   { id: "noche", nombre: "Noche", entra: "20:00", sale: "02:00" },

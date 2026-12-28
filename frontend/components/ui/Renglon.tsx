@@ -158,11 +158,12 @@ export function RenglonCampo({
 }) {
   return (
     <li>
-      <label className={cn(propios.renglon, propios.conCampo)}>
+      <label className={cn(propios.renglon, propios.conCampo, "foco-contenedor")}>
         {icono}
         <b className="text-fila font-bold">{titulo}</b>
         <input
           type="text"
+          data-foco-contenedor
           aria-label={nombre}
           value={valor}
           onChange={(e) => onCambiar(e.target.value)}

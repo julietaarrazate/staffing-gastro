@@ -76,6 +76,7 @@ export default function Button({
   "aria-label": ariaLabel,
   "aria-describedby": describedBy,
   motivoApagado,
+  alTocarApagado,
 }: {
   children?: ReactNode;
   onClick?: () => void;
@@ -116,9 +117,14 @@ export default function Button({
    * principal apagado no tiene su motivo.
    */
   motivoApagado?: ReactNode;
+  /** El botón apagado igual contesta: se ve y se anuncia apagado
+   *  (`aria-disabled`), y al tocarlo corre esto (llevar a lo que falta) en vez
+   *  de `onClick`. No usar en un `type="submit"`. */
+  alTocarApagado?: () => void;
 }) {
   const idMotivo = useId();
   const apagado = disabled || loading;
+  const responde = disabled && !loading && alTocarApagado !== undefined;
   const conMotivo = motivoApagado !== undefined;
   const mostrarMotivo = conMotivo && disabled && !loading && motivoApagado !== null && motivoApagado !== "";
   const describe = [mostrarMotivo ? idMotivo : null, describedBy].filter(Boolean).join(" ") || undefined;
@@ -152,8 +158,10 @@ export default function Button({
     <button
       type={type}
       form={form}
-      onClick={onClick}
-      disabled={apagado}
+      onClick={responde ? alTocarApagado : onClick}
+      disabled={apagado && !responde}
+      aria-disabled={responde || undefined}
+      data-apagado-responde={responde ? "" : undefined}
       aria-busy={loading}
       aria-label={contesto ? undefined : ariaLabel}
       aria-describedby={describe}

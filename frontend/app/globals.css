@@ -12146,7 +12146,8 @@ button.pase-mosaico-tarjeta {
   text-shadow: none;
 }
 :root:root .boton-relieve:not(:where(.estilo-relieve *)):disabled,
-:root:root .boton:not(:where(.estilo-relieve *)):disabled {
+:root:root .boton:not(:where(.estilo-relieve *)):disabled,
+:root:root .boton[data-apagado-responde] {
   background: var(--pase-apagado);
   color: var(--pase-apagado-tinta);
 }

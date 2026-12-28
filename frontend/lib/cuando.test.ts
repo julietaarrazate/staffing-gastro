@@ -7,6 +7,7 @@ import {
   diaCompleto,
   esDia,
   esFechaYHora,
+  FRANJAS,
   franjaDe,
   hoyEnArgentina,
   mesCorto,
@@ -45,6 +46,11 @@ describe("cuándo es", () => {
     expect(correrHora("23:30", 30)).toBe("00:00");
     expect(correrHora("00:00", -30)).toBe("23:30");
     expect(correrHora("20:15", 30)).toBe("20:45");
+  });
+
+  it("«Mañana», de 8 a 16, es la primera de los horarios de siempre", () => {
+    expect(franjaDe("08:00", "16:00")).toBe("manana");
+    expect(FRANJAS.map((f) => f.id)).toEqual(["manana", "mediodia", "tarde", "noche"]);
   });
 
   it("marca la franja sólo si las horas coinciden", () => {

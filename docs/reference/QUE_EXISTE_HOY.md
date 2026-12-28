@@ -289,10 +289,17 @@ listados más abajo.
   (`/turno/[id]`) trae `address`, con «Cómo llegar» por la dirección escrita
   (`frontend/lib/como-llegar.ts`: coordenadas si las hay, si no la dirección) y
   `jobLocation.address.streetAddress` en el JSON-LD (`lib/seo.ts`). **Límites que
-  quedan:** un turno «en otra zona» (elegido a mano) y un turno de evento NO
-  tienen dirección exacta: `address: null` (el servidor nunca la completa con la
-  del local, y la vista pública omite la de un turno con `event_id`); y las
-  **coordenadas exactas siguen fuera de la respuesta pública**. La caché del
+  quedan:** un turno o un evento «en otra zona» (elegido a mano) NO tiene
+  dirección exacta: `address: null` y, como punto, el centro del barrio (el
+  servidor nunca la completa con la del local). Un **evento en el local** sí la
+  lleva desde el 2026-12-27 (`armarPedido`, `frontend/lib/evento.ts`), pero la
+  vista pública sigue omitiendo la de todo turno con `event_id`; y las
+  **coordenadas exactas siguen fuera de la respuesta pública**. **La llegada y
+  la dirección:** estar a 300 m sólo se exige si el turno tiene dirección escrita
+  (`Shift.has_exact_location`); con sólo el barrio se acepta desde cualquier
+  lado, porque el centro del barrio puede quedar a más de un kilómetro del lugar
+  (prueba de Julieta, 2026-12-27: Plaza Serrano, 1.301 m). Falta que «en otra
+  zona» pida la dirección exacta. La caché del
   Worker de `/turno/[id]` (`frontend/cloudflare/turno-cache.mjs`, clave sólo la
   ruta, fresca 60 s y vigente 10 min) no cambia: no guarda nada de sesión, sólo
   hay más datos públicos (una dirección corregida tarda a lo sumo ese rato en

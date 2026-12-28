@@ -721,7 +721,9 @@ async def test_first_location_report_notifies_employer_once(client: AsyncClient)
 
 # --- Geocerca de llegada/salida: 300 m alrededor del local ---
 
-LOCAL = {"latitude": -34.58, "longitude": -58.43}
+# Un turno EN el local lleva su dirección escrita: es lo que dice que el punto es
+# exacto (sin ella es el centro de un barrio, ver más abajo).
+LOCAL = {"latitude": -34.58, "longitude": -58.43, "address": "Honduras 5200, Palermo"}
 # 1° de latitud ≈ 111,19 km: 0,00045° ≈ 50 m, 0,0025° ≈ 278 m, 0,0029° ≈ 322 m, 0,009° ≈ 1 km.
 
 
@@ -787,6 +789,78 @@ async def test_check_out_far_from_venue_is_rejected(client: AsyncClient):
     near = await _check(client, shift_id, worker, "check-out", -0.00045)
     assert near.status_code == 200
     assert near.json()["status"] == "check_out"
+
+
+# --- Sólo el barrio: no hay punto exacto contra el que medir (J10, 2026-12-27) ---
+#
+# Un turno o un evento «en otra zona» guarda el CENTRO del barrio como punto. La
+# prueba de Julieta: con Palermo elegido, en Plaza Serrano la llegada contestaba
+# «Tenés que estar en el local (estás a 1301 metros)», y a las 2 horas la
+# persona figuraba ausente. Sin dirección escrita no se rechaza por distancia.
+
+SOLO_EL_BARRIO = {"city": "Palermo, CABA", "latitude": LOCAL["latitude"], "longitude": LOCAL["longitude"]}
+
+
+async def test_con_solo_el_barrio_la_llegada_no_se_rechaza_por_distancia(client: AsyncClient):
+    shift_id, _e, worker = await _confirmed_shift(
+        client, "barrio_e1@staffya.com", "barrio_w1@staffya.com", **SOLO_EL_BARRIO
+    )
+    res = await _check(client, shift_id, worker, "check-in", 0.0117)  # ~1300 m
+    assert res.status_code == 200, res.text
+    assert res.json()["status"] == "check_in"
+
+
+async def test_con_solo_el_barrio_la_salida_antes_de_hora_tampoco(client: AsyncClient):
+    shift_id, _e, worker = await _confirmed_shift(
+        client, "barrio_e2@staffya.com", "barrio_w2@staffya.com", **SOLO_EL_BARRIO, **_en_curso()
+    )
+    assert (await _check(client, shift_id, worker, "check-in", 0.0117)).status_code == 200
+    res = await _check(client, shift_id, worker, "check-out", 0.0117)
+    assert res.status_code == 200, res.text
+    assert res.json()["status"] == "check_out"
+
+
+async def test_una_direccion_en_blanco_no_cuenta_como_direccion(client: AsyncClient):
+    shift_id, _e, worker = await _confirmed_shift(
+        client, "barrio_e3@staffya.com", "barrio_w3@staffya.com", **SOLO_EL_BARRIO, address="   "
+    )
+    assert (await _check(client, shift_id, worker, "check-in", 0.0117)).status_code == 200
+
+
+async def test_un_evento_en_el_local_pide_estar_ahi_y_uno_en_otra_zona_no(client: AsyncClient):
+    """El evento lleva la dirección cuando es en el local (J11a): ahí sí se mide."""
+    employer = await _employer_with_company(client, "barrio_e4@staffya.com")
+    now = datetime.now(timezone.utc)
+    base = {
+        "start_at": (now + timedelta(minutes=10)).isoformat(),
+        "end_at": (now + timedelta(hours=5)).isoformat(),
+        "roles": [{"position": "mozo", "count": 1, "pay_amount": "50000"}],
+        **SOLO_EL_BARRIO,
+    }
+
+    async def llega_de_lejos(nombre: str, mail: str, **lugar):
+        worker, worker_profile_id = await _worker_with_profile(client, mail, nombre)
+        creado = await client.post(
+            "/api/v1/shifts/events", headers=employer, json={"name": nombre, **base, **lugar}
+        )
+        assert creado.status_code == 201, creado.text
+        shift_id = creado.json()["shifts"][0]["id"]
+        elegida = await client.post(
+            f"/api/v1/shifts/{shift_id}/assign",
+            headers=employer,
+            json={"worker_profile_id": worker_profile_id},
+        )
+        assert elegida.status_code == 200, elegida.text
+        confirmo = await client.post(f"/api/v1/shifts/{shift_id}/confirm", headers=worker)
+        assert confirmo.status_code == 200, confirmo.text
+        return await _check(client, shift_id, worker, "check-in", 0.0117)  # ~1300 m
+
+    en_el_local = await llega_de_lejos("En el local", "barrio_w4@staffya.com", address=LOCAL["address"])
+    assert en_el_local.status_code == 400
+    assert "Tenés que estar en el local" in en_el_local.json()["detail"]
+
+    en_otra_zona = await llega_de_lejos("En otra zona", "barrio_w5@staffya.com")
+    assert en_otra_zona.status_code == 200, en_otra_zona.text
 
 
 async def test_check_in_without_shift_coordinates_is_accepted(client: AsyncClient):

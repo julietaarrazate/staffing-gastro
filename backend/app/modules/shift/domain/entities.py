@@ -99,7 +99,10 @@ EARLY_CHECKIN_WINDOW = timedelta(minutes=30)
 
 # Radio máximo entre la posición informada y el local para marcar llegada o
 # salida (aprobado por Julieta, 2026-10-14). Si el turno no tiene coordenadas
-# no hay contra qué comparar y la marca se acepta como antes.
+# no hay contra qué comparar y la marca se acepta como antes. Tampoco se mide
+# si el turno no tiene dirección escrita (`Shift.has_exact_location`): «en otra
+# zona» guarda el centro del barrio, que puede quedar a más de un kilómetro
+# del lugar de verdad (prueba de Julieta, 2026-12-27).
 CHECK_RADIUS_KM = 0.3
 
 # "Va en camino" (2026-09): cuánto antes del turno el trabajador puede empezar
@@ -1065,12 +1068,24 @@ class Shift:
         self.en_route_announced_at = None
         self.departure_reminder_sent_at = None
 
+    @property
+    def has_exact_location(self) -> bool:
+        """Si el punto del turno es un lugar exacto y no el centro de un
+        barrio. Lo dice la dirección escrita: la lleva el turno (o el evento)
+        publicado EN el local; uno «en otra zona» sólo eligió el barrio y
+        guarda su centro como punto, para avisar a quien está cerca."""
+        return bool(self.address and self.address.strip())
+
     def _ensure_at_venue(
         self, latitude: float, longitude: float, action: str, *, que_hacer: str = ""
     ) -> None:
         """Rechaza la marca si la posición está a más de `CHECK_RADIUS_KM` del
-        local. Sin coordenadas en el turno no se puede verificar: se acepta.
+        local. Sin coordenadas en el turno, o con sólo el barrio (ver
+        `has_exact_location`), no hay contra qué medir: se acepta, para que
+        nadie figure ausente estando en el lugar.
         `que_hacer` es una frase más para el mensaje, si hay otra salida."""
+        if not self.has_exact_location:
+            return
         distance_km = haversine_km(latitude, longitude, self.latitude, self.longitude)
         if distance_km is None or distance_km <= CHECK_RADIUS_KM:
             return

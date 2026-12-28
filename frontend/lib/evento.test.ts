@@ -42,6 +42,7 @@ describe("armarPedido", () => {
       name: "Boda",
       startAt: "2027-03-05T21:00",
       endAt: "2027-03-05T02:00",
+      address: null,
       city: "",
       latitude: null,
       longitude: null,
@@ -58,6 +59,7 @@ describe("armarPedido", () => {
       name: "Boda",
       start_at: "2027-03-05T21:00:00-03:00",
       end_at: "2027-03-06T02:00:00-03:00",
+      address: null,
       city: null,
       latitude: null,
       longitude: null,
@@ -70,6 +72,28 @@ describe("armarPedido", () => {
         { position: "bartender", count: 1, pay_amount: "40000", start_at: "2027-03-05T18:00:00-03:00", end_at: "2027-03-06T01:00:00-03:00" },
       ],
     });
+  });
+
+  // J11a (prueba de Julieta, 2026-12-27): el evento en el local no mandaba la
+  // dirección, así que quien iba no sabía a qué puerta y el servidor no tenía
+  // con qué saber que el punto era exacto.
+  it("en el local lleva la dirección escrita; con sólo el barrio, ninguna", () => {
+    const base = {
+      name: "Boda",
+      startAt: "2027-03-05T21:00",
+      endAt: "2027-03-06T02:00",
+      city: "Palermo",
+      latitude: -34.5875,
+      longitude: -58.43,
+      dressCode: "",
+      urgent: false,
+      tips: false,
+      meal: false,
+      roles: [rolNuevo("mozo", { payAmount: "30000" })],
+    };
+    expect(armarPedido({ ...base, address: " Honduras 5200, Palermo " }).address).toBe("Honduras 5200, Palermo");
+    expect(armarPedido({ ...base, address: null }).address).toBeNull();
+    expect(armarPedido({ ...base, address: "  " }).address).toBeNull();
   });
 });
 

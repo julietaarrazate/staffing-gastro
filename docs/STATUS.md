@@ -28,7 +28,7 @@ Una línea por PR abierto: quién, área, PR. Se agrega al abrir el PR y se borr
 mismo PR que se mergea (`CLAUDE.md` → «Dos cuentas, un repo»). Si vas a tocar un área
 de esta lista que no es tuya, avisá primero.
 
-- Nadie por ahora.
+- **Abril** · Auditoría antes de la beta: lo que Julieta encontró probando el 27/12 y la lista de arreglos (fila 9 de la tabla de abajo y las que sigan). En curso, PR #981. Lo que viene toca el Panel del comercio con un evento (`/shifts`), «Buscar» y «Publicar un turno»: avisar antes de tocar esas tres pantallas.
 
 ---
 
@@ -51,6 +51,7 @@ todas (2026-12-24); **cada paso a producción lleva su «sí»**. Cuando no qued
 | 7 | «Hubo un problema»: cualquiera de las dos partes avisa que un turno salió mal antes de que se cierre solo; el turno queda en pausa y lo resuelve la administración ([historial](./historial/2026-12-26-hubo-un-problema.md), [ADR-0057](./adr/ADR-0057-hubo-un-problema.md)) | ✅ En producción (#964) |
 | 8 | «Publicar turno» no cambia un turno que ya está publicado: antes de tocar un turno que ya existía mira que siga siendo un borrador, y el Panel suelta el borrador de la pestaña ([historial](./historial/2026-12-26-publicar-turno-no-pisa-el-publicado.md)) | ✅ En producción (#967) |
 | Fase 1 | No perder lo que uno escribe: editar un turno, los chats y Soporte, el motivo cuando falla una postulación y el aviso del teléfono ([historial](./historial/2026-12-26-no-perder-lo-escrito.md)) | ✅ En producción (#966) |
+| 9 | Lo que Julieta encontró probando en su teléfono (27/12), primera parte: la llegada no se rechaza por distancia cuando el turno sólo tiene el barrio, las cuentas invitadas nacen de prueba, el evento en el local lleva su dirección, «Mañana» entre los horarios, y dos detalles del último paso del evento ([historial](./historial/2026-12-27-llegada-sin-direccion-exacta-e-invitadas-de-prueba.md)) | 🟡 PR #981, espera el «sí» |
 
 El 2026-12-24 se repasó lo que ya estaba en producción (nada para volver atrás) y se evaluaron
 los 39 puntos más chicos que quedaban: por qué cada cosa está así, quién lo decidió y si el

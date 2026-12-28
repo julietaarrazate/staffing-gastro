@@ -443,7 +443,7 @@ class IdentityService:
     async def guest_login(self, pin: str, role: UserRole) -> TokenPair:
         """Acceso de invitado (beta): valida el PIN de `GUEST_ACCESS_PIN` y
         entra en la cuenta invitada compartida del rol pedido, creándola la
-        primera vez. El tester sólo pone el PIN — nunca se exponen
+        primera vez, marcada de prueba. El tester sólo pone el PIN — nunca se exponen
         credenciales, y la cuenta invitada tiene contraseña imposible (no se
         puede loguear por email/contraseña). Sin PIN configurado, el acceso
         invitado está apagado."""
@@ -464,6 +464,11 @@ class IdentityService:
                         full_name=name,
                         role=role,
                         is_verified=True,
+                        # No es de ninguna persona: nace en el arenero
+                        # (ADR-0049). Sin la marca, lo que publicaba una
+                        # invitada les llegaba a personas reales y entraba al
+                        # mapa del sitio (prueba de Julieta, 2026-12-27).
+                        is_test_account=True,
                     )
                 )
             except EmailAlreadyExistsError:

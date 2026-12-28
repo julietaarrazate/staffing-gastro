@@ -36,6 +36,7 @@ from app.modules.support.infrastructure.models import SupportMessageModel
 from app.modules.worker.domain.value_objects import WorkerSkill
 from tests._plazos import (
     API,
+    DIRECCION_DEL_LOCAL,
     EN_EL_LOCAL,
     EN_SU_CASA,
     accion,
@@ -68,6 +69,7 @@ def _turno(estado: ShiftStatus = ShiftStatus.CHECK_IN) -> Shift:
         status=estado,
         worker_profile_id=uuid4(),
         check_in_at=FIN - 6 * HORA,
+        address=DIRECCION_DEL_LOCAL,
         **EN_EL_LOCAL,
     )
 
@@ -105,6 +107,14 @@ def test_antes_del_fin_tiene_que_estar_en_el_local():
     assert turno.status is ShiftStatus.CHECK_IN
     turno.check_out(**EN_EL_LOCAL, now=FIN - MINUTO)
     assert turno.check_out_latitude == EN_EL_LOCAL["latitude"]
+
+
+def test_con_solo_el_barrio_la_salida_antes_del_fin_no_se_rechaza_por_distancia():
+    """«En otra zona» guarda el centro del barrio: no es el lugar (J10)."""
+    turno = _turno()
+    turno.address = None
+    turno.check_out(**EN_SU_CASA, now=FIN - MINUTO)
+    assert turno.status is ShiftStatus.CHECK_OUT
 
 
 def test_ya_se_fue_vale_desde_que_termina_el_horario():

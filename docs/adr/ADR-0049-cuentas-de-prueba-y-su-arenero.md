@@ -23,7 +23,10 @@ real habría visto turnos de un comercio de prueba (y podría postularse). Lo
    asiento en el registro (`marcar_cuenta_de_prueba`,
    `desmarcar_cuenta_de_prueba`). Sólo trabajadores y comercios: la admin no
    está en ningún arenero. «Personas» tiene el filtro «De prueba». Las dos
-   cuentas de «Ver como» nacen marcadas.
+   cuentas de «Ver como» nacen marcadas. **Desde el 2026-12-27 también las dos
+   invitadas** de «Explorar sin cuenta» (`guest_login`; la migración 0086 marcó
+   las que ya existían): sin la marca, lo que publicaba una invitada les llegaba
+   a personas reales y entraba al mapa del sitio.
 2. **El arenero: lo de prueba sólo se cruza con lo de prueba** (la regla,
    `identity/domain/cuentas_de_prueba.py`: `se_cruzan`). Un trabajador de
    prueba ve en el feed, Buscar y el mapa sólo turnos de comercios de prueba,
