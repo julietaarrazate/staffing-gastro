@@ -46,3 +46,10 @@ primeras fallan con el código de antes). `frontend/components/EmailSinConfirmar
 y `frontend/components/acceso/AvisoMail.test.tsx` (una); seis de las siete fallan con el código
 de antes. `frontend/e2e/email-sin-confirmar.spec.ts`: la banda con «ya salió uno hace poco», en
 claro y en oscuro.
+
+**Segunda revisión (2026-12-28):** quedaba un borde. Con el más viejo de los cinco enlaces del día
+a punto de cumplir las 24 horas y el último recién enviado, la hora prometida era la del tope («en
+dos minutos»), y a esa hora el pedido todavía contestaba «muy pronto» por la espera de cinco
+minutos del último. Ahora, en ese caso, la hora que se muestra es la más tardía de las dos.
+Prueba: `test_reenviar_con_el_tope_por_liberarse_no_promete_antes_de_los_cinco_minutos`, que además
+pide de nuevo a la hora prometida y comprueba que sale.

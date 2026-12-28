@@ -1402,10 +1402,19 @@ class IdentityService:
                     key=_naive,
                     default=None,
                 )
-                return ResendVerificationResult(
-                    ResendVerificationOutcome.DAILY_CAP,
-                    _desde(mas_viejo, EMAIL_VERIFICATION_DAY),
+                vuelve = _desde(mas_viejo, EMAIL_VERIFICATION_DAY)
+                # Si para entonces el último todavía no cumplió su espera,
+                # manda esa hora: prometer la del tope era prometer un
+                # momento en que el pedido iba a contestar «muy pronto».
+                ultimo = await self._verification_tokens.get_latest_unused_for_user(user.id)
+                espera = (
+                    _desde(ultimo.created_at, EMAIL_VERIFICATION_RESEND_WINDOW)
+                    if ultimo is not None
+                    else None
                 )
+                if vuelve is not None and espera is not None and espera > vuelve:
+                    vuelve = espera
+                return ResendVerificationResult(ResendVerificationOutcome.DAILY_CAP, vuelve)
             latest = await self._verification_tokens.get_latest_unused_for_user(user.id)
             if latest is not None and latest.created_within(
                 EMAIL_VERIFICATION_RESEND_WINDOW, now

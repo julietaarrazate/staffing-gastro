@@ -487,6 +487,40 @@ async def test_reenviar_con_el_tope_recien_alcanzado_no_promete_cinco_minutos(
     assert len(fake_email_sender.sent) == tope
 
 
+async def test_reenviar_con_el_tope_por_liberarse_no_promete_antes_de_los_cinco_minutos(
+    client: AsyncClient,
+    fake_email_sender: FakeEmailSender,
+    session_factory: async_sessionmaker[AsyncSession],
+):
+    """Lo encontró la segunda revisión de X13: con el más viejo de los cinco
+    enlaces a dos minutos de cumplir el día y el último recién salido, la
+    hora prometida era «en dos minutos», y a esa hora todavía frenaba la
+    espera de cinco minutos del último."""
+    tope = identity_services.EMAIL_VERIFICATION_MAX_PER_DAY
+    await register_user(client, email="verdad_borde@staffya.com")
+    sesion = await login(client, "verdad_borde@staffya.com")
+    headers = {"Authorization": f"Bearer {sesion['access_token']}"}
+    # El primero queda a 23 h 58 min; los otros cuatro, con seis minutos entre sí.
+    esperas = [timedelta(hours=23, minutes=40)] + [timedelta(minutes=6)] * (tope - 2)
+    for espera in esperas:
+        await _envejecer_enlaces(session_factory, espera)
+        res = await client.post("/api/v1/auth/me/resend-verification", headers=headers)
+        assert res.json()["outcome"] == "sending"
+
+    res = await client.post("/api/v1/auth/me/resend-verification", headers=headers)
+    body = res.json()
+    assert body["outcome"] == "daily_cap"
+    # No «en dos minutos» (cuando el más viejo cumple el día): a esa hora
+    # el último enlace todavía no cumplió sus cinco minutos.
+    espera_corta = identity_services.EMAIL_VERIFICATION_RESEND_WINDOW
+    assert espera_corta - timedelta(seconds=30) < _faltan(body) <= espera_corta
+
+    # Y a la hora prometida, de verdad se puede.
+    await _envejecer_enlaces(session_factory, _faltan(body) + timedelta(seconds=1))
+    res = await client.post("/api/v1/auth/me/resend-verification", headers=headers)
+    assert res.json()["outcome"] == "sending"
+
+
 async def test_reenviar_desde_adentro_con_el_mail_ya_confirmado_lo_dice(
     client: AsyncClient, fake_email_sender: FakeEmailSender
 ):
