@@ -62,6 +62,12 @@ Antes de tocar algo, leé lo relevante. No dupliques info: referenciá.
   vio (cambia la edición del 2026-11-26) ·
   0057 «hubo un problema»: cualquiera de las dos partes avisa que un turno salió
   mal, el turno queda en pausa y lo resuelve la administración (completa el 0053) ·
+  0058 la barra de arriba es negra y lisa en todos los anchos (ya no es una
+  píldora en el celular) ·
+  0059 «Buscar personas» en dos grupos: quién está ahora y quién es de la zona;
+  14 días sin abrir la app ·
+  0060 orden de los postulantes de un turno urgente (gente del local, después
+  quien no faltó) y persona nueva con calificación neutra (completa el 0031) ·
   0015 turno "no cubierto" (estado nuevo para un turno asignado que nadie
   confirma, o publicado que nadie toma, cuyo horario ya pasó — sin impacto
   de reputación, ventana de gracia según `urgent`) · 0016 bloqueo optimista
