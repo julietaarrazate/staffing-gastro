@@ -3,7 +3,7 @@
 import dynamic from "next/dynamic";
 import { useCallback, useEffect, useState } from "react";
 import { createPortal } from "react-dom";
-import { api } from "@/lib/api";
+import { api, ApiError } from "@/lib/api";
 import { getErrorMessage, isNotFound } from "@/lib/errors";
 import { useAuth } from "@/lib/auth-context";
 import { CompanyProfile } from "@/lib/types";
@@ -71,6 +71,17 @@ export function changedCompanyFields(
   }
   return out;
 }
+
+/** El formulario recién abierto y sin perfil: nada cargado todavía. */
+const SIN_CARGAR: CompanyFields = {
+  name: "",
+  logo_url: null,
+  cover_photo_url: null,
+  address: null,
+  city: null,
+  latitude: null,
+  longitude: null,
+};
 
 const FORM_ID = "form-perfil-comercio";
 
@@ -170,7 +181,18 @@ export default function CompanyProfileForm({
         );
       } else {
         // Todavía no hay perfil: no hay nada que preservar.
-        applyProfile(await api.post<CompanyProfile>("/companies/me/profile", current, token));
+        try {
+          applyProfile(await api.post<CompanyProfile>("/companies/me/profile", current, token));
+        } catch (err) {
+          // 409: el perfil se creó mientras este formulario estaba abierto
+          // (otra pestaña, la bienvenida, o un primer toque cuya respuesta se
+          // perdió). Se sigue como una edición y va sólo lo que la persona
+          // cargó acá: lo que dejó vacío no borra lo que ya está guardado.
+          if (!(err instanceof ApiError && err.status === 409)) throw err;
+          applyProfile(
+            await saveCompanyProfilePart(token, changedCompanyFields(current, SIN_CARGAR))
+          );
+        }
       }
       setExists(true);
       setSaved(true);
