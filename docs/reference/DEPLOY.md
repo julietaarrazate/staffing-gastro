@@ -406,7 +406,11 @@ repo después de un cambio de modelo así el próximo entorno arranca bien.
 
 ## Runbook: interruptor `URGENTE_DIRECTO` (carril urgente, ADR-0034)
 
-Apagado por defecto. Se prende en Render con `URGENTE_DIRECTO=true`. El
+Apagado por defecto en el código. **En producción está prendido desde el
+2026-12-28** (Abril): `URGENTE_DIRECTO=true` en Render, servicio
+`staffya-backend`. Para apagarlo, poner `URGENTE_DIRECTO=false` ahí mismo;
+Render vuelve a desplegar solo y en un par de minutos «Postularme» vuelve a
+ser el de siempre. El
 reconocimiento «Puedo ir ya» se guarda en cada postulación
 (`shift_applications.se_ofrecio_para_ya`) y vale mientras el turno no empiece.
 
