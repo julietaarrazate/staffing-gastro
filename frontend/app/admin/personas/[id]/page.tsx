@@ -199,7 +199,13 @@ export default function AdminPersonPage() {
   // email: son dos verificaciones distintas.
   const identidad = detail.identity_status ? IDENTIDAD[detail.identity_status] : null;
 
-  const marcaEmail = emailBadge(u.role, u.is_verified);
+  // Una cuenta que su dueña eliminó ya no es de nadie: el servidor contesta
+  // «no existe» a reactivarla, confirmarle el mail, entrar con «Ver como»,
+  // hacerla admin o marcarla de prueba. La ficha lo dice en vez de ofrecer
+  // botones que dan error, y no muestra «Email sin confirmar»: la dirección
+  // que queda (`baja-<id>@eliminada.invalid`) no es de nadie.
+  const eliminada = u.status === "deleted";
+  const marcaEmail = eliminada ? null : emailBadge(u.role, u.is_verified);
   const quien = (
     <div className={`flex items-center gap-4 ${compu ? "flex-col items-start" : ""}`}>
       <Avatar src={u.photo_url} name={u.full_name} size={compu ? "grande" : "lg"} />
@@ -226,7 +232,11 @@ export default function AdminPersonPage() {
       </div>
     </div>
   );
-  const acciones = (
+  const acciones = eliminada ? (
+    <p data-testid="cuenta-eliminada" className="text-sm font-semibold text-ink-soft">
+      Esta persona eliminó su cuenta. Ya no se puede reactivar ni cambiar.
+    </p>
+  ) : (
     <>
         {u.role !== "admin" && (
           <Button
@@ -302,7 +312,7 @@ export default function AdminPersonPage() {
     u.role === "worker" &&
     detail.identity_status !== null &&
     detail.identity_status !== "verificada";
-  const cuentaDePrueba = puedeSerDePrueba && (
+  const cuentaDePrueba = puedeSerDePrueba && !eliminada && (
     <div data-testid="cuenta-de-prueba">
       <p className="text-sm text-ink-soft">
         {u.is_test_account

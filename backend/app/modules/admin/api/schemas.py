@@ -14,7 +14,11 @@ class AdminUserResponse(BaseModel):
     model_config = ConfigDict(from_attributes=True)
 
     id: UUID
-    email: EmailStr
+    # `str` y no `EmailStr`: la dirección sale de la base, no hay nada que
+    # validar, y la de una cuenta eliminada (`baja-<id>@eliminada.invalid`) no
+    # pasa esa validación a propósito. Con `EmailStr`, una sola baja hacía
+    # fallar la lista entera de Personas y la ficha de esa cuenta.
+    email: str
     full_name: str
     role: UserRole
     status: UserStatus

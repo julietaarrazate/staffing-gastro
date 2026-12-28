@@ -6,7 +6,7 @@ from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
 from app.modules.identity.infrastructure.repositories import SqlAlchemyUserRepository
-from tests.conftest import auth_headers, make_admin
+from tests.conftest import DEFAULT_PASSWORD, auth_headers, make_admin
 
 pytestmark = pytest.mark.asyncio
 
@@ -268,3 +268,28 @@ async def test_non_admin_cannot_see_people(client, session_factory):
     assert (await client.get("/api/v1/admin/users?q=ana", headers=p["employer"])).status_code == 403
     res = await client.get(f"/api/v1/admin/users/{worker_id}", headers=p["employer"])
     assert res.status_code == 403
+
+
+async def test_una_cuenta_eliminada_no_rompe_personas_ni_su_ficha(client, session_factory):
+    """Quien elimina su cuenta queda en la base con una dirección que no existe
+    (`baja-<id>@eliminada.invalid`). La respuesta del panel pedía un mail
+    «válido» y esa no lo es: la lista entera y la ficha daban error del
+    servidor (auditoría previa a la beta, 2026-12-28)."""
+    p = await _people(client, session_factory)
+    worker_id = await _user_id(session_factory, "ana.mozo@staffya.com")
+    baja = await client.post(
+        "/api/v1/auth/me/delete", headers=p["worker"], json={"password": DEFAULT_PASSWORD}
+    )
+    assert baja.status_code == 204, baja.text
+
+    lista = await client.get("/api/v1/admin/users", headers=p["admin"])
+    assert lista.status_code == 200, lista.text
+    eliminada = next(u for u in lista.json() if u["id"] == worker_id)
+    assert eliminada["email"] == f"baja-{worker_id}@eliminada.invalid"
+    assert eliminada["full_name"] == "Cuenta eliminada"
+    # Las demás siguen ahí: una baja no esconde a nadie.
+    assert "bodegon@staffya.com" in [u["email"] for u in lista.json()]
+
+    ficha = await client.get(f"/api/v1/admin/users/{worker_id}", headers=p["admin"])
+    assert ficha.status_code == 200, ficha.text
+    assert ficha.json()["user"]["email"] == f"baja-{worker_id}@eliminada.invalid"

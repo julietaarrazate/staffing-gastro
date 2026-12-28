@@ -259,6 +259,61 @@ for (const theme of ["light", "dark"] as const) {
   });
 }
 
+// Quien elimina su cuenta sigue figurando en Personas (nombre «Cuenta
+// eliminada», dirección `baja-<id>@eliminada.invalid`), pero ya no es de
+// nadie: el servidor contesta «no existe» a todo lo que la cambie. La ficha
+// ofrecía igual «Reactivar», «Confirmar email», «Ver como», «Hacer admin» y
+// la marca de prueba (auditoría previa a la beta, 2026-12-28).
+const BAJA = {
+  id: "u-baja",
+  email: "baja-u-baja@eliminada.invalid",
+  full_name: "Cuenta eliminada",
+  role: "worker",
+  status: "deleted",
+  is_verified: false,
+  is_test_account: false,
+  created_at: "2026-09-01T12:00:00Z",
+  photo_url: null,
+};
+
+async function setupBaja(page: Page) {
+  await setup(page);
+  await page.route("**/api/v1/admin/users/u-baja", (route) =>
+    route.fulfill(
+      json({ user: BAJA, worker: null, company: null, identity_status: null, recent_shifts: [], tickets: [] })
+    )
+  );
+  await page.route("**/api/v1/admin/users/u-baja/*", (route) => route.fulfill(json([])));
+}
+
+test("la ficha de una cuenta eliminada lo dice y no ofrece nada que dé error", async ({ page }) => {
+  await setupBaja(page);
+  await page.goto("/admin/personas/u-baja");
+  await expect(page.getByTestId("cuenta-eliminada")).toHaveText(
+    "Esta persona eliminó su cuenta. Ya no se puede reactivar ni cambiar."
+  );
+  await expect(page.getByText("Eliminado", { exact: true })).toBeVisible();
+  for (const name of ["Reactivar", "Confirmar email", "Ver como esta persona", "Hacer admin", "Suspender"]) {
+    await expect(page.getByRole("button", { name })).toHaveCount(0);
+  }
+  await expect(page.getByTestId("cuenta-de-prueba")).toHaveCount(0);
+  await expect(page.getByText("Email sin confirmar")).toHaveCount(0);
+});
+
+for (const theme of ["light", "dark"] as const) {
+  test(`captura de la ficha de una cuenta eliminada en ${theme}`, async ({ page }) => {
+    await setTheme(page, theme);
+    await setupBaja(page);
+    await page.setViewportSize({ width: 390, height: 844 });
+    await page.goto("/admin/personas/u-baja");
+    await expect(page.getByTestId("cuenta-eliminada")).toBeVisible();
+    await page.screenshot({ path: `test-results/admin-ficha-eliminada-${theme}.png`, fullPage: true });
+    await page.setViewportSize({ width: 1440, height: 900 });
+    await expect(page.getByTestId("cuenta-eliminada")).toBeVisible();
+    await page.screenshot({ path: `test-results/admin-ficha-eliminada-compu-${theme}.png`, fullPage: true });
+  });
+}
+
 // Un solo indicador de foco (#627): el buscador dibuja el contorno en su
 // contenedor (`.foco-contenedor`) y el input no suma otro encima.
 test("el buscador de personas enfocado tiene un solo contorno, en el contenedor", async ({ page }) => {
