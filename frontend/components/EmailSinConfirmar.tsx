@@ -101,7 +101,15 @@ export default function EmailSinConfirmar() {
   return (
     <>
       {esAdentro(pathname) && (
-        <Banda user={user} correccion={correccion} alCorregir={() => setCorrigiendo(true)} />
+        // La `key`: al corregir la dirección la banda arranca de nuevo. «Lo
+        // pedimos» hablaba de la dirección anterior, y «Reenviar mail» tiene
+        // que volver para pedirlo a la nueva.
+        <Banda
+          key={correccion?.email ?? "sin-corregir"}
+          user={user}
+          correccion={correccion}
+          alCorregir={() => setCorrigiendo(true)}
+        />
       )}
       <Modal open={frenado} onClose={() => setFrenado(false)} title="Confirmá tu email">
         <AvisoFrenado

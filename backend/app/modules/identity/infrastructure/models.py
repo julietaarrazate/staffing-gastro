@@ -126,6 +126,12 @@ class PasswordResetTokenModel(Base):
     created_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), server_default=func.now(), nullable=False
     )
+    # La versión de la dirección a la que salió este enlace
+    # (`UserModel.email_version`): si la cuenta corrigió su dirección después,
+    # el enlace ya no sirve.
+    email_version: Mapped[int] = mapped_column(
+        Integer, nullable=False, default=0, server_default="0"
+    )
 
 
 class EmailVerificationTokenModel(Base):

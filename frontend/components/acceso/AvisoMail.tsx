@@ -15,9 +15,12 @@ import CorregirEmail from "@/components/CorregirEmail";
  * mal (`components/CorregirEmail.tsx`).
  */
 export default function AvisoMail({ email }: { email: string }) {
-  const { enviando, pedido, aviso, confirmado, limitado, fallo, reenviar } = useReenviarMail();
+  const { enviando, pedido, aviso, confirmado, limitado, fallo, reenviar, limpiar } = useReenviarMail();
   const [corrigiendo, setCorrigiendo] = useState(false);
   const [correccion, setCorreccion] = useState<Correccion | null>(null);
+  // La dirección a la que va el mail: la corregida, aunque la cuenta todavía
+  // no se haya releído.
+  const direccion = correccion?.email ?? email;
 
   // Ya lo había confirmado (en otra pestaña o en otro dispositivo): no queda
   // nada por mandar ni por pedir.
@@ -42,7 +45,7 @@ export default function AvisoMail({ email }: { email: string }) {
       className="mb-4 rounded-2xl bg-[var(--suave-campo)] px-4 py-3 text-sm text-ink-soft"
     >
       <p>
-        Estamos mandando un mail para confirmar <strong className="ph-no-capture break-words text-ink">{email}</strong>. Si no te
+        Estamos mandando un mail para confirmar <strong className="ph-no-capture break-words text-ink">{direccion}</strong>. Si no te
         llega en unos minutos, revisá la carpeta de spam y que la dirección esté bien escrita.
       </p>
       {correccion && (
@@ -87,8 +90,11 @@ export default function AvisoMail({ email }: { email: string }) {
       <CorregirEmail
         open={corrigiendo}
         onClose={() => setCorrigiendo(false)}
-        emailActual={email}
+        emailActual={direccion}
         alCorregir={(hecha) => {
+          // Lo que se dijo de un pedido anterior hablaba de la otra
+          // dirección: se borra, y «Pedir el mail de nuevo» vuelve.
+          limpiar();
           setCorreccion(hecha);
           setCorrigiendo(false);
         }}

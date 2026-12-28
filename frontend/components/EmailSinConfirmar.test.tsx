@@ -305,6 +305,27 @@ describe("EmailSinConfirmar", () => {
     expect(aviso).not.toHaveTextContent("Listo. Salió");
   });
 
+  it("si antes pidió el mail, al corregir se borra «Lo pedimos» y vuelve «Reenviar mail»", async () => {
+    // El camino natural (lo encontró la revisión): no llega el mail, toca
+    // «Reenviar», ve que la dirección está mal y la corrige. «Lo pedimos»
+    // hablaba de la dirección vieja y tapaba el resultado de la corrección.
+    conCuenta();
+    render(<EmailSinConfirmar />);
+    fireEvent.click(screen.getByRole("button", { name: "Reenviar mail" }));
+    await waitFor(() => expect(screen.getByTestId("banda-email-pedido")).toBeInTheDocument());
+    expect(screen.queryByRole("button", { name: "Reenviar mail" })).toBeNull();
+
+    fireEvent.click(screen.getByRole("button", { name: "Corregir la dirección ana@correo.com" }));
+    fireEvent.click(screen.getByRole("button", { name: "hoja: no salió" }));
+
+    expect(screen.queryByTestId("banda-email-pedido")).toBeNull();
+    expect(screen.getByTestId("banda-email-corregido")).toHaveTextContent(
+      "el mail no pudo salir. Pedilo de nuevo en un rato."
+    );
+    // «Pedilo de nuevo» tiene con qué: el botón volvió.
+    expect(screen.getByRole("button", { name: "Reenviar mail" })).toBeEnabled();
+  });
+
   it("el cartel que frena también ofrece corregir la dirección: se va el cartel y sube la hoja", () => {
     conCuenta();
     render(<EmailSinConfirmar />);

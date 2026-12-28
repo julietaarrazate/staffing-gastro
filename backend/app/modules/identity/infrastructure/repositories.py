@@ -218,7 +218,24 @@ class SqlAlchemyUserRepository(UserRepository):
                     .execution_options(synchronize_session=False)
                 )
             changes = changed_since_read(user.persisted_state, _user_values(user))
-            if changes:
+            if consuming_reset_token is not None:
+                # El enlace salió a una dirección: si la cuenta la corrigió
+                # entre que se leyó y esta escritura
+                # (`change_unconfirmed_email` sube `email_version`), el enlace
+                # quedó en una casilla que ya no es la suya. No se escribe
+                # nada: ni la contraseña, ni la confirmación, ni el gasto del
+                # enlace.
+                still_theirs = await self._session.execute(
+                    update(UserModel)
+                    .where(UserModel.id == user.id)
+                    .where(UserModel.email_version == user.email_version)
+                    .values(**(changes or {"email_version": user.email_version}))
+                    .execution_options(synchronize_session=False)
+                )
+                if still_theirs.rowcount != 1:
+                    await self._session.rollback()
+                    return False
+            elif changes:
                 await self._session.execute(
                     update(UserModel)
                     .where(UserModel.id == user.id)
@@ -839,6 +856,7 @@ def _reset_token_to_entity(model: PasswordResetTokenModel) -> PasswordResetToken
         expires_at=model.expires_at,
         used_at=model.used_at,
         created_at=model.created_at,
+        email_version=model.email_version,
     )
 
 
@@ -878,6 +896,7 @@ class SqlAlchemyPasswordResetTokenRepository(_TurnoPorCuenta, PasswordResetToken
             token_hash=token.token_hash,
             expires_at=token.expires_at,
             used_at=token.used_at,
+            email_version=token.email_version,
         )
         self._session.add(model)
         await self._session.commit()

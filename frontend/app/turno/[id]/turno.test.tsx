@@ -78,8 +78,8 @@ describe("/turno/[id]", () => {
     expect(meta.title).toEqual({ absolute: "Buscamos Mozo/a en Tinto — Oído" });
   });
 
-  it("un turno abierto con fecha de publicación sale como oferta de trabajo para buscadores", async () => {
-    const publicado = { ...SHIFT, published_at: "2026-11-10T12:00:00Z" };
+  it("un turno abierto de un comercio verificado, con fecha de publicación, sale como oferta de trabajo para buscadores", async () => {
+    const publicado = { ...SHIFT, published_at: "2026-11-10T12:00:00Z", company_verified: true };
     turno.value = { estado: "abierto", shift: publicado };
     const page = await PublicShiftPage({ params });
     const [oferta] = page.props.children;
@@ -89,5 +89,25 @@ describe("/turno/[id]", () => {
     expect(datos.hiringOrganization.name).toBe("Tinto");
     const meta = await generateMetadata({ params });
     expect(meta.alternates?.canonical).toBe(datos.url);
+    // Verificado: vale lo del sitio, se indexa.
+    expect(meta.robots).toBeUndefined();
+  });
+
+  it("el turno de un comercio sin verificar se abre igual, pero no se anuncia a los buscadores", async () => {
+    // El nombre lo escribe la cuenta y nadie comprobó que el local sea suyo
+    // (auditoría antes de la beta, avisos falsos): la página abre por su
+    // enlace, sin oferta de trabajo y con `noindex`.
+    for (const company_verified of [false, undefined]) {
+      const publicado = { ...SHIFT, published_at: "2026-11-10T12:00:00Z", company_verified };
+      turno.value = { estado: "abierto", shift: publicado };
+      const page = await PublicShiftPage({ params });
+      const [oferta, detalle] = page.props.children;
+      expect(oferta).toBeFalsy();
+      expect(detalle.props.publicShift).toEqual(publicado);
+      const meta = await generateMetadata({ params });
+      expect(meta.robots).toEqual({ index: false });
+      // Se sigue compartiendo con su título.
+      expect(meta.title).toEqual({ absolute: "Buscamos Mozo/a en Tinto — Oído" });
+    }
   });
 });

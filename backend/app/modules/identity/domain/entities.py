@@ -195,6 +195,10 @@ class PasswordResetToken:
     id: UUID = field(default_factory=uuid4)
     used_at: datetime | None = None
     created_at: datetime | None = None
+    # La versión de la dirección a la que salió (`User.email_version`). Si la
+    # cuenta corrigió su dirección después, este enlace quedó en una casilla
+    # que ya no es la de la cuenta y no cambia la contraseña.
+    email_version: int = 0
 
     @property
     def is_used(self) -> bool:

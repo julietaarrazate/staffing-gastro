@@ -7,7 +7,7 @@ dirección con su contraseña, y el enlace que salió a la equivocada deja de
 servir."""
 
 import re
-from datetime import timedelta
+from datetime import datetime, timedelta, timezone
 
 import pytest
 from httpx import AsyncClient
@@ -19,7 +19,11 @@ from app.main import app
 from app.modules.identity.api import routes as identity_routes
 from app.modules.identity.application import services as identity_services
 from app.modules.identity.domain.exceptions import EmailAlreadyConfirmedError
-from app.modules.identity.infrastructure.models import EmailVerificationTokenModel, UserModel
+from app.modules.identity.infrastructure.models import (
+    EmailVerificationTokenModel,
+    PasswordResetTokenModel,
+    UserModel,
+)
 from app.modules.identity.infrastructure.repositories import SqlAlchemyUserRepository
 from app.modules.notification.api.dependencies import get_email_sender
 from app.modules.notification.domain.email_sender import EmailPriority
@@ -443,3 +447,143 @@ async def test_corregir_y_confirmar_a_la_vez_no_cambia_una_direccion_confirmada(
     async with session_factory() as session:
         emails = (await session.execute(select(UserModel.email))).scalars().all()
     assert emails == [MAL]
+
+
+# --- Los enlaces de «recuperar contraseña» que salieron a la dirección vieja -
+
+OTRA_CLAVE = "OtraClave123!segura"
+
+
+async def _pedir_recuperacion(client: AsyncClient, email: str) -> None:
+    response = await client.post("/api/v1/auth/forgot-password", json={"email": email})
+    assert response.status_code == 202, response.text
+
+
+async def _usar_recuperacion(client: AsyncClient, token: str, clave: str = OTRA_CLAVE):
+    return await client.post(
+        "/api/v1/auth/reset-password", json={"token": token, "new_password": clave}
+    )
+
+
+async def test_el_enlace_de_recuperacion_que_salio_a_la_direccion_vieja_ya_no_sirve(
+    client: AsyncClient, mails: FakeEmailSender
+):
+    """Lo que encontró la revisión: quien recibe en la casilla equivocada el
+    mail de «recuperar contraseña» (lo pide con la dirección mal escrita, que
+    es la suya) se quedaba con la cuenta después de la corrección: cambiaba
+    la contraseña, le cerraba las sesiones a la dueña y dejaba confirmada la
+    dirección nueva."""
+    headers = await _alta(client)
+    await _pedir_recuperacion(client, MAL)
+    recuperacion = _token(mails.sent[-1].html)
+    assert mails.sent[-1].to == MAL
+
+    assert (await _corregir(client, headers)).status_code == 200
+    usado = await _usar_recuperacion(client, recuperacion)
+
+    assert usado.status_code == 400, usado.text
+    # La contraseña es la de la dueña, que sigue con su sesión y sin confirmar.
+    assert "access_token" in await login(client, BIEN)
+    con_la_del_extranio = await client.post(
+        "/api/v1/auth/login", json={"email": BIEN, "password": OTRA_CLAVE}
+    )
+    assert con_la_del_extranio.status_code == 401
+    yo = await _yo(client, headers)
+    assert yo["email"] == BIEN
+    assert yo["is_verified"] is False
+
+
+async def test_la_recuperacion_pedida_despues_de_corregir_sale_a_la_nueva_y_sirve(
+    client: AsyncClient, mails: FakeEmailSender
+):
+    headers = await _alta(client)
+    assert (await _corregir(client, headers)).status_code == 200
+
+    await _pedir_recuperacion(client, BIEN)
+    assert mails.sent[-1].to == BIEN
+    usado = await _usar_recuperacion(client, _token(mails.sent[-1].html))
+
+    assert usado.status_code in (200, 204), usado.text
+    assert "access_token" in await login(client, BIEN, OTRA_CLAVE)
+    # Con la dirección vieja no hay cuenta: no sale nada.
+    antes = len(mails.sent)
+    await _pedir_recuperacion(client, MAL)
+    assert len(mails.sent) == antes
+
+
+async def test_sin_corregir_la_recuperacion_sigue_andando_y_confirma_el_mail(
+    client: AsyncClient, mails: FakeEmailSender
+):
+    """Lo de siempre no cambia: el enlace llegó a su casilla y lo usó."""
+    await _alta(client)
+    await _pedir_recuperacion(client, MAL)
+
+    usado = await _usar_recuperacion(client, _token(mails.sent[-1].html))
+
+    assert usado.status_code in (200, 204), usado.text
+    tokens = await login(client, MAL, OTRA_CLAVE)
+    yo = await _yo(client, {"Authorization": f"Bearer {tokens['access_token']}"})
+    assert yo["is_verified"] is True
+
+
+async def test_recuperar_y_corregir_a_la_vez_no_le_da_la_cuenta_a_la_casilla_vieja(
+    client: AsyncClient,
+    mails: FakeEmailSender,
+    session_factory: async_sessionmaker[AsyncSession],
+):
+    """La carrera: el enlace de recuperación se validó contra la dirección
+    vieja y, antes de escribir la contraseña, la persona corrige. La escritura
+    lleva la versión de la dirección leída: no cambia la contraseña, no
+    confirma y no gasta el enlace."""
+    headers = await _alta(client)
+    await _pedir_recuperacion(client, MAL)
+    async with session_factory() as session:
+        leida = await SqlAlchemyUserRepository(session).get_by_email(MAL)
+        assert leida is not None
+        enlace = (await session.execute(select(PasswordResetTokenModel))).scalar_one()
+        enlace_id = enlace.id
+
+    assert (await _corregir(client, headers)).status_code == 200
+
+    leida.hashed_password = "hash-del-extranio"
+    leida.verify()
+    async with session_factory() as session:
+        cambio = await SqlAlchemyUserRepository(session).change_credentials(
+            leida, now=datetime.now(timezone.utc), consuming_reset_token=enlace_id
+        )
+
+    assert cambio is False
+    async with session_factory() as session:
+        cuenta = (await session.execute(select(UserModel))).scalar_one()
+        enlace = (await session.execute(select(PasswordResetTokenModel))).scalar_one()
+    assert cuenta.email == BIEN
+    assert cuenta.is_verified is False
+    assert cuenta.hashed_password != "hash-del-extranio"
+    assert enlace.used_at is None
+    # La dueña sigue adentro: no se le cerraron las sesiones.
+    assert (await _yo(client, headers))["email"] == BIEN
+
+
+async def test_un_enlace_de_recuperacion_pedido_justo_antes_de_corregir_nace_vencido(
+    client: AsyncClient,
+    mails: FakeEmailSender,
+    session_factory: async_sessionmaker[AsyncSession],
+):
+    """La otra carrera: el pedido de recuperación leyó la cuenta con la
+    dirección vieja y guarda el enlace después de la corrección. El enlace
+    lleva la versión de la dirección a la que sale el mail (la vieja), así
+    que no sirve."""
+    headers = await _alta(client)
+    await _pedir_recuperacion(client, MAL)
+    recuperacion = _token(mails.sent[-1].html)
+    assert (await _corregir(client, headers)).status_code == 200
+    # Como si el enlace se hubiera guardado después de la corrección: sin
+    # usar, vigente, con la versión de la dirección a la que salió.
+    async with session_factory() as session:
+        enlace = (await session.execute(select(PasswordResetTokenModel))).scalar_one()
+        cuenta = (await session.execute(select(UserModel))).scalar_one()
+        assert enlace.used_at is None
+        assert enlace.email_version == cuenta.email_version - 1
+
+    assert (await _usar_recuperacion(client, recuperacion)).status_code == 400
+

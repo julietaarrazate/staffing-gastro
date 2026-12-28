@@ -39,3 +39,10 @@ comercios como verificados para seguir probando sus otras reglas.
 
 **Queda abierto:** durante la beta hay que verificar a los comercios que se quieran
 ver en Google (hoy se hace a mano desde Administración). IA9 y C21, como arriba.
+
+**Límite conocido (lo marcó la revisión):** un comercio ya verificado puede cambiarse
+el nombre desde su perfil y sigue contando como verificado, así que su página pública
+se sigue anunciando con el nombre nuevo. Para la beta alcanza con que la verificación
+la da Administración a comercios que conoce; cerrar esto del todo (que cambiar el
+nombre pida verificar de nuevo, o que el cambio lo apruebe Administración) es una
+decisión de producto que queda anotada en la lista de pendientes.

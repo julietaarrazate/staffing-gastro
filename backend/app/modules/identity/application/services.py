@@ -1270,6 +1270,10 @@ class IdentityService:
                     user_id=user.id,
                     token_hash=_hash_token(raw_token),
                     expires_at=now + PASSWORD_RESET_TOKEN_TTL,
+                    # El enlace vale para la dirección a la que sale: la que
+                    # se leyó arriba, que es adonde va el mail. Si la cuenta
+                    # la corrige, este enlace deja de servir.
+                    email_version=user.email_version,
                 )
             )
         finally:
@@ -1313,6 +1317,12 @@ class IdentityService:
 
             user = await self._users.get_by_id(reset_token.user_id)
             if user is None:
+                raise PasswordResetTokenInvalidError()
+            # El enlace salió a una dirección que la cuenta después corrigió
+            # (`correct_unconfirmed_email`): llegó a una casilla que no es la
+            # suya, y quien lo tenga no se queda con la cuenta ni confirma la
+            # dirección nueva. Mismo error que un enlace vencido.
+            if reset_token.email_version != user.email_version:
                 raise PasswordResetTokenInvalidError()
 
             hashed_password = await turn.hash(new_password)

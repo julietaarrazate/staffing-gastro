@@ -24,7 +24,6 @@ from app.core.config import settings
 from app.core.rate_limit import reset_all_rate_limiters
 from app.main import app
 from app.modules.identity.api.dependencies import EMAIL_NOT_CONFIRMED_CODE
-from app.modules.matching.api.routes import SEARCH_NEEDS_COMPANY_DETAIL
 from app.modules.notification.api.dependencies import get_email_sender
 from app.modules.notification.infrastructure.fake_email_sender import FakeEmailSender
 from app.modules.worker.domain.nombre_visible import nombre_de_pila, nombre_visible
@@ -106,7 +105,7 @@ async def test_sin_el_perfil_del_local_no_se_busca(client):
     resp = await _buscar(client, sin_local)
 
     assert resp.status_code == 400
-    assert resp.json()["detail"] == SEARCH_NEEDS_COMPANY_DETAIL
+    assert resp.json()["detail"] == "Primero creá el perfil de tu local para buscar personas."
     # Con el perfil del local creado, busca.
     creado = await client.post(
         f"{API}/companies/me/profile",

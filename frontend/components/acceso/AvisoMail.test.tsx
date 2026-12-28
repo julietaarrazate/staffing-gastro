@@ -131,6 +131,32 @@ describe("AvisoMail", () => {
     expect(aviso).not.toHaveTextContent("Listo. Salió");
   });
 
+  it("si antes pidió el mail, al corregir se borra «Lo pedimos» y vuelve «Pedir el mail de nuevo»", async () => {
+    post.mockResolvedValue({});
+    render(<AvisoMail email="ana@correo.com" />);
+    fireEvent.click(screen.getByRole("button", { name: "Pedir el mail de nuevo" }));
+    await waitFor(() => expect(screen.getByTestId("aviso-mail-pedido")).toBeInTheDocument());
+    expect(screen.queryByRole("button", { name: "Pedir el mail de nuevo" })).toBeNull();
+
+    fireEvent.click(screen.getByRole("button", { name: "Corregir la dirección" }));
+    fireEvent.click(screen.getByRole("button", { name: "hoja: no salió" }));
+
+    expect(screen.queryByTestId("aviso-mail-pedido")).toBeNull();
+    expect(screen.getByTestId("aviso-mail-corregido")).toHaveTextContent("el mail no pudo salir");
+    expect(screen.getByRole("button", { name: "Pedir el mail de nuevo" })).toBeEnabled();
+  });
+
+  it("corregida la dirección, el aviso nombra la nueva aunque la cuenta todavía no se haya releído", () => {
+    render(<AvisoMail email="ana@correo.com" />);
+    fireEvent.click(screen.getByRole("button", { name: "Corregir la dirección" }));
+    fireEvent.click(screen.getByRole("button", { name: "hoja: salió" }));
+    expect(screen.getByTestId("aviso-mail")).toHaveTextContent("ana@gmail.com");
+    expect(screen.getByTestId("aviso-mail")).not.toHaveTextContent("ana@correo.com");
+    // Y si vuelve a corregir, la hoja arranca de la dirección nueva.
+    fireEvent.click(screen.getByRole("button", { name: "Corregir la dirección" }));
+    expect(screen.getByRole("dialog", { name: "Corregí tu email" })).toHaveAttribute("data-email", "ana@gmail.com");
+  });
+
   it("con el mail ya confirmado no ofrece corregir la dirección", async () => {
     post.mockResolvedValue({ outcome: "already_verified" });
     render(<AvisoMail email="ana@correo.com" />);

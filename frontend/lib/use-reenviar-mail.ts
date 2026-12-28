@@ -93,5 +93,15 @@ export function useReenviarMail() {
     }
   }
 
-  return { enviando, pedido, aviso, confirmado, limitado, fallo, reenviar };
+  /** Borra lo que se dijo del último pedido. Para cuando la dirección cambia
+   *  (`components/CorregirEmail.tsx`): «Lo pedimos» hablaba de la dirección
+   *  anterior, y el botón tiene que volver para pedirlo a la nueva. */
+  function limpiar() {
+    setPedido(false);
+    setAviso(null);
+    setLimitado(false);
+    setFallo(false);
+  }
+
+  return { enviando, pedido, aviso, confirmado, limitado, fallo, reenviar, limpiar };
 }
