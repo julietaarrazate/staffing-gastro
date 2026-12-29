@@ -122,6 +122,31 @@ _MIN_DIGITOS_TELEFONO = 8
 # Un teléfono se escribe pegado o con pocos grupos: una lista de números cortos
 # («mesas 10 11 12 13 14») no lo es.
 _MIN_DIGITOS_PEGADOS = 10
+# Cómo arranca un teléfono de acá dictado en pedacitos («11 5555 12 34»).
+_PREFIJOS_DE_CELULAR = ("11", "15")
+# «Las mesas 101 102 103 104»: tres o más números cortos, después de «mesa(s)»
+# y sin otro número pegado atrás. Sólo se saca si además van de menor a mayor.
+_LISTA_DE_MESAS = re.compile(
+    r"\bmesas?:? (\d{1,3}(?:(?: ?[,\-] ?| )\d{1,3}(?!\d)){2,})(?![ \-./_x()]{0,2}\d)"
+)
+
+
+def _van_en_orden(grupos: list[str]) -> bool:
+    return all(int(a) < int(b) for a, b in zip(grupos, grupos[1:]))
+
+
+def _sin_lista_de_mesas(lista: re.Match) -> str:
+    return " " if _van_en_orden(re.findall(r"\d+", lista.group(1))) else lista.group()
+
+
+def _dictado_en_pedacitos(grupos: list[str]) -> bool:
+    """«11 55 55 44 44», «11 5555 12 34»: todo de a dos, o arrancando como un
+    celular. Una numeración que va de menor a mayor («10 11 12 13 14») no."""
+    while grupos and grupos[0] in ("54", "9", "0"):
+        grupos = grupos[1:]
+    if not grupos or any(len(g) < 2 for g in grupos) or _van_en_orden(grupos):
+        return False
+    return grupos[0] in _PREFIJOS_DE_CELULAR or all(len(g) == 2 for g in grupos)
 
 
 def _parece_telefono(corrida: str) -> bool:
@@ -134,7 +159,7 @@ def _parece_telefono(corrida: str) -> bool:
         return True
     if digitos < _MIN_DIGITOS_PEGADOS:
         return False
-    if all(len(g) == 1 for g in grupos):
+    if all(len(g) == 1 for g in grupos) or _dictado_en_pedacitos(grupos):
         return True
     return sum(1 for g in grupos if len(g) >= 3) >= 2
 
@@ -188,7 +213,10 @@ def tiene_telefono(normal: str) -> bool:
     # primero tal cual, antes de sacar montos.
     if re.search(r"\d{10,}", normal):
         return True
-    sin_montos = _NO_TELEFONO.sub(" ", normal)
+    # «11   5555 - 1234» es el mismo número que «11 5555-1234». Va antes de
+    # sacar montos: lo que se saca tiene que seguir separando lo de sus lados.
+    parejo = re.sub(r" ?- ?", "-", re.sub(r"\s+", " ", normal))
+    sin_montos = _LISTA_DE_MESAS.sub(_sin_lista_de_mesas, _NO_TELEFONO.sub(" ", parejo))
     return any(_parece_telefono(c.group()) for c in _CORRIDA_DIGITOS.finditer(sin_montos))
 
 
