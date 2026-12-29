@@ -63,6 +63,10 @@
 > `scripts/build-icono-app.py`): Gmail no muestra SVG. El título no va en
 > tiza porque los programas de correo no cargan letras de la web.
 
+> **2026-12-29:** en las pantallas de acceso la hoja pasa de papel a blanca, y
+> las teclas, los botones secundarios y los campos, a gris con el relieve fino
+> ([ADR-0038](../adr/ADR-0038-acceso-pase.md), nota del mismo día).
+
 > **2026-12-14:** las pantallas de acceso (ingresar, crear cuenta, recuperar
 > y restablecer la contraseña, confirmar el email) pasan a la estética de la
 > landing: negro arriba, tiza, hoja de papel y tomate como único acento

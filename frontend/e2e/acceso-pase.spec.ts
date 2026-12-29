@@ -4,7 +4,7 @@ import { blockExternalHosts, injectSession, mockEmptyNotifications, setTheme, sk
 /**
  * Las pantallas de acceso con la estética de la landing «Pase» (ADR-0038,
  * 2026-12-14, docs/historial/2026-12-14-acceso-pase.md): arriba el negro con
- * el «oído» en blanco y el título en tiza; debajo la hoja (papel de día,
+ * el «oído» en blanco y el título en tiza; debajo la hoja (blanca de día,
  * oscura de noche) con el formulario; el único relleno tomate de la pantalla
  * es su botón principal. La lógica, los enlaces y el consentimiento legal no
  * cambian. La bienvenida sigue celeste (`bienvenida-suave.spec.ts`).
@@ -12,7 +12,7 @@ import { blockExternalHosts, injectSession, mockEmptyNotifications, setTheme, sk
 const json = (body: unknown, status = 200) => ({ status, contentType: "application/json", body: JSON.stringify(body) });
 const NEGRO = "rgb(10, 10, 10)";
 const TOMATE_BOTON = "rgb(184, 50, 28)";
-const HOJA = { light: "rgb(240, 237, 237)", dark: "rgb(22, 22, 22)" } as const;
+const HOJA = { light: "rgb(255, 255, 255)", dark: "rgb(22, 22, 22)" } as const;
 
 /** Cuántos botones o enlaces a la vista van rellenos de tomate. */
 const tomates = (page: Page) =>
@@ -135,9 +135,9 @@ test("a 360 px «Crear cuenta» entra en un renglón, con la raya sólo bajo la 
 test("los campos tienen un borde que se ve y lo que se toca mide al menos 44 px", async ({ page }) => {
   await sinSesion(page, "light", "/login");
   const email = page.getByLabel("Email", { exact: true });
-  // El borde es una sombra de 1 px por dentro, en la tinta al 60 %: al 46 % daba
-  // 2,8 contra el papel que lo rodea, debajo del mínimo de 3 (tanda 10).
-  await expect(email).toHaveCSS("box-shadow", /rgba\(10, 10, 10, 0\.6\).* 1px inset/);
+  // El borde es una sombra de 1 px por dentro, en la tinta al 45 %: sobre la hoja
+  // blanca da 3,1 (el contraste lo mide `acceso-hoja-blanca.spec.ts`).
+  await expect(email).toHaveCSS("box-shadow", /rgba\(10, 10, 10, 0\.45\).* 1px inset/);
   for (const el of [email, page.getByRole("button", { name: "Ingresar" }), page.getByRole("link", { name: "¿Olvidaste tu contraseña?" })]) {
     expect((await el.boundingBox())!.height).toBeGreaterThanOrEqual(44);
   }

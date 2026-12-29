@@ -62,6 +62,18 @@ letras y la foto son las de la landing (`components/landing/pase/`).
 enlaces, los mensajes de error, Google, el paso del código, «Explorar sin
 cuenta», el anti-robots y a dónde se va después de ingresar.
 
+> **2026-12-29 (pedido de Abril): la hoja pasa a blanca.** De día, la hoja es
+> blanca en el teléfono y en la compu (ahí también la página; la tarjeta del
+> formulario queda con una línea fina, `#e4e1df`). Las piezas pasan a gris con
+> relieve, con el mismo criterio que Administración en la compu (`--fino-*`):
+> lo que se aprieta (las teclas del rol y los botones secundarios) va en
+> `#f4f3f2`, se oscurece con el cursor encima (sólo donde hay cursor) y se
+> hunde al apretarlo; donde se escribe va gris, hundido y con un borde de 3:1
+> (tinta al 45 %). Lo elegido sigue negro y el botón principal, tomate. De
+> noche, la misma lógica sobre `#161616`, con las piezas en `#2b2b2b` (con el
+> cursor encima se aclaran). Reemplaza lo que dice arriba del papel `#f0eded`,
+> los campos blancos y el lienzo `#e8e5e9`.
+
 ## Lo que queda celeste, a propósito
 
 - **La bienvenida** (`/bienvenida`) y **«Confirmá tu email» con sesión**
