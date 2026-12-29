@@ -469,7 +469,7 @@ class EventInput(BaseModel):
         if sum(role.count for role in self.roles) > MAX_PUESTOS_POR_EVENTO:
             raise PydanticCustomError(
                 "evento_demasiado_grande",
-                f"Un evento puede tener hasta {MAX_PUESTOS_POR_EVENTO} puestos en total. "
+                f"Un evento puede tener hasta {MAX_PUESTOS_POR_EVENTO} personas en total. "
                 "Si necesitás más, publicalo en dos eventos.",
             )
         return self

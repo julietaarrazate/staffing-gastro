@@ -185,7 +185,7 @@ export function armarPedido(p: PedidoEvento) {
  */
 export function pasoDelError(status: number, mensaje: string): 0 | 1 | null {
   if (status !== 400 && status !== 422) return null;
-  if (/puestos en total|cantidad|pago|posici[oó]n|puesto\b.*:/i.test(mensaje) && !/horario/i.test(mensaje)) return 0;
+  if (/(?:personas|puestos) en total|cantidad|pago|posici[oó]n|puesto\b.*:/i.test(mensaje) && !/horario/i.test(mensaje)) return 0;
   if (/zona|ciudad|latitud|longitud|inicio|\bfin\b|horario|empez|termin|turno dura/i.test(mensaje)) return 0;
   if (/nombre|vestimenta/i.test(mensaje)) return 1;
   return null;

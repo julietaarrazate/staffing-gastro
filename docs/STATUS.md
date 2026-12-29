@@ -213,10 +213,8 @@ Si arrancás una sesión sin otra instrucción, esto es lo que hay, en orden.
   propuesta» antes de programar. El tablero
   de pantallas, los dibujos y las instrucciones para seguir están en el repositorio privado
   (`pantallas/TABLERO_HECHA_A_MANO.md` y `relevo/PARA_SEGUIR_PANTALLAS.md`). Del #973 quedó
-  anotado: el servidor todavía dice «hasta 25 puestos en total» donde la web dice «personas»
-  (`backend/app/modules/shift/api/schemas.py`; si se cambia, también `pasoDelError` en
-  `frontend/lib/evento.ts`), y en los carteles de confirmación, en claro, el botón secundario
-  se lee como texto.
+  anotado: en los carteles de confirmación, en claro, el botón secundario se lee como texto
+  (el servidor ya dice «hasta 25 personas en total», igual que la web, desde el 2026-12-29).
 - **Relevo del 2026-12-26 (empezá por acá).** Qué pasó a producción ese día y por dónde
   seguir: [`planning/RELEVO_2026-12-26.md`](./planning/RELEVO_2026-12-26.md). El relevo entero
   (decisiones de Julieta, lo aprobado sin programar y lo dibujado sin empezar) está en el

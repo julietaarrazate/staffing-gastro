@@ -45,3 +45,18 @@ ahora» (un dominio `.es` seguido de una palabra, sin `www` ni barra) ahora pasa
 como ya pasaba en la vestimenta y el perfil. El aviso de «va en camino»
 (`shift/application/services.py`) sigue armando su distancia aparte: «menos de
 1 km» por debajo de 1 km y «5,8 km» desde ahí.
+
+## Dos textos más (mismo día)
+
+**Pedido:** Abril, 2026-12-29 (cerrar los arreglos chicos antes de abrir).
+
+- **«El comercio marcó tu llegada».** El aviso terminaba en «Si marcás tu llegada vos
+  al entrar, queda registrada tu hora», cuando la llegada ya está marcada y la persona
+  no la puede marcar de nuevo → ahora dice que ya quedó marcada, que no hace falta
+  hacer nada, y que si no fue así escriba a Soporte
+  (`backend/app/modules/shift/application/services.py`; prueba en
+  `backend/tests/test_puntualidad_real.py`).
+- **El tope de un evento.** El servidor decía «hasta 25 puestos en total» y la pantalla
+  «25 personas en total» → el servidor dice «personas», como la pantalla
+  (`backend/app/modules/shift/api/schemas.py`). `pasoDelError` (`frontend/lib/evento.ts`)
+  entiende las dos frases, por si la app está al día y el servidor todavía no.

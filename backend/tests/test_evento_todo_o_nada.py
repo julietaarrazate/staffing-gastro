@@ -94,6 +94,8 @@ async def test_un_evento_tiene_un_tope_de_puestos_en_total(client: AsyncClient):
     [error] = resp.json()["detail"]
     assert error["type"] == "evento_demasiado_grande"
     assert str(MAX_PUESTOS_POR_EVENTO) in error["msg"]
+    # La misma palabra que usa la pantalla: «personas», no «puestos».
+    assert "personas en total" in error["msg"]
     assert await _mis_turnos(client, comercio) == []
 
 
