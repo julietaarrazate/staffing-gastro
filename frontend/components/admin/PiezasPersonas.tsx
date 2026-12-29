@@ -1,7 +1,7 @@
 // Las piezas de color de «Personas» (dibujo 13, 2026-12-29): la barra de qué
 // trabaja la gente, el cuadradito de cada fila y la pastilla de estado.
 
-import type { ReactNode } from "react";
+import type { ComponentType, ReactNode } from "react";
 import { BuildingIcon, ShieldIcon, StoreIcon, UsersIcon } from "@/components/icons";
 import { cn } from "@/lib/cn";
 import { SECTOR_LABELS, sectorDelPuesto, trabajanPorSector } from "@/lib/sector-del-puesto";
@@ -37,22 +37,26 @@ export function BarraPorSector({ stats, className }: { stats: PlatformStats | nu
   );
 }
 
-/** El cuadradito de una cuenta: el ícono del oficio en el color de su sector;
- * el comercio, negro. */
-export function CuadroDePersona({ user }: { user: AdminUser }) {
-  const oficio = user.main_skill as WorkerSkill | null | undefined;
-  const sector = user.role === "employer" ? "comercio" : (sectorDelPuesto(oficio) ?? "gris");
-  const Icono =
-    user.role === "employer"
-      ? StoreIcon
-      : user.role === "admin"
-        ? ShieldIcon
-        : ((oficio && SKILL_ACCENT[oficio]?.Icon) || UsersIcon);
+function Cuadro({ sector, Icono }: { sector: string; Icono: ComponentType<{ size?: number }> }) {
   return (
     <span className={estilos.cuadro} data-sector={sector} aria-hidden="true">
       <Icono size={22} />
     </span>
   );
+}
+
+/** El cuadradito de un oficio, en el color de su sector (también en «Turnos en
+ * vivo»). Sin oficio, o con uno que la web no conoce, gris. */
+export function CuadroDeOficio({ oficio }: { oficio: string | null | undefined }) {
+  const sector = sectorDelPuesto(oficio);
+  return <Cuadro sector={sector ?? "gris"} Icono={sector ? SKILL_ACCENT[oficio as WorkerSkill].Icon : UsersIcon} />;
+}
+
+/** El cuadradito de una cuenta: el del oficio; el comercio, negro. */
+export function CuadroDePersona({ user }: { user: AdminUser }) {
+  if (user.role === "employer") return <Cuadro sector="comercio" Icono={StoreIcon} />;
+  if (user.role === "admin") return <Cuadro sector="gris" Icono={ShieldIcon} />;
+  return <CuadroDeOficio oficio={user.main_skill} />;
 }
 
 export function IconoDeRol({ role }: { role: string }) {

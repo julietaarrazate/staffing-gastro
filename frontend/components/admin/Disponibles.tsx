@@ -5,8 +5,9 @@
 
 import Link from "next/link";
 import { ChevronRightIcon, UsersIcon } from "@/components/icons";
-import { Avatar, EmptyState, Sheet } from "@/components/ui";
+import { EmptyState, Sheet } from "@/components/ui";
 import { TARJETA_PAPEL } from "@/components/admin/BloqueAdmin";
+import { CuadroDeOficio } from "@/components/admin/PiezasPersonas";
 import { TOPE_CERCA, TOPE_DISPONIBLES, conTope, formatDistancia, oficiosEnUnRenglon } from "@/components/admin/live";
 import { cn } from "@/lib/cn";
 import { formatShiftTime, formatShiftWhen } from "@/lib/datetime";
@@ -105,7 +106,7 @@ export function ListaDisponibles({ personas, compu }: { personas: AvailablePerso
         {personas.map((p) => (
           <li key={p.user_id} className="min-w-0">
             <Link href={`/admin/personas/${p.user_id}`} className={cn(TARJETA_PAPEL, estilos.persona)}>
-              <Avatar name={p.full_name} />
+              <CuadroDeOficio oficio={p.skills[0]} />
               <Datos persona={p} sinVerificar />
               <ChevronRightIcon size={18} className="shrink-0 text-ink-soft" aria-hidden="true" />
             </Link>
@@ -139,7 +140,7 @@ export function HojaCercanas({
             {lista.map(({ persona, cerca }) => (
               <li key={persona.user_id} className="min-w-0">
                 <Link href={`/admin/personas/${persona.user_id}`} className={cn(TARJETA_PAPEL, estilos.persona)}>
-                  <Avatar name={persona.full_name} />
+                  <CuadroDeOficio oficio={persona.skills[0]} />
                   <Datos persona={persona} sinVerificar />
                   <p className={estilos.lejos}>
                     {formatDistancia(cerca.distance_km)}

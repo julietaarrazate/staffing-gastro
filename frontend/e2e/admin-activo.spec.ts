@@ -1,4 +1,4 @@
-import { test, expect, type Page } from "@playwright/test";
+import { test, expect, type Locator, type Page } from "@playwright/test";
 import {
   blockExternalHosts,
   injectSession,
@@ -255,6 +255,43 @@ for (const [ancho, letra] of [[320, "100%"], [390, "200%"]] as const) {
 }
 
 const CAPTURAS = process.env.CAPTURAS;
+
+/** El sector de cada cuadradito de una lista y el contraste de su ícono contra el fondo. */
+const cuadros = (lista: Locator) =>
+  lista.locator("span[data-sector]").evaluateAll((els) =>
+    els.map((el) => {
+      const luz = (color: string) => {
+        const [r, g, b] = color.match(/\d+/g)!.slice(0, 3).map((v) => {
+          const c = Number(v) / 255;
+          return c <= 0.03928 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4;
+        });
+        return 0.2126 * r + 0.7152 * g + 0.0722 * b;
+      };
+      const { color, backgroundColor } = getComputedStyle(el);
+      const [a, b] = [luz(color), luz(backgroundColor)].sort((x, y) => y - x);
+      return { sector: el.getAttribute("data-sector"), alcanza: (a + 0.05) / (b + 0.05) >= 4.5 };
+    }),
+  );
+
+for (const tema of ["light", "dark"] as const) {
+  for (const [vista, ancho, alto] of [["teléfono", 390, 844], ["compu", 1440, 900]] as const) {
+    test(`en vivo: el cuadradito va en el color de su sector (${vista}, ${tema})`, async ({ page }) => {
+      await page.setViewportSize({ width: ancho, height: alto });
+      await setTheme(page, tema);
+      await preparar(page);
+      await page.goto("/admin/en-vivo");
+      await expect(page.locator("html")).toHaveAttribute("data-theme", tema);
+      const turnos = page.getByRole("list", { name: "Turnos sin cubrir" });
+      await expect(turnos.getByRole("listitem")).toHaveCount(3);
+      expect(await cuadros(turnos)).toEqual(["barra", "salon", "cocina"].map((sector) => ({ sector, alcanza: true })));
+      await page.getByRole("button", { name: /Personas disponibles/ }).click();
+      const personas = page.getByRole("list", { name: "Personas disponibles" });
+      await expect(personas.getByRole("listitem")).toHaveCount(4);
+      expect(await cuadros(personas)).toEqual(["barra", "salon", "barra", "cocina"].map((sector) => ({ sector, alcanza: true })));
+    });
+  }
+}
+
 for (const tema of ["light", "dark"] as const) {
   for (const marco of [
     { nombre: "telefono", width: 390, height: 844 },

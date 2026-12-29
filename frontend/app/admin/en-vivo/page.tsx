@@ -13,13 +13,11 @@ import { getErrorMessage } from "@/lib/errors";
 import { useAuth } from "@/lib/auth-context";
 import { sinGenteCerca } from "@/lib/alcance";
 import { formatShiftDayLong, formatShiftTime, formatShiftWhen } from "@/lib/datetime";
-import { SKILL_ACCENT } from "@/lib/skill-style";
 import { SKILL_LABELS } from "@/lib/types";
 import type { AvailablePerson, LiveShift, LiveShiftsBoard } from "@/lib/types";
 import {
   Button,
   CardSkeletons,
-  CuadroPapel,
   EmptyState,
   ErrorBanner,
   SegmentedControl,
@@ -41,6 +39,7 @@ import {
 } from "@/components/admin/Disponibles";
 import type { Vista } from "@/components/admin/Disponibles";
 import MinutosSinCubrir from "@/components/admin/MinutosSinCubrir";
+import { CuadroDeOficio } from "@/components/admin/PiezasPersonas";
 import { plural } from "@/lib/format";
 
 type Filter = "todos" | "urgentes" | "sin-gente" | "ausencias";
@@ -96,7 +95,6 @@ function TurnoEnVivo({ shift, showAbsence, apura, disponibles, onVerCerca }: Tur
   const cerca = cercanas(shift, disponibles);
   const assigned = shift.status === "asignado";
   const late = !assigned && shift.minutes_open > PROMISE_MINUTES;
-  const { Icon } = SKILL_ACCENT[shift.position] ?? SKILL_ACCENT.mozo;
   const puesto = SKILL_LABELS[shift.position] ?? shift.position;
   // «Mozo/a · Barra»; si el nombre ya dice el puesto («Bartender para un casamiento»), una sola vez.
   const nombre =
@@ -108,9 +106,7 @@ function TurnoEnVivo({ shift, showAbsence, apura, disponibles, onVerCerca }: Tur
     <>
       {/* Con la letra agrandada los minutos bajan: el nombre no se parte letra por letra. */}
       <div className="flex min-w-0 flex-wrap items-start gap-3">
-        <CuadroPapel size="lg">
-          <Icon size={24} />
-        </CuadroPapel>
+        <CuadroDeOficio oficio={shift.position} />
         <div className="min-w-0 flex-[1_1_6.5rem]">
           <p className="break-words text-body font-bold leading-snug text-ink">{nombre}</p>
           <p className="break-words text-sm text-ink-soft">{donde}</p>
@@ -182,7 +178,8 @@ function LiveShiftCard({ shift, showAbsence, apura, disponibles, onVerCerca }: T
     // en Personas, que es donde se lo llama o se ve su historial.
     <div className="tarjeta-compu">
     <Contenedor {...(href ? { href, className: "block" } : {})}>
-      <div className="flex min-w-0 items-start justify-between gap-4">
+      <div className="flex min-w-0 items-start gap-3">
+        <CuadroDeOficio oficio={shift.position} />
         <div className="min-w-0 flex-1">
           <p className="break-words font-semibold text-ink">
             {shift.title || SKILL_LABELS[shift.position] || "Turno"}
