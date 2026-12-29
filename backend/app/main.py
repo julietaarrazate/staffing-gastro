@@ -62,6 +62,7 @@ from app.modules.review.api.routes import router as review_router
 from app.modules.shift.api.problem_routes import admin_router as shift_problem_admin_router
 from app.modules.shift.api.problem_routes import router as shift_problem_router
 from app.modules.shift.api.routes import router as shift_router
+from app.modules.review.infrastructure.publicacion import run_review_publication
 from app.modules.shift.application.scheduler import start_scheduler
 from app.modules.shift.application.scheduler_signal import notify_scheduler, reloj_en_marcha
 from app.modules.shift.domain.exceptions import ShiftConcurrentModificationError
@@ -121,6 +122,9 @@ async def lifespan(_: FastAPI):
             # Seguimiento de la confirmación del email: reintento de la que
             # no salió y recordatorios a los 3 y 7 días (una vez por día).
             run_confirmation_follow_ups,
+            # Reseñas que esperaban a la otra parte y a las que les cerró el
+            # plazo para calificar: se publican solas.
+            run_review_publication,
         ),
         # Paso de la pasada de retención (una vez por día): los dispositivos
         # push de las cuentas que se quedaron sin sesión por una revocación.

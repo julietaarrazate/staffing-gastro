@@ -9,6 +9,7 @@ from uuid import UUID
 from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
 from pydantic_core import PydanticCustomError
 
+from app.modules.review.domain.plazo import cierre_del_plazo
 from app.modules.shift.domain.lo_acordado import LoQueVio
 from app.modules.shift.domain.pay_benchmark import PayBand
 from app.core.config import settings
@@ -103,6 +104,10 @@ class MyReviewResponse(BaseModel):
     rating: int
     comment: str | None
     comment_hidden: bool
+    # `None`: la otra parte todavía no la ve (falta que califique o que
+    # cierre el plazo, `window_closes_at`).
+    published_at: datetime | None = None
+    window_closes_at: datetime | None = None
 
 
 class ShiftResponse(BaseModel):
@@ -265,6 +270,9 @@ class ShiftResponse(BaseModel):
     # La reseña que el comercio ya dejó en este turno, sólo en `/shifts/me`:
     # así el panel no pide una por fila.
     my_review: MyReviewResponse | None = None
+    # Hasta cuándo se puede calificar un turno cerrado (14 días desde su
+    # fin, `review/domain/plazo.py`). `None` si todavía no se califica.
+    review_closes_at: datetime | None = None
     # ADR-0011: claim `negocio_verificado` del dueño del comercio
     # (`CompanyProfile.user_id`) — no hay flujo de envío/revisión de
     # evidencias de negocio todavía, así que hoy siempre da `False`; el
@@ -292,6 +300,8 @@ class ShiftResponse(BaseModel):
             and self.status in (ShiftStatus.PUBLICADO, ShiftStatus.BUSCANDO_PERSONAL)
             and postularse_compromete(self.start_at, datetime.now(timezone.utc))
         )
+        if self.status in (ShiftStatus.FINALIZADO, ShiftStatus.PAGADO):
+            self.review_closes_at = cierre_del_plazo(self.end_at)
         return self
 
 

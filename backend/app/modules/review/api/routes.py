@@ -37,6 +37,7 @@ from app.modules.review.domain.exceptions import (
     DuplicateReviewError,
     InvalidRatingError,
     ReviewNotFoundError,
+    ReviewWindowClosedError,
     ShiftNotReviewableError,
 )
 
@@ -135,6 +136,14 @@ async def submit_review(
             status_code=status.HTTP_409_CONFLICT,
             detail="Ya calificaste este turno. La calificación es definitiva: no se puede cambiar ni borrar.",
         ) from exc
+    except ReviewWindowClosedError as exc:
+        raise HTTPException(
+            status_code=status.HTTP_409_CONFLICT,
+            detail={
+                "code": "plazo_para_calificar_cerrado",
+                "message": "El plazo para calificar este turno ya cerró: son 14 días desde que termina.",
+            },
+        ) from exc
     except CommentNotAllowedError as exc:
         raise HTTPException(
             status_code=status.HTTP_422_UNPROCESSABLE_CONTENT,
@@ -189,6 +198,7 @@ async def user_reviews(
             comment=r.comment,
             comment_hidden=r.comment_hidden,
             created_at=r.created_at,
+            published_at=r.published_at,
         )
         for r in reviews
     ]

@@ -4,6 +4,7 @@ from collections.abc import Awaitable, Callable
 from datetime import datetime, timezone
 from uuid import UUID
 
+from app.core.tz import ARG_TZ
 from app.modules.company.domain.repositories import CompanyProfileRepository
 from app.modules.notification.domain.entities import Notification
 from app.modules.notification.domain.repositories import NotificationRepository
@@ -14,8 +15,10 @@ from app.modules.review.domain.exceptions import (
     DuplicateReviewError,
     InvalidRatingError,
     ReviewNotFoundError,
+    ReviewWindowClosedError,
     ShiftNotReviewableError,
 )
+from app.modules.review.domain.plazo import cierre_del_plazo
 from app.modules.review.domain.repositories import ReviewRepository
 from app.modules.shift.domain.entities import Shift
 from app.modules.shift.domain.repositories import ShiftRepository
@@ -27,12 +30,29 @@ from app.modules.worker.domain.repositories import WorkerProfileRepository
 REVIEWABLE_STATUSES = frozenset({ShiftStatus.FINALIZADO, ShiftStatus.PAGADO})
 
 
+
+def _ahora() -> datetime:
+    """El reloj del plazo para calificar. Aparte, para que las pruebas que
+    arman turnos con fechas viejas lo puedan fijar."""
+    return datetime.now(timezone.utc)
+
+
+AVISO_CALIFICARON_LOS_DOS = (
+    "Las dos partes calificaron el turno: ya podés ver la reseña que te dejaron."
+)
+AVISO_CERRO_EL_PLAZO = (
+    "Cerró el plazo para calificar el turno y se publicó la reseña que te dejaron."
+)
+
+
 class ReviewService:
     """Servicio de aplicación para las reseñas bidireccionales de un turno.
 
     El comercio y el trabajador asignado se califican mutuamente una sola
-    vez cada uno por turno. Cada reseña nueva recalcula el promedio de
-    reputación del calificado, que alimenta directamente al matching.
+    vez cada uno por turno, hasta 14 días después de su fin. Una reseña se
+    publica (se le muestra a quien la recibe y entra en su promedio de
+    reputación, que alimenta al matching) cuando las dos partes calificaron
+    o cuando cierra ese plazo (`domain/plazo.py`).
     """
 
     def __init__(
@@ -63,19 +83,26 @@ class ReviewService:
         shift_id: UUID,
         rating: int,
         comment: str | None,
+        *,
+        now: datetime | None = None,
     ) -> Review:
-        """Registra la calificación de un participante hacia el otro."""
+        """Registra la calificación de un participante hacia el otro. Queda
+        sin publicar hasta que la otra parte califique o cierre el plazo."""
         if not 1 <= rating <= 5:
             raise InvalidRatingError(str(rating))
         comment = (comment or "").strip() or None
         if comment:
             verificar_comentario(comment)
 
-        company_user_id, worker_user_id = await self._authorize(
+        shift, company_user_id, worker_user_id = await self._authorize(
             reviewer_user_id, shift_id
         )
         if await self._reviews.get_by_shift_and_reviewer(shift_id, reviewer_user_id):
             raise DuplicateReviewError(str(shift_id))
+        ahora = now or _ahora()
+        cierre = cierre_del_plazo(shift.end_at)
+        if ahora > cierre:
+            raise ReviewWindowClosedError(str(shift_id))
 
         reviewee_user_id = (
             worker_user_id if reviewer_user_id == company_user_id else company_user_id
@@ -87,23 +114,72 @@ class ReviewService:
                 reviewee_user_id=reviewee_user_id,
                 rating=rating,
                 comment=comment,
+                window_closes_at=cierre,
             )
         )
-        await self._update_aggregate_rating(reviewee_user_id)
-        await self._notifications.add(
-            Notification(
-                user_id=reviewee_user_id,
-                type=NotificationType.REVIEW_RECEIVED,
-                title="Te dejaron una reseña",
-                message="Te calificaron por un turno que ya cerró.",
+        # La de la otra parte se busca DESPUÉS de guardar la propia: si las
+        # dos llegan a la vez, al menos una de las dos ve a la otra.
+        la_otra = await self._reviews.get_by_shift_and_reviewer(shift_id, reviewee_user_id)
+        if la_otra is None:
+            dia = cierre.astimezone(ARG_TZ)
+            await self._notifications.add(
+                Notification(
+                    user_id=reviewee_user_id,
+                    type=NotificationType.REVIEW_RECEIVED,
+                    title="Te dejaron una reseña",
+                    message=(
+                        "Calificá vos también para verla. Si no, se publica el "
+                        f"{dia.day}/{dia.month}, cuando cierra el plazo."
+                    ),
+                    # Adonde se califica: el panel del comercio o «Mis turnos».
+                    link="/shifts" if reviewee_user_id == company_user_id else "/my-shifts",
+                )
             )
-        )
+            return review
+        # Calificaron los dos: se publican juntas. A quien acaba de calificar
+        # se lo dice la pantalla; el aviso va para la otra parte.
+        await self._publish(review, ahora, AVISO_CALIFICARON_LOS_DOS)
+        await self._publish(la_otra, ahora, None)
+        review.published_at = ahora
         return review
 
+    async def publish_due(self, *, now: datetime | None = None) -> datetime | None:
+        """Publica las reseñas a las que ya les toca (cerró su plazo) y
+        devuelve el próximo cierre entre las que siguen esperando. Lo corre
+        el planificador."""
+        ahora = now or _ahora()
+        for review in await self._reviews.list_due_for_publication(ahora):
+            await self._publish(review, ahora, AVISO_CERRO_EL_PLAZO)
+        return await self._reviews.next_window_close()
+
+    async def _publish(self, review: Review, at: datetime, aviso: str | None) -> None:
+        """Publica una reseña: entra en el promedio de quien la recibió y,
+        con `aviso`, se le avisa. Si ya la publicó otro envío, no hace nada
+        (ni promedio ni aviso repetido)."""
+        if review.published or not await self._reviews.publish(review.id, at):
+            return
+        await self._update_aggregate_rating(review.reviewee_user_id)
+        if aviso is None:
+            return
+        await self._notifications.add(
+            Notification(
+                user_id=review.reviewee_user_id,
+                type=NotificationType.REVIEW_RECEIVED,
+                title="Ya podés ver tu reseña",
+                message=aviso,
+            )
+        )
+
     async def list_for_shift(self, user_id: UUID, shift_id: UUID) -> list[Review]:
-        """Reseñas ya dejadas en un turno (para saber si falta calificar)."""
+        """Reseñas de un turno que esa persona puede ver: la suya siempre
+        (para saber si falta calificar) y la de la otra parte sólo cuando ya
+        se publicó."""
         await self._authorize(user_id, shift_id)
-        return [r.vista_por(user_id) for r in await self._reviews.list_by_shift(shift_id)]
+        return [
+            r.vista_por(user_id)
+            for r in await self._reviews.list_by_shift(shift_id)
+            if r.published or r.reviewer_user_id == user_id
+        ]
 
     async def list_received(self, user_id: UUID) -> list[Review]:
         """Reseñas recibidas por el usuario, para mostrar en su reputación."""
@@ -168,7 +244,7 @@ class ReviewService:
 
     # --- helpers ---
 
-    async def _authorize(self, user_id: UUID, shift_id: UUID) -> tuple[UUID, UUID]:
+    async def _authorize(self, user_id: UUID, shift_id: UUID) -> tuple[Shift, UUID, UUID]:
         """Verifica que el turno esté cerrado y el usuario sea participante."""
         shift = await self._shifts.get_by_id(shift_id)
         if shift is None or shift.status not in REVIEWABLE_STATUSES:
@@ -176,7 +252,7 @@ class ReviewService:
         company_user_id, worker_user_id = await self._participants(shift)
         if user_id not in (company_user_id, worker_user_id):
             raise ShiftNotReviewableError(str(shift_id))
-        return company_user_id, worker_user_id
+        return shift, company_user_id, worker_user_id
 
     async def _participants(self, shift: Shift) -> tuple[UUID, UUID]:
         if shift.worker_profile_id is None:

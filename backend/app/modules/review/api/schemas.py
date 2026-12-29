@@ -18,6 +18,10 @@ class ReviewResponse(BaseModel):
     # Sólo lo ve quien lo escribió: la administración ocultó su comentario.
     comment_hidden: bool = False
     created_at: datetime
+    # Cuándo se le empezó a mostrar a la otra parte (`None`: todavía no) y
+    # cuándo cierra el plazo, que es cuando se publica sola.
+    published_at: datetime | None = None
+    window_closes_at: datetime | None = None
 
 
 class PublicReviewResponse(BaseModel):
@@ -52,6 +56,8 @@ class AdminReviewResponse(BaseModel):
     comment: str | None
     comment_hidden: bool
     created_at: datetime
+    # `None`: todavía no se le muestra a quien la recibió.
+    published_at: datetime | None = None
 
 
 class CommentVisibilityRequest(BaseModel):
