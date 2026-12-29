@@ -147,12 +147,14 @@ for (const tema of ["light", "dark"] as const) {
       let carta: Element = fila;
       while (fondo(carta) === "rgba(0, 0, 0, 0)") carta = carta.parentElement!;
       const main = document.querySelector("main:has(.admin-suave)")!;
-      return { filtro: fondo(f), carta: fondo(carta), hoja: fondo(document.querySelector(".admin-hoja")!), main: fondo(main), esHoja: carta.classList.contains("admin-hoja") };
+      return { body: fondo(document.body), filtro: fondo(f), carta: fondo(carta), hoja: fondo(document.querySelector(".admin-hoja")!), main: fondo(main), esHoja: carta.classList.contains("admin-hoja") };
     });
     expect(c.esHoja).toBe(false);
     if (tema === "light") expect(c.carta).toBe(c.filtro);
     expect(c.hoja).toBe(tema === "light" ? "rgb(255, 255, 255)" : "rgb(15, 15, 15)");
     expect(c.main).toBe(c.hoja);
+    // Sin franja al pie: lo que asoma debajo de `main` es del mismo color.
+    expect(c.body).toBe(c.hoja);
     expect(c.carta).not.toBe(c.hoja);
   });
 }

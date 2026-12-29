@@ -12566,6 +12566,12 @@ button.pase-mosaico-tarjeta {
   :root:root:root:root main:has(.estilo-suave.admin-suave) {
     background-color: var(--admin-pagina);
   }
+  /* `main` no llega a lo que asoma por debajo (la barra del teléfono que se
+     esconde, el rebote al final): eso lo pinta `body`, que seguía en el color
+     del lienzo y dejaba una franja al pie. */
+  :root:root:has(main .estilo-suave.admin-suave) body {
+    background: var(--admin-pagina);
+  }
   :root:root:has(main .estilo-suave.admin-suave) {
     --barra-velo: var(--admin-pagina);
     --lienzo-compu: var(--admin-pagina);
