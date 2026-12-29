@@ -127,3 +127,22 @@ class EvidenceFileDeletionModel(Base):
     attempts: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
     last_error: Mapped[str | None] = mapped_column(String(500), nullable=True)
     deleted_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+
+
+class IdentityPendingUploadModel(Base):
+    """Una subida de documento que el servidor firmó y todavía nadie envió a
+    revisión (`domain/unsent_uploads.py`, migración 0092). Sin dueño a
+    propósito: lo único que hace falta para borrarla es el nombre del
+    archivo, que eligió el servidor. La fila sale al enviarse o al mandarse
+    a borrar: la tabla sólo tiene lo del último día."""
+
+    __tablename__ = "identity_pending_uploads"
+
+    name: Mapped[str] = mapped_column(String(32), primary_key=True)
+    folder: Mapped[str] = mapped_column(String(64), nullable=False)
+    resource_type: Mapped[str] = mapped_column(String(10), nullable=False)
+    delivery_type: Mapped[str] = mapped_column(String(20), nullable=False)
+    signed_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
+    delete_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), nullable=False, index=True
+    )

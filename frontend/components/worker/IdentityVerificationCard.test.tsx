@@ -1,13 +1,28 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { render, screen } from "@testing-library/react";
+import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 
 const get = vi.fn();
+const post = vi.fn();
+const subir = vi.fn();
 vi.mock("@/lib/api", () => ({
-  ApiError: class ApiError extends Error {},
-  api: { get: (...a: unknown[]) => get(...a), post: vi.fn() },
+  ApiError: class ApiError extends Error {
+    status: number;
+    code?: string;
+    constructor(status: number, message: string, code?: string) {
+      super(message);
+      this.status = status;
+      this.code = code;
+    }
+  },
+  NetworkError: class NetworkError extends Error {},
+  NO_CONNECTION_MESSAGE: "Sin conexión",
+  api: { get: (...a: unknown[]) => get(...a), post: (...a: unknown[]) => post(...a) },
 }));
 vi.mock("@/lib/auth-context", () => ({ useAuth: () => ({ token: "tok" }) }));
-vi.mock("@/lib/cloudinary", () => ({ uploadIdentityImage: vi.fn() }));
+vi.mock("@/lib/cloudinary", () => ({ uploadIdentityImage: (...a: unknown[]) => subir(...a) }));
+vi.mock("@/lib/analitica", () => ({ medir: vi.fn() }));
+
+import { ApiError } from "@/lib/api";
 
 import IdentityVerificationCard from "./IdentityVerificationCard";
 
@@ -27,7 +42,11 @@ function resumen(status: "no_presentada" | "pendiente" | null) {
 // Auditoría 2026-12-16 (P3): con la verificación obligatoria, la tarjeta dice
 // que sin ella un comercio no puede elegirte; sin la regla, no lo dice.
 describe("IdentityVerificationCard", () => {
-  beforeEach(() => get.mockReset());
+  beforeEach(() => {
+    get.mockReset();
+    post.mockReset();
+    subir.mockReset();
+  });
 
   it("con la verificación obligatoria dice que hace falta para que te elijan", async () => {
     get.mockResolvedValue(resumen(null));
@@ -71,5 +90,68 @@ describe("IdentityVerificationCard", () => {
     get.mockResolvedValue(resumen("pendiente"));
     render(<IdentityVerificationCard />);
     expect(await screen.findByText(/hasta 48 horas hábiles/)).toBeInTheDocument();
+  });
+
+  // Auditoría antes de la beta (A6): lo que se sube y no se envía se borra
+  // solo al día. Si la persona envía después, el servidor lo frena y la
+  // tarjeta vacía los casilleros para que suba de nuevo.
+  it("si las fotos ya vencieron, lo dice y vuelve a pedirlas", async () => {
+    get.mockResolvedValue(resumen(null));
+    subir.mockResolvedValue({ public_id: "oido/identidad/abc", resource_type: "image", format: "jpg", type: "authenticated" });
+    URL.createObjectURL = vi.fn(() => "blob:foto");
+    post.mockRejectedValue(
+      new (ApiError as unknown as new (s: number, m: string, c?: string) => Error)(
+        409,
+        "Las fotos que subiste ya vencieron: se borran solas si pasa un día sin enviarlas. Subilas de nuevo.",
+        "subida_vencida"
+      )
+    );
+    const { container } = render(<IdentityVerificationCard requerida />);
+    await screen.findByRole("button", { name: "Subir DNI (frente)" });
+
+    const foto = new File(["x"], "dni.jpg", { type: "image/jpeg" });
+    for (const input of Array.from(container.querySelectorAll('input[type="file"]'))) {
+      fireEvent.change(input, { target: { files: [foto] } });
+    }
+    await screen.findByRole("button", { name: "Cambiar DNI (frente)" });
+    await screen.findByRole("button", { name: "Cambiar Selfie" });
+
+    fireEvent.click(screen.getByRole("button", { name: /Enviar/ }));
+
+    expect(await screen.findByRole("alert")).toHaveTextContent("ya vencieron");
+    await waitFor(() => {
+      expect(screen.getByRole("button", { name: "Subir DNI (frente)" })).toBeInTheDocument();
+      expect(screen.getByRole("button", { name: "Subir Selfie" })).toBeInTheDocument();
+    });
+  });
+
+  it("con otro error al enviar, las fotos subidas quedan", async () => {
+    get.mockResolvedValue(resumen(null));
+    subir.mockResolvedValue({ public_id: "oido/identidad/abc", resource_type: "image", format: "jpg", type: "authenticated" });
+    URL.createObjectURL = vi.fn(() => "blob:foto");
+    post.mockRejectedValue(
+      new (ApiError as unknown as new (s: number, m: string, c?: string) => Error)(
+        409,
+        "No pudimos guardar tu envío porque cambió mientras tanto. Probá de nuevo."
+      )
+    );
+    const { container } = render(<IdentityVerificationCard requerida />);
+    await screen.findByRole("button", { name: "Subir DNI (frente)" });
+    const foto = new File(["x"], "dni.jpg", { type: "image/jpeg" });
+    for (const input of Array.from(container.querySelectorAll('input[type="file"]'))) {
+      fireEvent.change(input, { target: { files: [foto] } });
+    }
+    await screen.findByRole("button", { name: "Cambiar Selfie" });
+    fireEvent.click(screen.getByRole("button", { name: /Enviar/ }));
+
+    expect(await screen.findByRole("alert")).toHaveTextContent("Probá de nuevo");
+    expect(screen.getByRole("button", { name: "Cambiar DNI (frente)" })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Cambiar Selfie" })).toBeInTheDocument();
+  });
+
+  it("dice que lo que no se envía se borra solo", async () => {
+    get.mockResolvedValue(resumen(null));
+    render(<IdentityVerificationCard requerida />);
+    expect(await screen.findByText(/Si las subís y no\s+las enviás, se borran solas al día/)).toBeInTheDocument();
   });
 });

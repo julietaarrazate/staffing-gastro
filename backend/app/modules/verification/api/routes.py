@@ -57,6 +57,7 @@ from app.modules.verification.domain.exceptions import (
     ClaimNotPendingError,
     EvidenceNotFoundError,
     EvidenceRequiredError,
+    UploadExpiredError,
 )
 from app.modules.verification.domain.entities import Claim
 from app.modules.verification.domain.value_objects import ClaimStatus, ClaimType
@@ -71,6 +72,10 @@ NAME_CHANGED_DETAIL = "La persona cambió su nombre mientras revisabas. Revisalo
 # El envío perdió la carrera de guardado varias veces seguidas (otro envío o
 # una decisión entraron en el medio): no se guardó nada.
 SUBMIT_CONFLICT_DETAIL = "No pudimos guardar tu envío porque cambió mientras tanto. Probá de nuevo."
+
+# Lo que se subió hace más de un día sin enviarse ya no está: la pantalla
+# vacía los casilleros para que la persona suba de nuevo.
+UPLOAD_EXPIRED_CODE = "subida_vencida"
 
 router = APIRouter(prefix="/identity", tags=["identity-verification"])
 
@@ -143,6 +148,17 @@ async def submit_my_document(
         raise HTTPException(
             status_code=status.HTTP_409_CONFLICT, detail=SUBMIT_CONFLICT_DETAIL
         ) from exc
+    except UploadExpiredError as exc:
+        raise HTTPException(
+            status_code=status.HTTP_409_CONFLICT,
+            detail={
+                "code": UPLOAD_EXPIRED_CODE,
+                "message": (
+                    "Las fotos que subiste ya vencieron: se borran solas si pasa "
+                    "un día sin enviarlas. Subilas de nuevo."
+                ),
+            },
+        ) from exc
     except EvidenceRequiredError as exc:
         raise HTTPException(
             status_code=status.HTTP_422_UNPROCESSABLE_CONTENT,
@@ -179,6 +195,17 @@ async def submit_my_business_document(
     except ClaimChangedError as exc:
         raise HTTPException(
             status_code=status.HTTP_409_CONFLICT, detail=SUBMIT_CONFLICT_DETAIL
+        ) from exc
+    except UploadExpiredError as exc:
+        raise HTTPException(
+            status_code=status.HTTP_409_CONFLICT,
+            detail={
+                "code": UPLOAD_EXPIRED_CODE,
+                "message": (
+                    "La constancia que subiste ya venció: se borra sola si pasa "
+                    "un día sin enviarla. Subila de nuevo."
+                ),
+            },
         ) from exc
     except EvidenceRequiredError as exc:
         raise HTTPException(

@@ -44,3 +44,11 @@ export function isNotFound(err: unknown): boolean {
 export function isPlanLimitError(err: unknown): boolean {
   return err instanceof ApiError && err.status === 402;
 }
+
+/** ¿El envío a revisión se frenó porque los archivos se subieron hace más de
+ * un día y ya se borraron? El servidor borra solo lo que se sube y no se
+ * envía (409 `subida_vencida`): la pantalla vacía los casilleros para que la
+ * persona suba de nuevo. */
+export function esSubidaVencida(err: unknown): boolean {
+  return err instanceof ApiError && err.code === "subida_vencida";
+}

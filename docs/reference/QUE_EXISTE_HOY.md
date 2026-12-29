@@ -496,7 +496,12 @@ listados más abajo.
   Cloudinary** después de responder; si Cloudinary falla, quedan en una cola
   (`identity_evidence_file_deletions`) y el scheduler reintenta. Los subidos
   antes se privatizan (pendientes) o se borran (ya decididos) con
-  `backend/scripts/privatize_identity_evidence.py`.
+  `backend/scripts/privatize_identity_evidence.py`. **Lo que se sube y no se
+  envía a revisión se borra solo a las 24 horas** (2026-12-29): el servidor
+  anota cada subida de documento que firma y, si nadie la envía, la manda a
+  esa misma cola. Enviar fotos de más de 23 horas pide subirlas de nuevo, y
+  la tarjeta lo avisa antes («Si las subís y no las enviás, se borran solas
+  al día»).
 - **CV privado** (ADR-0021, actualización 2026-11-19): el CV sube
   `authenticated`, con la marca de la cuenta que lo sube en el nombre. Lo ve
   el dueño, admin o un comercio con un turno o una postulación de esa
