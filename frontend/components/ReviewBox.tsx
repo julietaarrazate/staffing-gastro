@@ -5,6 +5,7 @@ import { ApiError, api } from "@/lib/api";
 import { getErrorMessage } from "@/lib/errors";
 import { useAuth } from "@/lib/auth-context";
 import { MyReview, Review, Shift } from "@/lib/types";
+import { cuandoLaVe, plazoCerrado } from "@/lib/resenas";
 import StarRating from "@/components/StarRating";
 import { StarIcon } from "@/components/icons";
 import { Button } from "@/components/ui";
@@ -20,9 +21,14 @@ import { Button } from "@/components/ui";
  *
  *  `miResena`: la calificación que ya dejó quien mira, si la pantalla la trajo
  *  con el turno (`null`: todavía no calificó). Sin ella, se pide. Al calificar
- *  avisa `onCalificado`, para que quien tiene la lista la guarde. */
+ *  avisa `onCalificado`, para que quien tiene la lista la guarde.
+ *
+ *  `cierraEl`: hasta cuándo se puede calificar ese turno (`review_closes_at`).
+ *  La reseña se le muestra a la otra parte cuando las dos calificaron o ese
+ *  día; pasado el plazo, quien no calificó ya no puede. */
 export default function ReviewBox({
   shiftId,
+  cierraEl,
   miResena,
   onCalificado,
   onMiNota,
@@ -31,6 +37,7 @@ export default function ReviewBox({
   onLlegadaRespondida,
 }: {
   shiftId: string;
+  cierraEl?: string | null;
   miResena?: MyReview | null;
   onCalificado?: (resena: MyReview) => void;
   onMiNota?: (nota: number | null) => void;
@@ -126,6 +133,11 @@ export default function ReviewBox({
             Ocultamos este comentario porque no cumple las reglas. La nota sigue contando.
           </p>
         )}
+        {myReview.published_at === null && (
+          <p className="mt-1.5 text-xs text-ink-soft" data-testid="resena-sin-publicar">
+            Todavía no se publicó: la otra parte la ve {cuandoLaVe(myReview.window_closes_at ?? cierraEl)}.
+          </p>
+        )}
         {/* Si el turno ya no la pide, se había guardado y se perdió la respuesta. */}
         {llegadaSinGuardar && preguntarLlegada && (
           <p role="alert" className="mt-1.5 text-sm text-danger-text">
@@ -145,6 +157,14 @@ export default function ReviewBox({
           </p>
         )}
       </div>
+    );
+  }
+
+  if (plazoCerrado(cierraEl)) {
+    return (
+      <p className="text-xs text-ink-soft" data-testid="plazo-para-calificar-cerrado">
+        Quedó sin calificar: el plazo cierra a los 14 días de terminado el turno.
+      </p>
     );
   }
 
@@ -244,8 +264,8 @@ export default function ReviewBox({
           </p>
         </fieldset>
       )}
-      <p className="mt-2 text-xs text-ink-soft">
-        Una vez enviada, la calificación no se puede cambiar ni borrar.
+      <p className="mt-2 text-xs text-ink-soft" data-testid="cuando-se-publica">
+        La otra parte la ve {cuandoLaVe(cierraEl)}. Una vez enviada, no se puede cambiar ni borrar.
       </p>
       {error && !error.delComentario && (
         <p role="alert" className="mt-1 text-sm text-danger-text">

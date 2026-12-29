@@ -239,6 +239,9 @@ export interface Shift {
   /** Sólo en el panel del comercio (`GET /shifts/me`), en los terminados: la
    *  calificación que ya dejó. `null`: falta. Sin el campo, no se sabe. */
   my_review?: MyReview | null;
+  /** En los terminados: hasta cuándo se puede calificar (14 días desde que
+   *  terminó). */
+  review_closes_at?: string | null;
   /** El comercio lo puede corregir: mientras nadie esté asignado. */
   is_editable?: boolean;
   /** Reconfirmación antes del turno (ADR-0031, P3; sólo para las partes).
@@ -790,6 +793,11 @@ export interface Review {
   /** La administración ocultó el comentario: lo sabe sólo quien lo escribió. */
   comment_hidden?: boolean;
   created_at: string;
+  /** Cuándo se le empezó a mostrar a la otra parte. `null`: todavía no (falta
+   *  que califique o que cierre el plazo). Sin el campo, no se sabe. */
+  published_at?: string | null;
+  /** Cierre del plazo para calificar ese turno: ese día se publica sola. */
+  window_closes_at?: string | null;
 }
 
 /** Una reseña en el perfil de una persona o de un comercio, como la ve
@@ -810,10 +818,16 @@ export interface AdminReview {
   comment: string | null;
   comment_hidden: boolean;
   created_at: string;
+  /** `null`: todavía no se le muestra a quien la recibió ni cuenta en su
+   *  promedio (falta que califique la otra parte o que cierre el plazo). */
+  published_at?: string | null;
 }
 
 /** Lo que hace falta de la calificación propia para mostrarla en la fila del turno. */
-export type MyReview = Pick<Review, "rating" | "comment" | "comment_hidden">;
+export type MyReview = Pick<
+  Review,
+  "rating" | "comment" | "comment_hidden" | "published_at" | "window_closes_at"
+>;
 
 export interface ChatMessage {
   id: string;

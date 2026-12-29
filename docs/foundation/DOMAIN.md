@@ -298,17 +298,25 @@ campos, estados o transiciones. Se documenta la realidad y se marca cada caso.
 
 - **Propósito:** calificación **bidireccional** al cerrar un turno.
 - **Datos:** `shift_id`, `reviewer_user_id`, `reviewee_user_id`, `rating` (1–5),
-  `comment`, `created_at`.
+  `comment`, `created_at`, `published_at`, `window_closes_at`.
 - **Reglas / invariantes:**
-  - Sólo sobre turnos cerrados (`finalizado` o `pagado`).
+  - Sólo sobre turnos cerrados (`finalizado` o `pagado`), y hasta **14 días**
+    después de su horario de fin (`review/domain/plazo.py`).
   - Una sola reseña por usuario por turno (único `shift_id`+`reviewer`).
+  - **Se publica cuando calificaron los dos, o al cerrar el plazo**
+    (2026-12-29). Hasta entonces quien la recibe no la ve, no entra en su
+    promedio ni en su perfil público: nadie califica mirando lo que le
+    pusieron. Al cierre la publica el planificador
+    (`review/infrastructure/publicacion.py`).
   - El comentario no lleva datos de contacto, documentos, links ni insultos
     (`review/domain/comment_policy.py`); la nota no pasa por ese filtro.
   - La administración puede ocultar un comentario y volver a mostrarlo
     (`comment_hidden_at`, `comment_hidden_by`). **La nota nunca cambia** y sigue
     contando en el promedio; queda en el registro de acciones.
-  - Cada reseña **recalcula el rating promedio** del calificado (alimenta la
-    reputación y por lo tanto el matching) y genera una `Notification`.
+  - Al **publicarse**, la reseña recalcula el rating promedio del calificado
+    (alimenta la reputación y por lo tanto el matching). Los avisos: «Te
+    dejaron una reseña: calificá vos también para verla» a quien todavía no
+    calificó, y «Ya podés ver tu reseña» cuando se publica.
 
 ## Reputation (métricas derivadas)
 

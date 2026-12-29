@@ -167,3 +167,73 @@ describe("ReviewBox: con la calificación que ya trajo la lista", () => {
     expect(screen.getByTestId("comentario-oculto")).toHaveTextContent("La nota sigue contando");
   });
 });
+
+describe("ReviewBox: la reseña se publica cuando calificaron los dos o al cerrar el plazo", () => {
+  const EN_UN_MES = new Date(Date.now() + 30 * 24 * 3600 * 1000).toISOString();
+  const HACE_UN_MES = new Date(Date.now() - 30 * 24 * 3600 * 1000).toISOString();
+
+  it("sin calificar y con el plazo cerrado lo dice, sin formulario", async () => {
+    render(<ReviewBox shiftId="shift-1" cierraEl={HACE_UN_MES} miResena={null} />);
+    expect(screen.queryByTestId("cuando-se-publica")).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Enviar calificación" })).not.toBeInTheDocument();
+    expect(screen.getByTestId("plazo-para-calificar-cerrado")).toHaveTextContent(
+      "Quedó sin calificar: el plazo cierra a los 14 días de terminado el turno."
+    );
+  });
+
+  it("con el plazo abierto muestra el formulario y cuándo se publica", async () => {
+    render(<ReviewBox shiftId="shift-1" cierraEl={EN_UN_MES} miResena={null} />);
+    expect(await screen.findByTestId("cuando-se-publica")).toHaveTextContent(
+      /La otra parte la ve cuando también califique, o el \d\d?\/\d\d?, cuando cierra el plazo\. Una vez enviada, no se puede cambiar ni borrar\./
+    );
+    expect(screen.getByRole("button", { name: "Enviar calificación" })).toBeInTheDocument();
+    expect(screen.queryByTestId("plazo-para-calificar-cerrado")).not.toBeInTheDocument();
+  });
+
+  it("una reseña enviada y sin publicar lo dice; una publicada, no", async () => {
+    const sinPublicar = { rating: 4, comment: null, published_at: null, window_closes_at: EN_UN_MES };
+    const { rerender } = render(<ReviewBox shiftId="shift-1" cierraEl={EN_UN_MES} miResena={sinPublicar} />);
+    expect(screen.getByTestId("resena-sin-publicar")).toHaveTextContent(
+      /Todavía no se publicó: la otra parte la ve cuando también califique, o el \d\d?\/\d\d?, cuando cierra el plazo\./
+    );
+    rerender(
+      <ReviewBox
+        shiftId="shift-1"
+        cierraEl={EN_UN_MES}
+        miResena={{ ...sinPublicar, published_at: new Date().toISOString() }}
+      />
+    );
+    expect(screen.queryByTestId("resena-sin-publicar")).not.toBeInTheDocument();
+    // Una respuesta de antes de la regla no trae el dato: no se afirma nada.
+    rerender(<ReviewBox shiftId="shift-1" cierraEl={EN_UN_MES} miResena={{ rating: 4, comment: null }} />);
+    expect(screen.queryByTestId("resena-sin-publicar")).not.toBeInTheDocument();
+  });
+
+  it("quien ya calificó sigue viendo su calificación con el plazo cerrado", async () => {
+    render(
+      <ReviewBox
+        shiftId="shift-1"
+        cierraEl={HACE_UN_MES}
+        miResena={{ rating: 5, comment: "Todo bien", published_at: HACE_UN_MES }}
+      />
+    );
+    expect(screen.getByText("Tu calificación")).toBeInTheDocument();
+    expect(screen.queryByTestId("plazo-para-calificar-cerrado")).not.toBeInTheDocument();
+  });
+
+  it("si el plazo cerró mientras escribía, muestra lo que contesta el servidor", async () => {
+    post.mockRejectedValueOnce(
+      new ApiError(
+        409,
+        "El plazo para calificar este turno ya cerró: son 14 días desde que termina.",
+        "plazo_para_calificar_cerrado"
+      )
+    );
+    render(<ReviewBox shiftId="shift-1" cierraEl={EN_UN_MES} miResena={null} />);
+    await calificar();
+    await userEvent.click(screen.getByRole("button", { name: "Enviar calificación" }));
+    expect(await screen.findByRole("alert")).toHaveTextContent(
+      "El plazo para calificar este turno ya cerró: son 14 días desde que termina."
+    );
+  });
+});

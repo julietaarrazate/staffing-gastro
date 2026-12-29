@@ -286,6 +286,18 @@ listados más abajo.
   `backend/app/modules/shift/domain/texto_publico.py`
   (`verificar_textos_del_turno`) y
   `backend/app/modules/worker/domain/textos_del_perfil.py`.
+- **Una reseña se publica cuando calificaron los dos, o a los 14 días**
+  (2026-12-29, auditoría antes de la beta). Antes se le mostraba a quien la
+  recibía en el momento: la leía y recién ahí escribía la suya, cuando
+  quisiera. Ahora un turno se califica hasta 14 días después de que termina, y
+  cada reseña queda guardada sin mostrarse hasta que la otra parte califique o
+  cierre ese plazo; recién ahí aparece en el perfil y entra en el promedio.
+  Quien todavía no calificó recibe «Te dejaron una reseña: calificá vos
+  también para verla», sin la nota ni el comentario. La caja de calificar dice
+  cuándo la va a ver la otra parte, y pasado el plazo dice que el turno quedó
+  sin calificar. Las reseñas de antes de esta fecha siguen como estaban. La
+  regla está en `backend/app/modules/review/domain/plazo.py`; al cierre las
+  publica el planificador (`review/infrastructure/publicacion.py`).
 - **El comentario de una reseña también tiene reglas** (2026-12-24): sin
   teléfonos, mails, usuarios, documentos, links ni insultos; si algo no va, se
   explica junto al campo y se puede corregir (la nota sola se manda igual).
