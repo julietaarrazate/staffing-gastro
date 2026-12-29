@@ -119,4 +119,27 @@ describe("Cargar un vencimiento cuando se corta la conexión", () => {
     await waitFor(() => expect(post).toHaveBeenCalledTimes(2));
     expect(put).not.toHaveBeenCalled();
   });
+
+  it("con dos altas cortadas sin poder releer, la segunda no pisa a la primera", async () => {
+    const sinRed = new NetworkError("Sin conexión");
+    getFresco.mockResolvedValueOnce(datos([])).mockRejectedValue(sinRed);
+    post.mockRejectedValueOnce(sinRed).mockRejectedValueOnce(sinRed).mockResolvedValue({ ...cargado, id: "v2" });
+    const listo = () => waitFor(() => expect(screen.getByRole("button", { name: "Guardar" })).toBeEnabled());
+    // La primera llegó, pero no hay cómo saberlo: se cancela.
+    await completar();
+    await userEvent.type(screen.getByLabelText(/Nota/), "oido.com.ar");
+    await guardar();
+    await listo();
+    await userEvent.click(screen.getByRole("button", { name: "Cancelar" }));
+    // La segunda, con el mismo nombre y fecha, no sale.
+    await llenar();
+    await userEvent.type(screen.getByLabelText(/Nota/), "oido.ar");
+    await guardar();
+    await listo();
+    // Vuelve la señal y la lista muestra la primera.
+    getFresco.mockResolvedValue(datos([{ ...cargado, nota: "oido.com.ar" }]));
+    await guardar();
+    await waitFor(() => expect(post).toHaveBeenCalledTimes(3));
+    expect(put).not.toHaveBeenCalled();
+  });
 });

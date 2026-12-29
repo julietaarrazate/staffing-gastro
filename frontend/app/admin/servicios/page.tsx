@@ -46,6 +46,27 @@ const ALTA_SIN_RESPUESTA =
 /** `linaje` sigue a un mismo borrador aunque se cierre, se vuelva a abrir o se edite. */
 type Envio = { tipo: "guardar" | "borrar"; linaje: number; borrador: Borrador };
 
+/** Lo que viaja al servidor en un alta o una edición. */
+type Cuerpo = Pick<Vencimiento, "servicio" | "concepto" | "vence" | "moneda" | "repite"> & {
+  nota: string | null;
+  importe: string | null;
+};
+
+const claveDeAlta = (v: { servicio: string; concepto: string; vence: string }) =>
+  JSON.stringify([v.servicio.trim(), v.concepto.trim(), v.vence]);
+
+// El servidor devuelve «10.00» donde se mandó «10».
+const importeComoNumero = (importe: string | number | null | undefined) =>
+  importe === null || importe === undefined || importe === "" ? null : Number(importe);
+
+/** ¿El de la lista es lo que se mandó? Con el mismo nombre y fecha puede haber otro. */
+const esLoMandado = (v: Vencimiento, c: Cuerpo) =>
+  claveDeAlta(v) === claveDeAlta(c) &&
+  (v.nota ?? "").trim() === (c.nota ?? "").trim() &&
+  importeComoNumero(v.importe) === importeComoNumero(c.importe) &&
+  v.moneda === c.moneda &&
+  v.repite === c.repite;
+
 const comoBorrador = (v: Vencimiento): Borrador => ({
   id: v.id,
   servicio: v.servicio,
@@ -184,11 +205,12 @@ export default function AdminServiciosPage() {
   // servidor no reconoce un pedido repetido acá, así que antes de repetir se
   // mira la lista. De cada una: los que ya estaban (para no confundirlos con
   // ella), lo que se mandó y desde qué borrador (`null` si ya se descartó).
-  type AltaDudosa = { antes: Set<string>; linaje: number | null; cuerpo: string; borrador: Borrador };
+  type AltaDudosa = { antes: Set<string>; linaje: number | null; mandados: Cuerpo[]; borrador: Borrador };
   const altasSinRespuesta = useRef(new Map<string, AltaDudosa>());
 
-  const claveDeAlta = (v: { servicio: string; concepto: string; vence: string }) =>
-    JSON.stringify([v.servicio.trim(), v.concepto.trim(), v.vence]);
+  /** El de la lista que es esta alta: nuevo y con lo mismo que se mandó. */
+  const elQueLlego = (lista: Vencimiento[], alta: AltaDudosa) =>
+    lista.find((v) => !alta.antes.has(v.id) && alta.mandados.some((c) => esLoMandado(v, c)));
 
   /**
    * Al cerrar o descartar un alta que no contestó. Si la lista ya la muestra,
@@ -200,11 +222,11 @@ export default function AdminServiciosPage() {
     if (!borrador || borrador.id) return false;
     for (const [clave, alta] of altasSinRespuesta.current) {
       if (alta.linaje !== linaje) continue;
-      const aLaVista = datos?.vencimientos.some((v) => !alta.antes.has(v.id) && claveDeAlta(v) === clave);
+      const aLaVista = Boolean(elQueLlego(datos?.vencimientos ?? [], alta));
       const sinCambios = sonIguales(borrador, alta.borrador);
       if (aLaVista && (sinCambios || !conservaElBorrador)) altasSinRespuesta.current.delete(clave);
       else if (!conservaElBorrador) alta.linaje = null;
-      return Boolean(aLaVista && sinCambios);
+      return aLaVista && sinCambios;
     }
     return false;
   }
@@ -244,20 +266,21 @@ export default function AdminServiciosPage() {
   /** Un alta que no contestó se repite sin cargarla dos veces: sólo si es el
    *  mismo borrador que sigue abierto, o exactamente lo mismo que se mandó. Con
    *  el mismo nombre y fecha pero otra cosa es otro vencimiento. */
-  async function cargarUnaVez(
-    cuerpo: { servicio: string; concepto: string; vence: string },
-    envio: Envio,
-  ): Promise<Vencimiento> {
+  async function cargarUnaVez(cuerpo: Cuerpo, envio: Envio): Promise<Vencimiento> {
     const clave = claveDeAlta(cuerpo);
     const alta = altasSinRespuesta.current.get(clave);
-    const reintento = alta && (alta.linaje === envio.linaje || alta.cuerpo === JSON.stringify(cuerpo));
+    const igual = JSON.stringify(cuerpo);
+    const reintento =
+      alta && (alta.linaje === envio.linaje || alta.mandados.some((c) => JSON.stringify(c) === igual));
     let antes = reintento ? alta.antes : undefined;
     if (antes) {
       // Si la lista no se puede leer, esto falla y no se manda nada.
       const { vencimientos } = await api.getFresco<Servicios>("/admin/servicios", token, TOPE_DE_RELECTURA_MS);
-      const llego = vencimientos.find((v) => !antes!.has(v.id) && claveDeAlta(v) === clave);
+      const llego = elQueLlego(vencimientos, alta!);
       // Ya estaba: se le pone lo último escrito en vez de cargar otro.
       if (llego) {
+        // Si esta respuesta también se corta, lo de la lista puede ser esto.
+        alta!.mandados.push(cuerpo);
         const puesto = await api.put<Vencimiento>(
           `/admin/servicios/vencimientos/${llego.id}`,
           cuerpo,
@@ -278,7 +301,7 @@ export default function AdminServiciosPage() {
         altasSinRespuesta.current.set(clave, {
           antes,
           linaje: envio.linaje,
-          cuerpo: JSON.stringify(cuerpo),
+          mandados: reintento ? [...alta.mandados, cuerpo] : [cuerpo],
           borrador: envio.borrador,
         });
       throw err;
