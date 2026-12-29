@@ -12,7 +12,7 @@ from uuid import UUID, uuid4
 
 from app.core.centros_de_zona import es_centro_de_zona
 from app.core.dt import naive as _naive
-from app.core.geo import haversine_km
+from app.core.geo import distancia_en_palabras, haversine_km
 from app.core.tz import format_desde_art, format_duracion, format_inicio_art
 from app.modules.shift.domain.exceptions import (
     AdminCloseNotAllowedError,
@@ -1183,8 +1183,10 @@ class Shift:
         margen_km = min(max(accuracy_m or 0.0, 0.0) / 1000, CHECK_ACCURACY_MARGIN_MAX_KM)
         if distance_km is None or distance_km <= CHECK_RADIUS_KM + margen_km:
             return
-        meters = round(distance_km * 1000)
-        texto = f"Tenés que estar en el local para marcar {action} (estás a {meters} metros)."
+        texto = (
+            f"Tenés que estar en el local para marcar {action} "
+            f"(estás a {distancia_en_palabras(distance_km)})."
+        )
         raise WorkerTooFarFromShiftError(f"{texto} {que_hacer}".rstrip())
 
     def check_in(

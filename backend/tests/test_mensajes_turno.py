@@ -173,7 +173,22 @@ def test_no_show_de_un_turno_de_madrugada_dice_el_dia_argentino():
     assert "desde las 00:40 de mañana" in str(e.value)
 
 
-def test_demasiado_lejos_dice_metros_en_palabras():
+@pytest.mark.parametrize(
+    ("kilometros", "texto"),
+    [(0.85, "850 metros"), (0.999, "999 metros"), (1.0, "1,0 km"), (1.2, "1,2 km"), (5.76, "5,8 km")],
+)
+def test_la_distancia_se_dice_en_metros_o_en_kilometros(kilometros, texto):
+    turno = _turno(ShiftStatus.CONFIRMADO, datetime.now(timezone.utc))
+    turno.address = "Av. Corrientes 1234"
+    turno.latitude = -34.60
+    turno.longitude = -58.38
+    # Un grado de latitud son 111,195 km (la misma esfera que usa el servidor).
+    with pytest.raises(WorkerTooFarFromShiftError) as e:
+        turno.check_in(-34.60 - kilometros / 111.19492664455873, -58.38)
+    assert f"(estás a {texto})" in str(e.value)
+
+
+def test_demasiado_lejos_dice_la_distancia_en_palabras():
     turno = _turno(ShiftStatus.CONFIRMADO, datetime.now(timezone.utc))
     turno.address = "Av. Corrientes 1234"
     turno.latitude = -34.60
@@ -181,5 +196,5 @@ def test_demasiado_lejos_dice_metros_en_palabras():
     with pytest.raises(WorkerTooFarFromShiftError) as e:
         turno.check_in(-34.61, -58.38)
     mensaje = str(e.value)
-    assert "metros" in mensaje and " m)" not in mensaje
+    assert "1,1 km" in mensaje and " m)" not in mensaje
     _assert_castellano_de_persona(mensaje)

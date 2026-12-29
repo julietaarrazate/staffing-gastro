@@ -23,6 +23,16 @@ def haversine_km(
     return 2 * EARTH_RADIUS_KM * math.asin(math.sqrt(a))
 
 
+def distancia_en_palabras(distance_km: float) -> str:
+    """La distancia como se le dice a una persona: en metros hasta 999
+    («850 metros») y desde los 1000 en kilómetros con una decimal y coma
+    («5,8 km»). Mismo corte que `formatDistancia` del frontend."""
+    metros = round(distance_km * 1000)
+    if metros < 1000:
+        return f"{metros} metros"
+    return f"{distance_km:.1f} km".replace(".", ",")
+
+
 def bounding_box(
     lat: float, lng: float, radius_km: float
 ) -> tuple[float, float, float, float]:
