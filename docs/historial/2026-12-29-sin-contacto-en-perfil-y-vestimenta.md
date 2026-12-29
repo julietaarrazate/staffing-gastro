@@ -1,4 +1,4 @@
-# El perfil y la vestimenta de un turno no llevan teléfonos ni enlaces (#PR)
+# El perfil y la vestimenta de un turno no llevan teléfonos ni enlaces (#992)
 
 **Pedido:** Abril, 2026-12-29, siguiendo la auditoría antes de la beta: que
 los textos libres del perfil y del turno tengan el mismo filtro que el chat,

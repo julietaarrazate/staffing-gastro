@@ -635,8 +635,10 @@ listados más abajo.
 - **Plazo de revisión de identidad: 48 horas hábiles** (2026-12-19). Al enviar
   DNI y selfie (y el comercio su constancia) la pantalla dice «La revisión
   tarda hasta 48 horas hábiles (de lunes a viernes)», y lo repite mientras
-  está en revisión. No se promete nada más: ni aprobación automática ni
-  compensación. Horas hábiles = las de lunes a viernes en hora de Argentina;
+  está en revisión. Si el plazo pasa y sigue en revisión, la tarjeta avisa la
+  demora en vez de repetirlo («Estamos tardando más de lo normal…»,
+  `review_overdue` en `/identity/me`, 2026-12-29). No se promete nada más: ni
+  aprobación automática ni compensación. Horas hábiles = las de lunes a viernes en hora de Argentina;
   **los feriados cuentan como hábiles** (simplificación). Única definición:
   `backend/app/modules/verification/domain/review_deadline.py`; la API la
   manda en `review_business_hours` (`/identity/me`). En la cola de la admin

@@ -1,4 +1,4 @@
-# Sin «10 minutos» hacia afuera, sin grabar a visitantes y con aviso de demora (#PR)
+# Sin «10 minutos» hacia afuera, sin grabar a visitantes y con aviso de demora (#992)
 
 **Pedido:** Abril, 2026-12-29, siguiendo la auditoría antes de la beta: «Sacamos
 la promesa de los 10 minutos y el resto, como venimos viendo de los demás
