@@ -8,6 +8,7 @@
 import { useCallback, useEffect, useRef, useState, type FormEvent } from "react";
 import { api, ApiError, SESSION_EXPIRED_CODE, NetworkError } from "@/lib/api";
 import { getErrorMessage } from "@/lib/errors";
+import { noSeSabe } from "@/lib/idempotency";
 import { useAuth } from "@/lib/auth-context";
 import { useEsCelular, useEsCompu } from "@/lib/use-es-compu";
 import {
@@ -208,6 +209,43 @@ export default function AdminServiciosPage() {
   // manda otra cosa: quedaría creado dos veces, o borrado y guardado a la vez.
   const enViaje = borrador ? enviando.find((e) => e.borrador.id === borrador.id) : undefined;
 
+  // Altas que se mandaron y no contestaron: pueden haber llegado igual. Por
+  // cada una, los que ya estaban, para no confundirlos con ella. El servidor
+  // no reconoce un pedido repetido acá, así que se mira la lista antes.
+  const altasSinRespuesta = useRef(new Map<string, Set<string>>());
+
+  async function cargarUnaVez(cuerpo: { servicio: string; concepto: string; vence: string }): Promise<Vencimiento> {
+    const clave = JSON.stringify([cuerpo.servicio.trim(), cuerpo.concepto.trim(), cuerpo.vence]);
+    let antes = altasSinRespuesta.current.get(clave);
+    if (antes) {
+      // Si la lista no se puede leer, esto falla y no se manda nada.
+      const { vencimientos } = await api.getFresco<Servicios>("/admin/servicios", token, TOPE_DE_RELECTURA_MS);
+      const llego = vencimientos.find(
+        (v) => !antes!.has(v.id) && JSON.stringify([v.servicio.trim(), v.concepto.trim(), v.vence]) === clave,
+      );
+      // Ya estaba: se le pone lo último escrito en vez de cargar otro.
+      if (llego) {
+        const puesto = await api.put<Vencimiento>(
+          `/admin/servicios/vencimientos/${llego.id}`,
+          cuerpo,
+          token,
+          TOPE_DE_ESCRITURA_MS,
+        );
+        altasSinRespuesta.current.delete(clave);
+        return puesto;
+      }
+    }
+    antes ??= new Set((datos?.vencimientos ?? []).map((v) => v.id));
+    try {
+      const creado = await api.post<Vencimiento>("/admin/servicios/vencimientos", cuerpo, token, TOPE_DE_ESCRITURA_MS);
+      altasSinRespuesta.current.delete(clave);
+      return creado;
+    } catch (err) {
+      if (noSeSabe(err)) altasSinRespuesta.current.set(clave, antes);
+      throw err;
+    }
+  }
+
   /**
    * Manda un guardado o un borrado y, si falla, lo dice en la hoja de ese
    * intento. Si esa hoja ya no está a la vista, lo dice en un aviso flotante.
@@ -261,7 +299,7 @@ export default function AdminServiciosPage() {
       () =>
         enviado.id
           ? api.put<Vencimiento>(`/admin/servicios/vencimientos/${enviado.id}`, cuerpo, token, TOPE_DE_ESCRITURA_MS)
-          : api.post<Vencimiento>("/admin/servicios/vencimientos", cuerpo, token, TOPE_DE_ESCRITURA_MS),
+          : cargarUnaVez(cuerpo),
       "No se pudo guardar",
       (creado) => {
         const id = enviado.id ?? creado.id;
