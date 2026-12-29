@@ -5,6 +5,56 @@
     },
     "status": 200
   },
+  "admin_turnos_en_vivo": {
+    "body": {
+      "available_now": [
+        {
+          "available_until": "2026-11-01T12:00:00+00:00",
+          "full_name": "Trabajador Dos",
+          "identity_verified": false,
+          "skills": [
+            "mozo"
+          ],
+          "user_id": "user-worker-2",
+          "zone": null
+        }
+      ],
+      "generated_at": "2026-11-01T12:00:00+00:00",
+      "limit": 200,
+      "no_shows": 0,
+      "nobody_near": 0,
+      "shifts": [
+        {
+          "applications": 0,
+          "city": "Palermo",
+          "company_name": "Bar Palermo",
+          "company_user_id": "user-employer-1",
+          "end_at": "2037-12-21T03:00:00",
+          "id": "shift-5",
+          "minutes_open": 0,
+          "nearby_available": [
+            {
+              "distance_km": 0.3,
+              "same_position": true,
+              "user_id": "user-worker-2"
+            }
+          ],
+          "no_show_at": null,
+          "notified_count": 2,
+          "position": "mozo",
+          "published_at": "2026-11-01T12:00:00+00:00",
+          "start_at": "2037-12-20T20:00:00",
+          "status": "publicado",
+          "title": null,
+          "urgent": false
+        }
+      ],
+      "shown_live": 1,
+      "total": 1,
+      "urgent": 0
+    },
+    "status": 200
+  },
   "auth_logout": {
     "body": null,
     "status": 204

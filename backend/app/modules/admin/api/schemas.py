@@ -288,6 +288,29 @@ class SubscriptionStatsResponse(BaseModel):
     billing_enabled: bool
 
 
+class AvailablePersonResponse(BaseModel):
+    """Alguien con «Disponible ahora» prendido. Sin coordenadas, a propósito:
+    ver `AvailablePerson`. No sumarle `latitude`/`longitude` ni
+    `position_updated_at`."""
+
+    model_config = ConfigDict(from_attributes=True)
+
+    user_id: UUID
+    full_name: str
+    skills: list[str] = []
+    zone: str | None = None
+    available_until: datetime
+    identity_verified: bool = False
+
+
+class NearbyAvailableResponse(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
+    user_id: UUID
+    distance_km: float
+    same_position: bool
+
+
 class LiveShiftResponse(BaseModel):
     model_config = ConfigDict(from_attributes=True)
 
@@ -306,6 +329,8 @@ class LiveShiftResponse(BaseModel):
     applications: int
     no_show_at: datetime | None = None
     company_user_id: UUID | None = None
+    # `null`: el turno no tiene punto contra el que medir.
+    nearby_available: list[NearbyAvailableResponse] | None = None
 
 
 class LiveShiftsResponse(BaseModel):
@@ -321,6 +346,7 @@ class LiveShiftsResponse(BaseModel):
     shown_live: int = 0
     limit: int = 0
     shifts: list[LiveShiftResponse]
+    available_now: list[AvailablePersonResponse] = []
 
 
 class SkillReachResponse(BaseModel):

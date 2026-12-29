@@ -55,6 +55,7 @@ class CandidateRepository(ABC):
         near: NearArea | None = None,
         arenero: bool | None = None,
         incluir_inactivas: bool = False,
+        solo_en_vivo: bool = False,
     ) -> list[CandidateProfile]:
         """Lista trabajadores disponibles, opcionalmente filtrados por habilidad.
 
@@ -70,6 +71,11 @@ class CandidateRepository(ABC):
         de la caja y los que no tienen ubicación en el perfil (a esos se los
         cuenta por ciudad, que decide quien llama). Nunca deja afuera a
         alguien que la regla de «cerca» hubiera aceptado.
+
+        Con `solo_en_vivo`, sólo quienes tienen «Disponible ahora» prendido
+        y vigente (`CandidateProfile.is_live_position`): lo pide el tablero de
+        la administración, que no necesita traer a todos para quedarse con
+        esos.
 
         Sólo cuentas con rol trabajador y activas: un perfil de trabajador
         colgado de un admin o de una cuenta suspendida no es candidato ni

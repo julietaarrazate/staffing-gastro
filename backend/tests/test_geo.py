@@ -10,6 +10,8 @@ from app.core.geo import (
     _fuzz_cell,
     fuzz_point,
     haversine_km,
+    public_distance_from,
+    public_distance_km,
 )
 
 
@@ -78,6 +80,37 @@ def test_fuzz_point_never_returns_the_exact_input():
 def test_fuzz_point_passes_through_none():
     assert fuzz_point(None, -58.43, "worker-1") == (None, None)
     assert fuzz_point(-34.58, None, "worker-1") == (None, None)
+
+
+def test_public_distance_is_measured_from_the_fuzzed_point_and_rounded():
+    """La distancia que se dice de una persona (ADR-0014 §3) sale del punto
+    desplazado, redondeada a 0,1 km: parada sobre el origen, no da cero."""
+    lat, lng, seed = -34.58, -58.43, "trabajador-1"
+    pin = fuzz_point(lat, lng, seed)
+
+    assert public_distance_km(lat, lng, seed, lat, lng) == round(
+        haversine_km(*pin, lat, lng), 1
+    )
+    assert public_distance_km(lat, lng, seed, lat, lng) > 0
+    assert public_distance_km(lat, lng, seed, -34.60, -58.40) == round(
+        haversine_km(*pin, -34.60, -58.40), 1
+    )
+
+
+def test_public_distance_from_gives_the_same_number_for_every_origin():
+    """Medir contra varios orígenes (el tablero de la administración) da lo
+    mismo que medir de a uno («Buscar personas»)."""
+    lat, lng, seed = -34.58, -58.43, "trabajador-2"
+    medir = public_distance_from(lat, lng, seed)
+
+    for origen in ((-34.58, -58.43), (-34.60, -58.40), (-34.92, -57.95)):
+        assert medir(*origen) == public_distance_km(lat, lng, seed, *origen)
+
+
+def test_public_distance_is_none_when_either_point_is_missing():
+    assert public_distance_km(None, None, "x", -34.6, -58.4) is None
+    assert public_distance_km(-34.6, -58.4, "x", None, -58.4) is None
+    assert public_distance_from(None, -58.4, "x")(-34.6, -58.4) is None
 
 
 def test_haversine_km_none_when_missing_data():

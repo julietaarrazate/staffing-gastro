@@ -267,6 +267,35 @@ class AdminUserDetail:
 
 
 @dataclass
+class AvailablePerson:
+    """Alguien con «Disponible ahora» prendido y vigente, para el tablero
+    "Turnos en vivo". A propósito sin coordenadas (ni exactas ni desplazadas)
+    y sin cuándo se tomó la posición: el tablero dice qué tan lejos está de
+    cada turno, no dónde (ADR-0014 §3, nota del 2026-12-29 en el ADR-0062)."""
+
+    user_id: UUID
+    full_name: str
+    skills: list[str]
+    # La ciudad o el barrio que cargó en su perfil.
+    zone: str | None
+    # Hasta cuándo dura su «Disponible ahora».
+    available_until: datetime
+    identity_verified: bool = False
+
+
+@dataclass
+class NearbyAvailable:
+    """Una persona de `LiveShiftsBoard.available_now` que está cerca de un
+    turno. `distance_km` es la distancia pública (`core/geo.py`), la misma
+    que ve el comercio en «Buscar personas»."""
+
+    user_id: UUID
+    distance_km: float
+    # El puesto del turno está entre sus oficios.
+    same_position: bool
+
+
+@dataclass
 class LiveShiftRow:
     """Un turno de "Turnos en vivo": publicado y todavía sin nadie
     confirmado. `minutes_open` cuenta desde `published_at`."""
@@ -288,6 +317,10 @@ class LiveShiftRow:
     no_show_at: datetime | None = None
     # Cuenta (usuario) del comercio: la tarjeta lleva a su ficha en Personas.
     company_user_id: UUID | None = None
+    # Quién de `LiveShiftsBoard.available_now` está cerca, la más cercana
+    # primero. `None`: el turno no tiene punto, no hay contra qué medir (o el
+    # servicio se armó sin a quién preguntarle).
+    nearby_available: list[NearbyAvailable] | None = None
 
 
 @dataclass
@@ -305,6 +338,9 @@ class LiveShiftsBoard:
     # la lista: si `total_live > shown_live`, la pantalla avisa que faltan.
     shown_live: int = 0
     limit: int = 0
+    # Quién tiene «Disponible ahora» prendido, primero a quien más tiempo le
+    # queda. No depende del filtro de turnos pedido.
+    available_now: list[AvailablePerson] = field(default_factory=list)
 
 
 @dataclass

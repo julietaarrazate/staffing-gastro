@@ -14,7 +14,7 @@ from uuid import UUID
 
 from app.core.config import settings
 from app.core.dt import naive as _naive
-from app.core.geo import normalize_city
+from app.core.geo import normalize_city, public_distance_from
 from app.core.security import create_access_token, hash_password_async
 from app.core.tz import now_art, to_art
 from app.modules.admin.application.dtos import (
@@ -28,10 +28,12 @@ from app.modules.admin.application.dtos import (
     AdminUserDetail,
     AdminUserRow,
     AdminWorkerSummary,
+    AvailablePerson,
     FunnelMetrics,
     FunnelStep,
     LiveShiftRow,
     LiveShiftsBoard,
+    NearbyAvailable,
     PeopleByZone,
     PeriodMetrics,
     PeriodSummary,
@@ -78,6 +80,7 @@ from app.modules.identity.domain.repositories import (
     UserRepository,
 )
 from app.modules.identity.domain.value_objects import AdminDemotion, UserRole, UserStatus
+from app.modules.matching.domain.entities import CandidateProfile
 from app.modules.matching.domain.repositories import CandidateRepository, PeopleGroup
 from app.modules.shift.domain.value_objects import (
     ADMIN_CHECK_OUT_STATUSES,
@@ -98,6 +101,7 @@ from app.modules.support.domain.repositories import SupportTicketRepository
 from app.modules.verification.domain.entities import Claim
 from app.modules.verification.domain.repositories import ClaimRepository
 from app.modules.verification.domain.value_objects import ClaimType
+from app.modules.worker.domain.entities import AVAILABLE_NOW_TTL
 from app.modules.worker.domain.repositories import WorkerProfileRepository
 
 
@@ -280,8 +284,20 @@ class AdminService:
         # A quién se le puede avisar de un turno, por puerto del módulo que
         # busca gente: el tablero cuenta a los mismos.
         candidates: CandidateRepository | None = None,
+        # Quiénes tienen la identidad verificada, de a muchos: la misma
+        # función sobre el módulo de verificación que recibe el de turnos
+        # (`identity_verified`). Sin ella, «quién está activo ahora» no lo
+        # informa.
+        identity_verified: Callable[[list[UUID]], Awaitable[set[UUID]]] | None = None,
+        # A menos de cuántos km una persona está «cerca» de un turno. Es el
+        # corte que el producto ya usa (`CERCA_TUYO_KM`, módulo de turnos): lo
+        # pasa quien arma el servicio, acá no se escribe otro número. Sin él,
+        # el tablero no dice quién está cerca de cada turno.
+        near_km: float | None = None,
     ) -> None:
         self._candidates = candidates
+        self._identity_verified = identity_verified
+        self._near_km = near_km
         self._claims = claims
         self._reputation_refresher = reputation_refresher
         self._identity_status = identity_status
@@ -731,6 +747,30 @@ class AdminService:
     # Tope de "Turnos en vivo": más que esto no se mira en una pantalla, y
     # sin tope un día raro traería la tabla entera cada 30 segundos.
     LIVE_SHIFTS_LIMIT = 200
+    # Topes de «quién está activo ahora»: cuántas personas con «Disponible
+    # ahora» entran en la lista y cuántas de ellas se nombran por turno.
+    AVAILABLE_NOW_LIMIT = 200
+    NEARBY_AVAILABLE_LIMIT = 20
+
+    async def _live_people(self) -> list[CandidateProfile]:
+        """Quiénes tienen «Disponible ahora» prendido y vigente, primero a
+        quien más tiempo le queda, hasta `AVAILABLE_NOW_LIMIT`.
+
+        Son las mismas personas que un comercio real encuentra en «Buscar
+        personas» (`list_available`): cuentas de trabajador activas y reales
+        —ni suspendidas, ni de prueba, ni la invitada— que no apagaron su
+        disponibilidad. Una consulta; sin el puerto, nadie."""
+        if self._candidates is None:
+            return []
+        candidates = await self._candidates.list_available(arenero=False, solo_en_vivo=True)
+        live = [
+            c for c in candidates if c.is_live_position and c.position_updated_at is not None
+        ]
+        # `position_updated_at` es cuándo lo prendió: quien lo prendió último
+        # es a quien más le queda. A igual momento, por nombre.
+        live.sort(key=lambda c: (c.full_name, str(c.user_id)))
+        live.sort(key=lambda c: _naive(c.position_updated_at), reverse=True)
+        return live[: self.AVAILABLE_NOW_LIMIT]
 
     async def list_live_shifts(
         self,
@@ -747,7 +787,21 @@ class AdminService:
 
         Con `no_shows_only` la lista son las ausencias del día argentino de
         hoy (las mismas que cuenta la portada), estén o no cubiertas de
-        nuevo; los totales son siempre los de la lista en vivo."""
+        nuevo; los totales son siempre los de la lista en vivo.
+
+        «Quién está activo ahora» (pedido de Abril, 2026-12-29): la respuesta
+        trae además a quienes tienen «Disponible ahora» prendido
+        (`available_now`) y, en cada turno con punto, cuáles de esas personas
+        están cerca (`nearby_available`). Dos consultas más como mucho (las
+        personas y su identidad), tampoco por turno ni por persona.
+
+        Privacidad (ADR-0014 §3, nota del 2026-12-29 en el ADR-0062): de cada
+        persona sale qué tan lejos está del turno, nunca dónde. La distancia
+        es la pública (`core/geo.py`, desde el punto desplazado y redondeada a
+        0,1 km), la misma que ve el comercio en «Buscar personas»; con ella se
+        decide también quién está cerca y en qué orden. De acá no salen
+        coordenadas, ni exactas ni desplazadas, ni cuándo se tomó la
+        posición."""
         now = now or now_art()
         live = await self._shifts.list_live(
             limit=self.LIVE_SHIFTS_LIMIT,
@@ -761,6 +815,42 @@ class AdminService:
         shifts = list({s.id: s for s in [*live, *absent]}.values())
         companies = await self._companies.list_by_ids(list({s.company_id for s in shifts}))
         applications = await self._applications.count_active_by_shift_ids([s.id for s in shifts])
+
+        people = await self._live_people()
+        verified: set[UUID] = set()
+        if people and self._identity_verified is not None:
+            verified = await self._identity_verified([c.user_id for c in people])
+        # La distancia pública de cada persona, lista para medirla contra cada
+        # turno: su punto desplazado se calcula una vez y no pasa de acá.
+        distances = [
+            (c, public_distance_from(c.latitude, c.longitude, str(c.profile_id)))
+            for c in people
+        ]
+
+        def _nearby(s) -> list[NearbyAvailable] | None:
+            if (
+                self._candidates is None
+                or self._near_km is None
+                or s.latitude is None
+                or s.longitude is None
+            ):
+                return None
+            near = []
+            for candidate, distance_to in distances:
+                distance_km = distance_to(s.latitude, s.longitude)
+                # «Cerca» como en el aviso («cerca tuyo»): a menos del corte,
+                # sin el borde.
+                if distance_km is not None and distance_km < self._near_km:
+                    near.append(
+                        NearbyAvailable(
+                            user_id=candidate.user_id,
+                            distance_km=distance_km,
+                            same_position=s.position in candidate.skills,
+                        )
+                    )
+            # La más cercana primero; a igual distancia, quien hace el puesto.
+            near.sort(key=lambda n: (n.distance_km, not n.same_position, str(n.user_id)))
+            return near[: self.NEARBY_AVAILABLE_LIMIT]
 
         def _row(s) -> LiveShiftRow:
             return LiveShiftRow(
@@ -783,10 +873,13 @@ class AdminService:
                 company_user_id=(
                     companies[s.company_id].user_id if s.company_id in companies else None
                 ),
+                nearby_available=_nearby(s),
             )
 
-        rows = [_row(s) for s in live if s.published_at is not None]
-        absent_rows = [_row(s) for s in absent if s.published_at is not None]
+        # Sólo se arman las filas que se devuelven: medir quién está cerca de
+        # los turnos de la otra lista sería trabajo tirado.
+        shown = absent if no_shows_only else live
+        rows = [_row(s) for s in shown if s.published_at is not None]
         # Totales sobre TODO (consulta de conteo aparte), no sobre las filas
         # cortadas por el tope.
         counts = await self._shifts.count_live(day_start=day_start, day_end=day_end)
@@ -796,9 +889,23 @@ class AdminService:
             urgent=counts.urgent,
             nobody_near=counts.nobody_near,
             no_shows=counts.no_shows,
-            shown_live=len(rows),
+            shown_live=sum(1 for s in live if s.published_at is not None),
             limit=self.LIVE_SHIFTS_LIMIT,
-            shifts=absent_rows if no_shows_only else rows,
+            shifts=rows,
+            available_now=[
+                AvailablePerson(
+                    user_id=c.user_id,
+                    full_name=c.full_name,
+                    skills=[skill.value for skill in c.skills],
+                    zone=c.city,
+                    # El repositorio deriva cuándo se prendió de
+                    # `available_now_until - AVAILABLE_NOW_TTL`: se deshace
+                    # esa cuenta para decir hasta cuándo dura.
+                    available_until=c.position_updated_at + AVAILABLE_NOW_TTL,
+                    identity_verified=c.user_id in verified,
+                )
+                for c in people
+            ],
         )
 
     async def get_people_by_zone(self) -> PeopleByZone:

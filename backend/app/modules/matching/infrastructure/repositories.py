@@ -134,6 +134,7 @@ class SqlAlchemyCandidateRepository(CandidateRepository):
         near: NearArea | None = None,
         arenero: bool | None = None,
         incluir_inactivas: bool = False,
+        solo_en_vivo: bool = False,
     ) -> list[CandidateProfile]:
         # P3 (docs/audits/PERFORMANCE_REPORT.md): antes se traían TODOS los
         # `worker_profiles` disponibles y se filtraba por `skill` en Python
@@ -150,12 +151,19 @@ class SqlAlchemyCandidateRepository(CandidateRepository):
         # substring libre), no matchea skills que sólo comparten prefijo
         # (p. ej. filtrar por "mozo" no matchea un skill guardado como
         # "mozo_bar").
-        activa = _abrio_la_app(datetime.now(timezone.utc))
+        ahora = datetime.now(timezone.utc)
+        activa = _abrio_la_app(ahora)
         stmt = (
             select(WorkerProfileModel, UserModel.full_name, activa.label("activa"))
             .join(UserModel, UserModel.id == WorkerProfileModel.user_id)
             .where(*_es_candidato(arenero))
         )
+        if solo_en_vivo:
+            # El tablero de la administración mira sólo a quien tiene
+            # «Disponible ahora» vigente, cada 30 segundos: se corta acá para
+            # no traer todos los perfiles. Quién está en vivo lo sigue
+            # diciendo `_resolve_position` al leer la fila.
+            stmt = stmt.where(WorkerProfileModel.available_now_until > ahora)
         if not incluir_inactivas:
             # Al comercio no se le muestra a quien no abre la app hace rato
             # (ADR-0059). Los avisos sí la piden: le siguen llegando, y es lo

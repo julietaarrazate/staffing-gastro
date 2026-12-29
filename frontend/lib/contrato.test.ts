@@ -8,6 +8,7 @@ import {
   type Applicant,
   type CandidateMatch,
   type CompanyProfile,
+  type LiveShiftsBoard,
   type Notification,
   type Shift,
   type ShiftApplication,
@@ -140,6 +141,18 @@ describe("los tipos del frontend calzan con lo que manda el backend", () => {
   it("métricas: la serie semanal M7", () => {
     const serie: Ensanchar<WeeklyMetrics> = contrato.metricas_semanales.body;
     expect(serie.weeks[0].signups_by_origin.length).toBeGreaterThan(0);
+  });
+
+  it("admin: turnos en vivo, con quién está disponible ahora y cerca", () => {
+    const tablero: Ensanchar<LiveShiftsBoard> = contrato.admin_turnos_en_vivo.body;
+    expect(tablero.available_now?.[0].user_id).toBe("user-worker-2");
+    expect(tablero.shifts[0].nearby_available?.[0].user_id).toBe("user-worker-2");
+    // Ni una coordenada de nadie en lo que el tablero dice de las personas.
+    const dePersonas = JSON.stringify([
+      tablero.available_now,
+      tablero.shifts.map((s) => s.nearby_available),
+    ]);
+    expect(dePersonas).not.toMatch(/"(latitude|longitude|lat|lng|position_updated_at)"/);
   });
 });
 

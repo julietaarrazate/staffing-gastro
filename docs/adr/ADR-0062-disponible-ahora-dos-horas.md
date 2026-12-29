@@ -76,3 +76,33 @@ sigue siendo cierto.
   posición sigue siendo de hace horas.
 - **Un tope de veces para seguir.** Castiga a quien está disponible de verdad toda la
   tarde, y no cuida nada: cada vez hay una posición nueva y un toque de la persona.
+
+## Nota del 2026-12-29: la administración ve quién está disponible ahora
+
+**Pedido:** Abril (aprobado el 29/12). «Turnos en vivo» (`GET /admin/live-shifts`, que el
+panel pide cada 30 segundos) trae además:
+
+- `available_now`: quién tiene «Disponible ahora» prendido y vigente. De cada persona, el
+  nombre, los oficios, la zona de su perfil, hasta cuándo dura y si tiene la identidad
+  verificada. Hasta 200, primero a quien más tiempo le queda.
+- En cada turno con punto, `nearby_available`: cuáles de esas personas están cerca, con su
+  distancia y si hacen ese puesto. La más cercana primero, hasta 20.
+
+No cambia el modelo de privacidad de [ADR-0014](./ADR-0014-ubicacion-en-tiempo-real.md)
+(§3, y lo decidido ahí en el punto 2: para la administración vale lo mismo que para el
+comercio):
+
+- **Qué tan lejos, no dónde.** La distancia es la pública, la misma que ve el comercio en
+  «Buscar personas»: desde el punto desplazado y redondeada a 0,1 km
+  (`core/geo.py::public_distance_km`, que ahora usan los dos). Con esa misma distancia se
+  decide quién está cerca y en qué orden; con la real, mirar quién entra y quién no en
+  turnos de puntos distintos alcanzaría para ubicar a la persona.
+- **Sin coordenadas.** La respuesta no lleva la posición de nadie, ni exacta ni
+  desplazada, ni cuándo se tomó. Hay una prueba que recorre el JSON y falla si aparece.
+- **«Cerca» es el corte que ya existía**: a menos de 3 km (`CERCA_TUYO_KM`, el de «cerca
+  tuyo» en el aviso). No hay un segundo número.
+- **Las mismas personas que encuentra un comercio real**: cuentas de trabajador activas y
+  reales. Ni las de prueba ni las suspendidas.
+
+No guarda nada nuevo de nadie: lee lo que la persona ya compartió al prenderlo. Los textos
+de `/privacidad` y `/terminos` no se tocaron en este cambio.

@@ -1027,6 +1027,32 @@ export interface PlatformStats {
   employer_return_30d_rate_pct: number | null;
 }
 
+/** Alguien con «Disponible ahora» prendido, en "Turnos en vivo"
+ * (`GET /admin/live-shifts`, `available_now`). Sin coordenadas, a propósito:
+ * el tablero dice qué tan lejos está de cada turno, no dónde (ADR-0014 §3,
+ * nota del 2026-12-29 en el ADR-0062). */
+export interface AvailablePerson {
+  user_id: string;
+  full_name: string;
+  skills: WorkerSkill[];
+  /** La ciudad o el barrio de su perfil. */
+  zone: string | null;
+  /** Hasta cuándo dura su «Disponible ahora». */
+  available_until: string;
+  identity_verified: boolean;
+}
+
+/** Una persona de `LiveShiftsBoard.available_now` que está cerca de un turno
+ * (a menos de 3 km). */
+export interface NearbyAvailable {
+  user_id: string;
+  /** La distancia pública, la misma que ve el comercio en «Buscar personas»:
+   *  desde el punto desplazado, redondeada a 0,1 km. */
+  distance_km: number;
+  /** El puesto del turno está entre sus oficios. */
+  same_position: boolean;
+}
+
 /** Un turno de "Turnos en vivo" (`GET /admin/live-shifts`): publicado y
  * todavía sin nadie confirmado. */
 export interface LiveShift {
@@ -1051,6 +1077,9 @@ export interface LiveShift {
   no_show_at?: string | null;
   /** Cuenta (usuario) del comercio: la tarjeta lleva a su ficha en Personas. */
   company_user_id?: string | null;
+  /** Quién de `available_now` está cerca, la más cercana primero (hasta 20).
+   *  `null`: el turno no tiene punto contra el que medir. */
+  nearby_available?: NearbyAvailable[] | null;
 }
 
 export interface LiveShiftsBoard {
@@ -1067,6 +1096,9 @@ export interface LiveShiftsBoard {
   shown_live?: number;
   limit?: number;
   shifts: LiveShift[];
+  /** Quién tiene «Disponible ahora» prendido, primero a quien más tiempo le
+   *  queda (hasta 200). No depende del filtro de turnos. */
+  available_now?: AvailablePerson[];
 }
 
 interface PeopleReach {

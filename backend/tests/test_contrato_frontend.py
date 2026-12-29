@@ -114,7 +114,7 @@ class Normalizador:
             # resultado según la hora en que corre.
             if (clave.endswith("_at") or clave == "confirm_by") and _FECHA.match(v):
                 return _FECHA_FIJA
-            if clave in ("period_end", "paid_until") and _FECHA.match(v):
+            if clave in ("period_end", "paid_until", "available_until") and _FECHA.match(v):
                 return _FECHA_FIJA
             # Los cortes de la serie semanal (M7) dependen de la semana en que corre.
             if clave in ("start", "end") and _FECHA.match(v):
@@ -546,6 +546,14 @@ async def test_contrato_frontend(client: AsyncClient, session_factory):
     # --- Métricas: la serie semanal M7 (las altas y los turnos de esta corrida) --
     cap.guardar("metricas_semanales", await client.get(
         "/api/v1/admin/weekly-metrics?weeks=1", headers=verificado))
+
+    # --- Turnos en vivo: quién está disponible ahora y cerca de cada turno ----
+    prendido = await client.post(
+        "/api/v1/workers/me/available-now", headers=wk2,
+        json={"latitude": -34.58, "longitude": -58.43})
+    assert prendido.status_code == 200, prendido.text
+    cap.guardar("admin_turnos_en_vivo", await client.get(
+        "/api/v1/admin/live-shifts", headers=verificado))
 
     # --- Renovar y cerrar sesión (cookie httpOnly en un cliente aparte) -------
     async with new_client() as otro:

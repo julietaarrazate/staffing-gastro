@@ -150,6 +150,7 @@ Hasta el 2026-11-12 sólo respondía 200 en `publicado` y todo lo demás era 404
 |--------|------|----------|
 | GET | `/stats` | Métricas de la plataforma (usa la tabla completa de usuarios; no pagina — ver P5 en [PERFORMANCE_REPORT.md](../audits/PERFORMANCE_REPORT.md), fuera de alcance de R2.1) |
 | GET | `/users` | Listar usuarios — **paginado** |
+| GET | `/live-shifts` | «Turnos en vivo»: publicados sin nadie confirmado (`?urgent`, `?nobody_near`, `?no_shows`) y los totales. Desde el 2026-12-29 trae además `available_now` (quién tiene «Disponible ahora» vigente: `user_id`, `full_name`, `skills`, `zone`, `available_until`, `identity_verified`; hasta 200, primero a quien más le queda) y, en cada turno, `nearby_available` (`{user_id, distance_km, same_position}` de quienes están a menos de 3 km, la más cercana primero, hasta 20; `null` si el turno no tiene punto). `distance_km` es la distancia pública de `/matching/search`. **Sin coordenadas de personas**, ni exactas ni desplazadas, ni `position_updated_at` |
 | POST | `/users/{id}/promote` · `/suspend` · `/activate` · `/verify` | Moderación. `/promote` contesta **409** con el motivo si la cuenta está suspendida, es de prueba o es una de las compartidas (invitadas y de demostración): ninguna de ésas puede administrar |
 
 ### `subscription` — `/subscription` (ADR-0005 Fase 1 + cobro mensual ADR-0022, rol employer salvo el webhook)
