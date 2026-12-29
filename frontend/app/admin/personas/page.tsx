@@ -81,6 +81,7 @@ function queHaceYDonde(u: AdminUser): string {
 function Actividad({ u }: { u: AdminUser }) {
   if (u.last_activity_at === undefined || u.role === "admin" || u.status === "deleted") return null;
   const cuando = u.last_activity_at ? haceCuanto(u.last_activity_at) : textoActividad(u);
+  if (!cuando) return null;
   return (
     <span className="whitespace-nowrap text-xs font-semibold text-ink-soft">{cuando === "Hoy" ? <Hoy /> : cuando}</span>
   );
@@ -190,16 +191,15 @@ export default function AdminPeoplePage() {
       className={compu ? "w-full bg-transparent text-sm text-ink placeholder:text-ink-soft" : undefined}
     />
   );
-  // Los filtros de estado dicen de qué color es cada uno y cuántos hay.
+  // Los filtros de estado dicen de qué color es cada uno. Sin número: el resumen
+  // no cuenta lo mismo que trae el filtro (suspendidas y de prueba).
   const rotulo = (f: { value: Filter; label: string }) => {
     const tono = f.value === "unverified" ? "ambar" : f.value === "suspended" ? "rojo" : null;
     if (!tono) return f.label;
-    const cuantos = f.value === "unverified" ? stats?.needs_attention_count : stats?.suspended;
     return (
       <span className="inline-flex items-center gap-[7px]">
         <Punto tono={tono} />
         {f.label}
-        {!!cuantos && <b className="font-black tabular-nums">{" "}{cuantos}</b>}
       </span>
     );
   };
@@ -317,7 +317,7 @@ export default function AdminPeoplePage() {
   };
   // Lo que hay que mirar, primero (el servidor ya manda la lista en ese orden).
   const paraMirar = users.filter((u) => u.needs_attention);
-  const alDia = users.filter((u) => !u.needs_attention);
+  const resto = users.filter((u) => !u.needs_attention);
   const lista = (personas: AdminUser[]) => (
     <ul className={compu ? "filas-compu-2" : "divide-y divide-line"}>{personas.map(fila)}</ul>
   );
@@ -336,8 +336,8 @@ export default function AdminPeoplePage() {
       lista(users)
     ) : (
       <div className={compu ? undefined : "divide-y divide-line"}>
-        {grupo("para-mirar", "Para mirar", paraMirar, hasMore && alDia.length === 0)}
-        {grupo("al-dia", "Al día", alDia, hasMore)}
+        {grupo("para-mirar", "Para mirar", paraMirar, hasMore && resto.length === 0)}
+        {grupo("resto", "El resto", resto, hasMore)}
       </div>
     );
   const verMas = !loading && hasMore && (

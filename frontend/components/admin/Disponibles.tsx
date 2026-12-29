@@ -136,23 +136,29 @@ export function HojaCercanas({
               .filter(Boolean)
               .join(" · ")}
           </p>
-          <ul className="grid gap-2">
-            {lista.map(({ persona, cerca }) => (
-              <li key={persona.user_id} className="min-w-0">
-                <Link href={`/admin/personas/${persona.user_id}`} className={cn(TARJETA_PAPEL, estilos.persona)}>
-                  <CuadroDeOficio oficio={persona.skills[0]} />
-                  <Datos persona={persona} sinVerificar />
-                  <p className={estilos.lejos}>
-                    {formatDistancia(cerca.distance_km)}
-                    {!cerca.same_position && <small>otro puesto</small>}
-                  </p>
-                </Link>
-              </li>
-            ))}
-          </ul>
-          <p className="mt-3 text-xs text-ink-soft">
-            La distancia es aproximada. Con esto podés escribirle al comercio o abrir la ficha de la persona.
-          </p>
+          {lista.length === 0 ? (
+            <p className="py-4 text-center text-sm font-semibold text-ink-soft">Nadie cerca ahora</p>
+          ) : (
+            <>
+              <ul className="grid gap-2">
+                {lista.map(({ persona, cerca }) => (
+                  <li key={persona.user_id} className="min-w-0">
+                    <Link href={`/admin/personas/${persona.user_id}`} className={cn(TARJETA_PAPEL, estilos.persona)}>
+                      <CuadroDeOficio oficio={persona.skills[0]} />
+                      <Datos persona={persona} sinVerificar />
+                      <p className={estilos.lejos}>
+                        {formatDistancia(cerca.distance_km)}
+                        {!cerca.same_position && <small>otro puesto</small>}
+                      </p>
+                    </Link>
+                  </li>
+                ))}
+              </ul>
+              <p className="mt-3 text-xs text-ink-soft">
+                La distancia es aproximada. Con esto podés escribirle al comercio o abrir la ficha de la persona.
+              </p>
+            </>
+          )}
         </div>
       )}
     </Sheet>

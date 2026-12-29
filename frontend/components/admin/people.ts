@@ -51,8 +51,9 @@ export const CATEGORY_LABELS: Record<string, string> = {
 
 /** La última actividad de una fila: «Hoy», «Ayer», «Hace 5 días»… por días de
  * calendario en Argentina. Una fecha futura (un turno asignado que todavía no
- * empezó) es «Hoy», nunca «en 3 días». */
+ * empezó) es «Hoy», nunca «en 3 días». Una fecha que no se entiende, nada. */
 export function haceCuanto(iso: string, ahora: Date = new Date()): string {
+  if (Number.isNaN(Date.parse(iso))) return "";
   const dia = (fecha: string) => Date.parse(`${fecha}T00:00:00Z`);
   const dias = Math.round((dia(argentinaDateOf(ahora.toISOString())) - dia(argentinaDateOf(iso))) / 86_400_000);
   if (dias <= 0) return "Hoy";

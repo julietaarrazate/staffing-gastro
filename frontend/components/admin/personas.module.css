@@ -178,7 +178,7 @@
   color: rgb(255 255 255 / 0.75);
 }
 .paraMirar b {
-  color: #f0b53d;
+  color: var(--cifra-para-mirar);
 }
 .bajadaCompu {
   font-size: 0.8125rem;

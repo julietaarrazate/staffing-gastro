@@ -183,10 +183,10 @@ test("personas: primero lo que hay que mirar, y cada fila dice qué hace, dónde
   await preparar(page);
   await page.goto("/admin/personas");
   const mirar = page.getByRole("region", { name: "Para mirar" });
-  const resto = page.getByRole("region", { name: "Al día" });
+  const resto = page.getByRole("region", { name: "El resto" });
   await expect(mirar.getByRole("heading")).toHaveText(/Para mirar\s*2/);
   await expect(mirar.getByRole("listitem")).toHaveCount(2);
-  await expect(resto.getByRole("heading")).toHaveText(/Al día\s*3/);
+  await expect(resto.getByRole("heading")).toHaveText(/El resto\s*3/);
   await expect(resto.getByRole("listitem")).toHaveCount(3);
 
   const pepe = mirar.getByRole("link", { name: /Pepe Bodegón/ });
@@ -206,8 +206,9 @@ test("personas: primero lo que hay que mirar, y cada fila dice qué hace, dónde
   await expect(dante).toContainText("Salón de eventos · Caballito");
   await expect(dante).toContainText("Suspendido");
 
-  await expect(page.getByRole("button", { name: /^Email sin confirmar 2$/ })).toBeVisible();
-  await expect(page.getByRole("button", { name: /^Suspendidos 3$/ })).toBeVisible();
+  // Sin número: el resumen no cuenta lo mismo que trae cada filtro.
+  await expect(page.getByRole("button", { name: "Email sin confirmar", exact: true })).toHaveText("Email sin confirmar");
+  await expect(page.getByRole("button", { name: "Suspendidos", exact: true })).toHaveText("Suspendidos");
 });
 
 test("personas en la compu: la tarjeta negra con las tres cifras", async ({ page }) => {
@@ -217,10 +218,46 @@ test("personas en la compu: la tarjeta negra con las tres cifras", async ({ page
   const bloque = page.getByTestId("bloque-admin");
   await expect(bloque).toHaveCSS("background-color", "rgb(10, 10, 10)");
   await expect(bloque).toContainText("70");
-  await expect(bloque).toContainText("5 publicaron un turno esta semana");
+  await expect(bloque).toContainText("5 publicaron un turno en los últimos 7 días");
   await expect(bloque).toContainText("No confirmaron el mail");
   await expect(bloque.getByRole("list", { name: "De qué trabajan" }).getByRole("listitem")).toHaveCount(4);
   await sinScrollLateral(page);
+});
+
+test("personas en la compu: sin nadie para mirar, lo dice de las cuentas activas", async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await preparar(page, { stats: { ...STATS, needs_attention_count: 0 } });
+  await page.goto("/admin/personas");
+  await expect(page.getByTestId("bloque-admin")).toContainText("Ninguna cuenta activa debe confirmar el mail");
+});
+
+test("en vivo: la hoja de cercanas sigue al refresco y no vuelve a subir sola", async ({ page }) => {
+  await preparar(page);
+  let tablero: unknown = TABLERO;
+  await page.route("**/api/v1/admin/live-shifts**", (r) => r.fulfill(json(tablero)));
+  // La pantalla se renueva al volver a la pestaña.
+  const refrescar = () => page.evaluate(() => document.dispatchEvent(new Event("visibilitychange")));
+  const [primero, ...otros] = TABLERO.shifts;
+  const boton = page.getByRole("button", { name: "3 disponibles cerca" });
+  const hoja = page.getByRole("dialog", { name: "Disponibles cerca" });
+  await page.goto("/admin/en-vivo");
+  await boton.click();
+  await expect(hoja.getByRole("listitem")).toHaveCount(3);
+
+  tablero = { ...TABLERO, shifts: [{ ...primero, nearby_available: [] }, ...otros] };
+  await refrescar();
+  await expect(hoja).toContainText("Nadie cerca ahora");
+  await expect(hoja.getByRole("list")).toHaveCount(0);
+
+  tablero = { ...TABLERO, total: 2, shifts: otros };
+  await refrescar();
+  await expect(hoja).toHaveCount(0);
+
+  tablero = TABLERO;
+  await refrescar();
+  await expect(boton).toBeVisible();
+  await page.waitForTimeout(500);
+  await expect(hoja).toHaveCount(0);
 });
 
 test("personas: con un servidor viejo no inventa barra, rótulos ni actividad", async ({ page }) => {
@@ -256,7 +293,9 @@ for (const [ancho, letra] of [[320, "100%"], [390, "200%"]] as const) {
 
 const CAPTURAS = process.env.CAPTURAS;
 
-/** El sector de cada cuadradito de una lista y el contraste de su ícono contra el fondo. */
+/** De cada cuadradito: su sector, si el fondo es el del token `--sector-*` y si
+ * el ícono contrasta. El token se lee crudo: sin él, o sin la regla que lo
+ * pinta, el fondo queda transparente y no coincide. */
 const cuadros = (lista: Locator) =>
   lista.locator("span[data-sector]").evaluateAll((els) =>
     els.map((el) => {
@@ -267,11 +306,21 @@ const cuadros = (lista: Locator) =>
         });
         return 0.2126 * r + 0.7152 * g + 0.0722 * b;
       };
+      const sector = el.getAttribute("data-sector");
+      const hex = getComputedStyle(document.documentElement).getPropertyValue(`--sector-${sector}`).trim();
+      const esperado = /^#[0-9a-f]{6}$/i.test(hex)
+        ? `rgb(${[1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16)).join(", ")})`
+        : `falta --sector-${sector}`;
       const { color, backgroundColor } = getComputedStyle(el);
       const [a, b] = [luz(color), luz(backgroundColor)].sort((x, y) => y - x);
-      return { sector: el.getAttribute("data-sector"), alcanza: (a + 0.05) / (b + 0.05) >= 4.5 };
+      return {
+        sector,
+        fondo: backgroundColor === esperado ? "el del sector" : backgroundColor,
+        alcanza: (a + 0.05) / (b + 0.05) >= 4.5,
+      };
     }),
   );
+const pintados = (...sectores: string[]) => sectores.map((sector) => ({ sector, fondo: "el del sector", alcanza: true }));
 
 for (const tema of ["light", "dark"] as const) {
   for (const [vista, ancho, alto] of [["teléfono", 390, 844], ["compu", 1440, 900]] as const) {
@@ -283,11 +332,11 @@ for (const tema of ["light", "dark"] as const) {
       await expect(page.locator("html")).toHaveAttribute("data-theme", tema);
       const turnos = page.getByRole("list", { name: "Turnos sin cubrir" });
       await expect(turnos.getByRole("listitem")).toHaveCount(3);
-      expect(await cuadros(turnos)).toEqual(["barra", "salon", "cocina"].map((sector) => ({ sector, alcanza: true })));
+      expect(await cuadros(turnos)).toEqual(pintados("barra", "salon", "cocina"));
       await page.getByRole("button", { name: /Personas disponibles/ }).click();
       const personas = page.getByRole("list", { name: "Personas disponibles" });
       await expect(personas.getByRole("listitem")).toHaveCount(4);
-      expect(await cuadros(personas)).toEqual(["barra", "salon", "barra", "cocina"].map((sector) => ({ sector, alcanza: true })));
+      expect(await cuadros(personas)).toEqual(pintados("barra", "salon", "barra", "cocina"));
     });
   }
 }

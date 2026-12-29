@@ -116,10 +116,10 @@ export function CifrasDePersonas({ stats }: { stats: PlatformStats | null }) {
         {publicaron !== undefined && (
           <p className={estilos.bajadaCompu}>
             {publicaron === 0
-              ? "Ninguno publicó un turno esta semana"
+              ? "Ninguno publicó un turno en los últimos 7 días"
               : publicaron === 1
-                ? "1 publicó un turno esta semana"
-                : `${publicaron} publicaron un turno esta semana`}
+                ? "1 publicó un turno en los últimos 7 días"
+                : `${publicaron} publicaron un turno en los últimos 7 días`}
           </p>
         )}
       </div>
@@ -129,7 +129,7 @@ export function CifrasDePersonas({ stats }: { stats: PlatformStats | null }) {
             <b>{mirar}</b> <span>Para mirar</span>
           </p>
           <p className={estilos.bajadaCompu}>
-            {mirar === 0 ? "Nadie debe confirmar el mail" : mirar === 1 ? "No confirmó el mail" : "No confirmaron el mail"}
+            {mirar === 0 ? "Ninguna cuenta activa debe confirmar el mail" : mirar === 1 ? "No confirmó el mail" : "No confirmaron el mail"}
           </p>
         </div>
       )}

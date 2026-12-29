@@ -13822,6 +13822,8 @@ main:has(.acceso-pase) {
   --sector-gris: #6e6b69;
   --cuadro-comercio: #161616;
   --cuadro-comercio-borde: transparent;
+  /* «Para mirar» sobre la tarjeta negra, igual en los dos temas. */
+  --cifra-para-mirar: #f0b53d;
   --estado-verde: #1f8a5b;
   --estado-verde-fondo: #bcdcce;
   --estado-verde-tinta: #166342;

@@ -327,6 +327,11 @@ export default function AdminLiveShiftsPage() {
   const vista: Vista = disponibles ? vistaElegida : "turnos";
   const personas = vista === "personas";
   const abierto = board?.shifts.find((s) => s.id === turnoCerca) ?? null;
+  // El turno salió de la lista (se cubrió o se canceló): la hoja se cierra y no
+  // vuelve a subir sola si reaparece.
+  useEffect(() => {
+    if (board && turnoCerca && !abierto) setTurnoCerca(null);
+  }, [board, turnoCerca, abierto]);
   const selector = disponibles && (
     <SelectorDeVista vista={vista} onElegir={cambiarVista} turnos={ahora?.total} disponibles={disponibles.length} />
   );

@@ -133,6 +133,11 @@ describe("haceCuanto", () => {
     expect(haceCuanto("2027-01-02T12:00:00Z", ahora)).toBe("Hoy");
   });
 
+  it("con una fecha que no se entiende no dice nada (ni tira la pantalla)", () => {
+    expect(haceCuanto("2026-11-0T15:00:00Z", ahora)).toBe("");
+    expect(haceCuanto("", ahora)).toBe("");
+  });
+
   it("pasado un mes cuenta meses, y pasado un año lo dice", () => {
     expect(haceCuanto("2026-11-20T12:00:00Z", ahora)).toBe("Hace 1 mes");
     expect(haceCuanto("2026-09-29T12:00:00Z", ahora)).toBe("Hace 3 meses");
