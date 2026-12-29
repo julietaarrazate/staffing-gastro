@@ -43,8 +43,19 @@ async function bordeDelCampo(page: Page, campo: Locator) {
   const { fondo, sombra } = await estilo(campo);
   const borde = sombra.match(/(rgba?\([^)]*\)) 0px 0px 0px 1px inset/);
   expect(borde, `el campo no tiene borde de 1 px: ${sombra}`).not.toBeNull();
-  expect(contraste(sobre(rgba(borde![1]), hoja), hoja)).toBeGreaterThanOrEqual(3);
-  expect(contraste(sobre(rgba(borde![1]), rgba(fondo)), hoja)).toBeGreaterThanOrEqual(3);
+  // La sombra hacia adentro se pinta sobre el relleno del campo: ese es el color
+  // del borde, y tiene que verse contra lo de afuera y contra lo de adentro.
+  const relleno = rgba(fondo);
+  const pintado = sobre(rgba(borde![1]), relleno);
+  expect(contraste(pintado, hoja), "borde contra la hoja").toBeGreaterThanOrEqual(3);
+  expect(contraste(pintado, relleno), "borde contra su relleno").toBeGreaterThanOrEqual(3);
+  await pintadoYDistinto(page, campo);
+}
+
+/** Un relleno de verdad (opaco) y de otro color que la hoja. */
+async function pintadoYDistinto(page: Page, pieza: Locator) {
+  const { fondo } = await estilo(pieza);
+  expect(rgba(fondo)[3], `relleno transparente: ${fondo}`).toBe(1);
   expect(fondo).not.toBe((await estilo(hojaDe(page))).fondo);
 }
 
@@ -64,7 +75,7 @@ for (const ancho of [390, 1440]) {
       await expect(hojaDe(page)).toHaveCSS("background-color", BLANCO);
       if (ancho >= 1024) await expect(page.locator("main")).toHaveCSS("background-color", BLANCO);
       const tecla = page.getByRole("button", { name: "Necesito personal" });
-      expect((await estilo(tecla)).fondo).not.toBe(BLANCO);
+      await pintadoYDistinto(page, tecla);
       if (ancho >= 1024) {
         const antes = await estilo(tecla);
         await tecla.hover();
@@ -90,9 +101,8 @@ for (const ancho of [390, 1440]) {
 
     test("oscuro: la tecla y el campo se distinguen de la hoja", async ({ page }) => {
       await abrir(page, "dark", "/register");
-      const hoja = (await estilo(hojaDe(page))).fondo;
       const tecla = page.getByRole("button", { name: "Necesito personal" });
-      expect((await estilo(tecla)).fondo).not.toBe(hoja);
+      await pintadoYDistinto(page, tecla);
       if (ancho >= 1024) {
         const antes = await estilo(tecla);
         await tecla.hover();
@@ -101,5 +111,31 @@ for (const ancho of [390, 1440]) {
       await page.getByRole("button", { name: "Quiero trabajar" }).click();
       await bordeDelCampo(page, page.getByLabel("Nombre completo"));
     });
+
+    for (const theme of ["light", "dark"] as const) {
+      test(`${theme}: «Explorar sin cuenta» va en una caja con línea y sus botones, grises con relieve`, async ({ page }) => {
+        await prepararGuardian(page, "publico", theme);
+        await page.route("**/api/v1/auth/guest", (r) =>
+          r.fulfill({ contentType: "application/json", body: JSON.stringify({ enabled: true }) }),
+        );
+        await page.goto("/login");
+        await expect(page.locator("html")).toHaveAttribute("data-theme", theme);
+        const boton = page.getByRole("button", { name: "Soy comercio" });
+        await expect(boton).toBeVisible();
+
+        const caja = page.locator(".acceso-pase .caja-suave");
+        await expect(caja).toHaveCSS("background-color", (await estilo(hojaDe(page))).fondo);
+        const linea = theme === "light" ? "rgb(228, 225, 223)" : "rgba(255, 255, 255, 0.14)";
+        await expect(caja).toHaveCSS("box-shadow", `${linea} 0px 0px 0px 1px inset`);
+
+        await pintadoYDistinto(page, boton);
+        const antes = await estilo(boton);
+        expect(antes.sombra, "el botón no tiene relieve").toMatch(/inset/);
+        if (ancho >= 1024) {
+          await boton.hover();
+          await expect.poll(() => estilo(boton)).not.toEqual(antes);
+        }
+      });
+    }
   });
 }
