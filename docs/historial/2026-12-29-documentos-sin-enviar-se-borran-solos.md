@@ -1,4 +1,4 @@
-# Los documentos que se suben y no se envían se borran solos al día (#PR)
+# Los documentos que se suben y no se envían se borran solos al día (#993)
 
 **Pedido:** Abril, 2026-12-29, siguiendo la auditoría antes de la beta (A6 y
 N2): que las fotos de documento subidas y nunca enviadas no queden guardadas.

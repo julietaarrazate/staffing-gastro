@@ -1,4 +1,4 @@
-# Las reseñas se publican cuando calificaron los dos, o a los 14 días (#PR)
+# Las reseñas se publican cuando calificaron los dos, o a los 14 días (#993)
 
 **Pedido:** Abril, 2026-12-29, siguiendo la auditoría antes de la beta (S5,
 decisiones C5 y C25): que nadie califique mirando lo que le pusieron, como en
