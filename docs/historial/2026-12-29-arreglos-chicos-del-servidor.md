@@ -53,7 +53,7 @@ como ya pasaba en la vestimenta y el perfil. El aviso de «va en camino»
 - **«El comercio marcó tu llegada».** El aviso terminaba en «Si marcás tu llegada vos
   al entrar, queda registrada tu hora», cuando la llegada ya está marcada y la persona
   no la puede marcar de nuevo → ahora dice que ya quedó marcada, que no hace falta
-  hacer nada, y que si no fue así escriba a Soporte
+  que la marque (la salida sí la sigue marcando ella), y que si no fue así escriba a Soporte
   (`backend/app/modules/shift/application/services.py`; prueba en
   `backend/tests/test_puntualidad_real.py`).
 - **El tope de un evento.** El servidor decía «hasta 25 puestos en total» y la pantalla

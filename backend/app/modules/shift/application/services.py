@@ -1227,7 +1227,7 @@ class ShiftService(
                 (
                     f"{await self._shift_name_with_company(updated)}: el comercio indicó que "
                     f"llegaste {'a horario' if on_time else 'tarde'}. Tu llegada ya quedó "
-                    "marcada: no hace falta que hagas nada. Si no fue así, escribinos "
+                    "marcada: no hace falta que la marques. Si no fue así, escribinos "
                     "desde Soporte."
                 ),
                 link=f"/my-shifts?turno={updated.id}",
