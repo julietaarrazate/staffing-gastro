@@ -60,6 +60,10 @@ beforeEach(() => {
 
 async function completar() {
   render(<AdminServiciosPage />);
+  await llenar();
+}
+/** Abre el alta y completa lo obligatorio. */
+async function llenar() {
   await userEvent.click(await screen.findByRole("button", { name: "Cargar uno" }));
   await userEvent.selectOptions(screen.getByRole("combobox", { name: "Servicio" }), "__otro");
   await userEvent.type(screen.getByLabelText(/¿Cuál\?/), "Render");
@@ -90,6 +94,27 @@ describe("Cargar un vencimiento cuando se corta la conexión", () => {
     await completar();
     await guardar();
     await waitFor(() => expect(screen.getByRole("button", { name: "Guardar" })).toBeEnabled());
+    await guardar();
+    await waitFor(() => expect(post).toHaveBeenCalledTimes(2));
+    expect(put).not.toHaveBeenCalled();
+  });
+
+  it("otro vencimiento igual de nombre y fecha, después de cerrar, no pisa al primero", async () => {
+    const primero = { ...cargado, nota: "oido.com.ar", importe: "10.00" };
+    getFresco.mockResolvedValueOnce(datos([])).mockResolvedValue(datos([primero]));
+    post.mockRejectedValueOnce(new NetworkError("Sin conexión")).mockResolvedValue({ ...primero, id: "v2" });
+    put.mockResolvedValue(primero);
+    await completar();
+    await userEvent.type(screen.getByLabelText(/Nota/), "oido.com.ar");
+    await userEvent.type(screen.getByLabelText(/Importe/), "10");
+    await guardar();
+    await waitFor(() => expect(screen.getByRole("button", { name: "Guardar" })).toBeEnabled());
+    // La lista releída ya lo muestra: se cierra.
+    await userEvent.click(screen.getByRole("button", { name: "Cancelar" }));
+
+    await llenar();
+    await userEvent.type(screen.getByLabelText(/Nota/), "oido.ar");
+    await userEvent.type(screen.getByLabelText(/Importe/), "30");
     await guardar();
     await waitFor(() => expect(post).toHaveBeenCalledTimes(2));
     expect(put).not.toHaveBeenCalled();

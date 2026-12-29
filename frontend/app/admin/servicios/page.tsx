@@ -180,10 +180,41 @@ export default function AdminServiciosPage() {
     setErrorDelFormulario(null);
   }
 
+  // Altas que se mandaron y no contestaron: pueden haber llegado igual. El
+  // servidor no reconoce un pedido repetido acá, así que antes de repetir se
+  // mira la lista. De cada una: los que ya estaban (para no confundirlos con
+  // ella), lo que se mandó y desde qué borrador (`null` si ya se descartó).
+  type AltaDudosa = { antes: Set<string>; linaje: number | null; cuerpo: string; borrador: Borrador };
+  const altasSinRespuesta = useRef(new Map<string, AltaDudosa>());
+
+  const claveDeAlta = (v: { servicio: string; concepto: string; vence: string }) =>
+    JSON.stringify([v.servicio.trim(), v.concepto.trim(), v.vence]);
+
+  /**
+   * Al cerrar o descartar un alta que no contestó. Si la lista ya la muestra,
+   * la persona la vio: lo que cargue después es otro vencimiento. Si el
+   * borrador se pierde, sólo un pedido idéntico cuenta como reintento.
+   * Devuelve `true` si el borrador ya está guardado tal cual.
+   */
+  function soltarAlta(conservaElBorrador: boolean): boolean {
+    if (!borrador || borrador.id) return false;
+    for (const [clave, alta] of altasSinRespuesta.current) {
+      if (alta.linaje !== linaje) continue;
+      const aLaVista = datos?.vencimientos.some((v) => !alta.antes.has(v.id) && claveDeAlta(v) === clave);
+      const sinCambios = sonIguales(borrador, alta.borrador);
+      if (aLaVista && (sinCambios || !conservaElBorrador)) altasSinRespuesta.current.delete(clave);
+      else if (!conservaElBorrador) alta.linaje = null;
+      return Boolean(aLaVista && sinCambios);
+    }
+    return false;
+  }
+
   /** Cerrar sin guardar ni descartar (la X, Escape, tocar afuera, tirar la hoja). */
   function cerrar() {
     const sinTocar = borrador?.id && abiertoCon.current && sonIguales(borrador, abiertoCon.current);
-    if (borrador && deLaHoja.current && !sinTocar) {
+    const yaGuardado = soltarAlta(deLaHoja.current);
+    if (yaGuardado) pendientes.current.delete("");
+    if (borrador && deLaHoja.current && !sinTocar && !yaGuardado) {
       const clave = borrador.id ?? "";
       const guardado = datos?.vencimientos.find((v) => v.id === borrador.id);
       // Una edición sin cambios no deja nada pendiente: igual a lo guardado y,
@@ -199,6 +230,7 @@ export default function AdminServiciosPage() {
 
   /** «Descartar» en la hoja, «Cancelar» en el diálogo. */
   function descartar() {
+    soltarAlta(false);
     if (borrador) pendientes.current.delete(borrador.id ?? "");
     setBorrador(null);
   }
@@ -209,20 +241,21 @@ export default function AdminServiciosPage() {
   // manda otra cosa: quedaría creado dos veces, o borrado y guardado a la vez.
   const enViaje = borrador ? enviando.find((e) => e.borrador.id === borrador.id) : undefined;
 
-  // Altas que se mandaron y no contestaron: pueden haber llegado igual. Por
-  // cada una, los que ya estaban, para no confundirlos con ella. El servidor
-  // no reconoce un pedido repetido acá, así que se mira la lista antes.
-  const altasSinRespuesta = useRef(new Map<string, Set<string>>());
-
-  async function cargarUnaVez(cuerpo: { servicio: string; concepto: string; vence: string }): Promise<Vencimiento> {
-    const clave = JSON.stringify([cuerpo.servicio.trim(), cuerpo.concepto.trim(), cuerpo.vence]);
-    let antes = altasSinRespuesta.current.get(clave);
+  /** Un alta que no contestó se repite sin cargarla dos veces: sólo si es el
+   *  mismo borrador que sigue abierto, o exactamente lo mismo que se mandó. Con
+   *  el mismo nombre y fecha pero otra cosa es otro vencimiento. */
+  async function cargarUnaVez(
+    cuerpo: { servicio: string; concepto: string; vence: string },
+    envio: Envio,
+  ): Promise<Vencimiento> {
+    const clave = claveDeAlta(cuerpo);
+    const alta = altasSinRespuesta.current.get(clave);
+    const reintento = alta && (alta.linaje === envio.linaje || alta.cuerpo === JSON.stringify(cuerpo));
+    let antes = reintento ? alta.antes : undefined;
     if (antes) {
       // Si la lista no se puede leer, esto falla y no se manda nada.
       const { vencimientos } = await api.getFresco<Servicios>("/admin/servicios", token, TOPE_DE_RELECTURA_MS);
-      const llego = vencimientos.find(
-        (v) => !antes!.has(v.id) && JSON.stringify([v.servicio.trim(), v.concepto.trim(), v.vence]) === clave,
-      );
+      const llego = vencimientos.find((v) => !antes!.has(v.id) && claveDeAlta(v) === clave);
       // Ya estaba: se le pone lo último escrito en vez de cargar otro.
       if (llego) {
         const puesto = await api.put<Vencimiento>(
@@ -241,7 +274,13 @@ export default function AdminServiciosPage() {
       altasSinRespuesta.current.delete(clave);
       return creado;
     } catch (err) {
-      if (noSeSabe(err)) altasSinRespuesta.current.set(clave, antes);
+      if (noSeSabe(err))
+        altasSinRespuesta.current.set(clave, {
+          antes,
+          linaje: envio.linaje,
+          cuerpo: JSON.stringify(cuerpo),
+          borrador: envio.borrador,
+        });
       throw err;
     }
   }
@@ -299,7 +338,7 @@ export default function AdminServiciosPage() {
       () =>
         enviado.id
           ? api.put<Vencimiento>(`/admin/servicios/vencimientos/${enviado.id}`, cuerpo, token, TOPE_DE_ESCRITURA_MS)
-          : cargarUnaVez(cuerpo),
+          : cargarUnaVez(cuerpo, envio),
       "No se pudo guardar",
       (creado) => {
         const id = enviado.id ?? creado.id;
