@@ -21,6 +21,27 @@ export const LIVE_REFRESH_MS = 30_000;
 /** La promesa: un turno se cubre en menos de 10 minutos. */
 export const PROMISE_MINUTES = 10;
 
+/** Topes del servidor en `GET /admin/live-shifts`: a partir de ahí no se sabe cuántos hay. */
+export const TOPE_DISPONIBLES = 200;
+export const TOPE_CERCA = 20;
+
+/** «4», o «200+» cuando la lista llegó a su tope. */
+export function conTope(cuantos: number, tope: number): string {
+  return cuantos >= tope ? `${tope}+` : String(cuantos);
+}
+
+/** «600 m», «1,4 km». Viene redondeada a 0,1 km desde el servidor. */
+export function formatDistancia(km: number): string {
+  if (km < 0.1) return "Menos de 100 m";
+  if (km < 1) return `${Math.round(km * 10) * 100} m`;
+  return `${km.toLocaleString("es-AR", { maximumFractionDigits: 1 })} km`;
+}
+
+/** «Mozo/a, runner»: el primer oficio como se escribe y los demás en minúscula. */
+export function oficiosEnUnRenglon(skills: readonly string[], rotulos: Record<string, string>): string {
+  return skills.map((s, i) => (i === 0 ? (rotulos[s] ?? s) : (rotulos[s] ?? s).toLowerCase())).join(", ");
+}
+
 export type DeltaDirection = "up" | "down" | "flat";
 
 export interface Delta {
