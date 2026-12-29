@@ -14,12 +14,16 @@ dejó anotados la auditoría, sin dejarlos para después.
   excepción de las reseñas; un mail sigue contando como enlace
   (`chat/domain/content_policy.py`).
 - **Teléfonos y números de mesa.** Antes pasaban «11 55 55 44 44», «11 5555 12
-  34» o «11   5555   1234», y se frenaba «atendió las mesas 101 102 103 104».
-  Ahora los primeros se frenan y la frase de las mesas pasa: sólo si dice
-  «mesas» y después vienen números de hasta tres cifras, de menor a mayor y sin
-  nada más atrás (`core/filtro_de_texto.py`; vale para chat, reseñas, perfil y
-  textos del turno). Los ejemplos «11 5555 1234», «15 4444 3333» y «+54 9 11
-  5555 1234» ya se frenaban; quedaron fijados con pruebas.
+  34», «11   5555   1234» y «11 - 5555 - 12 - 34», y se frenaba «atendió las
+  mesas 101 102 103 104». Ahora los teléfonos se frenan: en pedacitos, sólo si
+  la corrida arranca como un celular (11 o 15, con o sin +54 9). Pasan la frase
+  de las mesas (dice «mesas», números de hasta tres cifras, crecientes, con 20
+  de salto como mucho y nada más atrás), los talles, las fechas, las medidas y
+  los horarios (`core/filtro_de_texto.py`; vale para chat, reseñas, perfil y
+  textos del turno). **Residuo sabido:** 5 pares o más que arrancan en 11 o 15
+  («11-15 19-23 11-15», «15 20 25 30 10») se frenan igual. Los ejemplos «11
+  5555 1234», «15 4444 3333» y «+54 9 11 5555 1234» ya se frenaban; quedaron
+  fijados con pruebas.
 - **Elegida sin postularse y después soltada.** Antes la app le decía «Ya
   tuviste este turno asignado» y no podía postularse. Ahora puede: nunca lo
   había pedido y no hizo nada para perderlo. El comercio la sigue viendo con
@@ -38,4 +42,6 @@ mesas es angosta y no se amplió a otras palabras.
 **Queda abierto:** un número de ocho cifras partido en dos («4444 3333») y uno
 separado con comas siguen pasando, igual que antes. En el chat, «otrabolsa.es
 ahora» (un dominio `.es` seguido de una palabra, sin `www` ni barra) ahora pasa,
-como ya pasaba en la vestimenta y el perfil.
+como ya pasaba en la vestimenta y el perfil. El aviso de «va en camino»
+(`shift/application/services.py`) sigue armando su distancia aparte: «menos de
+1 km» por debajo de 1 km y «5,8 km» desde ahí.

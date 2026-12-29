@@ -14,6 +14,11 @@ from httpx import AsyncClient
 from sqlalchemy import update
 from sqlalchemy.ext.asyncio import async_sessionmaker
 
+from app.core.filtro_de_texto import lleva_contacto_o_enlace
+from app.modules.chat.domain.content_policy import verificar_mensaje
+from app.modules.chat.domain.exceptions import MessageNotAllowedError
+from app.modules.review.domain.comment_policy import verificar_comentario
+from app.modules.review.domain.exceptions import CommentNotAllowedError
 from app.modules.shift.domain.exceptions import ShiftTextNotAllowedError
 from app.modules.shift.domain.texto_publico import verificar_textos_del_turno
 from app.modules.shift.infrastructure.models import ShiftModel
@@ -91,6 +96,60 @@ async def test_el_nombre_puede_nombrar_una_red_pero_no_llevar_un_contacto():
     with pytest.raises(ShiftTextNotAllowedError) as error:
         verificar_textos_del_turno(descripcion="Más datos en bit.ly/boda")
     assert str(error.value).startswith("La descripción no puede llevar")
+
+
+# --- Números que no son un teléfono ----------------------------------------
+
+
+@pytest.mark.parametrize(
+    "texto",
+    [
+        "Talles 38 40 42 44 40",
+        "vestimenta: camisa 38 40 42 38 44",
+        "Fechas 24-12 25-12 31-12 01-01",
+        "medidas 60x40 30x20 50x30",
+        "mesas 12 14 15 22 20",
+        "18-00 18-00 18-00",
+        "12-16 20-00 12-16",
+        "12 16 20 00 12",
+        "atendí las mesas 101 102 103 104",
+        "mesas 101 102 103 104 y 105",
+        "el turno es el 2026-12-31",
+    ],
+)
+async def test_talles_fechas_medidas_y_mesas_no_son_un_telefono(texto: str):
+    verificar_mensaje(texto, contacto_permitido=False)
+    verificar_comentario(texto)
+    assert not lleva_contacto_o_enlace(texto)
+
+
+@pytest.mark.parametrize(
+    "texto",
+    [
+        "11 55 55 44 44",
+        "+54 9 11 55 55 44 44",
+        "+54 911 55 55 44 44",
+        "11 5555 12 34",
+        "15 5555 12 34",
+        "11   5555   1234",
+        "11 - 5555 - 1234",
+        "11 - 5555 - 12 - 34",
+        "mi mesa: 341 555 666 777",
+        "mesa 11 234 567 890",
+        "mesas 115 556 667 788",
+    ],
+)
+async def test_un_telefono_en_pedacitos_o_tras_la_palabra_mesa_se_frena(texto: str):
+    with pytest.raises(MessageNotAllowedError):
+        verificar_mensaje(texto, contacto_permitido=False)
+    with pytest.raises(CommentNotAllowedError):
+        verificar_comentario(texto)
+    assert lleva_contacto_o_enlace(texto)
+
+
+@pytest.mark.parametrize("texto", ["11-15 19-23 11-15", "15 20 25 30 10"])
+async def test_una_corrida_de_pares_que_arranca_en_11_o_15_se_frena_y_es_sabido(texto: str):
+    assert lleva_contacto_o_enlace(texto)
 
 
 # --- El turno, por la API --------------------------------------------------

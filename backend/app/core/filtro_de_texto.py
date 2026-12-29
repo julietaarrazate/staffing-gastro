@@ -109,7 +109,7 @@ _NO_TELEFONO = re.compile(
     r"|\b[\d.,]+\s*(?:pesos|mil|lucas|k)\b"
     r"|\b\d{1,3}(?:\.\d{3})+(?:,\d+)?\b"
     r"|\b\d{1,2}/\d{1,2}(?:/\d{2,4})?\b"
-    r"|\b\d{4}-\d{2}-\d{2}\b"
+    r"|\b(?:19|20)\d{2}-\d{2}-\d{2}\b"
     # Rangos de años pegados, como en un CV: «2012-2014 2016-2019». Con un
     # número adelante no: «11 2015-2019» es un teléfono con forma de años.
     r"|(?<!\d)(?<!\d[\s\-./])(?<!\d[\s\-./]{2})"
@@ -123,9 +123,10 @@ _MIN_DIGITOS_TELEFONO = 8
 # («mesas 10 11 12 13 14») no lo es.
 _MIN_DIGITOS_PEGADOS = 10
 # Cómo arranca un teléfono de acá dictado en pedacitos («11 5555 12 34»).
-_PREFIJOS_DE_CELULAR = ("11", "15")
+_PREFIJOS_DE_CELULAR = ("11", "15", "911")
 # «Las mesas 101 102 103 104»: tres o más números cortos, después de «mesa(s)»
-# y sin otro número pegado atrás. Sólo se saca si además van de menor a mayor.
+# y sin otro número pegado atrás. Sólo se saca si además van de menor a mayor y
+# cerca uno del otro: «mesa 11 234 567 890» no es una lista de mesas.
 _LISTA_DE_MESAS = re.compile(
     r"\bmesas?:? (\d{1,3}(?:(?: ?[,\-] ?| )\d{1,3}(?!\d)){2,})(?![ \-./_x()]{0,2}\d)"
 )
@@ -135,18 +136,25 @@ def _van_en_orden(grupos: list[str]) -> bool:
     return all(int(a) < int(b) for a, b in zip(grupos, grupos[1:]))
 
 
+_SALTO_MAXIMO_ENTRE_MESAS = 20
+
+
 def _sin_lista_de_mesas(lista: re.Match) -> str:
-    return " " if _van_en_orden(re.findall(r"\d+", lista.group(1))) else lista.group()
+    mesas = [int(n) for n in re.findall(r"\d+", lista.group(1))]
+    seguidas = all(0 < b - a <= _SALTO_MAXIMO_ENTRE_MESAS for a, b in zip(mesas, mesas[1:]))
+    return " " if seguidas else lista.group()
 
 
 def _dictado_en_pedacitos(grupos: list[str]) -> bool:
-    """«11 55 55 44 44», «11 5555 12 34»: todo de a dos, o arrancando como un
-    celular. Una numeración que va de menor a mayor («10 11 12 13 14») no."""
+    """«11 55 55 44 44», «11 5555 12 34»: una corrida en pedacitos que arranca
+    como un celular. Talles, fechas o medidas («38 40 42 44 40») no, y tampoco
+    una numeración de menor a mayor. Sabido: «11-15 19-23 11-15», que arranca
+    en 11, se frena igual."""
     while grupos and grupos[0] in ("54", "9", "0"):
         grupos = grupos[1:]
     if not grupos or any(len(g) < 2 for g in grupos) or _van_en_orden(grupos):
         return False
-    return grupos[0] in _PREFIJOS_DE_CELULAR or all(len(g) == 2 for g in grupos)
+    return grupos[0] in _PREFIJOS_DE_CELULAR
 
 
 def _parece_telefono(corrida: str) -> bool:
