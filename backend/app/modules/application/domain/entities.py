@@ -192,12 +192,25 @@ class ShiftApplication:
         ella (o el auto-retiro por doble turno, que actúa en su nombre), y si
         la eligieron y se le pasó el plazo sin contestar (ADR-0053): no
         rechazó, no canceló y no faltó, así que no hay nada que el comercio
-        tenga que decidir de nuevo. Con cualquier otra marca, no: sigue en la
-        lista del comercio, que decide si la vuelve a elegir."""
+        tenga que decidir de nuevo. También quien fue elegida SIN haberse
+        postulado y el comercio soltó para elegir a otra (`CAMBIO`): nunca
+        pidió ese turno y no hizo nada para perderlo. Con cualquier otra
+        marca, no: sigue en la lista del comercio, que decide si la vuelve a
+        elegir."""
         return self.status == ApplicationStatus.RETIRADA or (
             self.status == ApplicationStatus.DESASIGNADA
-            and self.motivo == MotivoDesasignacion.SIN_RESPUESTA
+            and (
+                self.motivo == MotivoDesasignacion.SIN_RESPUESTA
+                or (self.motivo == MotivoDesasignacion.CAMBIO and not self.se_postulo)
+            )
         )
+
+    @property
+    def is_hidden_from_worker(self) -> bool:
+        """¿Es una fila que escribió el sistema y no le impide postularse? No
+        es una postulación suya: no va en «mis postulaciones», donde la
+        pantalla la leería como «ya tuviste este turno»."""
+        return not self.se_postulo and self.can_reapply
 
     def reapply(self, se_ofrecio_para_ya: bool = False) -> None:
         """RETIRADA, o DESASIGNADA por no contestar a tiempo → PENDIENTE: el
