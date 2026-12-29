@@ -111,7 +111,7 @@ function TurnoEnVivo({ shift, showAbsence, apura, disponibles, onVerCerca }: Tur
         <CuadroPapel size="lg">
           <Icon size={24} />
         </CuadroPapel>
-        <div className="min-w-0 flex-[1_1_7.5rem]">
+        <div className="min-w-0 flex-[1_1_6.5rem]">
           <p className="break-words text-body font-bold leading-snug text-ink">{nombre}</p>
           <p className="break-words text-sm text-ink-soft">{donde}</p>
           <p className="text-sm text-ink-soft">{formatShiftWhen(shift.start_at, shift.end_at)}</p>
