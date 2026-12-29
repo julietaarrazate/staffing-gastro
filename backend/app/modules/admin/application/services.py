@@ -332,9 +332,12 @@ class AdminService:
         test_account: bool | None = None,
         now: datetime | None = None,
     ) -> list[AdminUserRow]:
-        """Lista usuarios paginados (más recientes primero), con los filtros
-        del buscador de "Personas" y la foto de perfil (trabajador) o logo
-        (comercio) resuelta en 2 consultas batch en vez de una por fila.
+        """Lista usuarios paginados, con los filtros del buscador de
+        "Personas". Primero las cuentas que necesitan atención
+        (`needs_attention`) y, adentro de cada grupo, las más recientes
+        primero: lo ordena la base, que es donde se pagina. Lo que cada fila
+        muestra del perfil y de la actividad sale en consultas por lote
+        (`_rows`), no en una por fila.
 
         `inactive_days` (14 o 30) es el filtro «Inactivos»: ver
         `_list_inactive`. Se combina con el resto de los filtros, salvo con
@@ -363,6 +366,8 @@ class AdminService:
             verified=verified,
             also_user_ids=by_company,
             test_account=test_account,
+            attention_first=True,
+            attention_exclude_emails=GUEST_ACCOUNT_EMAILS | TEST_ACCOUNT_EMAILS,
         )
         return await self._rows(users)
 
@@ -420,6 +425,8 @@ class AdminService:
                 roles=roles,
                 created_before=since,
                 exclude_emails=GUEST_ACCOUNT_EMAILS | TEST_ACCOUNT_EMAILS,
+                attention_first=True,
+                attention_exclude_emails=GUEST_ACCOUNT_EMAILS | TEST_ACCOUNT_EMAILS,
             )
             for candidate in page:
                 if candidate.id in active:
@@ -431,29 +438,48 @@ class AdminService:
             if len(page) < _INACTIVE_PAGE:
                 break
             page_offset += _INACTIVE_PAGE
-        rows = await self._rows(users)
+        return await self._rows(users)
 
+    @staticmethod
+    def needs_attention(user: User) -> bool:
+        """Si hay algo que mirar en la cuenta. Hoy, una sola cosa: le falta
+        confirmar el email. Son las cuentas que cuenta «Hoy en números»
+        (`count_unconfirmed`): de una persona, activas y reales —ni marcadas
+        de prueba, ni las invitadas, ni las de «Ver como»—. La base ordena con
+        la misma regla (`list_all(attention_first=True)`)."""
+        return user.awaits_email_confirmation and not (
+            user.is_test_account
+            or user.email in GUEST_ACCOUNT_EMAILS | TEST_ACCOUNT_EMAILS
+        )
+
+    async def _rows(self, users: list[User]) -> list[AdminUserRow]:
+        """Las filas de esas cuentas, con lo de su perfil (foto, oficios o
+        rubro, zona) y su última actividad. Cinco consultas por lote como
+        mucho, sin importar cuántas cuentas sean: los perfiles de quienes
+        trabajan y los de los comercios, y la última postulación, el último
+        turno asignado y el último turno publicado.
+
+        La última actividad es lo único que la base guarda de «cuándo hizo
+        algo» (no hay un último ingreso): la misma cuenta que usa el filtro
+        «Inactivos»."""
         worker_ids = [u.id for u in users if u.role == UserRole.WORKER]
         employer_ids = [u.id for u in users if u.role == UserRole.EMPLOYER]
+        workers = await self._workers.briefs_by_user_ids(worker_ids)
+        companies = await self._companies.briefs_by_user_ids(employer_ids)
         applied = await self._applications.last_application_at(worker_ids) if worker_ids else {}
         assigned = await self._shifts.last_assigned_at(worker_ids) if worker_ids else {}
         published = await self._shifts.last_published_at(employer_ids) if employer_ids else {}
-        for row in rows:
+
+        def _row(u: User) -> AdminUserRow:
+            worker = workers.get(u.id)
+            company = companies.get(u.id)
+            profile = worker or company
             moments = [
                 m
-                for m in (applied.get(row.id), assigned.get(row.id), published.get(row.id))
+                for m in (applied.get(u.id), assigned.get(u.id), published.get(u.id))
                 if m is not None
             ]
-            row.last_activity_at = max(moments, key=_naive) if moments else None
-        return rows
-
-    async def _rows(self, users: list[User]) -> list[AdminUserRow]:
-        worker_ids = [u.id for u in users if u.role == UserRole.WORKER]
-        employer_ids = [u.id for u in users if u.role == UserRole.EMPLOYER]
-        worker_photos = await self._workers.photo_urls_by_user_ids(worker_ids)
-        company_photos = await self._companies.photo_urls_by_user_ids(employer_ids)
-        return [
-            AdminUserRow(
+            return AdminUserRow(
                 id=u.id,
                 email=u.email,
                 full_name=u.full_name,
@@ -461,11 +487,20 @@ class AdminService:
                 status=u.status,
                 is_verified=u.is_verified,
                 created_at=u.created_at,
-                photo_url=worker_photos.get(u.id) or company_photos.get(u.id),
+                photo_url=profile.photo_url if profile else None,
                 is_test_account=u.is_test_account,
+                last_activity_at=max(moments, key=_naive) if moments else None,
+                main_skill=worker.main_skill if worker else None,
+                skills=list(worker.skills) if worker else [],
+                company_name=company.name if company else None,
+                company_category=(
+                    company.category.value if company and company.category else None
+                ),
+                zone=profile.city if profile else None,
+                needs_attention=self.needs_attention(u),
             )
-            for u in users
-        ]
+
+        return [_row(u) for u in users]
 
     async def get_user_detail(self, user_id: UUID) -> AdminUserDetail:
         """Ficha de una persona: cuenta, perfil según el rol (reputación del
@@ -673,7 +708,7 @@ class AdminService:
         await self._subscriptions.clear_payment_commitment(sub.company_id)
         return await self._subscription_summary(sub.company_id)
 
-    async def get_stats(self) -> PlatformStats:
+    async def get_stats(self, *, now: datetime | None = None) -> PlatformStats:
         """Calcula métricas agregadas de la plataforma, incluida la promesa
         central del negocio ("cubrir un puesto en <10 minutos", ver
         `Shift.published_at`/`first_confirmed_at`: «cubierto» es que la
@@ -681,7 +716,14 @@ class AdminService:
 
         Los conteos de usuarios se calculan en SQL (`UserRepository.count_stats`,
         PRODUCTION_HARDENING.md P5) — antes traía toda la tabla `users` y
-        contaba en Python en cada carga del panel de admin."""
+        contaba en Python en cada carga del panel de admin.
+
+        Para la cabecera de «Personas» (2026-12-29) trae además quiénes
+        trabajan por oficio principal, cuántas cuentas necesitan atención y
+        cuántos comercios publicaron en los últimos 7 días: una consulta de
+        conteo cada uno de los dos primeros, y el tercero es el «Locales
+        activos» de Métricas (`count_window_stats`), para que los dos
+        números no puedan diferir."""
         # Cuentas de prueba e invitadas: fuera de usuarios, turnos y comercios.
         excluded = GUEST_ACCOUNT_EMAILS | TEST_ACCOUNT_EMAILS
         counts = await self._users.count_stats(exclude_emails=excluded)
@@ -707,6 +749,12 @@ class AdminService:
             worker_stats.completed_total
             + worker_stats.cancellations_total
             + worker_stats.no_shows_total
+        )
+
+        by_skill = await self._workers.count_by_main_skill(exclude_emails=excluded)
+        week = period_bounds(7, now or now_art())
+        [published_7d] = await self._shifts.count_window_stats(
+            windows=[(week.current_start, week.end)], exclude_company_emails=excluded
         )
 
         return PlatformStats(
@@ -742,6 +790,16 @@ class AdminService:
             ),
             employer_return_30d_sample_size=return_stats.sample_size,
             employer_return_30d_rate_pct=_rate_pct(return_stats.returned, return_stats.sample_size),
+            # Los oficios, el de más gente primero.
+            workers_by_skill=dict(
+                sorted(
+                    ((skill, n) for skill, n in by_skill.items() if skill is not None),
+                    key=lambda par: (-par[1], par[0]),
+                )
+            ),
+            workers_without_skill=by_skill.get(None, 0),
+            needs_attention_count=await self._users.count_unconfirmed(exclude_emails=excluded),
+            companies_published_7d=published_7d.active_companies,
         )
 
     # Tope de "Turnos en vivo": más que esto no se mira en una pantalla, y

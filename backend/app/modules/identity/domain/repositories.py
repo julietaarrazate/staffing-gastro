@@ -189,8 +189,16 @@ class UserRepository(ABC):
         created_before: datetime | None = None,
         exclude_emails: frozenset[str] = frozenset(),
         test_account: bool | None = None,
+        attention_first: bool = False,
+        attention_exclude_emails: frozenset[str] = frozenset(),
     ) -> list[User]:
         """Lista usuarios (más recientes primero).
+
+        `attention_first`: arriba las cuentas a las que les falta confirmar el
+        email (`User.awaits_email_confirmation`, las de `count_unconfirmed`),
+        sin las marcadas de prueba ni las de `attention_exclude_emails`
+        (invitadas y de «Ver como»); el resto del orden no cambia. Lo ordena
+        la base, que es donde se pagina: «Personas» del panel.
 
         `test_account`: sólo las cuentas de prueba (`True`) o sólo las reales
         (`False`), filtro «De prueba» de «Personas» (ADR-0049).

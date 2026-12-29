@@ -30,6 +30,7 @@ from app.modules.admin.api.schemas import (
     AdminSubscriptionSummaryResponse,
     AdminUserDetailResponse,
     AdminUserResponse,
+    AdminUserRowResponse,
     DemoteAdminRequest,
     ImpersonateResponse,
     LiveShiftsResponse,
@@ -212,7 +213,7 @@ async def subscription_stats(_: AdminDep, service: ServiceDep):
     return await service.get_subscription_stats()
 
 
-@router.get("/users", response_model=list[AdminUserResponse], summary="Listar usuarios")
+@router.get("/users", response_model=list[AdminUserRowResponse], summary="Listar usuarios")
 async def list_users(
     _: AdminDep,
     service: ServiceDep,

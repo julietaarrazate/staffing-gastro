@@ -27,10 +27,24 @@ class AdminUserRow:
     photo_url: str | None
     # Cuenta de prueba (ADR-0049): la marca la admin desde la ficha.
     is_test_account: bool = False
-    # Sólo en el filtro «Inactivos»: la última vez que hizo algo (postularse o
-    # tener un turno asignado el trabajador; publicar un turno el comercio).
-    # `None` ahí = nunca hizo nada; fuera del filtro no se calcula.
+    # La última vez que hizo algo, con lo único que la base guarda (no hay un
+    # «último ingreso»): postularse o tener un turno asignado quien trabaja
+    # —por un turno asignado que todavía no empezó puede ser una fecha
+    # futura—; publicar un turno el comercio. `None` = nunca hizo nada.
     last_activity_at: datetime | None = None
+    # De quien trabaja, lo de su perfil: los oficios en el orden en que los
+    # cargó y el primero, que es el principal. Vacíos sin perfil.
+    main_skill: str | None = None
+    skills: list[str] = field(default_factory=list)
+    # Del comercio, lo de su perfil: el nombre del local y el rubro, que es
+    # opcional (`None` si no lo cargó).
+    company_name: str | None = None
+    company_category: str | None = None
+    # La ciudad o el barrio del perfil (de quien trabaja o del comercio).
+    zone: str | None = None
+    # Hay algo que mirar en esta cuenta. Hoy: le falta confirmar el email
+    # (`AdminService.needs_attention`).
+    needs_attention: bool = False
 
 
 @dataclass
@@ -109,6 +123,18 @@ class PlatformStats:
     # `employer_repeat_*` (2+ turnos publicados, sin importar si se cubrió).
     employer_return_30d_sample_size: int
     employer_return_30d_rate_pct: float | None
+
+    # Para la cabecera de «Personas» (2026-12-29). Cuántas cuentas de
+    # trabajador activas y reales hay por oficio principal (el primero de su
+    # perfil) y cuántas no cargaron ninguno.
+    workers_by_skill: dict[str, int] = field(default_factory=dict)
+    workers_without_skill: int = 0
+    # Cuántas cuentas necesitan atención (las filas con `needs_attention`):
+    # hoy, el email sin confirmar. El mismo número que «Hoy en números».
+    needs_attention_count: int = 0
+    # Comercios reales que publicaron al menos un turno en los últimos 7 días
+    # argentinos: «Locales activos» de Métricas con el período de 7 días.
+    companies_published_7d: int = 0
 
 
 @dataclass

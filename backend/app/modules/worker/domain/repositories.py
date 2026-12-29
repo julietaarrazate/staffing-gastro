@@ -37,6 +37,21 @@ class WorkerEngagementStats:
     workers_with_2plus_events: int
 
 
+@dataclass(frozen=True)
+class WorkerProfileBrief:
+    """Lo que una lista de personas muestra del perfil de quien trabaja (panel
+    de admin): la foto, los oficios en el orden en que los cargó (el primero
+    es el principal) y la zona."""
+
+    photo_url: str | None
+    skills: tuple[str, ...]
+    city: str | None
+
+    @property
+    def main_skill(self) -> str | None:
+        return self.skills[0] if self.skills else None
+
+
 class WorkerProfileRepository(ABC):
     """Puerto de persistencia para PerfilTrabajador."""
 
@@ -68,16 +83,26 @@ class WorkerProfileRepository(ABC):
         """Indica si el usuario ya tiene un perfil de trabajador."""
 
     @abstractmethod
-    async def photo_urls_by_user_ids(self, user_ids: list[UUID]) -> dict[UUID, str | None]:
-        """Foto de perfil por id de usuario, en una sola consulta (misma idea
-        que `VerificationRepository.verified_user_ids`). Usado para anotar
+    async def briefs_by_user_ids(self, user_ids: list[UUID]) -> dict[UUID, WorkerProfileBrief]:
+        """Foto, oficios y zona por id de usuario, en una sola consulta (misma
+        idea que `VerificationRepository.verified_user_ids`). Para anotar
         listados que no pasan por `get_by_user_id` fila por fila (panel de
-        admin)."""
+        admin). Quien no cargó el perfil no viene."""
+
+    @abstractmethod
+    async def count_by_main_skill(
+        self, *, exclude_emails: frozenset[str] = frozenset()
+    ) -> dict[str | None, int]:
+        """Cuántas cuentas de trabajador activas hay por oficio principal (el
+        primero de la lista del perfil). Bajo `None`, las que no cargaron el
+        perfil o no tienen ningún oficio. Sin las cuentas de prueba ni las de
+        `exclude_emails` (invitadas y de «Ver como»), como el resto de los
+        números del panel. Una consulta."""
 
     @abstractmethod
     async def names_by_profile_ids(self, profile_ids: list[UUID]) -> dict[UUID, str]:
         """Nombre del trabajador por id de PERFIL, en una sola consulta (mismo
-        criterio batch que `photo_urls_by_user_ids`: quien anota un listado no
+        criterio batch que `briefs_by_user_ids`: quien anota un listado no
         puede permitirse una consulta por fila). Va por id de perfil y no de
         usuario porque es lo que guardan los turnos (`Shift.worker_profile_id`).
         El nombre vive en `User.full_name`, así que la implementación hace el

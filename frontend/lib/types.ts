@@ -873,9 +873,28 @@ export interface AdminUser {
   photo_url: string | null;
   /** Cuenta de prueba (ADR-0049): la marca la admin desde la ficha. */
   is_test_account?: boolean;
-  /** Sólo con el filtro «Inactivos»: la última actividad (postularse o tener un
-   *  turno asignado; publicar un turno). `null`/faltante ahí = nunca hizo nada. */
+  /** La última actividad: postularse o tener un turno asignado quien trabaja
+   *  (por un turno asignado que todavía no empezó puede ser una fecha futura);
+   *  publicar un turno el comercio. `null` = nunca hizo nada. No es el último
+   *  ingreso, que no se guarda. Viene en la lista y en la ficha. */
   last_activity_at?: string | null;
+  // Lo que sigue viene en la lista (`GET /admin/users`) y en la ficha; las
+  // acciones sobre una cuenta (suspender, verificar…) contestan sin estos datos.
+  /** De quien trabaja: el oficio principal, que es el primero de `skills`.
+   *  `null` si no cargó el perfil, o si es un comercio o una admin. */
+  main_skill?: string | null;
+  /** Los oficios de quien trabaja, en el orden en que los cargó. */
+  skills?: string[];
+  /** Del comercio: el nombre del local. `null` sin perfil. */
+  company_name?: string | null;
+  /** Del comercio: el rubro (`CompanyCategory`), que es opcional en el perfil. */
+  company_category?: string | null;
+  /** La ciudad o el barrio del perfil (de quien trabaja o del comercio). */
+  zone?: string | null;
+  /** Hay algo que mirar en la cuenta. Hoy: le falta confirmar el email (cuenta
+   *  de trabajador o comercio, activa y real). La lista ya viene con éstas
+   *  primero, ordenadas en el servidor. */
+  needs_attention?: boolean;
 }
 
 // Ficha de una persona en el panel de admin (`GET /admin/users/{id}`).
@@ -1025,6 +1044,20 @@ export interface PlatformStats {
   /** Comercios con un turno cubierto que publicaron otro dentro de los 30 días. */
   employer_return_30d_sample_size: number;
   employer_return_30d_rate_pct: number | null;
+
+  // Cabecera de «Personas» (2026-12-29).
+  /** Quienes trabajan, por oficio principal (el primero de su perfil), el de
+   *  más gente primero. Sólo cuentas activas y reales: no suma `workers`, que
+   *  cuenta también las suspendidas y las eliminadas. */
+  workers_by_skill?: Record<string, number>;
+  /** Cuentas de trabajador activas y reales que no cargaron ningún oficio. */
+  workers_without_skill?: number;
+  /** Cuántas cuentas necesitan atención (las filas con `needs_attention`):
+   *  el mismo número que «emails sin confirmar» de «Hoy en números». */
+  needs_attention_count?: number;
+  /** Comercios reales que publicaron al menos un turno en los últimos 7 días:
+   *  «Locales activos» de Métricas con el período de 7 días. */
+  companies_published_7d?: number;
 }
 
 /** Alguien con «Disponible ahora» prendido, en "Turnos en vivo"

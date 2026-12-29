@@ -51,7 +51,12 @@ _FECHA = re.compile(r"^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}")
 # Campos de fecha que dependen del reloj del momento de correr el test.
 _FECHA_FIJA = "2026-11-01T12:00:00+00:00"
 # Campos que dependen del reloj o del azar de cada corrida.
-_AL_AZAR = {"distance_km": 0.3, "score": 0.4, "median_minutes_to_cover": 4.0}
+_AL_AZAR = {
+    "distance_km": 0.3,
+    "score": 0.4,
+    "median_minutes_to_cover": 4.0,
+    "avg_time_to_fill_minutes": 4.0,
+}
 _VOLATIL_OTROS = {"slug", "share_token"}
 # Horario fijo del turno en el archivo (el real se calcula desde hoy, porque el
 # feed y la página pública sólo muestran turnos que todavía no empezaron).
@@ -554,6 +559,11 @@ async def test_contrato_frontend(client: AsyncClient, session_factory):
     assert prendido.status_code == 200, prendido.text
     cap.guardar("admin_turnos_en_vivo", await client.get(
         "/api/v1/admin/live-shifts", headers=verificado))
+
+    # --- Personas: lo que trae cada fila y los números de la cabecera --------
+    cap.guardar("admin_personas", await client.get(
+        "/api/v1/admin/users?limit=100", headers=verificado), ordenar=True)
+    cap.guardar("admin_resumen", await client.get("/api/v1/admin/stats", headers=verificado))
 
     # --- Renovar y cerrar sesión (cookie httpOnly en un cliente aparte) -------
     async with new_client() as otro:

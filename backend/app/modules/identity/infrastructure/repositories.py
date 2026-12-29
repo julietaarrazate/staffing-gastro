@@ -4,7 +4,7 @@ from collections.abc import Sequence
 from datetime import datetime, timedelta, timezone
 from uuid import UUID
 
-from sqlalchemy import and_, case, delete, desc, func, or_, select, update
+from sqlalchemy import ColumnElement, and_, case, delete, desc, func, or_, select, update
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.sql.dml import Update
@@ -147,6 +147,16 @@ def _to_entity(model: UserModel) -> User:
     )
     user.persisted_state = _user_values(user)
     return user
+
+
+def _awaits_email_confirmation() -> ColumnElement[bool]:
+    """`User.awaits_email_confirmation`, escrita para la base: cuenta de
+    persona (no admin), activa y con el email sin confirmar."""
+    return and_(
+        UserModel.is_verified.is_(False),
+        UserModel.status == UserStatus.ACTIVE.value,
+        UserModel.role.in_((UserRole.WORKER.value, UserRole.EMPLOYER.value)),
+    )
 
 
 class SqlAlchemyUserRepository(UserRepository):
@@ -424,11 +434,7 @@ class SqlAlchemyUserRepository(UserRepository):
     def _unconfirmed(self):
         """Cuentas a las que tiene sentido insistirles: de persona (no
         admin), activas y con el email sin confirmar."""
-        return select(UserModel).where(
-            UserModel.is_verified.is_(False),
-            UserModel.status == UserStatus.ACTIVE.value,
-            UserModel.role.in_((UserRole.WORKER.value, UserRole.EMPLOYER.value)),
-        )
+        return select(UserModel).where(_awaits_email_confirmation())
 
     async def list_unconfirmed_never_mailed(
         self, *, limit: int, max_failed_attempts: int
@@ -480,8 +486,20 @@ class SqlAlchemyUserRepository(UserRepository):
         created_before: datetime | None = None,
         exclude_emails: frozenset[str] = frozenset(),
         test_account: bool | None = None,
+        attention_first: bool = False,
+        attention_exclude_emails: frozenset[str] = frozenset(),
     ) -> list[User]:
-        stmt = select(UserModel).order_by(desc(UserModel.created_at), UserModel.id).offset(offset)
+        order = [desc(UserModel.created_at), UserModel.id]
+        if attention_first:
+            # Primero a quien le falta confirmar el email, sin las de prueba:
+            # las mismas cuentas que `count_unconfirmed` con esas direcciones
+            # excluidas. Adentro de cada grupo, el orden de siempre.
+            needs_attention = and_(
+                _awaits_email_confirmation(),
+                ~fuera_de_los_numeros(attention_exclude_emails),
+            )
+            order.insert(0, case((needs_attention, 0), else_=1))
+        stmt = select(UserModel).order_by(*order).offset(offset)
         if search:
             # `%` y `_` del texto se escapan: son comodines de LIKE.
             escaped = search.replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_")
