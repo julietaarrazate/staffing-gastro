@@ -54,6 +54,7 @@ from app.modules.verification.domain.services import (
     has_verified_identity,
 )
 from app.modules.verification.domain.value_objects import (
+    ClaimStatus,
     ClaimType,
     EvidenceFile,
     EvidenceType,
@@ -419,10 +420,13 @@ class VerificationService:
             user_ids, ClaimType.NEGOCIO_VERIFICADO
         )
 
-    async def get_identity_summary(self, user_id: UUID) -> IdentitySummary:
+    async def get_identity_summary(
+        self, user_id: UUID, *, now: datetime | None = None
+    ) -> IdentitySummary:
         """Estado de identidad del sujeto (sin datos sensibles): nivel de
         garantía + flag visible + estado de cada claim."""
         claims = await self._claims.list_for_user(user_id)
+        now = now or now_art()
         return IdentitySummary(
             user_id=user_id,
             assurance_level=compute_assurance_level(claims),
@@ -434,6 +438,8 @@ class VerificationService:
                     confidence=c.confidence,
                     decided_at=c.decided_at,
                     rejection_reason=c.rejection_reason,
+                    review_overdue=c.status == ClaimStatus.PENDIENTE
+                    and is_review_overdue(c.submitted_at, now),
                 )
                 for c in claims
             ],

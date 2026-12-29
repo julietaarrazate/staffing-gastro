@@ -6,18 +6,22 @@ los escribe la cuenta que publica: con un teléfono, un enlace o un usuario de
 redes adentro, esa página pasa a ser un aviso para sacar a la gente de Oído
 («Camisa negra. Wsp 11 5555 4444 - www.cobro-adelantado…»).
 
-Función pura, sin frameworks. No cambia lo que se guarda ni lo que ve quien
-tiene sesión: decide sólo lo que sale para afuera. Qué cuenta como enlace o
-contacto está en `app/core/filtro_de_texto.py`, que comparten el chat y las
-reseñas.
+Funciones puras, sin frameworks. `texto_para_la_vista_publica` no cambia lo
+que se guarda ni lo que ve quien tiene sesión: decide sólo lo que sale para
+afuera. `verificar_textos_del_turno` (2026-12-29) es la misma regla puesta al
+guardar: un turno nuevo o editado no entra con un contacto en sus textos
+libres, así que tampoco lo ve quien tiene sesión antes de ser elegida. Los
+turnos que ya estaban guardados siguen cubiertos por la primera. Qué cuenta
+como enlace o contacto está en `app/core/filtro_de_texto.py`, que comparten
+el chat y las reseñas.
 """
 
-from app.core.filtro_de_texto import (
-    nombra_una_red,
-    normalizar,
-    tiene_link,
-    tiene_mail_o_usuario,
-    tiene_telefono,
+from app.core.filtro_de_texto import lleva_contacto_o_enlace
+from app.modules.shift.domain.exceptions import ShiftTextNotAllowedError
+
+_SIN_CONTACTO = (
+    "no puede llevar teléfonos, mails, usuarios de redes ni enlaces. "
+    "El contacto se pasa por el chat, cuando la persona confirma el turno."
 )
 
 
@@ -28,9 +32,24 @@ def texto_para_la_vista_publica(texto: str | None, *, es_nombre: bool = False) -
     se puede llamar «Telegrama» o «Insta Café»."""
     if not texto:
         return texto
-    normal = normalizar(texto)
-    if tiene_link(normal) or tiene_mail_o_usuario(normal) or tiene_telefono(normal):
-        return None
-    if not es_nombre and nombra_una_red(normal):
+    if lleva_contacto_o_enlace(texto, nombrar_una_red_cuenta=not es_nombre):
         return None
     return texto
+
+
+def verificar_textos_del_turno(
+    *,
+    vestimenta: str | None = None,
+    nombre: str | None = None,
+    descripcion: str | None = None,
+) -> None:
+    """Levanta `ShiftTextNotAllowedError` con el mensaje para quien publica si
+    alguno de los textos libres trae un contacto o un enlace. Es la regla del
+    chat antes de confirmar: el contacto se pasa adentro, con el turno tomado.
+    En el nombre (el de un evento, el título) no alcanza con nombrar una red."""
+    if vestimenta and texto_para_la_vista_publica(vestimenta) is None:
+        raise ShiftTextNotAllowedError(f"La vestimenta {_SIN_CONTACTO}")
+    if nombre and texto_para_la_vista_publica(nombre, es_nombre=True) is None:
+        raise ShiftTextNotAllowedError(f"El nombre {_SIN_CONTACTO}")
+    if descripcion and texto_para_la_vista_publica(descripcion) is None:
+        raise ShiftTextNotAllowedError(f"La descripción {_SIN_CONTACTO}")

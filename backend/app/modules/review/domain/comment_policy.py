@@ -14,7 +14,9 @@ import re
 from app.core.filtro_de_texto import (
     compilar_reglas,
     cumple_alguna,
+    da_su_usuario,
     normalizar,
+    sin_oracion_pegada,
     tiene_agresion,
     tiene_link,
     tiene_mail_o_usuario,
@@ -32,14 +34,6 @@ _DOCUMENTO = re.compile(
     r"\b(?:(?:dni|cuit|cuil)\b\D{0,12}|documento(?: es(?: el)?)?[ :]*(?:n\S{0,5} )?)"
     r"\d(?:[\s.\-]?\d){6,}"
 )
-# «Mi insta es juanperez», sin arroba. WhatsApp no va: su dato es un teléfono, y
-# «no contestó mi WhatsApp: me dejó esperando» se puede contar.
-_MI_USUARIO = re.compile(
-    r"\bmi (?:insta(?:gram)?|ig|facebook|face|tiktok|telegram)(?:,? es\b| ?:)"
-    r"|\b(?:insta|ig) ?: ?\w"
-)
-# «Muy bueno.es puntual»: falta el espacio, no es una página de España.
-_ORACION_PEGADA = re.compile(r"\.es(?=\s+\w)")
 _DISCRIMINACION = compilar_reglas((
     # La palabra sola no alcanza: «negro» es también un color.
     r"\b(?:negr|bolit|bolivian|paraguay|peruan|venezolan|chilen|indi|judi|viller|"
@@ -56,7 +50,7 @@ def _tiene_contacto(normal: str) -> bool:
         tiene_mail_o_usuario(normal)
         or tiene_telefono(normal)
         or _DOCUMENTO.search(normal)
-        or _MI_USUARIO.search(normal)
+        or da_su_usuario(normal)
     )
 
 
@@ -70,7 +64,7 @@ def verificar_comentario(texto: str) -> None:
     # Un mail tiene forma de dominio: va antes que los links para explicarlo bien.
     if _tiene_contacto(normal):
         raise CommentNotAllowedError(MOTIVO_CONTACTO)
-    if tiene_link(_ORACION_PEGADA.sub(". es", normal)):
+    if tiene_link(sin_oracion_pegada(normal)):
         raise CommentNotAllowedError(MOTIVO_LINK)
     if _tiene_insulto(normal):
         raise CommentNotAllowedError(MOTIVO_CONTENIDO)

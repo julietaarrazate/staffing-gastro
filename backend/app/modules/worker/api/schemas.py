@@ -127,6 +127,9 @@ class WorkerProfileResponse(BaseModel):
     # Ya mandó los documentos y falta que una persona del equipo los revise:
     # el aviso no le pide que los cargue de nuevo.
     verificacion_en_revision: bool = False
+    # Sigue en revisión y ya pasó el plazo que se le dijo (2026-12-29): «Mis
+    # turnos» avisa la demora en vez de repetir las 48 horas hábiles.
+    verificacion_demorada: bool = False
     created_at: datetime | None = None
 
 

@@ -44,6 +44,7 @@ from app.modules.worker.domain.exceptions import (
     CvFileReleasedError,
     CvNotFoundError,
     PhotoNotAcceptedError,
+    ProfileTextNotAllowedError,
     WorkerProfileAlreadyExistsError,
     WorkerProfileNotFoundError,
 )
@@ -96,10 +97,13 @@ async def _to_response(
     if response.verificacion_requerida and not response.identidad_verificada:
         # Una consulta más, sólo para quien todavía no está verificado.
         resumen = await verification.get_identity_summary(profile.user_id)
-        response.verificacion_en_revision = any(
-            c.claim_type == ClaimType.DOCUMENTO_VERIFICADO and c.status == ClaimStatus.PENDIENTE
+        en_revision = [
+            c
             for c in resumen.claims
-        )
+            if c.claim_type == ClaimType.DOCUMENTO_VERIFICADO and c.status == ClaimStatus.PENDIENTE
+        ]
+        response.verificacion_en_revision = bool(en_revision)
+        response.verificacion_demorada = any(c.review_overdue for c in en_revision)
     response.cv_kind = "file" if profile.cv_file else "link" if profile.cv_url else None
     return response
 
@@ -126,6 +130,10 @@ async def create_my_profile(
         raise _CV_RELEASED from exc
     except PhotoNotAcceptedError as exc:
         raise _PHOTO_NOT_ACCEPTED from exc
+    except ProfileTextNotAllowedError as exc:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST, detail=str(exc)
+        ) from exc
     return await _to_response(profile, users, verification)
 
 
@@ -171,6 +179,10 @@ async def update_my_profile(
         raise _CV_RELEASED from exc
     except PhotoNotAcceptedError as exc:
         raise _PHOTO_NOT_ACCEPTED from exc
+    except ProfileTextNotAllowedError as exc:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST, detail=str(exc)
+        ) from exc
     return await _to_response(profile, users, verification)
 
 

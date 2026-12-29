@@ -67,7 +67,7 @@ export default function Resultado() {
             ))}
           </ol>
           <p className="mt-5 font-mono text-label uppercase tracking-[0.12em] text-on-brand/90">
-            Martín, Lucía y los horarios son de ejemplo. El objetivo de cubrir un turno en menos de 10 minutos, no.
+            Martín, Lucía y los horarios son de ejemplo. El objetivo de cubrir un turno cuanto antes, no.
           </p>
         </div>
 

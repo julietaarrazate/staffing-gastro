@@ -86,6 +86,19 @@ test("el comercio sin verificar tiene por dónde mandar su constancia", async ({
   await expect(page.getByTestId("plazo-revision")).toHaveText("La revisión tarda hasta 48 horas hábiles (de lunes a viernes).");
 });
 
+test("en revisión y pasado el plazo, al comercio se le avisa la demora", async ({ page }) => {
+  await setup(page, [{ ...businessClaim("pendiente"), review_overdue: true }]);
+
+  await page.goto("/profile");
+
+  await expect(page.getByText(/Estamos revisando tu constancia/)).toBeVisible({
+    timeout: 15_000,
+  });
+  await expect(page.getByText(/Estamos tardando más de lo normal: perdón por la demora/)).toBeVisible();
+  await expect(page.getByText(/48 horas hábiles/)).toHaveCount(0);
+  await expect(page.getByRole("button", { name: /Subir constancia/ })).toHaveCount(0);
+});
+
 test("mientras está en revisión no se le vuelve a pedir la constancia", async ({
   page,
 }) => {

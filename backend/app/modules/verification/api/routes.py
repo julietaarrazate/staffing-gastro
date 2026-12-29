@@ -100,6 +100,7 @@ def _to_summary_response(summary: IdentitySummary) -> IdentitySummaryResponse:
                 confidence=c.confidence,
                 decided_at=c.decided_at,
                 rejection_reason=c.rejection_reason,
+                review_overdue=c.review_overdue,
             )
             for c in summary.claims
         ],

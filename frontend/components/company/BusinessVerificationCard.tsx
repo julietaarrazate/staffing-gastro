@@ -198,7 +198,7 @@ export default function BusinessVerificationCard({
             </div>
           ) : status === "pendiente" ? (
             <p className="mt-1 text-sm text-ink-soft">
-              Estamos revisando tu constancia. Te avisamos apenas esté lista. {plazoDeRevision(summary)}
+              Estamos revisando tu constancia. Te avisamos apenas esté lista. {plazoDeRevision(summary, claim)}
             </p>
           ) : status === "rechazada" ? (
             <p className="mt-1 text-sm font-medium text-danger-text">

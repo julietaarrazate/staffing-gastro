@@ -180,6 +180,18 @@ test("con una sola reseña no hay «Ver las reseñas»", async ({ page }) => {
   await expect(page.getByRole("button", { name: /Ver las/ })).toHaveCount(0);
 });
 
+test("en revisión y pasado el plazo: se avisa la demora en vez de repetir las 48 horas", async ({ page }) => {
+  await perfil(page, {
+    datos: { ...PERFIL, identidad_verificada: false },
+    claims: [{ ...claim("pendiente"), review_overdue: true }],
+  });
+  await page.goto("/profile");
+  await expect(page.getByText("Estamos revisando tu documento.")).toBeVisible();
+  await expect(page.getByText(/Estamos tardando más de lo normal: perdón por la demora\. Tu envío sigue en la fila, no hace falta que lo mandes de nuevo\./)).toBeVisible();
+  await expect(page.getByText(/48 horas hábiles/)).toHaveCount(0);
+  await expect(page.getByRole("button", { name: "Enviar a revisión" })).toHaveCount(0);
+});
+
 test("sin verificar: el formulario va arriba, sin chip, y «Disponible ahora» queda quieta (un solo tomate)", async ({ page }) => {
   await perfil(page, { datos: { ...PERFIL, identidad_verificada: false }, claims: [] });
   await page.goto("/profile");

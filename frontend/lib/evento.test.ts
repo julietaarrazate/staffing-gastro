@@ -105,6 +105,9 @@ describe("pasoDelError", () => {
     [422, "Elegí la zona del evento (provincia y barrio, o tu local con ubicación): sin eso no podemos avisar a la gente que está cerca.", 0],
     [400, "Un turno dura hasta 16 horas. Para cubrir más tiempo, publicá dos turnos.", 0],
     [422, "Nombre: Es demasiado largo.", 1],
+    // Un contacto en un texto libre (2026-12-29): se arregla donde se escribe.
+    [400, "La vestimenta no puede llevar teléfonos, mails, usuarios de redes ni enlaces. El contacto se pasa por el chat, cuando la persona confirma el turno.", 1],
+    [400, "El nombre no puede llevar teléfonos, mails, usuarios de redes ni enlaces. El contacto se pasa por el chat, cuando la persona confirma el turno.", 1],
     [402, "Tu plan no alcanza.", null],
     [500, "Error del servidor", null],
   ])("%s «%s» va al paso %s", (status, mensaje, paso) => {

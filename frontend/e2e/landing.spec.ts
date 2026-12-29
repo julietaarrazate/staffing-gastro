@@ -2203,7 +2203,7 @@ test("las preguntas cuentan el arranque en positivo y por toda la Ciudad", async
   const preguntas = page.locator("#preguntas");
   await expect(preguntas.locator("summary").first()).toHaveText("¿Oído ya está disponible?");
   await preguntas.getByText("¿Oído ya está disponible?").click();
-  await expect(preguntas.getByText(/Abrimos barrio por barrio en la Ciudad de Buenos Aires.+te avisamos el día que arranca la tuya\./)).toBeVisible();
+  await expect(preguntas.getByText(/Abrimos barrio por barrio en la Ciudad de Buenos Aires.+te vamos a avisar cuando arranque la tuya\./)).toBeVisible();
   // Julieta, 2026-12-13: sin «todavía no» y sin un barrio primero.
   await expect(preguntas.getByText(/Todavía no|Abrimos primero en Palermo/)).toHaveCount(0);
 });
@@ -2622,6 +2622,19 @@ test("/historia no muestra planes con precio ni los pide: durante la beta no se 
   // El pie sigue llevando a la página de precios, que no tiene montos.
   await expect(page.locator("[data-landing] footer").getByRole("link", { name: "Precios" })).toHaveAttribute("href", "/precios");
   expect(pedidos).toEqual([]);
+});
+
+test("/historia no promete un tiempo: el objetivo es cubrir el turno cuanto antes", async ({ page }) => {
+  // Abril, 2026-12-29: hacia afuera no se dice «en menos de 10 minutos» hasta
+  // tener datos de la beta. Ninguna app parecida promete ese número.
+  await sinSesion(page);
+  await page.goto("/historia");
+  await page.waitForTimeout(600);
+  await recorrer(page);
+  const pagina = page.locator("[data-landing]");
+  await expect(pagina).not.toContainText(/10\s*min/i);
+  await expect(pagina).not.toContainText(/diez minutos/i);
+  await expect(pagina.getByText("El objetivo de cubrir un turno cuanto antes, no.", { exact: false })).toBeAttached();
 });
 
 test("a 320 px, las frases y los botones de los dos lados entran en la pantalla", async ({ page }) => {

@@ -27,7 +27,7 @@ export const PREGUNTA_INSTALAR = "¿Cómo instalo Oído en mi celular?";
 export const PREGUNTA_YA_FUNCIONA: { pregunta: string; respuesta: string } = {
   pregunta: "¿Oído ya está disponible?",
   respuesta:
-    "Abrimos barrio por barrio en la Ciudad de Buenos Aires, a medida que se anotan locales y gente en cada zona. Creá tu cuenta y te avisamos el día que arranca la tuya.",
+    "Abrimos barrio por barrio en la Ciudad de Buenos Aires, a medida que se anotan locales y gente en cada zona. Creá tu cuenta y te vamos a avisar cuando arranque la tuya.",
 };
 
 export const PREGUNTAS: { pregunta: string; respuesta: string }[] = [

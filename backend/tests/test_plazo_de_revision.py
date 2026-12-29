@@ -111,6 +111,73 @@ async def test_el_estado_de_identidad_dice_el_plazo(client):
 
 
 @pytest.mark.asyncio
+async def test_a_la_persona_se_le_avisa_cuando_su_revision_paso_el_plazo(
+    client, session_factory
+):
+    """2026-12-29: la pantalla repetía «hasta 48 horas hábiles» aunque ya
+    hubieran pasado diez días. Ahora el estado dice que el plazo venció."""
+    vieja = await _persona_pendiente(client, "plazo_aviso_vieja@test.com")
+    nueva = await _persona_pendiente(client, "plazo_aviso_nueva@test.com")
+    bar = await _comercio_pendiente(client, "plazo_aviso_bar@test.com")
+    hace_mucho = now_art() - timedelta(days=10)
+    await _envejecer(session_factory, "plazo_aviso_vieja@test.com", hace_mucho)
+    await _envejecer(session_factory, "plazo_aviso_bar@test.com", hace_mucho)
+
+    async def vencidas(headers: dict) -> list[bool]:
+        estado = await client.get("/api/v1/identity/me", headers=headers)
+        assert estado.status_code == 200
+        return [c["review_overdue"] for c in estado.json()["claims"]]
+
+    assert await vencidas(vieja) == [True]
+    assert await vencidas(bar) == [True]
+    assert await vencidas(nueva) == [False]
+
+
+async def test_el_perfil_tambien_dice_que_la_revision_esta_demorada(
+    client, session_factory, monkeypatch
+):
+    """«Mis turnos» arma su aviso con el perfil, no con el estado de identidad:
+    sin este dato seguía diciendo «hasta 48 horas hábiles» a quien esperaba
+    hacía diez días."""
+    monkeypatch.setattr(settings, "verificacion_obligatoria", True)
+    persona = await _persona_pendiente(client, "plazo_perfil@test.com")
+    creado = await client.post(
+        "/api/v1/workers/me/profile", headers=persona, json={"city": "Palermo"}
+    )
+    assert creado.status_code == 201, creado.text
+    assert creado.json()["verificacion_en_revision"] is True
+    assert creado.json()["verificacion_demorada"] is False
+
+    await _envejecer(session_factory, "plazo_perfil@test.com", now_art() - timedelta(days=10))
+
+    mio = (await client.get("/api/v1/workers/me/profile", headers=persona)).json()
+    assert mio["verificacion_en_revision"] is True
+    assert mio["verificacion_demorada"] is True
+
+
+async def test_una_revision_ya_decidida_no_figura_demorada(client, session_factory):
+    """El aviso es sólo mientras sigue en revisión: aprobada o rechazada, no
+    importa cuánto tardó."""
+    admin = await make_admin(client, session_factory, "plazo_aviso_admin@test.com")
+    persona = await _persona_pendiente(client, "plazo_aviso_decidida@test.com")
+    await _envejecer(
+        session_factory, "plazo_aviso_decidida@test.com", now_art() - timedelta(days=10)
+    )
+    cola = await client.get(PENDING, headers=admin)
+    claim_id = cola.json()[0]["claim_id"]
+    rechazada = await client.post(
+        f"/api/v1/identity/claims/{claim_id}/reject",
+        headers=admin,
+        json={"reason": "La foto está movida"},
+    )
+    assert rechazada.status_code == 200, rechazada.text
+
+    estado = await client.get("/api/v1/identity/me", headers=persona)
+
+    assert [c["status"] for c in estado.json()["claims"]] == ["rechazada"]
+    assert [c["review_overdue"] for c in estado.json()["claims"]] == [False]
+
+
 async def test_la_cola_marca_la_vencida_y_el_resumen_las_cuenta(client, session_factory):
     admin = await make_admin(client, session_factory, "plazo_admin@test.com")
     await _persona_pendiente(client, "plazo_vieja@test.com")

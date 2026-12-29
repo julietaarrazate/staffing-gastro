@@ -30,5 +30,11 @@ class CvFileReleasedError(WorkerError):
     desde antes."""
 
 
+class ProfileTextNotAllowedError(WorkerError):
+    """La presentación, un idioma o una certificación trae un teléfono, un
+    mail, un usuario de redes o un enlace. El mensaje se le muestra a la
+    persona."""
+
+
 class PhotoNotAcceptedError(WorkerError):
     """La foto nueva no es un archivo que subió la app a nuestra cuenta."""

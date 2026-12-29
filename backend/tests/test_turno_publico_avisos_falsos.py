@@ -13,9 +13,11 @@ from uuid import UUID
 
 import pytest
 from httpx import AsyncClient
+from sqlalchemy import update
 from sqlalchemy.ext.asyncio import async_sessionmaker
 
 from app.modules.shift.domain.texto_publico import texto_para_la_vista_publica
+from app.modules.shift.infrastructure.models import ShiftModel
 from app.modules.verification.domain.entities import Claim
 from app.modules.verification.domain.value_objects import ClaimStatus, ClaimType
 from app.modules.verification.infrastructure.repositories import SqlAlchemyClaimRepository
@@ -158,15 +160,20 @@ async def test_un_nombre_puede_nombrar_una_red_pero_no_llevar_un_contacto():
 
 
 async def test_la_pagina_publica_no_muestra_la_vestimenta_ni_la_zona_con_un_contacto(
-    client: AsyncClient,
+    client: AsyncClient, session_factory: async_sessionmaker
 ):
+    """Desde el 2026-12-29 una vestimenta con un contacto no entra al guardar
+    (`test_textos_sin_contacto.py`). Esto cubre a los turnos que ya estaban
+    guardados: por eso el texto se escribe directo en la base."""
     headers, _ = await _comercio(client, "p2_vestimenta@staffya.com")
-    shift_id = await _publicar(
-        client,
-        headers,
-        dress_code="Camisa negra. Wsp 11 5555 4444 - www.cobro-adelantado.com",
-        city="Palermo, escribime al 1155554444",
-    )
+    shift_id = await _publicar(client, headers, city="Palermo, escribime al 1155554444")
+    async with session_factory() as session:
+        await session.execute(
+            update(ShiftModel)
+            .where(ShiftModel.id == UUID(shift_id))
+            .values(dress_code="Camisa negra. Wsp 11 5555 4444 - www.cobro-adelantado.com")
+        )
+        await session.commit()
 
     publico = await client.get(f"/api/v1/shifts/{shift_id}/public")
 

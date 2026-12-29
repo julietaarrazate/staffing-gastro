@@ -288,6 +288,21 @@ test("quien ya mandó sus documentos ve que están en revisión, no que le falta
   await page.getByRole("button", { name: /^Postulaciones/ }).click();
   const aviso = page.getByTestId("falta-verificar");
   await expect(aviso).toContainText("Estamos revisando tu identidad");
+  await expect(aviso).toContainText("La revisión tarda hasta 48 horas hábiles");
   await expect(aviso).not.toContainText("Te falta verificar");
   await expect(aviso.getByRole("link")).toHaveCount(0);
+});
+
+test("si la revisión ya pasó el plazo, «Mis turnos» avisa la demora en vez de repetir las 48 horas", async ({ page }) => {
+  await abrir(page, saved, assigned, apps, "/my-shifts", {
+    verificacion_requerida: true,
+    identidad_verificada: false,
+    verificacion_en_revision: true,
+    verificacion_demorada: true,
+  });
+  await page.getByRole("button", { name: /^Postulaciones/ }).click();
+  const aviso = page.getByTestId("falta-verificar");
+  await expect(aviso).toContainText("Estamos revisando tu identidad");
+  await expect(aviso).toContainText("Estamos tardando más de lo normal: perdón por la demora.");
+  await expect(aviso).not.toContainText("48 horas");
 });

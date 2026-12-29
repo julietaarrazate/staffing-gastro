@@ -276,6 +276,16 @@ listados más abajo.
   mensaje bloqueado no se guarda y se explica junto al campo. Aviso fijo
   arriba del chat. Regla en `backend/app/modules/chat/domain/content_policy.py`;
   qué se reconoce, en `backend/app/core/filtro_de_texto.py`.
+- **Los textos libres tampoco llevan un contacto** (2026-12-29): la
+  vestimenta de un turno o de un evento, el nombre del evento, y la
+  presentación, los idiomas y las certificaciones del perfil de quien trabaja
+  no se guardan con un teléfono, un mail, un usuario de redes o un enlace; el
+  mensaje dice qué texto es y que el contacto va por el chat. En el perfil
+  sólo se mira lo que cambia (lo guardado antes queda hasta que se toque), y
+  nombrar una red no frena el texto. Reglas en
+  `backend/app/modules/shift/domain/texto_publico.py`
+  (`verificar_textos_del_turno`) y
+  `backend/app/modules/worker/domain/textos_del_perfil.py`.
 - **El comentario de una reseña también tiene reglas** (2026-12-24): sin
   teléfonos, mails, usuarios, documentos, links ni insultos; si algo no va, se
   explica junto al campo y se puede corregir (la nota sola se manda igual).
@@ -625,8 +635,10 @@ listados más abajo.
 - **Plazo de revisión de identidad: 48 horas hábiles** (2026-12-19). Al enviar
   DNI y selfie (y el comercio su constancia) la pantalla dice «La revisión
   tarda hasta 48 horas hábiles (de lunes a viernes)», y lo repite mientras
-  está en revisión. No se promete nada más: ni aprobación automática ni
-  compensación. Horas hábiles = las de lunes a viernes en hora de Argentina;
+  está en revisión. Si el plazo pasa y sigue en revisión, la tarjeta avisa la
+  demora en vez de repetirlo («Estamos tardando más de lo normal…»,
+  `review_overdue` en `/identity/me`, 2026-12-29). No se promete nada más: ni
+  aprobación automática ni compensación. Horas hábiles = las de lunes a viernes en hora de Argentina;
   **los feriados cuentan como hábiles** (simplificación). Única definición:
   `backend/app/modules/verification/domain/review_deadline.py`; la API la
   manda en `review_business_hours` (`/identity/me`). En la cola de la admin

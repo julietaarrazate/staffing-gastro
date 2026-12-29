@@ -132,7 +132,7 @@ function RegisterForm() {
   }
 
   return (
-    <PantallaAcceso titulo="Crear cuenta" columnas="7-5" bajada="Dejá tu perfil listo. Te avisamos el día del arranque.">
+    <PantallaAcceso titulo="Crear cuenta" columnas="7-5" bajada="Dejá tu perfil listo. Te vamos a avisar cuando arranque tu zona.">
       {/* El rol: dos teclas con los nombres de los botones de la landing; la
           elegida va llena (el tomate es de «Crear cuenta»). */}
       {preguntaElRol && (
