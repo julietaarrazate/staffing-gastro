@@ -548,6 +548,8 @@ export interface WorkerProfile {
   verificacion_requerida?: boolean;
   /** Ya mandó los documentos y falta que los revisen. */
   verificacion_en_revision?: boolean;
+  /** Sigue en revisión y ya pasó el plazo que se le dijo a la persona. */
+  verificacion_demorada?: boolean;
   id: string;
   user_id: string;
   full_name?: string | null;

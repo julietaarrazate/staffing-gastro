@@ -6,7 +6,7 @@ import { useNow } from "@/lib/use-now";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { useLiveRefresh } from "@/lib/live-refresh";
 import Link from "next/link";
-import { plazoDeRevision } from "@/lib/identity";
+import { plazoDeRevision, REVISION_DEMORADA } from "@/lib/identity";
 import { api, ApiError } from "@/lib/api";
 import { getErrorMessage } from "@/lib/errors";
 import { faltaPerfilTras400 } from "@/lib/perfil-faltante";
@@ -1352,7 +1352,7 @@ function MatchesContent() {
               <p className="text-sm font-bold text-ink">Estamos revisando tu identidad</p>
               <p className="mt-1 text-caption text-ink-soft">
                 Ya recibimos tu DNI y tu selfie. Cuando una persona del equipo los apruebe, el comercio va a poder
-                elegirte. {plazoDeRevision()}
+                elegirte. {profile.verificacion_demorada ? REVISION_DEMORADA : plazoDeRevision()}
               </p>
             </>
           ) : (
@@ -1712,7 +1712,7 @@ function MatchesContent() {
                     <p className="text-sm font-bold text-ink">Estamos revisando tu identidad</p>
                     <p className="mt-1 text-caption text-ink-soft">
                       Ya recibimos tu DNI y tu selfie. Cuando una persona del equipo
-                      los apruebe, el comercio va a poder elegirte. {plazoDeRevision()}
+                      los apruebe, el comercio va a poder elegirte. {profile.verificacion_demorada ? REVISION_DEMORADA : plazoDeRevision()}
                     </p>
                   </>
                 ) : (

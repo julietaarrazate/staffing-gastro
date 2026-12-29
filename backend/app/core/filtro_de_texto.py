@@ -110,6 +110,8 @@ _NO_TELEFONO = re.compile(
     r"|\b\d{1,3}(?:\.\d{3})+(?:,\d+)?\b"
     r"|\b\d{1,2}/\d{1,2}(?:/\d{2,4})?\b"
     r"|\b\d{4}-\d{2}-\d{2}\b"
+    # Rangos de años pegados, como en un CV: «2012-2014 2016-2019».
+    r"|\b(?:19|20)\d{2}\s?[-/]\s?(?:19|20)\d{2}\b"
     r"|\b\d{1,2}[.:]\d{2}\b"
     r"|\b(?:dni|cuit|cuil|lu|legajo)\s*:?\s*[\d.\-]+"
 )
@@ -210,6 +212,17 @@ def da_su_usuario(normal: str) -> bool:
     return bool(_MI_USUARIO.search(normal))
 
 
+# «Muy bueno.es puntual», «Negro total.Es obligatorio»: falta el espacio, no es
+# una página de España.
+_ORACION_PEGADA = re.compile(r"\.es(?=\s+\w)")
+
+
+def sin_oracion_pegada(normal: str) -> str:
+    """Le devuelve el espacio a «total.es obligatorio» antes de buscar un
+    enlace, para no leer un dominio donde hay dos oraciones."""
+    return _ORACION_PEGADA.sub(". es", normal)
+
+
 def lleva_contacto_o_enlace(texto: str, *, nombrar_una_red_cuenta: bool = True) -> bool:
     """¿El texto, tal como se escribió, trae un enlace, un mail, un usuario de
     redes o un teléfono? Es la regla de los textos que ve gente con la que
@@ -217,6 +230,8 @@ def lleva_contacto_o_enlace(texto: str, *, nombrar_una_red_cuenta: bool = True) 
     perfil. Con `nombrar_una_red_cuenta=False` no alcanza con nombrar una red
     («Insta Café» es un nombre posible)."""
     normal = normalizar(texto)
-    if tiene_link(normal) or tiene_mail_o_usuario(normal) or tiene_telefono(normal):
+    if tiene_mail_o_usuario(normal) or tiene_telefono(normal):
+        return True
+    if tiene_link(sin_oracion_pegada(normal)):
         return True
     return nombrar_una_red_cuenta and nombra_una_red(normal)

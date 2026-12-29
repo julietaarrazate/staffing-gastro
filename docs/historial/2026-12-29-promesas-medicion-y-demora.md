@@ -29,7 +29,9 @@ sistemas que son similares, así estamos en sintonía y nos cubrimos».
   que lo mandes de nuevo.» El servidor lo dice en `review_overdue` de cada
   trámite del estado de identidad
   (`backend/app/modules/verification/application/services.py`), y la pantalla
-  arma el texto en `plazoDeRevision` (`frontend/lib/identity.ts`).
+  arma el texto en `plazoDeRevision` (`frontend/lib/identity.ts`). El cartel
+  «Estamos revisando tu identidad» de «Mis turnos» dice lo mismo: el perfil
+  trae `verificacion_demorada` (`backend/app/modules/worker/api/routes.py`).
 
 Pruebas: `frontend/lib/analitica.test.ts` (4 nuevas que fallan con el código
 de antes), `frontend/lib/identity.test.ts`, `frontend/e2e/analitica.spec.ts`

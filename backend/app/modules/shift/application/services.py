@@ -418,8 +418,15 @@ class ShiftService(
         shift = await self._get_owned(company_id, shift_id)
         shift.ensure_editable()
         shift.ensure_offer_kept(pay_amount=data.pay_amount, tips=data.tips, meal=data.meal)
+        # La vestimenta se mira siempre: está en la pantalla de editar y se
+        # puede corregir. El nombre y la descripción no tienen campo ahí (la
+        # pantalla los reenvía como vinieron), así que sólo se miran si
+        # cambian: un evento de antes de la regla tiene que poder subir el
+        # pago o correr el horario.
         verificar_textos_del_turno(
-            vestimenta=data.dress_code, nombre=data.title, descripcion=data.description
+            vestimenta=data.dress_code,
+            nombre=data.title if data.title != shift.title else None,
+            descripcion=data.description if data.description != shift.description else None,
         )
         cambia_horario = shift.cambia_el_horario(start_at=data.start_at, end_at=data.end_at)
         cambia_lugar = (shift.address, shift.city, shift.latitude, shift.longitude) != (

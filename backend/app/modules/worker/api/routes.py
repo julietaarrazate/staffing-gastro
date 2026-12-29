@@ -97,10 +97,13 @@ async def _to_response(
     if response.verificacion_requerida and not response.identidad_verificada:
         # Una consulta más, sólo para quien todavía no está verificado.
         resumen = await verification.get_identity_summary(profile.user_id)
-        response.verificacion_en_revision = any(
-            c.claim_type == ClaimType.DOCUMENTO_VERIFICADO and c.status == ClaimStatus.PENDIENTE
+        en_revision = [
+            c
             for c in resumen.claims
-        )
+            if c.claim_type == ClaimType.DOCUMENTO_VERIFICADO and c.status == ClaimStatus.PENDIENTE
+        ]
+        response.verificacion_en_revision = bool(en_revision)
+        response.verificacion_demorada = any(c.review_overdue for c in en_revision)
     response.cv_kind = "file" if profile.cv_file else "link" if profile.cv_url else None
     return response
 

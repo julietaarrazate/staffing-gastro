@@ -133,6 +133,28 @@ async def test_a_la_persona_se_le_avisa_cuando_su_revision_paso_el_plazo(
     assert await vencidas(nueva) == [False]
 
 
+async def test_el_perfil_tambien_dice_que_la_revision_esta_demorada(
+    client, session_factory, monkeypatch
+):
+    """«Mis turnos» arma su aviso con el perfil, no con el estado de identidad:
+    sin este dato seguía diciendo «hasta 48 horas hábiles» a quien esperaba
+    hacía diez días."""
+    monkeypatch.setattr(settings, "verificacion_obligatoria", True)
+    persona = await _persona_pendiente(client, "plazo_perfil@test.com")
+    creado = await client.post(
+        "/api/v1/workers/me/profile", headers=persona, json={"city": "Palermo"}
+    )
+    assert creado.status_code == 201, creado.text
+    assert creado.json()["verificacion_en_revision"] is True
+    assert creado.json()["verificacion_demorada"] is False
+
+    await _envejecer(session_factory, "plazo_perfil@test.com", now_art() - timedelta(days=10))
+
+    mio = (await client.get("/api/v1/workers/me/profile", headers=persona)).json()
+    assert mio["verificacion_en_revision"] is True
+    assert mio["verificacion_demorada"] is True
+
+
 async def test_una_revision_ya_decidida_no_figura_demorada(client, session_factory):
     """El aviso es sólo mientras sigue en revisión: aprobada o rechazada, no
     importa cuánto tardó."""

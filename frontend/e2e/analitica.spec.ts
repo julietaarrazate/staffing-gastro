@@ -24,10 +24,7 @@ import { blockExternalHosts, injectSession, mockEmptyNotifications, skipSplash }
  */
 
 const CLAVE = process.env.NEXT_PUBLIC_POSTHOG_KEY ?? "";
-// Sin nueve cifras seguidas: PostHog no manda el destino de un clic cuando se
-// parece a un número de documento, y la prueba del clic se quedaba sin nada
-// que mirar (fallaba desde antes del 2026-12-29).
-const ID = "3f2a9c1e-7b1d-4c55-9a0e-a1b2c3d4e5f6";
+const ID = "3f2a9c1e-7b1d-4c55-9a0e-1234567890ab";
 const MAIL = "zulema.reservada@oido.test";
 const NOMBRE = "Zulema Quintanilla";
 
@@ -285,10 +282,14 @@ test.describe("con clave", () => {
       expect(e.properties.rol).toBe("worker");
       expect(e.properties).not.toHaveProperty("title");
     }
-    // El clic en la fila salió como evento automático.
+    // El clic en la fila salió como evento automático, desde la lista y sin el
+    // destino del link: con `mask_all_element_attributes` PostHog no manda
+    // ningún atributo, tampoco el `href`. (Hasta el 2026-12-29 esta prueba
+    // esperaba el destino saneado y fallaba.)
     const clics = eventos().filter((e) => e.event === "$autocapture");
     expect(clics.length).toBeGreaterThan(0);
-    expect(JSON.stringify(clics)).toContain("/chats/[id]");
+    expect(clics[0].properties.$current_url).toBe("http://localhost:3100/chats");
+    expect(JSON.stringify(clics)).not.toContain("href");
 
     // Identificada con el id interno y el rol, nada más.
     const identificaciones = eventos().filter((e) => e.event === "$identify");

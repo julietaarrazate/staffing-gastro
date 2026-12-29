@@ -56,6 +56,21 @@ async def test_una_vestimenta_comun_entra(vestimenta: str | None):
     verificar_textos_del_turno(vestimenta=vestimenta)
 
 
+@pytest.mark.parametrize(
+    "texto",
+    [
+        # Falta un espacio después del punto: no es una página.
+        "Ropa: negro total.Es obligatorio",
+        # Rangos de años, como en un CV: no son un teléfono.
+        "Experiencia: 2012-2014 2016-2019",
+        "Temporadas 2018/2019/2020",
+    ],
+)
+async def test_lo_que_parece_un_contacto_y_no_lo_es_entra(texto: str):
+    verificar_textos_del_turno(vestimenta=texto, descripcion=texto)
+    verificar_textos_del_perfil(bio=texto, languages=[texto], certifications=[texto])
+
+
 async def test_el_nombre_puede_nombrar_una_red_pero_no_llevar_un_contacto():
     verificar_textos_del_turno(nombre="Fiesta Insta Café")
     with pytest.raises(ShiftTextNotAllowedError) as error:
@@ -107,6 +122,40 @@ async def test_no_se_edita_un_turno_para_sumarle_un_contacto(client: AsyncClient
     assert "La vestimenta no puede llevar" in rechazado.json()["detail"]
     guardado = await client.get(f"/api/v1/shifts/{shift_id}", headers=headers)
     assert guardado.json()["dress_code"] == "Camisa negra"
+
+
+async def test_un_turno_de_antes_con_un_contacto_en_el_nombre_se_puede_seguir_editando(
+    client: AsyncClient, session_factory: async_sessionmaker
+):
+    """La pantalla de editar no tiene campo de nombre: lo reenvía como vino.
+    Un evento publicado antes de la regla tiene que poder subir el pago."""
+    headers = await _employer_with_company(client, "ia9_nombre_viejo@staffya.com")
+    creado = await client.post(
+        "/api/v1/shifts", headers=headers, json=_shift_payload(dress_code="Camisa negra")
+    )
+    shift_id = creado.json()["id"]
+    viejo = "Fiesta @lacasona"
+    async with session_factory() as session:
+        await session.execute(
+            update(ShiftModel).where(ShiftModel.id == UUID(shift_id)).values(title=viejo)
+        )
+        await session.commit()
+
+    con_mas_pago = await client.put(
+        f"/api/v1/shifts/{shift_id}",
+        headers=headers,
+        json=_shift_payload(dress_code="Camisa negra", title=viejo, pay_amount="99000.00"),
+    )
+    con_otro_nombre = await client.put(
+        f"/api/v1/shifts/{shift_id}",
+        headers=headers,
+        json=_shift_payload(dress_code="Camisa negra", title="Fiesta @otracasona"),
+    )
+
+    assert con_mas_pago.status_code == 200, con_mas_pago.text
+    assert con_mas_pago.json()["title"] == viejo
+    assert con_otro_nombre.status_code == 400, con_otro_nombre.text
+    assert "El nombre no puede llevar" in con_otro_nombre.json()["detail"]
 
 
 async def test_un_borrador_de_antes_con_un_contacto_no_se_publica(

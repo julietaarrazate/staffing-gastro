@@ -32,7 +32,16 @@ mensaje la lleva al paso donde se corrige.
   `backend/app/core/filtro_de_texto.py`: se sumaron
   `lleva_contacto_o_enlace` y `da_su_usuario` (este último lo tenían sólo las
   reseñas, que ahora lo toman de ahí).
-- Pruebas: `backend/tests/test_textos_sin_contacto.py` (30; 6 fallan si se
+- Al **editar** un turno la vestimenta se mira siempre (está en la pantalla y
+  se puede corregir); el nombre y la descripción, sólo si cambian: la
+  pantalla de editar no tiene esos campos y los reenvía como vinieron, así
+  que un evento de antes de la regla puede seguir subiendo el pago o
+  corriendo el horario. Lo encontró la revisión del cambio.
+- De paso, el filtro compartido dejó de leer dos cosas comunes como
+  contacto: una oración sin espacio después del punto («negro total.Es
+  obligatorio», ya contemplada en las reseñas) y los rangos de años de un CV
+  («2012-2014 2016-2019»).
+- Pruebas: `backend/tests/test_textos_sin_contacto.py` (34; 6 fallan si se
   saca el enganche) y dos casos en `frontend/lib/evento.test.ts`.
 
 **Por qué así:** el chat ya frenaba el contacto hasta que la persona confirma
@@ -53,6 +62,8 @@ nombre»). Se descartó aflojar el filtro para esos números: sería la puerta
 para pasar un teléfono.
 
 **Queda abierto:** los perfiles y turnos guardados antes de este cambio no se
-revisaron. La dirección y la zona de un turno no se filtran al guardar (una
+revisaron. El link del CV pegado a mano (`cv_url`) acepta cualquier dirección
+`https`, también una de WhatsApp: es otro camino para pasar un contacto y no
+se tocó acá. La dirección y la zona de un turno no se filtran al guardar (una
 dirección lleva números); se ordenan con la dirección exacta obligatoria, que
 va en otro cambio.
