@@ -181,6 +181,40 @@ describe("ReviewBox: la reseña se publica cuando calificaron los dos o al cerra
     );
   });
 
+  // La llegada no tiene plazo: cuenta para la puntualidad de la persona
+  // aunque el turno ya no se pueda calificar (revisión del 2026-12-29).
+  it("con el plazo cerrado y sin llegada marcada, «¿Llegó a horario?» se puede responder igual", async () => {
+    const onLlegadaRespondida = vi.fn();
+    render(
+      <ReviewBox
+        shiftId="shift-1"
+        cierraEl={HACE_UN_MES}
+        miResena={null}
+        preguntarLlegada
+        onLlegadaRespondida={onLlegadaRespondida}
+      />
+    );
+    expect(screen.getByTestId("plazo-para-calificar-cerrado")).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Enviar calificación" })).not.toBeInTheDocument();
+    const guardar = screen.getByRole("button", { name: "Guardar respuesta" });
+    expect(guardar).toBeDisabled();
+
+    await userEvent.click(screen.getByRole("button", { name: "No" }));
+    await userEvent.click(guardar);
+
+    await waitFor(() => expect(onLlegadaRespondida).toHaveBeenCalledTimes(1));
+    expect(post).toHaveBeenCalledTimes(1);
+    expect(post.mock.calls[0].slice(0, 2)).toEqual(["/shifts/shift-1/arrival-at-close", { on_time: false }]);
+  });
+
+  it("con el plazo cerrado, si la llegada no se pudo guardar lo dice", async () => {
+    post.mockRejectedValue(new Error("sin red"));
+    render(<ReviewBox shiftId="shift-1" cierraEl={HACE_UN_MES} miResena={null} preguntarLlegada />);
+    await userEvent.click(screen.getByRole("button", { name: "Sí" }));
+    await userEvent.click(screen.getByRole("button", { name: "Guardar respuesta" }));
+    expect(await screen.findByRole("alert")).toHaveTextContent("No pudimos guardar si llegó a horario");
+  });
+
   it("con el plazo abierto muestra el formulario y cuándo se publica", async () => {
     render(<ReviewBox shiftId="shift-1" cierraEl={EN_UN_MES} miResena={null} />);
     expect(await screen.findByTestId("cuando-se-publica")).toHaveTextContent(

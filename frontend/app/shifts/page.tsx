@@ -930,8 +930,13 @@ function MyShiftsPanel() {
           }
           calificar={(shift, onMiNota) =>
             (shift.status === "finalizado" || shift.status === "pagado") &&
-            // Sin calificar y con el plazo cerrado no hay nada para abrir.
-            !(shift.my_review == null && plazoCerrado(shift.review_closes_at)) ? (
+            // Sin calificar y con el plazo cerrado no hay nada para abrir,
+            // salvo «¿Llegó a horario?», que no tiene plazo.
+            !(
+              shift.my_review == null &&
+              plazoCerrado(shift.review_closes_at) &&
+              shift.asks_arrival_at_close !== true
+            ) ? (
               <ReviewBox
                 shiftId={shift.id}
                 cierraEl={shift.review_closes_at}

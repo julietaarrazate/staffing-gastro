@@ -160,11 +160,75 @@ export default function ReviewBox({
     );
   }
 
+  const preguntaLlegada = preguntarLlegada && (
+    <fieldset className="mt-3" data-testid="pregunta-llegada">
+      <legend className="text-xs font-semibold text-ink-soft">
+        {minutosTarde != null
+          ? `Marcó la llegada ${minutosTarde} min tarde. ¿Llegó a horario?`
+          : "¿Llegó a horario?"}
+      </legend>
+      <div className="mt-1.5 flex flex-wrap gap-2">
+        {([
+          [true, "Sí"],
+          [false, "No"],
+        ] as const).map(([valor, rotulo]) => (
+          <button
+            key={rotulo}
+            type="button"
+            aria-pressed={llegoAHorario === valor}
+            // Tocar la elegida la desmarca: la respuesta es opcional.
+            onClick={() => setLlegoAHorario(llegoAHorario === valor ? null : valor)}
+            className={`chip-suave chip-filtro${llegoAHorario === valor ? " chip-elegido" : ""}`}
+          >
+            {rotulo}
+          </button>
+        ))}
+      </div>
+      <p className="mt-1.5 text-xs text-ink-soft">
+        {minutosTarde != null
+          ? "Si no respondés, queda como llegada tarde."
+          : "Nadie marcó la llegada. Si no respondés, este turno no cuenta para su puntualidad."}
+      </p>
+    </fieldset>
+  );
+
   if (plazoCerrado(cierraEl)) {
-    return (
+    const cerrado = (
       <p className="text-xs text-ink-soft" data-testid="plazo-para-calificar-cerrado">
         Quedó sin calificar: el plazo cierra a los 14 días de terminado el turno.
       </p>
+    );
+    if (!preguntarLlegada) return cerrado;
+    // La llegada no tiene plazo: sigue contando para la puntualidad de la
+    // persona aunque el turno ya no se pueda calificar.
+    return (
+      <div className="caja-resena rounded-xl bg-surface px-3 py-3">
+        {cerrado}
+        {preguntaLlegada}
+        {llegadaSinGuardar && (
+          <p role="alert" className="mt-1.5 text-sm text-danger-text">
+            No pudimos guardar si llegó a horario. Probá de nuevo.
+          </p>
+        )}
+        <div className="mt-2">
+          <Button
+            type="button"
+            size="sm"
+            variant="surface"
+            className="boton-hondo"
+            loading={submitting}
+            textoCargando="Guardando…"
+            disabled={llegoAHorario === null || submitting}
+            onClick={async () => {
+              setSubmitting(true);
+              await guardarLlegada();
+              setSubmitting(false);
+            }}
+          >
+            Guardar respuesta
+          </Button>
+        </div>
+      </div>
     );
   }
 
@@ -233,37 +297,7 @@ export default function ReviewBox({
           {error.mensaje}
         </p>
       )}
-      {preguntarLlegada && (
-        <fieldset className="mt-3" data-testid="pregunta-llegada">
-          <legend className="text-xs font-semibold text-ink-soft">
-            {minutosTarde != null
-              ? `Marcó la llegada ${minutosTarde} min tarde. ¿Llegó a horario?`
-              : "¿Llegó a horario?"}
-          </legend>
-          <div className="mt-1.5 flex flex-wrap gap-2">
-            {([
-              [true, "Sí"],
-              [false, "No"],
-            ] as const).map(([valor, rotulo]) => (
-              <button
-                key={rotulo}
-                type="button"
-                aria-pressed={llegoAHorario === valor}
-                // Tocar la elegida la desmarca: la respuesta es opcional.
-                onClick={() => setLlegoAHorario(llegoAHorario === valor ? null : valor)}
-                className={`chip-suave chip-filtro${llegoAHorario === valor ? " chip-elegido" : ""}`}
-              >
-                {rotulo}
-              </button>
-            ))}
-          </div>
-          <p className="mt-1.5 text-xs text-ink-soft">
-            {minutosTarde != null
-              ? "Si no respondés, queda como llegada tarde."
-              : "Nadie marcó la llegada. Si no respondés, este turno no cuenta para su puntualidad."}
-          </p>
-        </fieldset>
-      )}
+      {preguntaLlegada}
       <p className="mt-2 text-xs text-ink-soft" data-testid="cuando-se-publica">
         La otra parte la ve {cuandoLaVe(cierraEl)}. Una vez enviada, no se puede cambiar ni borrar.
       </p>

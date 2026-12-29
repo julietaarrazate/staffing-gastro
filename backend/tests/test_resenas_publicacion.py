@@ -316,3 +316,28 @@ async def test_las_resenas_de_antes_de_la_regla_siguen_publicadas(
     # Y la otra parte, al calificar, se publica en el momento.
     segunda = await _calificar(client, shift_id, persona, 4)
     assert segunda.json()["published_at"] is not None
+
+
+async def test_descargar_mis_datos_no_adelanta_una_resena_sin_publicar(
+    client: AsyncClient, session_factory, reloj
+):
+    """La exportación era otra puerta: traía la nota y el comentario de una
+    reseña recibida antes de que la persona calificara."""
+    shift_id, comercio, persona, _ = await _shift_at_status(
+        client, "pub_emp_exp@staffya.com", "pub_w_exp@staffya.com", "finalizado"
+    )
+    await _calificar(client, shift_id, comercio, 1, "Llegó tarde y se fue antes")
+
+    exportar = f"{API}/auth/me/export"
+    de_la_persona = (await client.get(exportar, headers=persona)).json()
+    assert de_la_persona.get("resenas_que_recibiste", []) == []
+    # Quien la escribió sí se lleva la suya.
+    del_comercio = (await client.get(exportar, headers=comercio)).json()
+    assert [r["puntaje"] for r in del_comercio["resenas_que_dejaste"]] == [1]
+
+    # Publicada (cerró el plazo), ya va en la exportación de quien la recibió.
+    await run_review_publication(sessions=session_factory, now=PASADO_EL_PLAZO)
+    de_la_persona = (await client.get(exportar, headers=persona)).json()
+    assert [r["comentario"] for r in de_la_persona["resenas_que_recibiste"]] == [
+        "Llegó tarde y se fue antes"
+    ]

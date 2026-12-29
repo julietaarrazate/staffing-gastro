@@ -37,14 +37,23 @@ quisiera, incluso meses después.
   reseñas que ya existían quedan publicadas con su fecha; no se esconde nada
   que ya se veía. Es compatible con la versión anterior de la app (ADR-0052).
 
+- **«Descargar mis datos» no la adelanta.** La exportación traía la nota y
+  el comentario de una reseña recibida antes de que la persona calificara
+  (lo encontró la revisión). Ahora una reseña recibida entra en la
+  exportación recién cuando se publica; las que la persona dejó van siempre
+  (`review/infrastructure/account_data.py`).
+- **«¿Llegó a horario?» no tiene plazo.** Con el plazo para calificar
+  cerrado, la caja dice que el turno quedó sin calificar y deja responder por
+  la llegada con «Guardar respuesta»; en la compu, el botón de la fila dice
+  «¿Llegó a horario?» en vez de «Calificar».
+
 **Queda abierto:** el plazo se cuenta desde el horario de fin del turno, no
 desde que se cerró; un turno que el comercio cierra tarde tiene menos días
 (Oído lo cierra solo a los tres días de la salida, así que quedan al menos
-diez). Con el plazo cerrado tampoco se pregunta «¿Llegó a horario?», que va
-con la reseña.
+diez).
 
-Pruebas: `backend/tests/test_resenas_publicacion.py` (10),
-`frontend/components/ReviewBox.test.tsx` (5 nuevas) y
+Pruebas: `backend/tests/test_resenas_publicacion.py` (11),
+`frontend/components/ReviewBox.test.tsx` (7 nuevas) y
 `frontend/lib/resenas.test.ts` (4). Se adaptaron las que daban por hecho que
 la reseña se veía al instante (`test_review.py`, `test_resenas_moderadas.py`,
 `test_rendimiento_consultas.py`).

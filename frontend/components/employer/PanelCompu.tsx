@@ -59,6 +59,7 @@ import {
   type Pendiente,
 } from "@/lib/panel-comercio";
 import { SKILL_LABELS, STATUS_LABELS, type Shift } from "@/lib/types";
+import { plazoCerrado } from "@/lib/resenas";
 import { elegibles, hrefInvitar, lineaDeInvitaciones, pideInvitar, soloSinVerificar } from "@/lib/invitaciones";
 
 /**
@@ -710,6 +711,10 @@ function FilaTurnoCompu({
                     ))}
                   </span>
                 </>
+              ) : shift.my_review == null && plazoCerrado(shift.review_closes_at) ? (
+                // Ya no se puede calificar; la caja queda sólo para responder
+                // por la llegada, que no tiene plazo.
+                <>¿Llegó a horario?</>
               ) : (
                 <>
                   <StarIcon size={15} /> Calificar
