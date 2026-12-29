@@ -131,7 +131,7 @@
         "created_at": "2026-11-01T12:00:00+00:00",
         "id": "notification-3",
         "link": "/my-shifts?turno=shift-1",
-        "message": "Bar Palermo te eligió para el jueves 31/12, de 17:00 a 00:00. Paga $70.000. Falta que digas «¡oído!»: confirmá que vas, tenés hasta las 15:09 del domingo 28/12.",
+        "message": "Bar Palermo te eligió para el viernes 01/01, de 17:00 a 00:00. Paga $70.000. Falta que digas «¡oído!»: confirmá que vas, tenés hasta las 18:53 del domingo 29/12.",
         "read": false,
         "title": "Te eligieron para Mozo/a",
         "type": "shift_assigned"
@@ -142,7 +142,7 @@
         "link": "/turno/shift-1",
         "message": "Bar Palermo paga $70.000 por 7 horas. Si te sirve, postulate.",
         "read": false,
-        "title": "Mozo/a el jueves 31/12 a las 17:00, cerca tuyo",
+        "title": "Mozo/a el viernes 01/01 a las 17:00, cerca tuyo",
         "type": "new_shift_nearby"
       }
     ],
@@ -573,6 +573,7 @@
         "mozo"
       ],
       "user_id": "user-worker-1",
+      "verificacion_demorada": false,
       "verificacion_en_revision": false,
       "verificacion_requerida": false,
       "years_experience": 2
