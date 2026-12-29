@@ -7,7 +7,8 @@ esas personas le quedan cerca (`nearby_available`).
 Son reglas de privacidad (ADR-0014 §3, nota del 2026-12-29 en el ADR-0062):
 el tablero dice **qué tan lejos**, con la misma distancia pública que ve el
 comercio en «Buscar personas», y nunca **dónde**: ni coordenadas exactas, ni
-el pin desplazado, ni cuándo se tomó la posición.
+el pin desplazado. Hasta cuándo dura sí sale (`available_until`): de ahí se
+deduce cuándo lo prendió, que es lo que el comercio ya ve como «hace X».
 """
 
 from datetime import UTC, datetime, timedelta
@@ -26,6 +27,7 @@ from app.modules.application.infrastructure.repositories import (
     SqlAlchemyShiftApplicationRepository,
 )
 from app.modules.company.infrastructure.repositories import SqlAlchemyCompanyProfileRepository
+from app.modules.identity.application.services import GUEST_ACCOUNT_EMAILS
 from app.modules.identity.domain.value_objects import UserStatus
 from app.modules.identity.infrastructure.models import UserModel
 from app.modules.identity.infrastructure.repositories import (
@@ -277,6 +279,74 @@ async def test_la_cuenta_suspendida_no_entra(client, session_factory):
         hasta = await session.scalar(
             select(WorkerProfileModel.available_now_until).where(
                 WorkerProfileModel.id == UUID(suspendida["profile_id"])
+            )
+        )
+        assert hasta is not None
+
+    tablero = await _tablero(client, admin)
+
+    assert _ids(tablero["available_now"]) == [sigue["user_id"]]
+    assert _ids(_fila(tablero, turno)["nearby_available"]) == [sigue["user_id"]]
+
+
+async def test_quien_lo_apaga_deja_de_salir(client, session_factory):
+    admin = await make_admin(client, session_factory, "act_admin_apaga@test.com")
+    comercio = await _comercio(client, "act_emp_apaga@test.com")
+    turno = await _turno(client, comercio)
+    sigue = await _persona(client, "act_sigue_prendida@test.com")
+    apaga = await _persona(client, "act_apaga@test.com")
+    antes = await _tablero(client, admin)
+    assert set(_ids(antes["available_now"])) == {sigue["user_id"], apaga["user_id"]}
+
+    apagado = await client.delete(f"{API}/workers/me/available-now", headers=apaga["headers"])
+    assert apagado.status_code in (200, 204), apagado.text
+
+    tablero = await _tablero(client, admin)
+
+    assert _ids(tablero["available_now"]) == [sigue["user_id"]]
+    assert _ids(_fila(tablero, turno)["nearby_available"]) == [sigue["user_id"]]
+
+
+async def test_la_cuenta_invitada_no_entra(client, session_factory):
+    """«Explorar sin cuenta» es una cuenta compartida, no una persona: aunque
+    tenga «Disponible ahora» prendido, el tablero no la nombra."""
+    admin = await make_admin(client, session_factory, "act_admin_inv@test.com")
+    comercio = await _comercio(client, "act_emp_inv@test.com")
+    turno = await _turno(client, comercio)
+    real = await _persona(client, "act_real_inv@test.com")
+    invitada = await _persona(client, "act_invitada@test.com")
+    async with session_factory() as session:
+        await session.execute(
+            update(UserModel)
+            .where(UserModel.email == invitada["email"])
+            .values(email=sorted(GUEST_ACCOUNT_EMAILS)[0])
+        )
+        await session.commit()
+
+    tablero = await _tablero(client, admin)
+
+    assert _ids(tablero["available_now"]) == [real["user_id"]]
+    assert _ids(_fila(tablero, turno)["nearby_available"]) == [real["user_id"]]
+
+
+async def test_quien_no_esta_disponible_no_entra_aunque_lo_tenga_prendido(client, session_factory):
+    """Quien se sacó de las búsquedas (`is_available` apagado) no aparece,
+    aunque le quede tiempo de «Disponible ahora»."""
+    admin = await make_admin(client, session_factory, "act_admin_nodisp@test.com")
+    comercio = await _comercio(client, "act_emp_nodisp@test.com")
+    turno = await _turno(client, comercio)
+    sigue = await _persona(client, "act_sigue_disp@test.com")
+    oculta = await _persona(client, "act_oculta@test.com")
+    async with session_factory() as session:
+        await session.execute(
+            update(WorkerProfileModel)
+            .where(WorkerProfileModel.id == UUID(oculta["profile_id"]))
+            .values(is_available=False)
+        )
+        await session.commit()
+        hasta = await session.scalar(
+            select(WorkerProfileModel.available_now_until).where(
+                WorkerProfileModel.id == UUID(oculta["profile_id"])
             )
         )
         assert hasta is not None
@@ -568,8 +638,9 @@ def _numeros(valor):
 
 
 async def test_el_tablero_no_lleva_coordenadas_de_nadie(client, session_factory):
-    """Ni la posición exacta, ni la desplazada, ni cuándo se tomó: se recorre
-    todo lo que el tablero dice de las personas (y de las ausencias)."""
+    """Ni la posición exacta ni la desplazada, ni el campo crudo de cuándo se
+    tomó: se recorre todo lo que el tablero dice de las personas (y de las
+    ausencias). Hasta cuándo dura (`available_until`) sí sale, a propósito."""
     admin = await make_admin(client, session_factory, "act_admin15@test.com")
     comercio = await _comercio(client, "act_emp15@test.com")
     await _turno(client, comercio)

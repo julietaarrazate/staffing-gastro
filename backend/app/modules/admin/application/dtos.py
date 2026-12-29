@@ -295,9 +295,10 @@ class AdminUserDetail:
 @dataclass
 class AvailablePerson:
     """Alguien con «Disponible ahora» prendido y vigente, para el tablero
-    "Turnos en vivo". A propósito sin coordenadas (ni exactas ni desplazadas)
-    y sin cuándo se tomó la posición: el tablero dice qué tan lejos está de
-    cada turno, no dónde (ADR-0014 §3, nota del 2026-12-29 en el ADR-0062)."""
+    "Turnos en vivo". A propósito sin coordenadas (ni exactas ni desplazadas):
+    el tablero dice qué tan lejos está de cada turno, no dónde (ADR-0014 §3,
+    nota del 2026-12-29 en el ADR-0062). De `available_until` se deduce cuándo
+    lo prendió, lo mismo que el comercio ya ve como «hace X»."""
 
     user_id: UUID
     full_name: str

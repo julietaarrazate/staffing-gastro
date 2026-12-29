@@ -98,7 +98,9 @@ comercio):
   decide quién está cerca y en qué orden; con la real, mirar quién entra y quién no en
   turnos de puntos distintos alcanzaría para ubicar a la persona.
 - **Sin coordenadas.** La respuesta no lleva la posición de nadie, ni exacta ni
-  desplazada, ni cuándo se tomó. Hay una prueba que recorre el JSON y falla si aparece.
+  desplazada. Hay una prueba que recorre el JSON y falla si aparece. Sí lleva hasta
+  cuándo dura (`available_until`), y de ahí se deduce cuándo se prendió: es el mismo
+  momento que el comercio ya ve como «hace X» en «Buscar personas».
 - **«Cerca» es el corte que ya existía**: a menos de 3 km (`CERCA_TUYO_KM`, el de «cerca
   tuyo» en el aviso). No hay un segundo número.
 - **Las mismas personas que encuentra un comercio real**: cuentas de trabajador activas y

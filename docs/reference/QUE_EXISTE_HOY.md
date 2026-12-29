@@ -397,7 +397,8 @@ listados más abajo.
   corte de «cerca tuyo»), con su distancia y si hacen ese puesto. La
   distancia es la misma que ve el comercio (`core/geo.py::public_distance_km`:
   desde el punto desplazado, redondeada a 0,1 km) y el tablero no recibe
-  coordenadas, ni exactas ni desplazadas, ni cuándo se tomó la posición.
+  coordenadas, ni exactas ni desplazadas. Sí ve hasta cuándo dura cada una, y de ahí
+  se deduce cuándo lo prendió (lo mismo que el comercio ve como «hace X»).
   Entran las mismas personas que encuentra un comercio real: ni cuentas de
   prueba ni suspendidas.
 - **«Urgentes» en el Inicio de quien trabaja** (2026-11-21): arriba de la

@@ -858,8 +858,9 @@ class AdminService:
         es la pública (`core/geo.py`, desde el punto desplazado y redondeada a
         0,1 km), la misma que ve el comercio en «Buscar personas»; con ella se
         decide también quién está cerca y en qué orden. De acá no salen
-        coordenadas, ni exactas ni desplazadas, ni cuándo se tomó la
-        posición."""
+        coordenadas, ni exactas ni desplazadas. Sí sale hasta cuándo dura
+        (`available_until`), y de ahí se deduce cuándo lo prendió: es el mismo
+        momento que el comercio ya ve como «hace X» en «Buscar personas»."""
         now = now or now_art()
         live = await self._shifts.list_live(
             limit=self.LIVE_SHIFTS_LIMIT,
