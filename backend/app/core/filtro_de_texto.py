@@ -192,6 +192,10 @@ def tiene_telefono(normal: str) -> bool:
     return any(_parece_telefono(c.group()) for c in _CORRIDA_DIGITOS.finditer(sin_montos))
 
 
+def tiene_mail(normal: str) -> bool:
+    return bool(_EMAIL.search(normal))
+
+
 def tiene_mail_o_usuario(normal: str) -> bool:
     return bool(_EMAIL.search(normal) or _USUARIO_ARROBA.search(normal))
 
