@@ -110,8 +110,10 @@ _NO_TELEFONO = re.compile(
     r"|\b\d{1,3}(?:\.\d{3})+(?:,\d+)?\b"
     r"|\b\d{1,2}/\d{1,2}(?:/\d{2,4})?\b"
     r"|\b\d{4}-\d{2}-\d{2}\b"
-    # Rangos de años pegados, como en un CV: «2012-2014 2016-2019».
-    r"|\b(?:19|20)\d{2}\s?[-/]\s?(?:19|20)\d{2}\b"
+    # Rangos de años pegados, como en un CV: «2012-2014 2016-2019». Con un
+    # número adelante no: «11 2015-2019» es un teléfono con forma de años.
+    r"|(?<!\d)(?<!\d[\s\-./])(?<!\d[\s\-./]{2})"
+    r"(?:\b(?:19|20)\d{2}\s?[-/]\s?(?:19|20)\d{2}\b[\s,;]*)+"
     r"|\b\d{1,2}[.:]\d{2}\b"
     r"|\b(?:dni|cuit|cuil|lu|legajo)\s*:?\s*[\d.\-]+"
 )

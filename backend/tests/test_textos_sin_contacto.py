@@ -71,6 +71,18 @@ async def test_lo_que_parece_un_contacto_y_no_lo_es_entra(texto: str):
     verificar_textos_del_perfil(bio=texto, languages=[texto], certifications=[texto])
 
 
+@pytest.mark.parametrize(
+    "texto",
+    ["11 2015-2019", "Llamame al 11 2034-1987", "+54 9 11 2045-1999", "11 5555-2019"],
+)
+async def test_un_telefono_con_forma_de_anios_sigue_frenando(texto: str):
+    """La excepción de los rangos de años no vale con un número adelante."""
+    with pytest.raises(ShiftTextNotAllowedError):
+        verificar_textos_del_turno(vestimenta=texto)
+    with pytest.raises(ProfileTextNotAllowedError):
+        verificar_textos_del_perfil(bio=texto, languages=[], certifications=[])
+
+
 async def test_el_nombre_puede_nombrar_una_red_pero_no_llevar_un_contacto():
     verificar_textos_del_turno(nombre="Fiesta Insta Café")
     with pytest.raises(ShiftTextNotAllowedError) as error:
