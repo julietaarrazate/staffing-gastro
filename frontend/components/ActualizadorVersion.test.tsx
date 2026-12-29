@@ -4,7 +4,7 @@ import { render, waitFor } from "@testing-library/react";
 const ruta = vi.hoisted(() => ({ actual: "/assistant" }));
 vi.mock("next/navigation", () => ({ usePathname: () => ruta.actual }));
 
-const marcar = vi.fn((_v: string) => false); // `false`: no llega a recargar jsdom
+const marcar = vi.fn<(v: string) => boolean>(() => false); // `false`: no llega a recargar jsdom
 const remota = vi.fn();
 vi.mock("@/lib/version-app", () => ({
   VERSION_LOCAL: "vieja",
