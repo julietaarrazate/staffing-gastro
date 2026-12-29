@@ -230,10 +230,10 @@ for (const [ancho, letra] of [...CASOS_LETRA, [360, 100]] as const) {
     await page.setViewportSize({ width: ancho, height: 844 });
     await prepararGuardian(page, "admin", "light");
     await page.goto("/admin/personas");
-    const pendiente = page.getByRole("link", { name: /Email sin confirmar/ }).first();
+    const pendiente = page.getByRole("link", { name: /Sin confirmar/ }).first();
     await expect(pendiente).toBeVisible();
     await page.evaluate((l) => (document.documentElement.style.fontSize = `${l}%`), letra);
-    for (const que of [pendiente.locator("p").first(), pendiente.getByText("Email sin confirmar"), pendiente.getByText(/^(Trabajador|Comercio)$/)]) {
+    for (const que of [pendiente.locator("p").first(), pendiente.getByText("Sin confirmar"), pendiente.locator("p").nth(1)]) {
       await expect.poll(() => palabrasPartidas(que)).toEqual([]);
     }
     await sinDesborde(page);

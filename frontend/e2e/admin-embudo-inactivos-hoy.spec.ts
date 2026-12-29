@@ -333,15 +333,15 @@ for (const [nombre, ancho] of [
       await setup(page);
       await page.goto("/admin/personas");
       const filaAna = page.getByRole("link", { name: /Ana Mozo/ });
-      await expect(filaAna.getByText("Email sin confirmar")).toBeVisible();
+      await expect(filaAna.getByText("Sin confirmar")).toBeVisible();
       const filaPepe = page.getByRole("link", { name: /Pepe Bodegón/ });
       // Sólo se marca lo que falta: confirmado es lo normal (en la compu también, 2026-12-27).
       await expect(filaPepe).toBeVisible();
-      await expect(filaPepe.getByText(/Email (sin )?confirma/)).toHaveCount(0);
+      await expect(filaPepe.getByText(/sin confirmar|Email confirmado/i)).toHaveCount(0);
       // Las cuentas admin no llevan la marca.
       const filaAdmin = page.getByRole("link", { name: /Rita Admin/ });
       await expect(filaAdmin).toBeVisible();
-      await expect(filaAdmin.getByText(/Email (sin )?confirma/)).toHaveCount(0);
+      await expect(filaAdmin.getByText(/sin confirmar|Email confirmado/i)).toHaveCount(0);
 
       await filaAna.click();
       await expect(page.getByText("Email sin confirmar").first()).toBeVisible();

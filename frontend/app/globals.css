@@ -13807,3 +13807,43 @@ main:has(.acceso-pase) {
     transition: none;
   }
 }
+
+/* ===== Administración: el color por sector y por estado (pedido de Abril,
+   2026-12-29) =====
+   El sector sale del oficio (`lib/sector-del-puesto.ts`); con letra o ícono
+   blanco encima dan 4,8 a 1 o más, y sobre el bloque negro 3,3 o más, así que
+   son los mismos de día y de noche. Las pastillas: fondo suave del color y
+   tinta del mismo color, hecha oscura de día y clara de noche (el ámbar, un
+   paso más hondo que el resto para llegar a 4,5). */
+:root {
+  --sector-salon: #84527c;
+  --sector-cocina: #9a6238;
+  --sector-barra: #2c7a8c;
+  --sector-gris: #6e6b69;
+  --cuadro-comercio: #161616;
+  --cuadro-comercio-borde: transparent;
+  --estado-verde: #1f8a5b;
+  --estado-verde-fondo: #bcdcce;
+  --estado-verde-tinta: #166342;
+  --estado-ambar: #c98a12;
+  --estado-ambar-fondo: #efdcb8;
+  --estado-ambar-tinta: #7a530a;
+  --estado-rojo: #c8321f;
+  --estado-rojo-fondo: #eec2bc;
+  --estado-rojo-tinta: #902416;
+  --estado-gris: #8a8785;
+  --estado-gris-fondo: #e2e0de;
+  --estado-gris-tinta: #454443;
+}
+:root[data-theme="dark"] {
+  --cuadro-comercio: #050505;
+  --cuadro-comercio-borde: rgb(255 255 255 / 0.22);
+  --estado-verde-fondo: #1d3d2f;
+  --estado-verde-tinta: #9bcab5;
+  --estado-ambar-fondo: #503d19;
+  --estado-ambar-tinta: #e7ca94;
+  --estado-rojo-fondo: #50231d;
+  --estado-rojo-tinta: #e9aca4;
+  --estado-gris-fondo: #3a3a3a;
+  --estado-gris-tinta: #d6d6d6;
+}
