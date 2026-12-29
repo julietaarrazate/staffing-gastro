@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { sinLoEnviado, useLoEnviado } from "@/lib/lo-enviado";
 import { useAlgoSinEnviar } from "@/lib/sin-enviar";
 import { useLiveRefresh } from "@/lib/live-refresh";
@@ -19,6 +19,9 @@ import { SparklesIcon } from "@/components/icons";
 
 // Sólo lo ve el admin («quién abrió la consulta»). A la persona, las respuestas
 // del admin le llegan firmadas «Equipo de Oído» (decisión 2026-12-20).
+/** El tope de una respuesta (lo acepta así el servidor). */
+const MAX_RESPUESTA = 2000;
+
 const ROLE_LABELS: Record<string, string> = {
   worker: "Trabajador",
   employer: "Comercio",
@@ -35,6 +38,12 @@ export default function SupportTicketPage() {
   const [error, setError] = useState<string | null>(null);
   const [reply, setReply] = useState("");
   useAlgoSinEnviar(reply.trim() !== "");
+  // Lo último del campo, para quien contesta después de un pedido: se puede
+  // haber seguido escribiendo mientras tanto.
+  const replyRef = useRef(reply);
+  useEffect(() => {
+    replyRef.current = reply;
+  }, [reply]);
   const loEnviado = useLoEnviado();
   const [sending, setSending] = useState(false);
   const [closing, setClosing] = useState(false);
@@ -115,8 +124,20 @@ export default function SupportTicketPage() {
         undefined,
         token
       );
+      // No pisa lo escrito: va debajo. «Regenerar» cambia sólo la sugerencia
+      // anterior, si sigue igual al final del campo.
+      const anterior = suggestion?.suggested_reply;
+      const actual = replyRef.current;
+      const propio = (
+        anterior && actual.endsWith(anterior) ? actual.slice(0, -anterior.length) : actual
+      ).trimEnd();
+      const junto = propio ? `${propio}\n\n${data.suggested_reply}` : data.suggested_reply;
+      if (propio && junto.length > MAX_RESPUESTA) {
+        toast("La sugerencia no entra debajo de lo que escribiste. Acortá tu texto y probá de nuevo.", "error");
+        return;
+      }
       setSuggestion(data);
-      setReply(data.suggested_reply);
+      setReply(junto);
     } catch (err) {
       toast(getErrorMessage(err, "No pudimos generar una sugerencia. Respondé a mano."), "error");
     } finally {
@@ -327,8 +348,8 @@ export default function SupportTicketPage() {
                 </p>
               )}
               <p className="mt-1.5 text-xs text-ink-soft">
-                Sólo precarga la respuesta de abajo — revisala antes de mandar, nunca le contesta
-                directo al usuario.
+                Sólo precarga la respuesta de abajo (si ya escribiste, va debajo) — revisala antes
+                de mandar, nunca le contesta directo al usuario.
               </p>
             </div>
           )}
@@ -345,7 +366,7 @@ export default function SupportTicketPage() {
             }}
             placeholder="Escribí tu respuesta..."
             aria-label="Tu respuesta"
-            maxLength={2000}
+            maxLength={MAX_RESPUESTA}
             rows={3}
             className="campo w-full px-4 py-3 text-body text-ink outline-none"
           />
