@@ -127,6 +127,29 @@ describe("ReviewBox: «¿Llegó a horario?» al cerrar sin llegada marcada (ADR-
     expect(screen.queryByRole("alert")).toBeNull();
   });
 
+  // Se cortó la conexión al contestar y después se recargó la pantalla: la
+  // calificación ya está y el servidor sigue pidiendo la llegada.
+  it("ya calificado y sin respuesta guardada, vuelve a preguntar", async () => {
+    const respondida = vi.fn();
+    render(
+      <ReviewBox
+        shiftId="shift-1"
+        miResena={{ rating: 5, comment: null }}
+        preguntarLlegada
+        onLlegadaRespondida={respondida}
+      />
+    );
+    expect(screen.getByText("Tu calificación")).toBeInTheDocument();
+    expect(screen.getByText("¿Llegó a horario?")).toBeInTheDocument();
+    await userEvent.click(screen.getByRole("button", { name: "Sí" }));
+    await userEvent.click(screen.getByRole("button", { name: "Guardar respuesta" }));
+    await waitFor(() => expect(screen.queryByTestId("pregunta-llegada")).toBeNull());
+    expect(post.mock.calls.map((c) => c.slice(0, 2))).toEqual([
+      ["/shifts/shift-1/arrival-at-close", { on_time: true }],
+    ]);
+    expect(respondida).toHaveBeenCalledTimes(1);
+  });
+
   it("es opcional: sin responder, sólo se manda la reseña", async () => {
     render(<ReviewBox shiftId="shift-1" preguntarLlegada />);
     await calificar();
