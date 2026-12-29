@@ -24,7 +24,10 @@ import { blockExternalHosts, injectSession, mockEmptyNotifications, skipSplash }
  */
 
 const CLAVE = process.env.NEXT_PUBLIC_POSTHOG_KEY ?? "";
-const ID = "3f2a9c1e-7b1d-4c55-9a0e-1234567890ab";
+// Sin nueve cifras seguidas: PostHog no manda el destino de un clic cuando se
+// parece a un número de documento, y la prueba del clic se quedaba sin nada
+// que mirar (fallaba desde antes del 2026-12-29).
+const ID = "3f2a9c1e-7b1d-4c55-9a0e-a1b2c3d4e5f6";
 const MAIL = "zulema.reservada@oido.test";
 const NOMBRE = "Zulema Quintanilla";
 
@@ -331,28 +334,29 @@ test.describe("con clave", () => {
     expect(guardado.local).toEqual([`ph_${CLAVE}_posthog`]);
   });
 
-  test("una dirección con token sale saneada, en los eventos y en la grabación", async ({
+  test("a quien navega sin sesión se le cuentan las visitas con la dirección saneada, pero no se lo graba", async ({
     page,
   }) => {
-    const { visto, eventos, grabado, todo } = await interceptarPosthog(page);
+    const { visto, eventos, todo } = await interceptarPosthog(page);
     await sinSesion(page);
 
     await page.goto("/restablecer?token=token-secreto-de-prueba&email=ana@mail.test");
     await expect.poll(() => eventos().length, { timeout: 25_000 }).toBeGreaterThan(0);
-    await expect
-      .poll(
-        async () => {
-          await moverse(page);
-          return visto.grabacion.length;
-        },
-        { timeout: 25_000 }
-      )
-      .toBeGreaterThan(0);
+    // El rato que a una cuenta con sesión le alcanza para que salga la primera
+    // tanda de grabación, con la misma actividad.
+    for (let vuelta = 0; vuelta < 6; vuelta++) {
+      await moverse(page);
+      await page.waitForTimeout(1000);
+    }
     await page.goto(`/login?next=/workers/${ID}`);
     await expect(page.getByRole("button", { name: "Ingresar" })).toBeVisible();
     await expect
       .poll(() => eventos().filter((e) => e.event === "$pageview").length, { timeout: 25_000 })
       .toBeGreaterThan(1);
+    for (let vuelta = 0; vuelta < 3; vuelta++) {
+      await moverse(page);
+      await page.waitForTimeout(1000);
+    }
 
     const paginas = eventos().filter((e) => e.event === "$pageview");
     expect(paginas.map((e) => e.properties.$current_url)).toEqual([
@@ -362,7 +366,17 @@ test.describe("con clave", () => {
     for (const e of paginas) expect(e.properties.rol).toBe("sin_sesion");
     // Sin sesión no se identifica a nadie.
     expect(eventos().filter((e) => e.event === "$identify")).toEqual([]);
-    expect(grabado()).toContain("http://localhost:3100/restablecer");
+    // Ni se graba (2026-12-29): no sale ninguna tanda de grabación…
+    expect(visto.grabacion).toEqual([]);
+    // …y el navegador ni siquiera bajó el grabador.
+    const bajoElGrabador = await page.evaluate(async () => {
+      for (const e of performance.getEntriesByType("resource")) {
+        if (!/\/_next\/static\/chunks\/.*\.js$/.test(new URL(e.name).pathname)) continue;
+        if ((await (await fetch(e.name)).text()).includes("rrwebPlugins")) return true;
+      }
+      return false;
+    });
+    expect(bajoElGrabador).toBe(false);
     const salio = todo();
     expect(salio).not.toContain("token-secreto-de-prueba");
     expect(salio).not.toContain("ana@mail.test");

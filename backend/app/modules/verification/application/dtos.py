@@ -24,6 +24,10 @@ class ClaimSummary:
     confidence: ConfidenceLevel | None
     decided_at: datetime | None
     rejection_reason: str | None
+    # Sigue en revisión y ya pasó el plazo que se le dijo a la persona
+    # (`domain/review_deadline.py`): la pantalla lo avisa en vez de repetir
+    # «hasta 48 horas hábiles».
+    review_overdue: bool = False
 
 
 @dataclass

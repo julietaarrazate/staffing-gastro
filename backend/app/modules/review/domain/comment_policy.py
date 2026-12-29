@@ -14,6 +14,7 @@ import re
 from app.core.filtro_de_texto import (
     compilar_reglas,
     cumple_alguna,
+    da_su_usuario,
     normalizar,
     tiene_agresion,
     tiene_link,
@@ -31,12 +32,6 @@ MOTIVO_CONTENIDO = "contenido"
 _DOCUMENTO = re.compile(
     r"\b(?:(?:dni|cuit|cuil)\b\D{0,12}|documento(?: es(?: el)?)?[ :]*(?:n\S{0,5} )?)"
     r"\d(?:[\s.\-]?\d){6,}"
-)
-# «Mi insta es juanperez», sin arroba. WhatsApp no va: su dato es un teléfono, y
-# «no contestó mi WhatsApp: me dejó esperando» se puede contar.
-_MI_USUARIO = re.compile(
-    r"\bmi (?:insta(?:gram)?|ig|facebook|face|tiktok|telegram)(?:,? es\b| ?:)"
-    r"|\b(?:insta|ig) ?: ?\w"
 )
 # «Muy bueno.es puntual»: falta el espacio, no es una página de España.
 _ORACION_PEGADA = re.compile(r"\.es(?=\s+\w)")
@@ -56,7 +51,7 @@ def _tiene_contacto(normal: str) -> bool:
         tiene_mail_o_usuario(normal)
         or tiene_telefono(normal)
         or _DOCUMENTO.search(normal)
-        or _MI_USUARIO.search(normal)
+        or da_su_usuario(normal)
     )
 
 

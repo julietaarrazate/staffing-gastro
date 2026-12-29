@@ -107,6 +107,8 @@ class ClaimSummaryResponse(BaseModel):
     confidence: ConfidenceLevel | None = None
     decided_at: datetime | None = None
     rejection_reason: str | None = None
+    # Sigue en revisión y ya pasó el plazo: la pantalla avisa la demora.
+    review_overdue: bool = False
 
 
 class IdentitySummaryResponse(BaseModel):

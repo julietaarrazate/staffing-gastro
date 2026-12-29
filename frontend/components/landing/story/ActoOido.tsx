@@ -481,7 +481,7 @@ export function ActoOido() {
               </p>
               {/* Tinta llena: sobre el naranja, al 70% daba 3,40; al 100%, 4,87. */}
               <p className="mt-4 font-mono text-label font-medium uppercase tracking-[0.14em] text-ink">
-                Historia ilustrativa · El objetivo de Oído es cubrir un turno en menos de 10 minutos
+                Historia ilustrativa · El objetivo de Oído es cubrir un turno cuanto antes
               </p>
             </motion.div>
           </div>
@@ -712,7 +712,7 @@ export function ActoOidoStatic() {
           Lucía confirmó. Tu turno de las 21 está cubierto.
         </p>
         <p className="mt-4 max-w-[40ch] font-mono text-label font-medium uppercase tracking-[0.14em] text-ink">
-          Historia ilustrativa · El objetivo de Oído es cubrir un turno en menos de 10 minutos
+          Historia ilustrativa · El objetivo de Oído es cubrir un turno cuanto antes
         </p>
       </section>
     </>

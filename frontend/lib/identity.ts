@@ -22,6 +22,8 @@ export interface ClaimSummary {
   confidence: string | null;
   decided_at: string | null;
   rejection_reason: string | null;
+  /** Sigue en revisión y ya pasó el plazo que se le dijo a la persona. */
+  review_overdue?: boolean;
 }
 
 export interface IdentitySummary {
@@ -38,9 +40,17 @@ export interface IdentitySummary {
  * El valor que manda es el del backend (`REVIEW_BUSINESS_HOURS`). */
 const HORAS_HABILES_DE_REVISION = 48;
 
+/** Lo que lee quien ya esperó más que el plazo (2026-12-29). No se promete
+ * otra fecha: se avisa la demora y que no hace falta mandar todo de nuevo. */
+export const REVISION_DEMORADA =
+  "Estamos tardando más de lo normal: perdón por la demora. Tu envío sigue en la fila, no hace falta que lo mandes de nuevo.";
+
 /** «La revisión tarda hasta 48 horas hábiles (de lunes a viernes).» Es lo
- * único que se promete: ni aprobación automática ni nada si se pasa. */
-export function plazoDeRevision(summary?: IdentitySummary | null): string {
+ * único que se promete: ni aprobación automática ni nada si se pasa. Con el
+ * trámite (`claim`) en revisión y el plazo ya vencido, se avisa la demora en
+ * vez de repetir un plazo que no se cumplió. */
+export function plazoDeRevision(summary?: IdentitySummary | null, claim?: ClaimSummary | null): string {
+  if (claim?.status === "pendiente" && claim.review_overdue) return REVISION_DEMORADA;
   const horas = summary?.review_business_hours ?? HORAS_HABILES_DE_REVISION;
   return `La revisión tarda hasta ${horas} horas hábiles (de lunes a viernes).`;
 }

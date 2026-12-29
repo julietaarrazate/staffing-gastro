@@ -77,6 +77,7 @@ from app.modules.shift.domain.nearby import FeedOrigin, closest_first, is_nearby
 from app.modules.shift.domain.mensajes import no_se_puede
 from app.modules.shift.domain.problema import SIGUE_EN_PAUSA_AL_COMERCIO
 from app.modules.shift.domain.punctuality import NO_SHOW_GRACE_PERIOD, PASO_AVISO_AL_COMERCIO
+from app.modules.shift.domain.texto_publico import verificar_textos_del_turno
 from app.modules.shift.domain.reconfirmacion import (
     PasoReconfirmacion,
     cancelacion_sin_peso,
@@ -297,6 +298,9 @@ class ShiftService(
     async def create_shift(self, company_id: UUID, data: ShiftData) -> Shift:
         """Crea un turno en estado BORRADOR para el comercio dado."""
         validar_horario_nuevo(data.start_at, data.end_at)
+        verificar_textos_del_turno(
+            vestimenta=data.dress_code, nombre=data.title, descripcion=data.description
+        )
         shift = Shift(
             company_id=company_id,
             position=data.position,
@@ -350,6 +354,9 @@ class ShiftService(
         # 2026-12-19).
         for role in data.roles:
             validar_horario_nuevo(role.start_at or data.start_at, role.end_at or data.end_at)
+        verificar_textos_del_turno(
+            vestimenta=data.dress_code, nombre=data.name, descripcion=data.description
+        )
         # Sin plan pago vigente (ADR-0022) o con el tope ya alcanzado: el 402
         # con su mensaje, sin crear nada.
         await self._ensure_publication_allowed(company_id)
@@ -411,6 +418,9 @@ class ShiftService(
         shift = await self._get_owned(company_id, shift_id)
         shift.ensure_editable()
         shift.ensure_offer_kept(pay_amount=data.pay_amount, tips=data.tips, meal=data.meal)
+        verificar_textos_del_turno(
+            vestimenta=data.dress_code, nombre=data.title, descripcion=data.description
+        )
         cambia_horario = shift.cambia_el_horario(start_at=data.start_at, end_at=data.end_at)
         cambia_lugar = (shift.address, shift.city, shift.latitude, shift.longitude) != (
             data.address,
@@ -529,6 +539,10 @@ class ShiftService(
         shift = await self._get_owned(company_id, shift_id)
         if shift.status == ShiftStatus.BORRADOR:
             validar_inicio_al_publicar(shift.start_at)
+            # Un borrador guardado antes de que existiera el filtro.
+            verificar_textos_del_turno(
+                vestimenta=shift.dress_code, nombre=shift.title, descripcion=shift.description
+            )
         # El plan sólo se consulta: publicar no gasta un turno del plan. El
         # uso se suma cuando el turno se cierra con alguien que lo trabajó
         # (`_register_plan_usage`, ADR-0048).

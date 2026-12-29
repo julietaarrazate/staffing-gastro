@@ -241,7 +241,7 @@ export default function IdentityVerificationCard({
             </div>
           ) : status === "pendiente" ? (
             <p className="mt-1 text-sm text-ink-soft">
-              Estamos revisando tu documento. Lo mira una persona del equipo. {plazoDeRevision(summary)}
+              Estamos revisando tu documento. Lo mira una persona del equipo. {plazoDeRevision(summary, claim)}
               {requerida && " Cuando esté aprobado, un comercio va a poder elegirte."} Te
               avisamos por mail apenas esté listo.
             </p>

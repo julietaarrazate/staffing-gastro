@@ -194,3 +194,29 @@ def tiene_mail_o_usuario(normal: str) -> bool:
 
 def nombra_una_red(normal: str) -> bool:
     return bool(_RED_SOCIAL.search(normal))
+
+
+# «Mi insta es juanperez», sin arroba. WhatsApp no va: su dato es un teléfono, y
+# «no contestó mi WhatsApp: me dejó esperando» se puede contar.
+_MI_USUARIO = re.compile(
+    r"\bmi (?:insta(?:gram)?|ig|facebook|face|tiktok|telegram)(?:,? es\b| ?:)"
+    r"|\b(?:insta|ig) ?: ?\w"
+)
+
+
+def da_su_usuario(normal: str) -> bool:
+    """«Mi insta es juanperez», «ig: juanperez»: pasa el usuario sin arroba.
+    Nombrar la red («manejé el Instagram del bar») no es esto."""
+    return bool(_MI_USUARIO.search(normal))
+
+
+def lleva_contacto_o_enlace(texto: str, *, nombrar_una_red_cuenta: bool = True) -> bool:
+    """¿El texto, tal como se escribió, trae un enlace, un mail, un usuario de
+    redes o un teléfono? Es la regla de los textos que ve gente con la que
+    todavía no hay trato: la vestimenta de un turno, la presentación de un
+    perfil. Con `nombrar_una_red_cuenta=False` no alcanza con nombrar una red
+    («Insta Café» es un nombre posible)."""
+    normal = normalizar(texto)
+    if tiene_link(normal) or tiene_mail_o_usuario(normal) or tiene_telefono(normal):
+        return True
+    return nombrar_una_red_cuenta and nombra_una_red(normal)

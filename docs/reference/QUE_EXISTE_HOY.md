@@ -276,6 +276,16 @@ listados más abajo.
   mensaje bloqueado no se guarda y se explica junto al campo. Aviso fijo
   arriba del chat. Regla en `backend/app/modules/chat/domain/content_policy.py`;
   qué se reconoce, en `backend/app/core/filtro_de_texto.py`.
+- **Los textos libres tampoco llevan un contacto** (2026-12-29): la
+  vestimenta de un turno o de un evento, el nombre del evento, y la
+  presentación, los idiomas y las certificaciones del perfil de quien trabaja
+  no se guardan con un teléfono, un mail, un usuario de redes o un enlace; el
+  mensaje dice qué texto es y que el contacto va por el chat. En el perfil
+  sólo se mira lo que cambia (lo guardado antes queda hasta que se toque), y
+  nombrar una red no frena el texto. Reglas en
+  `backend/app/modules/shift/domain/texto_publico.py`
+  (`verificar_textos_del_turno`) y
+  `backend/app/modules/worker/domain/textos_del_perfil.py`.
 - **El comentario de una reseña también tiene reglas** (2026-12-24): sin
   teléfonos, mails, usuarios, documentos, links ni insultos; si algo no va, se
   explica junto al campo y se puede corregir (la nota sola se manda igual).

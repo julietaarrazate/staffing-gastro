@@ -20,6 +20,7 @@ from app.modules.worker.domain.exceptions import (
     WorkerProfileAlreadyExistsError,
     WorkerProfileNotFoundError,
 )
+from app.modules.worker.domain.textos_del_perfil import verificar_textos_del_perfil
 from app.modules.worker.domain.repositories import (
     CvFileDeletionQueue,
     CvFileStorage,
@@ -87,6 +88,7 @@ class WorkerProfileService:
 
         profile = WorkerProfile(user_id=user_id)
         _check_photo(profile, data)
+        _check_texts(profile, data)
         _apply(profile, data)
         await self._set_cv(profile, data)
         return await self._profiles.add(profile)
@@ -100,6 +102,7 @@ class WorkerProfileService:
         if profile is None:
             raise WorkerProfileNotFoundError(str(user_id))
         _check_photo(profile, data)
+        _check_texts(profile, data)
         _apply(profile, data)
         released = await self._set_cv(profile, data)
         if released is not None and self._cv_deletions is not None:
@@ -248,6 +251,19 @@ def _check_photo(profile: WorkerProfile, data: WorkerProfileData) -> None:
     sitio sigue guardando lo demás (el formulario la reenvía en cada guardado)."""
     if not imagen_cambiada_es_aceptable(data.photo_url, profile.photo_url, profile.user_id):
         raise PhotoNotAcceptedError()
+
+
+def _check_texts(profile: WorkerProfile, data: WorkerProfileData) -> None:
+    """Los textos libres sólo se miran si cambian, como la foto: el perfil se
+    guarda entero también al cambiar la foto o «Disponible»."""
+    verificar_textos_del_perfil(
+        bio=data.bio,
+        languages=data.languages,
+        certifications=data.certifications,
+        bio_anterior=profile.bio,
+        languages_anteriores=profile.languages,
+        certifications_anteriores=profile.certifications,
+    )
 
 
 def _apply(profile: WorkerProfile, data: WorkerProfileData) -> None:

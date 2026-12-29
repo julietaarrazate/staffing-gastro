@@ -46,6 +46,12 @@ class InvalidShiftScheduleError(ShiftError):
     """El horario del turno es inválido (p. ej. fin anterior al inicio)."""
 
 
+class ShiftTextNotAllowedError(ShiftError):
+    """Un texto libre del turno (la vestimenta, el nombre del evento, la
+    descripción) trae un teléfono, un mail, un usuario de redes o un enlace.
+    El mensaje se le muestra a quien publica."""
+
+
 class ShiftNotAssignedToWorkerError(ShiftError):
     """El turno no está asignado al trabajador que intenta confirmarlo/rechazarlo."""
 

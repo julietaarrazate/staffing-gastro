@@ -230,6 +230,12 @@ describe("a quién se mide, con qué se la identifica y los topes", () => {
     vi.resetModules();
     vi.useFakeTimers();
     for (const f of Object.values(posthog)) f.mockClear();
+    // La fábrica de un `vi.mock` corre una sola vez por archivo: se la vuelve a
+    // declarar acá para que cada prueba vea si SU carga bajó el grabador.
+    vi.doMock("posthog-js/dist/posthog-recorder", () => {
+      grabadorCargado();
+      return {};
+    });
     grabadorCargado.mockClear();
     window.sessionStorage.clear();
     window.history.replaceState(null, "", "/feed");
@@ -292,11 +298,55 @@ describe("a quién se mide, con qué se la identifica y los topes", () => {
     // Con `advanced_disable_flags` no se pide la configuración del proyecto
     // y el grabador no arranca nunca.
     expect(config).not.toHaveProperty("advanced_disable_flags");
-    expect(grabadorCargado).toHaveBeenCalledTimes(1);
-    expect(posthog.startSessionRecording).toHaveBeenCalledTimes(1);
     expect(posthog.register).toHaveBeenCalledWith({ rol: "sin_sesion" });
     expect(posthog.identify).not.toHaveBeenCalled();
     expect(posthog.capture).toHaveBeenCalledWith("postulacion_enviada", {});
+  });
+
+  it("a quien navega sin sesión se le cuentan las visitas, pero no se la graba ni baja el grabador", async () => {
+    const a = await modulo();
+    a.fijarAudiencia("medible", null);
+    await cargarPaquete();
+    expect(posthog.init).toHaveBeenCalledTimes(1);
+    expect(posthog.register).toHaveBeenCalledWith({ rol: "sin_sesion" });
+    expect(grabadorCargado).not.toHaveBeenCalled();
+    expect(posthog.startSessionRecording).not.toHaveBeenCalled();
+    // Por más que pase el tiempo.
+    await vi.advanceTimersByTimeAsync(60_000);
+    expect(posthog.startSessionRecording).not.toHaveBeenCalled();
+  });
+
+  it("a quien tiene sesión se la graba, con el grabador bajado junto con PostHog", async () => {
+    const a = await modulo();
+    a.fijarAudiencia("medible", { id: ID, rol: "worker" });
+    await cargarPaquete();
+    expect(grabadorCargado).toHaveBeenCalledTimes(1);
+    expect(posthog.startSessionRecording).toHaveBeenCalledTimes(1);
+  });
+
+  it("si inicia sesión después de cargar, recién ahí baja el grabador y empieza a grabar", async () => {
+    const a = await modulo();
+    a.fijarAudiencia("medible", null);
+    await cargarPaquete();
+    expect(grabadorCargado).not.toHaveBeenCalled();
+    a.fijarAudiencia("medible", { id: ID, rol: "employer" });
+    await vi.advanceTimersByTimeAsync(0);
+    expect(grabadorCargado).toHaveBeenCalledTimes(1);
+    expect(posthog.startSessionRecording).toHaveBeenCalledTimes(1);
+  });
+
+  it("al cerrar sesión deja de grabar, y sigue contando las visitas", async () => {
+    const a = await modulo();
+    a.fijarAudiencia("medible", { id: ID, rol: "worker" });
+    await cargarPaquete();
+    expect(posthog.startSessionRecording).toHaveBeenCalledTimes(1);
+    a.fijarAudiencia("medible", null);
+    expect(posthog.stopSessionRecording).toHaveBeenCalledTimes(1);
+    expect(a.antesDeEnviar({ event: "$pageview", properties: {} })).not.toBeNull();
+    // Entra otra cuenta: se graba de nuevo, sin volver a bajar el grabador.
+    a.fijarAudiencia("medible", { id: "otra-cuenta", rol: "employer" });
+    expect(posthog.startSessionRecording).toHaveBeenCalledTimes(2);
+    expect(grabadorCargado).toHaveBeenCalledTimes(1);
   });
 
   it("identifica sólo con el id interno y el rol", async () => {
@@ -373,8 +423,11 @@ describe("a quién se mide, con qué se la identifica y los topes", () => {
     // Y lo que PostHog junte solo (clics, grabación) tampoco sale.
     expect(a.antesDeEnviar({ event: "$autocapture", properties: {} })).toBeNull();
     expect(a.antesDeEnviar({ event: "$snapshot", properties: {} })).toBeNull();
-    // De vuelta medible (cerró sesión la admin): graba otra vez.
+    // De vuelta medible sin sesión (cerró sesión la admin): no se graba.
     a.fijarAudiencia("medible", null);
+    expect(posthog.startSessionRecording).toHaveBeenCalledTimes(1);
+    // Entra una persona con su cuenta: graba otra vez.
+    a.fijarAudiencia("medible", { id: ID, rol: "worker" });
     expect(posthog.startSessionRecording).toHaveBeenCalledTimes(2);
   });
 
@@ -398,7 +451,7 @@ describe("a quién se mide, con qué se la identifica y los topes", () => {
 
   it("con la fracción en 0 no graba ni carga el grabador, pero mide", async () => {
     const a = await modulo("phc_prueba", "0");
-    a.fijarAudiencia("medible");
+    a.fijarAudiencia("medible", { id: ID, rol: "worker" });
     await cargarPaquete();
     expect(posthog.init).toHaveBeenCalledTimes(1);
     expect(grabadorCargado).not.toHaveBeenCalled();
@@ -408,7 +461,7 @@ describe("a quién se mide, con qué se la identifica y los topes", () => {
   it("la fracción se sortea una vez por sesión de navegador", async () => {
     vi.spyOn(Math, "random").mockReturnValue(0.9);
     const a = await modulo("phc_prueba", "0.5");
-    a.fijarAudiencia("medible");
+    a.fijarAudiencia("medible", { id: ID, rol: "worker" });
     await cargarPaquete();
     expect(posthog.startSessionRecording).not.toHaveBeenCalled();
     expect(window.sessionStorage.getItem("oido_medicion_graba")).toBe("0");
@@ -416,7 +469,7 @@ describe("a quién se mide, con qué se la identifica y los topes", () => {
     vi.spyOn(Math, "random").mockReturnValue(0.1);
     vi.resetModules();
     const b = await modulo("phc_prueba", "0.5");
-    b.fijarAudiencia("medible");
+    b.fijarAudiencia("medible", { id: ID, rol: "worker" });
     await cargarPaquete();
     expect(posthog.startSessionRecording).not.toHaveBeenCalled();
   });

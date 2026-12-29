@@ -17,6 +17,9 @@
  *   rol. Nunca nombre, mail ni teléfono.
  * - No se mide ni se graba a la admin, ni «Ver como», ni nada bajo `/admin`:
  *   ahí se ven documentos y mails de otras personas.
+ * - Sólo se graba a quien entró con su cuenta (2026-12-29). A quien navega sin
+ *   sesión se le cuentan las visitas y los clics, sin grabación, y su
+ *   navegador no baja el grabador.
  * - Los campos de texto se graban tapados (`maskAllInputs`). Lo que lleva la
  *   clase `ph-no-capture` (`NO_CAPTURAR`) no se graba ni se mide: el chat, la
  *   verificación de identidad y de comercio, el CV.
@@ -234,6 +237,9 @@ let cargando = false;
 let apagada = false;
 let grabando = false;
 let esperandoMinimo = false;
+/** El grabador viaja en su propio pedazo: se baja sólo cuando hay a quién grabar. */
+let grabadorListo = false;
+let cargandoGrabador = false;
 let pendientes: Pendiente[] = [];
 const yaMedidos = new Set<string>();
 
@@ -425,7 +431,21 @@ function alDia(): void {
     cliente.identify(persona.id, { rol: persona.rol });
     identificada = persona.id;
   }
+  // Sólo se graba a quien entró con su cuenta: sin sesión (o al cerrarla) se
+  // siguen contando las visitas, sin grabación.
+  if (!persona) {
+    if (grabando) {
+      cliente.stopSessionRecording();
+      grabando = false;
+    }
+    return;
+  }
   if (!grabando && estaSesionSeGraba()) {
+    // Entró sin sesión y recién ahora hay a quién grabar: falta el grabador.
+    if (!grabadorListo) {
+      cargarGrabador();
+      return;
+    }
     // Una visita que dura menos que el mínimo no llega a grabarse. (El panel
     // de PostHog tiene además su propio mínimo, que no pierde el arranque.)
     const falta = DURACION_MINIMA_MS - performance.now();
@@ -444,16 +464,37 @@ function alDia(): void {
   }
 }
 
+/**
+ * Baja el grabador cuando la persona inició sesión después de que cargó
+ * PostHog. Si no baja, esa sesión no se graba y se sigue midiendo.
+ */
+function cargarGrabador(): void {
+  if (grabadorListo || cargandoGrabador) return;
+  cargandoGrabador = true;
+  import("posthog-js/dist/posthog-recorder").then(
+    () => {
+      grabadorListo = true;
+      cargandoGrabador = false;
+      alDia();
+    },
+    () => {
+      cargandoGrabador = false;
+    }
+  );
+}
+
 async function cargar(): Promise<void> {
   try {
-    const graba = estaSesionSeGraba();
+    // Sin sesión no se graba: el grabador no se baja.
+    const graba = estaSesionSeGraba() && persona !== null;
     // La variante «no-external» no sabe bajar código de los servidores de
     // PostHog: el grabador se importa acá y viaja en este mismo pedazo de la
     // app. Por eso la CSP no necesita ningún `script-src` nuevo.
-    const [{ default: posthog }] = await Promise.all([
+    const [{ default: posthog }, grabador] = await Promise.all([
       import("posthog-js/dist/module.no-external"),
       graba ? import("posthog-js/dist/posthog-recorder") : Promise.resolve(null),
     ]);
+    if (grabador) grabadorListo = true;
     posthog.init(CLAVE, {
       api_host: HOST,
       // Perfil de persona sólo para quien tiene sesión (`identify` con su id

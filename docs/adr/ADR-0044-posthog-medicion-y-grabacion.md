@@ -65,6 +65,12 @@ compartidas: se miden sin identificar.
 
 ### Qué no se mide ni se graba
 
+- **A quien navega sin sesión no se lo graba (2026-12-29, pedido de Abril).**
+  Se le cuentan las visitas y los clics, sin identificarlo; la grabación de
+  pantalla arranca recién cuando entra con su cuenta, y su navegador no baja
+  el grabador antes. Es más angosto que lo decidido el 2026-12-25 (se grababa
+  también a visitantes) y alcanza a las cuentas invitadas compartidas, que se
+  miden sin identificar. Al cerrar sesión se corta la grabación.
 - **La admin y `/admin`.** A una cuenta `admin`, a «Ver como» y a cualquier
   pantalla bajo `/admin` no se les carga PostHog; si ya estaba cargado (alguien
   navegó sin sesión y después entró como admin) se corta la grabación, se
