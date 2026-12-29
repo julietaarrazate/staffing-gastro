@@ -58,6 +58,8 @@ export default function ReviewBox({
   // «¿Llegó a horario?»: `null` = sin responder (no cuenta).
   const [llegoAHorario, setLlegoAHorario] = useState<boolean | null>(null);
   const [llegadaSinGuardar, setLlegadaSinGuardar] = useState(false);
+  // El servidor dijo que el turno ya no la pide (se respondió por otro lado).
+  const [llegadaYaRespondida, setLlegadaYaRespondida] = useState(false);
   // Idempotencia (product/IDEMPOTENCIA_SPEC.md): una key por intento de
   // calificar. Se reusa mientras el pedido (rating+comment) sea el mismo
   // que el último intento (reintento manual tras un error de red); si el
@@ -198,7 +200,7 @@ export default function ReviewBox({
         Quedó sin calificar: el plazo cierra a los 14 días de terminado el turno.
       </p>
     );
-    if (!preguntarLlegada) return cerrado;
+    if (!preguntarLlegada || llegadaYaRespondida) return cerrado;
     // La llegada no tiene plazo: sigue contando para la puntualidad de la
     // persona aunque el turno ya no se pueda calificar.
     return (
@@ -245,8 +247,11 @@ export default function ReviewBox({
       setLlegadaSinGuardar(false);
       onLlegadaRespondida?.(updated);
     } catch (err) {
-      // 400: el turno ya no la pide. Se cortó la conexión y sí había llegado.
-      setLlegadaSinGuardar(!(err instanceof ApiError && err.status === 400));
+      // 400: el turno ya no la pide. Se cortó la conexión y sí había llegado,
+      // o se respondió desde otro teléfono: no hay nada más que preguntar.
+      const yaNoLaPide = err instanceof ApiError && err.status === 400;
+      setLlegadaSinGuardar(!yaNoLaPide);
+      if (yaNoLaPide) setLlegadaYaRespondida(true);
     }
   }
 

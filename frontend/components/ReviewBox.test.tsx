@@ -207,6 +207,16 @@ describe("ReviewBox: la reseña se publica cuando calificaron los dos o al cerra
     expect(post.mock.calls[0].slice(0, 2)).toEqual(["/shifts/shift-1/arrival-at-close", { on_time: false }]);
   });
 
+  it("con el plazo cerrado, si ya estaba respondida por otro lado, la pregunta se va", async () => {
+    post.mockRejectedValue(new ApiError(400, "El turno ya no pide la llegada"));
+    render(<ReviewBox shiftId="shift-1" cierraEl={HACE_UN_MES} miResena={null} preguntarLlegada />);
+    await userEvent.click(screen.getByRole("button", { name: "Sí" }));
+    await userEvent.click(screen.getByRole("button", { name: "Guardar respuesta" }));
+    await waitFor(() => expect(screen.queryByTestId("pregunta-llegada")).not.toBeInTheDocument());
+    expect(screen.getByTestId("plazo-para-calificar-cerrado")).toBeInTheDocument();
+    expect(screen.queryByRole("alert")).not.toBeInTheDocument();
+  });
+
   it("con el plazo cerrado, si la llegada no se pudo guardar lo dice", async () => {
     post.mockRejectedValue(new Error("sin red"));
     render(<ReviewBox shiftId="shift-1" cierraEl={HACE_UN_MES} miResena={null} preguntarLlegada />);
