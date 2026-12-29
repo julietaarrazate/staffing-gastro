@@ -8,6 +8,7 @@ admin puede dar por verificada la identidad sin documentos.
 """
 
 import importlib.util
+from datetime import datetime, timezone
 from pathlib import Path
 from uuid import UUID
 
@@ -430,15 +431,26 @@ async def test_una_resena_de_una_cuenta_de_prueba_no_toca_a_una_real(
     bar = await comercio_en_palermo(client, "cp_bar_turnos@staffya.com")
     turno_a = await publicar(client, bar)
     turno_b = await publicar(client, bar)
+    # Las dos ya están publicadas: una reseña sin publicar no le cuenta a nadie,
+    # y acá se prueba otra cosa (de quién es la cuenta que la dejó).
+    ya_publicada = datetime.now(timezone.utc)
     async with session_factory() as session:
         session.add(
             ReviewModel(
-                shift_id=UUID(turno_a), reviewer_user_id=real, reviewee_user_id=persona, rating=5
+                shift_id=UUID(turno_a),
+                reviewer_user_id=real,
+                reviewee_user_id=persona,
+                rating=5,
+                published_at=ya_publicada,
             )
         )
         session.add(
             ReviewModel(
-                shift_id=UUID(turno_b), reviewer_user_id=prueba, reviewee_user_id=persona, rating=1
+                shift_id=UUID(turno_b),
+                reviewer_user_id=prueba,
+                reviewee_user_id=persona,
+                rating=1,
+                published_at=ya_publicada,
             )
         )
         await session.commit()
