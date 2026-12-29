@@ -6,7 +6,7 @@ from decimal import Decimal
 from uuid import UUID
 
 from app.core.reloj import despertar_reloj
-from app.core.tz import now_art
+from app.core.tz import hoy_art, now_art
 from app.core.url import imagen_cambiada_es_aceptable
 from app.modules.shift.domain.repositories import ShiftRepository
 from app.modules.shift.domain.value_objects import ShiftStatus
@@ -21,6 +21,7 @@ from app.modules.worker.domain.exceptions import (
     WorkerProfileNotFoundError,
 )
 from app.modules.worker.domain.textos_del_perfil import verificar_textos_del_perfil
+from app.modules.worker.domain.topes_del_perfil import verificar_topes_del_perfil
 from app.modules.worker.domain.repositories import (
     CvFileDeletionQueue,
     CvFileStorage,
@@ -88,6 +89,7 @@ class WorkerProfileService:
 
         profile = WorkerProfile(user_id=user_id)
         _check_photo(profile, data)
+        _check_limits(profile, data)
         _check_texts(profile, data)
         _apply(profile, data)
         await self._set_cv(profile, data)
@@ -102,6 +104,7 @@ class WorkerProfileService:
         if profile is None:
             raise WorkerProfileNotFoundError(str(user_id))
         _check_photo(profile, data)
+        _check_limits(profile, data)
         _check_texts(profile, data)
         _apply(profile, data)
         released = await self._set_cv(profile, data)
@@ -251,6 +254,19 @@ def _check_photo(profile: WorkerProfile, data: WorkerProfileData) -> None:
     sitio sigue guardando lo demás (el formulario la reenvía en cada guardado)."""
     if not imagen_cambiada_es_aceptable(data.photo_url, profile.photo_url, profile.user_id):
         raise PhotoNotAcceptedError()
+
+
+def _check_limits(profile: WorkerProfile, data: WorkerProfileData) -> None:
+    """Cantidades, largos y edad: también sólo si cambian."""
+    verificar_topes_del_perfil(
+        hoy=hoy_art(),
+        birth_date=data.birth_date,
+        languages=data.languages,
+        certifications=data.certifications,
+        birth_date_anterior=profile.birth_date,
+        languages_anteriores=profile.languages,
+        certifications_anteriores=profile.certifications,
+    )
 
 
 def _check_texts(profile: WorkerProfile, data: WorkerProfileData) -> None:
