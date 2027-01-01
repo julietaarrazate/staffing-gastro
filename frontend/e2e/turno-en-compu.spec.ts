@@ -1,6 +1,6 @@
 import { test, expect } from "@playwright/test";
 import { blockExternalHosts, injectSession, mockEmptyNotifications, skipSplash } from "./mocks";
-import { ID_TURNO as ID, PUERTO_TURNO as PUERTO, TURNO_PUBLICO as PUBLICO } from "./turno-api-simulada";
+import { ANTES_DEL_TURNO, ID_TURNO as ID, PUERTO_TURNO as PUERTO, TURNO_PUBLICO as PUBLICO } from "./turno-api-simulada";
 
 /**
  * Escritorio, renglón 12 (2026-11-24): el detalle del turno en la compu pone la
@@ -29,6 +29,7 @@ let rol: "worker" | "employer" = "employer";
 test.beforeEach(async ({ page }) => {
   // Cada caso arranca como comercio dueño; los de quien trabaja lo cambian adentro.
   rol = "employer";
+  await page.clock.setFixedTime(ANTES_DEL_TURNO);
   await injectSession(page);
   await skipSplash(page);
   await blockExternalHosts(page);

@@ -294,3 +294,30 @@ tres dados por enviados (migración 0064).
 ## Actualización 2026-12-23 ([ADR-0053](./ADR-0053-ningun-turno-queda-trabado.md))
 
 La salida ya no depende sólo de que la persona se acuerde estando en el local. Desde el fin del turno la puede marcar desde cualquier lado, el comercio también («Ya se fue») y, a las 12 horas, la marca Oído. Los plazos de cierre (24 y 72 horas desde la salida) no cambian.
+
+## Actualización 2027-01-01 (auditoría antes de la beta, A2): también a quien eligen con el turno ya empezado
+
+La actualización del 2026-11-18 dejó `expected_from` en `start_at` para todo turno que no
+fuera reofrecido, incluido el caso en que el comercio elige a alguien **en la gracia de «no
+cubierto»**, con el turno ya empezado. La auditoría encontró lo que eso produce: la persona
+figura «tarde» aunque llegue a los diez minutos de confirmar, y el comercio le puede marcar
+«No se presentó» enseguida.
+
+- **`Shift.taken_after_start` ahora cubre dos casos:** el reemplazo de un turno reofrecido
+  (como antes) y, en un turno común, la persona a la que el comercio **eligió** después del
+  inicio (`assigned_at` > `start_at`) y confirmó. A las dos se las espera desde que
+  confirmaron (`expected_from`): de ahí salen el recordatorio de llegada, la ausencia
+  automática, «No se presentó» (el mensaje dice «después de que confirmó») y «Ya llegó». No
+  se les mide la puntualidad.
+- **Lo decide la hora en que eligió el comercio, no la hora en que confirmó la persona.** A
+  quien eligieron **antes** del inicio y confirmó tarde se la sigue esperando desde el
+  inicio, como hasta ahora: el horario ya estaba pactado y confirmar tarde no lo corre.
+- **Lo que se paga no cambia.** El monto prorrateado sigue siendo sólo del turno reofrecido
+  (`Shift.amount_due`).
+- **Las pantallas ya no repiten la regla:** el servidor manda `expected_from` en el turno
+  (sólo a las partes, porque de él se deduce cuándo confirmó) y
+  `frontend/lib/turno-reofrecido.ts` lo usa; si no viene (un servidor anterior), calcula
+  como antes.
+
+Pedido: Abril («lo que sea mejor para el sistema», 2027-01-01), con la recomendación que
+había quedado escrita en la auditoría.

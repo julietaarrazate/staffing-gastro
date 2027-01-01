@@ -26,6 +26,7 @@ from app.modules.shift.domain.value_objects import ShiftStatus
 from app.modules.shift.infrastructure.models import ShiftModel
 from app.modules.worker.domain.value_objects import WorkerSkill
 from app.modules.worker.infrastructure.models import WorkerProfileModel
+from tests._turno_empezado import elegida_antes
 from tests.conftest import auth_headers, make_admin
 from tests.test_cuentas_suspendidas import _notices
 from tests.test_scheduler import _confirmed_shift_starting_ago
@@ -371,6 +372,9 @@ async def _mover(session_factory, shift_id: str, **campos) -> None:
             setattr(model, campo, valor)
         if "start_at" in campos:
             model.end_at = model.start_at + timedelta(hours=5)
+            # Mover el inicio es hacer de cuenta que pasó el tiempo: a la
+            # persona la habían elegido antes.
+            elegida_antes(model)
         await session.commit()
 
 

@@ -301,6 +301,12 @@ export default function BuscarPage() {
         toast(fallo.mensaje);
       } else if (fallo.tipo === "error") {
         toast(fallo.mensaje, "error");
+        if (fallo.yaNoSeOfrece) {
+          // El turno ya empezó: deja de ofrecerse.
+          clearIdempotencyKey(shift.id);
+          ocultos.current.add(shift.id);
+          setShifts((prev) => prev.filter((s) => s.id !== shift.id));
+        }
       }
     } finally {
       setDecidingId(null);

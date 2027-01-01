@@ -450,6 +450,12 @@ function MapaCelularYTablet() {
         toast(fallo.mensaje);
       } else if (fallo.tipo === "error") {
         toast(fallo.mensaje, "error");
+        if (fallo.yaNoSeOfrece) {
+          // El turno ya empezó: deja de ofrecerse.
+          clearIdempotencyKey(shift.id);
+          setPreviewShift((prev) => (prev?.id === shift.id ? null : prev));
+          setShifts((prev) => prev.filter((s) => s.id !== shift.id));
+        }
       }
     } finally {
       setApplyingId(null);

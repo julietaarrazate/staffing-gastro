@@ -14,6 +14,7 @@ from httpx import AsyncClient
 
 from app.modules.shift.domain.value_objects import ShiftStatus
 from app.modules.shift.infrastructure.models import ShiftModel
+from tests._turno_empezado import elegida_antes_de_empezar
 from tests.conftest import auth_headers
 
 
@@ -116,11 +117,16 @@ async def ciclo_real(
     empezo_hace: timedelta = timedelta(0),
     pagar: bool = False,
 ) -> str:
-    """Un turno de punta a punta por la API, sin tocar la base: publicar,
-    postular, asignar, confirmar, salir, marcar la llegada (ahora, así que
-    queda `empezo_hace` tarde respecto del inicio), empezar, marcar la salida,
-    cerrar y, si `pagar`, marcar el pago. El comercio tiene que estar en
-    Palermo (`PALERMO`) para que la llegada se pueda marcar."""
+    """Un turno de punta a punta por la API: publicar, postular, asignar,
+    confirmar, salir, marcar la llegada (ahora, así que queda `empezo_hace`
+    tarde respecto del inicio), empezar, marcar la salida, cerrar y, si
+    `pagar`, marcar el pago. El comercio tiene que estar en Palermo
+    (`PALERMO`) para que la llegada se pueda marcar.
+
+    Lo único que se toca en la base: queda anotado que a la persona la
+    eligieron antes del inicio. Elegida con el turno ya empezado se la espera
+    desde que confirmó y el turno no le mueve la puntualidad
+    (`test_turno_empezado.py`), que no es lo que estas pruebas miden."""
     inicio = ahora() - empezo_hace
     created = await client.post(
         "/api/v1/shifts",
@@ -150,6 +156,8 @@ async def ciclo_real(
         kwargs = {"json": body} if body is not None else {}
         response = await client.post(url, headers=headers, **kwargs)
         assert response.status_code in (200, 201), f"{url}: {response.text}"
+        if url.endswith("/confirm"):
+            await elegida_antes_de_empezar(shift_id)
     return shift_id
 
 

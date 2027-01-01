@@ -231,6 +231,24 @@ async def test_open_shift_whose_start_has_passed_gives_404_to_unrelated_worker(
     assert (await _ticket(client, worker, shift_id=shift_id)).status_code == 404
 
 
+async def test_open_shift_that_started_two_minutes_ago_can_still_be_tied(client: AsyncClient):
+    """Un turno se sigue viendo y acepta postulaciones hasta cinco minutos
+    después de su inicio: mientras se ve, cualquiera lo puede reportar."""
+    employer = await _employer_with_company(client, "sref_e10b@staffya.com")
+    recien = (datetime.now(timezone.utc) - timedelta(minutes=2)).replace(tzinfo=None, microsecond=0)
+    shift_id = await _published_shift(
+        client,
+        employer,
+        start_at=recien.isoformat(),
+        end_at=(recien + timedelta(hours=6)).isoformat(),
+    )
+    worker, _ = await _worker_with_profile(client, "sref_w10b@staffya.com")
+
+    resp = await _ticket(client, worker, shift_id=shift_id)
+    assert resp.status_code == 201, resp.text
+    assert resp.json()["shift_id"] == shift_id
+
+
 async def test_open_shift_of_a_suspended_company_gives_404(client: AsyncClient, session_factory):
     employer = await _employer_with_company(client, "sref_e11@staffya.com")
     shift_id = await _published_shift(client, employer)

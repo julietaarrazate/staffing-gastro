@@ -18,6 +18,7 @@ from app.modules.company.infrastructure.models import CompanyProfileModel
 from app.modules.identity.domain.value_objects import UserRole, UserStatus
 from app.modules.identity.infrastructure.models import UserModel
 from app.modules.shift.domain.entities import REOFFER_MIN_REMAINING
+from app.modules.shift.domain.schedule import TOLERANCIA_INICIO
 from app.modules.shift.domain.value_objects import OPEN_STATUSES
 from app.modules.shift.infrastructure.models import ShiftModel
 from app.modules.support.domain.entities import (
@@ -325,10 +326,11 @@ class SqlAlchemyReferenceLookup(ReferenceLookup):
         start_utc = start_at if start_at.tzinfo else start_at.replace(tzinfo=timezone.utc)
         end_at = shift.end_at
         end_utc = end_at if end_at.tzinfo else end_at.replace(tzinfo=timezone.utc)
-        # Misma regla que `Shift.is_open_for_applications`: todavía no empezó,
-        # o es un turno reofrecido (U080) al que le quedan al menos
-        # `REOFFER_MIN_REMAINING` de horario.
-        still_offered = start_utc > now or (
+        # Misma regla que `Shift.is_open_for_applications`: todavía no empezó
+        # (o empezó hace menos de `TOLERANCIA_INICIO`, mientras se sigue
+        # viendo en el Inicio), o es un turno reofrecido (U080) al que le
+        # quedan al menos `REOFFER_MIN_REMAINING` de horario.
+        still_offered = start_utc + TOLERANCIA_INICIO > now or (
             shift.reoffered_at is not None and end_utc - REOFFER_MIN_REMAINING > now
         )
         return ShiftFacts(

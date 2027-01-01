@@ -5,7 +5,7 @@ from datetime import datetime, timedelta, timezone
 import pytest
 from httpx import AsyncClient
 
-from tests._turno_empezado import correr_reloj_del_turno
+from tests._turno_empezado import correr_reloj_del_turno, elegida_antes_de_empezar
 from tests.conftest import auth_headers
 
 pytestmark = pytest.mark.asyncio
@@ -80,6 +80,8 @@ async def _confirmed_shift(
         json={"worker_profile_id": worker_profile_id},
     )
     await client.post(f"/api/v1/shifts/{shift_id}/confirm", headers=worker_headers)
+    # Si la prueba pidió un inicio ya pasado, la eligieron antes de que empezara.
+    await elegida_antes_de_empezar(shift_id)
     return shift_id, employer_headers, worker_headers
 
 

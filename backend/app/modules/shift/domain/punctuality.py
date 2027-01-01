@@ -73,11 +73,12 @@ def punctuality_of(
     """Qué le suma este turno a la puntualidad de quien lo trabajó: `True`
     (puntual), `False` (tarde) o `None` (no la mueve).
 
-    Quien tomó un turno reofrecido ya empezado (`Shift.taken_after_start`: el
-    reemplazo, U080) no tiene una hora pactada contra la cual medirlo: el
-    turno cuenta como completado y **su puntualidad no se mueve, ni a favor
-    ni en contra**. Si no llega, la ausencia sí cuenta. En un turno común se
-    mide contra `start_at` aunque la persona haya confirmado tarde.
+    Quien tomó el turno ya empezado (`Shift.taken_after_start`: el reemplazo
+    de un reofrecido, U080, o alguien a quien el comercio eligió tarde) no
+    tiene una hora pactada contra la cual medirlo: el turno cuenta como
+    completado y **su puntualidad no se mueve, ni a favor ni en contra**. Si
+    no llega, la ausencia sí cuenta. En un turno común en el que la eligieron
+    antes de empezar se mide contra `start_at` aunque haya confirmado tarde.
 
     Sin llegada marcada (ni por la persona ni por el comercio) tampoco la
     mueve. La respuesta del comercio a «¿Llegó a horario?» al calificar

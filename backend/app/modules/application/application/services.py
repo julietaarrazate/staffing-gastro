@@ -10,6 +10,7 @@ from app.modules.application.domain.exceptions import (
     AlreadyUnassignedError,
     ApplicationNotFoundError,
     PuedoIrYaRequeridoError,
+    ShiftAlreadyStartedError,
     ShiftNotApplicableError,
 )
 from app.modules.application.domain.repositories import (
@@ -31,6 +32,13 @@ from app.modules.shift.domain.value_objects import OPEN_STATUSES
 from app.modules.worker.domain.repositories import WorkerProfileRepository
 
 logger = logging.getLogger(__name__)
+
+
+def _ahora() -> datetime:
+    """El reloj de «¿ya empezó?» al postularse. Va en una función para que las
+    pruebas lo puedan mover: muchas, de otras áreas, arman turnos con una
+    fecha fija que el reloj ya dejó atrás (`tests/conftest.py`)."""
+    return datetime.now(timezone.utc)
 
 
 class ApplicationService:
@@ -105,6 +113,11 @@ class ApplicationService:
             # turno real ni uno real a uno de prueba. Para quien no está en
             # ese arenero el turno no existe: el mismo 404.
             raise ShiftNotApplicableError(str(shift_id))
+        if not shift.is_open_for_applications(_ahora()):
+            # Ya empezó (hallazgo A1 de la auditoría): quien lo tenía guardado
+            # o abierto de antes se postulaba a un turno al que ya no llega, y
+            # el comercio recibía a alguien que no podía venir.
+            raise ShiftAlreadyStartedError(str(shift_id))
 
         # Carril urgente (ADR-0034): postularse a un turno que empieza pronto
         # compromete, y el reconocimiento se GUARDA (no se deduce de la fecha).

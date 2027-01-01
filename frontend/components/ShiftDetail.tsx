@@ -30,6 +30,8 @@ import { avisoPostulacion, estadoPostulado, textoPostularse, useConfirmarPuedoIr
 import { reportShiftHref } from "@/lib/support-reference";
 import { shiftHeroPhoto } from "@/lib/company-photo";
 import { comoLlegarHref } from "@/lib/como-llegar";
+import { yaEmpezo } from "@/lib/turno-reofrecido";
+import { useNow } from "@/lib/use-now";
 import {
   ChevronLeftIcon,
   ClockIcon,
@@ -103,6 +105,7 @@ export default function ShiftDetail({ publicShift }: { publicShift: ShiftPublic 
   // estaba hecha al cargar (ver DrawnCheck).
   const [justApplied, setJustApplied] = useState(false);
   const reducedMotion = useReducedMotion();
+  const nowMs = useNow(30_000);
   // La foto que falló, por su dirección: si después llega otra (el turno
   // completo puede traer una distinta), esa sí se intenta.
   const [brokenPhoto, setBrokenPhoto] = useState<string | null>(null);
@@ -252,6 +255,12 @@ export default function ShiftDetail({ publicShift }: { publicShift: ShiftPublic 
   const comoLlegar = comoLlegarHref(shift);
 
   const hayAccion = loading || !user || isWorker || isOwner;
+  // Pasados cinco minutos del inicio el turno no acepta postulaciones: un
+  // detalle que quedó abierto, o al que se llega desde Guardados o por un
+  // link, deja de ofrecer el botón. Manda el servidor: si el reloj del
+  // teléfono atrasa y el servidor ya contestó «ya empezó», tampoco se ofrece.
+  const [cerroElServidor, setCerroElServidor] = useState(false);
+  const empezado = cerroElServidor || yaEmpezo(shift, nowMs);
 
   async function onApply() {
     if (!token) return;
@@ -287,6 +296,10 @@ export default function ShiftDetail({ publicShift }: { publicShift: ShiftPublic 
       setApply("can_apply");
       if (fallo.tipo === "avisado") return;
       toast(fallo.mensaje, "error");
+      if (fallo.yaNoSeOfrece) {
+        clear(shift.id);
+        setCerroElServidor(true);
+      }
       // Con la pantalla vieja el error suele ser «ya no está»: se relee para
       // que la pantalla diga lo que pasó en lugar de seguir ofreciendo el botón.
       void loadState({ silent: true });
@@ -498,6 +511,7 @@ export default function ShiftDetail({ publicShift }: { publicShift: ShiftPublic 
                   justApplied={justApplied}
                   commits={Boolean(shift.apply_commits)}
                   ofrecido={ofrecido}
+                  empezado={empezado}
                   onApply={onApply}
                 />
               </div>
@@ -735,6 +749,7 @@ export default function ShiftDetail({ publicShift }: { publicShift: ShiftPublic 
               justApplied={justApplied}
               commits={Boolean(shift.apply_commits)}
               ofrecido={ofrecido}
+              empezado={empezado}
               onApply={onApply}
             />
           </div>
@@ -802,6 +817,7 @@ function PrimaryAction({
   justApplied,
   commits,
   ofrecido,
+  empezado,
   onApply,
 }: {
   /** La compu en tarjetas: el botón con la forma de los demás (radio 14). */
@@ -817,10 +833,24 @@ function PrimaryAction({
   commits: boolean;
   /** Se ofreció para ya: `se_ofrecio_para_ya` de su postulación. */
   ofrecido: boolean;
+  /** El turno empezó hace más de cinco minutos: ya no acepta postulaciones. */
+  empezado: boolean;
   onApply: () => void;
 }) {
   const reducedMotion = useReducedMotion();
   if (loading) return <Skeleton className="h-14 w-full rounded-[18px]" />;
+
+  // Quien ya se postuló o ya tuvo el turno sigue viendo su estado; al resto
+  // (con o sin sesión) no se le ofrece postularse a un turno que ya empezó.
+  const puedePostularse = !loggedIn || (isWorker && apply !== "applied" && apply !== "released" && apply !== "applying");
+  if (empezado && puedePostularse) {
+    return (
+      <div data-testid="turno-ya-empezo" className="rounded-[18px] bg-[var(--suave-campo)] px-4 py-3.5">
+        <p className="text-body font-semibold text-ink">Este turno ya empezó</p>
+        <p className="text-sm text-ink-soft">Ya no se puede postular.</p>
+      </div>
+    );
+  }
 
   if (!loggedIn) {
     // Quien llega por un link compartido casi siempre es un trabajador: se

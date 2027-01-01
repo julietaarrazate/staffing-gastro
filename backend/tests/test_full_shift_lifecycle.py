@@ -20,6 +20,7 @@ from datetime import datetime, timedelta, timezone
 import pytest
 from httpx import AsyncClient
 
+from tests._turno_empezado import elegida_antes_de_empezar
 from tests.conftest import auth_headers
 
 pytestmark = pytest.mark.asyncio
@@ -141,6 +142,10 @@ async def test_full_review_cycle_closes_and_reputation_enters_matching_ranking(
         )
         assert confirmed.status_code == 200
         assert confirmed.json()["status"] == "confirmado"
+        # El turno de esta prueba empieza «ahora» y la asignación llega un
+        # instante después; lo que se quiere contar es el caso de siempre
+        # (elegida antes del inicio), no el de quien toma un turno ya empezado.
+        await elegida_antes_de_empezar(shift_id)
 
         # 4) check-in / check-out (asistencia geolocalizada)
         await client.post(f"/api/v1/shifts/{shift_id}/depart", headers=worker_headers)

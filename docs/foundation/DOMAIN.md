@@ -203,6 +203,15 @@ campos, estados o transiciones. Se documenta la realidad y se marca cada caso.
     `prorated_pay_amount` (`Shift.amount_due` decide qué se paga). A esa
     persona el recordatorio y la ausencia se le cuentan desde que confirmó
     (`confirmed_at`, `Shift.expected_from`, [ADR-0008](../adr/ADR-0008-asistencia-simplificada-y-no-show-automatico.md)).
+  - **Turno que ya empezó (2027-01-01):** un turno se ofrece y acepta
+    postulaciones hasta cinco minutos después del inicio (`TOLERANCIA_INICIO`,
+    el mismo margen con el que se deja publicar); después, postularse contesta
+    «ya empezó» (`Shift.is_open_for_applications`,
+    [ADR-0015](../adr/ADR-0015-turno-no-cubierto.md)). El comercio puede elegir
+    entre quienes ya se postularon mientras dure la gracia de «no cubierto»: a
+    quien elige con el turno empezado se la espera desde que confirmó y no se
+    le mide la puntualidad (`Shift.taken_after_start`, ADR-0008). Lo que se
+    paga no cambia.
   - **Cuenta suspendida ([ADR-0024](../adr/ADR-0024-efectos-de-una-suspension.md)):**
     los turnos abiertos de un comercio suspendido no aparecen en el feed, en la
     página pública ni aceptan postulaciones (no cambian de estado: vuelven a

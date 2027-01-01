@@ -196,6 +196,12 @@ class ShiftResponse(BaseModel):
     # usa para saber desde cuándo se puede marcar «No se presentó» a quien
     # tomó un turno ya empezado.
     confirmed_at: datetime | None = None
+    # Desde cuándo se espera a quien tiene el turno (`Shift.expected_from`):
+    # el inicio o, si lo tomó con el turno ya empezado (un reemplazo, o
+    # alguien a quien eligieron tarde), el momento en que confirmó. Lo manda
+    # el servidor para que las pantallas no repitan la regla. De las partes:
+    # de él se deduce cuándo confirmó.
+    expected_from: datetime | None = None
     # Hasta cuándo puede confirmar quien fue elegido y todavía no contestó
     # (ADR-0053). `None` en cualquier otro estado. De las partes.
     confirm_by: datetime | None = None
@@ -349,6 +355,7 @@ WORKER_DATA_FIELDS = (
     "last_no_show_worker_profile_id",
     "prorated_pay_amount",
     "confirmed_at",
+    "expected_from",
     "confirm_by",
     "arrival_marked_by_company_at",
     "arrival_on_time",

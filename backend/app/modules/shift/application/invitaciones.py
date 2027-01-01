@@ -40,8 +40,10 @@ from app.modules.shift.domain.invitacion import (
     InvitacionYaRespondidaError,
     PersonaNoInvitableError,
     TopeDeInvitacionesError,
+    TurnoEmpezadoNoInvitableError,
     TurnoNoInvitableError,
     esta_vigente_para_el_turno,
+    sigue_buscando,
     ronda_sin_respuesta,
     vencimiento_para,
 )
@@ -120,6 +122,8 @@ class InvitacionesMixin:
         ahora = _ahora()
         shift = await self._get_owned(company_id, shift_id)
         if not esta_vigente_para_el_turno(shift, ahora):
+            if sigue_buscando(shift, ahora):
+                raise TurnoEmpezadoNoInvitableError(str(shift_id))
             raise TurnoNoInvitableError(str(shift_id))
         profile = await self._persona_que_puede_tomar(worker_profile_id, company_id)
         # Locks hasta el commit de `repo.add`, en el mismo orden que aceptar

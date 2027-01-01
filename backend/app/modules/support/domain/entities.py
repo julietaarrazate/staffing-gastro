@@ -100,8 +100,8 @@ class ShiftFacts:
     company_user_id: UUID
     worker_profile_id: UUID | None
     # Abierto a postulaciones (publicado o buscando personal, con la hora de
-    # inicio por delante) y con la cuenta del comercio activa: el turno que
-    # cualquiera ve en el Inicio.
+    # inicio por delante o pasada hace unos minutos, igual que en el Inicio) y
+    # con la cuenta del comercio activa: el turno que cualquiera ve en el Inicio.
     publicly_open: bool
 
 

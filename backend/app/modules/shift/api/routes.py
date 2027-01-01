@@ -95,6 +95,7 @@ from app.modules.shift.domain.invitacion import (
     InvitacionYaRespondidaError,
     PersonaNoInvitableError,
     TopeDeInvitacionesError,
+    TurnoEmpezadoNoInvitableError,
     TurnoNoInvitableError,
 )
 from app.modules.shift.domain.texto_publico import texto_para_la_vista_publica
@@ -712,6 +713,11 @@ async def invite_worker(
     except AssigneeNotFoundError as exc:
         raise HTTPException(
             status_code=status.HTTP_404_NOT_FOUND, detail="Trabajador no encontrado"
+        ) from exc
+    except TurnoEmpezadoNoInvitableError as exc:
+        raise _conflict(
+            "Este turno ya empezó: ya no se puede invitar. "
+            "Podés elegir entre quienes se postulen."
         ) from exc
     except TurnoNoInvitableError as exc:
         raise _conflict("Este turno ya no está buscando a nadie.") from exc

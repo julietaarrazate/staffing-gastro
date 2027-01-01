@@ -26,6 +26,7 @@ import { canceladoTrasLaLlegada, faltaLaSalida, limiteParaConfirmar } from "@/li
 import { avisoPostulacion, textoPostularse, useConfirmarPuedoIr } from "@/components/worker/ConfirmarPuedoIr";
 import { SKILL_LABELS, STATUS_LABELS, Shift, ShiftApplication, WorkerProfile } from "@/lib/types";
 import { formatPayCompact } from "@/lib/pay";
+import { yaEmpezo } from "@/lib/turno-reofrecido";
 import { type Posicion, faltaElPermiso, getCurrentPosition } from "@/lib/geolocation";
 import { lineaParaLaPersona, llegadaAvisada } from "@/lib/llegada-avisada";
 import { medir } from "@/lib/analitica";
@@ -197,6 +198,9 @@ function MatchesContent() {
   const [withdrawing, setWithdrawing] = useState<string | null>(null);
   const [unsaving, setUnsaving] = useState<string | null>(null);
   const [applyingSaved, setApplyingSaved] = useState<string | null>(null);
+  // Guardados a los que el servidor contestó «ya empezó»: manda él, aunque el
+  // reloj del teléfono diga que falta.
+  const [empezadosSegunElServidor, setEmpezadosSegunElServidor] = useState<ReadonlySet<string>>(new Set());
   const { confirmar, dialogo } = useConfirmarPuedoIr();
   const [confirmWithdrawId, setConfirmWithdrawId] = useState<string | null>(null);
   // "Turno cubierto" (ART_DIRECTION.md §10.4): confirmar un turno asignado
@@ -571,6 +575,10 @@ function MatchesContent() {
       }
       if (fallo.tipo === "avisado") return;
       toast(fallo.mensaje, "error");
+      if (fallo.yaNoSeOfrece) {
+        clearIdempotencyKey(shift.id);
+        setEmpezadosSegunElServidor((antes) => new Set(antes).add(shift.id));
+      }
       // Si el turno ya se cubrió o se canceló, la lista de guardados se relee
       // para que deje de ofrecerlo (VIE-03).
       void load({ silent: true });
@@ -985,18 +993,27 @@ function MatchesContent() {
   function accionesGuardado(shift: Shift) {
     return (
       <div className="flex flex-wrap items-center gap-2">
-        {/* Quieto: con un «Postularme» ámbar por fila, la
-            pantalla tenía tantos ámbar como guardados. */}
-        <Button
-          size="sm"
-          variant="surface"
-          className={QUIETO}
-          onClick={() => applyToSavedShift(shift)}
-          loading={applyingSaved === shift.id}
-          disabled={applyingSaved !== null || unsaving !== null}
-        >
-          {textoPostularse(shift)}
-        </Button>
+        {yaEmpezo(shift, nowMs) || empezadosSegunElServidor.has(shift.id) ? (
+          // Un turno guardado sigue en la lista después de su hora, pero ya no
+          // acepta postulaciones: se dice, en lugar de ofrecer un botón que el
+          // servidor va a rechazar.
+          <p data-testid="guardado-ya-empezo" className="flex min-h-11 items-center text-sm font-semibold text-ink-soft">
+            Ya empezó: no se puede postular
+          </p>
+        ) : (
+          // Quieto: con un «Postularme» ámbar por fila, la pantalla tenía
+          // tantos ámbar como guardados.
+          <Button
+            size="sm"
+            variant="surface"
+            className={QUIETO}
+            onClick={() => applyToSavedShift(shift)}
+            loading={applyingSaved === shift.id}
+            disabled={applyingSaved !== null || unsaving !== null}
+          >
+            {textoPostularse(shift)}
+          </Button>
+        )}
         <ShareShiftButton shift={shift} shiftId={shift.id} />
         <Button
           size="sm"

@@ -21,6 +21,7 @@ from app.modules.shift.application.services import (
     NO_SHOW_GRACE_PERIOD,
 )
 from tests._tandas import YA_TOCA_LA_SEGUNDA, a_las, lleva_buscando
+from tests._turno_empezado import elegida_antes_de_empezar
 from tests.conftest import auth_headers
 from tests.test_attendance import _shift_payload
 
@@ -63,6 +64,7 @@ async def _confirmed_shift_starting_ago(
         json={"worker_profile_id": worker_profile_id},
     )
     await client.post(f"/api/v1/shifts/{shift_id}/confirm", headers=worker_headers)
+    await elegida_antes_de_empezar(shift_id)
     return shift_id, employer_headers, worker_headers
 
 

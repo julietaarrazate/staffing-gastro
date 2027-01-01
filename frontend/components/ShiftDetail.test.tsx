@@ -20,8 +20,13 @@ const auth = vi.hoisted(() => ({
 }));
 const get = vi.fn();
 const post = vi.fn();
+// El turno de estas pruebas empieza el 26/9/2026 a las 23:00 UTC. El reloj de
+// la pantalla queda unas horas antes; las pruebas de «ya empezó» lo mueven.
+const ANTES_DEL_TURNO = Date.parse("2026-09-26T12:00:00Z");
+const reloj = vi.hoisted(() => ({ ms: 0 }));
 
 vi.mock("@/lib/auth-context", () => ({ useAuth: () => auth.value }));
+vi.mock("@/lib/use-now", () => ({ useNow: () => reloj.ms }));
 vi.mock("@/lib/push-prompt-context", () => ({ usePushPrompt: () => ({ requestOptIn: vi.fn() }) }));
 vi.mock("@/components/ui", async (importOriginal) => ({
   // La portada de cielo y el sello de confianza son los de verdad.
@@ -76,6 +81,7 @@ beforeEach(() => {
   get.mockReset();
   post.mockReset();
   auth.value = { user: null, token: null, loading: false };
+  reloj.ms = ANTES_DEL_TURNO;
 });
 
 describe("ShiftDetail", () => {
@@ -102,6 +108,53 @@ describe("ShiftDetail", () => {
     expect(post).toHaveBeenCalledWith("/applications/shifts/s1", undefined, "tok", undefined, expect.any(String));
     expect(await screen.findByText("Ya te postulaste")).toBeInTheDocument();
     expect(screen.queryByRole("link", { name: "Postulate en Oído" })).not.toBeInTheDocument();
+  });
+
+  it("un turno que empezó hace más de cinco minutos no ofrece postularse, con sesión o sin ella", async () => {
+    reloj.ms = Date.parse(SHIFT.start_at) + 6 * 60_000;
+    const { unmount } = render(<ShiftDetail publicShift={SHIFT} />);
+    expect(screen.getByTestId("turno-ya-empezo")).toHaveTextContent("Este turno ya empezó");
+    expect(screen.queryByRole("link", { name: "Postulate en Oído" })).not.toBeInTheDocument();
+    unmount();
+
+    auth.value = { user: { role: "worker" }, token: "tok", loading: false };
+    mockGets([]);
+    render(<ShiftDetail publicShift={SHIFT} />);
+    await waitFor(() => expect(get).toHaveBeenCalledWith(expect.stringContaining("/applications/mine"), "tok"));
+    expect(await screen.findByTestId("turno-ya-empezo")).toHaveTextContent("Ya no se puede postular.");
+    expect(screen.queryByRole("button", { name: "Postularme" })).not.toBeInTheDocument();
+    expect(post).not.toHaveBeenCalled();
+  });
+
+  it("hasta cinco minutos después del inicio se sigue pudiendo postular", async () => {
+    reloj.ms = Date.parse(SHIFT.start_at) + 4 * 60_000;
+    auth.value = { user: { role: "worker" }, token: "tok", loading: false };
+    mockGets([]);
+    render(<ShiftDetail publicShift={SHIFT} />);
+    expect(await screen.findByRole("button", { name: "Postularme" })).toBeInTheDocument();
+    expect(screen.queryByTestId("turno-ya-empezo")).not.toBeInTheDocument();
+  });
+
+  it("quien ya se había postulado sigue viendo su postulación aunque el turno haya empezado", async () => {
+    reloj.ms = Date.parse(SHIFT.start_at) + 30 * 60_000;
+    auth.value = { user: { role: "worker" }, token: "tok", loading: false };
+    mockGets([{ shift_id: "s1", status: "pendiente" }]);
+    render(<ShiftDetail publicShift={SHIFT} />);
+    expect(await screen.findByText("Ya te postulaste")).toBeInTheDocument();
+    expect(screen.queryByTestId("turno-ya-empezo")).not.toBeInTheDocument();
+  });
+
+  it("si el servidor contesta que el turno ya empezó, deja de ofrecer postularse aunque el reloj del teléfono atrase", async () => {
+    auth.value = { user: { role: "worker" }, token: "tok", loading: false };
+    mockGets([]);
+    post.mockRejectedValue(new ApiError(409, "Este turno ya empezó: ya no se puede postular.", "turno_ya_empezo"));
+    const user = userEvent.setup();
+    render(<ShiftDetail publicShift={SHIFT} />);
+
+    await user.click(await screen.findByRole("button", { name: "Postularme" }));
+
+    expect(await screen.findByTestId("turno-ya-empezo")).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Postularme" })).not.toBeInTheDocument();
   });
 
   it("el turno es una hoja: el puesto como título, el pago primero y cuándo y dónde en filas", () => {

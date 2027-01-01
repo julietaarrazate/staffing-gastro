@@ -8,8 +8,10 @@ import {
   esperadoDesde,
   noShowConfirmCopy,
   puedeMarcarAusencia,
+  puedeMarcarLlegada,
   reofferedHint,
   seReofrece,
+  yaEmpezo,
 } from "./turno-reofrecido";
 
 // Turno de 20:00 a 24:00 (hora argentina) a $40.000: $10.000 por hora.
@@ -135,12 +137,48 @@ describe("el panel del comercio", () => {
   });
 });
 
+describe("yaEmpezo: hasta cuándo se ofrece postularse", () => {
+  it("un turno común se ofrece hasta cinco minutos después del inicio", () => {
+    expect(yaEmpezo(turno, at("19:59"))).toBe(false);
+    expect(yaEmpezo(turno, at("20:00"))).toBe(false);
+    expect(yaEmpezo(turno, at("20:04"))).toBe(false);
+    expect(yaEmpezo(turno, at("20:05"))).toBe(true);
+    expect(yaEmpezo(turno, at("21:30"))).toBe(true);
+  });
+
+  it("el que se volvió a ofrecer ya empezado se ofrece hasta que le quedan 2 horas", () => {
+    // De 20:00 a 24:00: se ofrece hasta las 22:00.
+    expect(yaEmpezo(reofrecido, at("20:40"))).toBe(false);
+    expect(yaEmpezo(reofrecido, at("21:59"))).toBe(false);
+    expect(yaEmpezo(reofrecido, at("22:00"))).toBe(true);
+  });
+});
+
 describe("desde cuándo se puede marcar la ausencia", () => {
   it("a quien confirmó antes de empezar, 10 minutos después del inicio", () => {
     const shift = { ...turno, confirmed_at: "2026-11-17T12:00:00-03:00" };
     expect(esperadoDesde(shift)).toBe(at("20:00"));
     expect(puedeMarcarAusencia(shift, at("20:09"))).toBe(false);
     expect(puedeMarcarAusencia(shift, at("20:10"))).toBe(true);
+  });
+
+  it("a quien eligieron con el turno empezado, 10 minutos después de confirmar: lo dice el servidor", () => {
+    // Turno común (no reofrecido): la regla de antes contaba desde el inicio.
+    const shift = {
+      ...turno,
+      confirmed_at: "2026-11-18T20:33:00-03:00",
+      expected_from: "2026-11-18T20:33:00-03:00",
+    };
+    expect(esperadoDesde(shift)).toBe(at("20:33"));
+    expect(puedeMarcarAusencia(shift, at("20:42"))).toBe(false);
+    expect(puedeMarcarAusencia(shift, at("20:43"))).toBe(true);
+    expect(puedeMarcarLlegada(shift, at("20:32"))).toBe(false);
+    expect(puedeMarcarLlegada(shift, at("20:33"))).toBe(true);
+  });
+
+  it("sin el dato del servidor (uno anterior), la regla de antes", () => {
+    const shift = { ...turno, confirmed_at: "2026-11-18T20:33:00-03:00", expected_from: null };
+    expect(esperadoDesde(shift)).toBe(at("20:00"));
   });
 
   it("al reemplazo que confirmó con el turno empezado, 10 minutos después de confirmar", () => {

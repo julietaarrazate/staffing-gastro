@@ -152,6 +152,10 @@ export interface Shift {
   urgent: boolean;
   address: string | null;
   city: string | null;
+  /** En qué local del comercio es el turno (ADR-0063). `null` en un evento en
+   *  otro lugar y en los turnos de antes de que existieran los locales. Un
+   *  servidor anterior no lo manda. */
+  location_id?: string | null;
   latitude: number | null;
   longitude: number | null;
   title: string | null;
@@ -210,6 +214,10 @@ export interface Shift {
   prorated_pay_amount?: string | null;
   /** Cuándo confirmó quien tiene el turno ahora (sólo para las partes). */
   confirmed_at?: string | null;
+  /** Desde cuándo se espera a quien tiene el turno: el inicio o, si lo tomó
+   *  con el turno ya empezado, el momento en que confirmó (`Shift.expected_from`
+   *  en el backend; sólo para las partes). Un servidor anterior no lo manda. */
+  expected_from?: string | null;
   /** Hasta cuándo puede confirmar quien fue elegido y no contestó todavía
    *  (ADR-0053; sólo para las partes). `null` en cualquier otro estado. */
   confirm_by?: string | null;

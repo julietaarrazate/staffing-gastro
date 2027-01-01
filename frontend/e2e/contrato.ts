@@ -60,6 +60,13 @@ function fundir(base: Json, cambio: Json, ruta: string, nombre: string): Json {
       }
       out[clave] = fundir(base[clave], valor, donde, nombre);
     }
+    // El servidor dice desde cuándo se espera a la persona (`expected_from`):
+    // el inicio, salvo que la hayan elegido con el turno ya empezado. Un spec
+    // que mueve el inicio y no dice otra cosa mueve también ese dato; si no,
+    // quedaría el del contrato, que es de otro día.
+    if ("start_at" in cambio && !("expected_from" in cambio) && typeof base.expected_from === "string") {
+      out.expected_from = out.start_at;
+    }
     return out;
   }
   return cambio;

@@ -161,6 +161,11 @@ listados más abajo.
   Los turnos ocultos de un comercio suspendido (ADR-0024) vencen igual, pero
   sin aviso a esa cuenta y fuera de las métricas de cobertura (decisión 22,
   2026-11-18).
+- **Turno que ya empezó** (2027-01-01): se ofrece y acepta postulaciones hasta cinco
+  minutos después del inicio; después, a quien lo tenía guardado o abierto le dice «Este
+  turno ya empezó» y le saca el botón. Si el comercio elige a alguien con el turno empezado,
+  se la espera desde que confirmó: no figura tarde ni se le puede marcar «No se presentó»
+  antes de los diez minutos.
 - **Turno reofrecido** (U080, 2026-11-18): si la persona confirmada falta,
   cancela o rechaza con el turno ya empezado, el turno se vuelve a ofrecer
   como urgente si le quedan más de 2 horas y 15 minutos (con menos, queda «no cubierto»

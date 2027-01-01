@@ -1,6 +1,6 @@
 import { test, expect, type Page } from "@playwright/test";
 import AxeBuilder from "@axe-core/playwright";
-import { ID_TURNO as ID_TURNO_SERVIDOR, PUERTO_TURNO } from "./turno-api-simulada";
+import { ANTES_DEL_TURNO, ID_TURNO as ID_TURNO_SERVIDOR, PUERTO_TURNO } from "./turno-api-simulada";
 import { ID_POR_CONFIRMAR, ID_TURNO, prepararGuardian, type Rol } from "./guardian-mocks";
 import { enDias, pasarApertura, elegirPuesto } from "./mocks";
 import { elegirBarrio, ponerHorario, seguir, sumarPuesto } from "./evento-pasos";
@@ -358,6 +358,8 @@ for (const p of PANTALLAS) {
         page.on("pageerror", (e) => errores.push(e.message));
         await page.setViewportSize({ width: vp.ancho, height: vp.alto });
         await prepararGuardian(page, p.rol, tema, { vacio: p.vacio });
+        // El turno simulado tiene fecha fija: se lo mira antes de que empiece.
+        if (p.necesitaApiTurno) await page.clock.setFixedTime(ANTES_DEL_TURNO);
         await page.goto(p.ruta);
         await expect(page.locator("html")).toHaveAttribute("data-theme", tema);
         // La pantalla real, ya cargada: su propio texto (no el esqueleto) y las animaciones finitas terminadas.
