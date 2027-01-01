@@ -350,3 +350,13 @@ export function pendientesDelComercio(shifts: Shift[], ahora: Date = new Date())
   }
   return [...paraAtender(shifts).map((shift) => ({ shift, que: "elegir" as const })), ...otros];
 }
+
+/**
+ * ¿Este turno va al renglón «Cancelados · N» (2027-01-01) en vez de tener su
+ * tarjeta? Los cancelados y los que quedaron sin cubrir, salvo los que todavía
+ * piden algo: falta pagar lo trabajado (cancelado con la persona ya en el
+ * local) o hay un aviso de problema sin resolver.
+ */
+export function vaAlRenglonDeCancelados(s: Shift, ahora: number = Date.now()): boolean {
+  return familyOf(s.status) === "cancelado" && !faltaPagarLoTrabajado(s, ahora) && s.problem_open !== true;
+}

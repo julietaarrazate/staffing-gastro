@@ -14,8 +14,7 @@ import {
   resumenPanel,
   tituloDelDia,
   turnosEnLaVista,
-  ultimoTurno,
-} from "./panel-comercio";
+  ultimoTurno, vaAlRenglonDeCancelados } from "./panel-comercio";
 
 // Mediodía en Buenos Aires.
 const AHORA = new Date("2026-11-20T15:00:00Z");
@@ -418,5 +417,24 @@ describe("enMarchaAhora, postulantesEsperando y pendientesDelComercio", () => {
   it("un asignado sin confirmar no está en marcha", () => {
     const asignado = turno("a", "asignado", { start_at: "2026-11-20T11:00:00-03:00", end_at: "2026-11-20T16:00:00-03:00" });
     expect(enMarchaAhora([asignado], AHORA)).toEqual([]);
+  });
+});
+
+describe("vaAlRenglonDeCancelados", () => {
+  const AHORA = Date.parse("2026-12-27T12:00:00-03:00");
+  const s = (extra: Record<string, unknown>) =>
+    ({ status: "cancelado", end_at: "2026-12-24T17:00:00-03:00", ...extra }) as unknown as Parameters<typeof vaAlRenglonDeCancelados>[0];
+
+  it("cancelados y no cubiertos van al renglón", () => {
+    expect(vaAlRenglonDeCancelados(s({}), AHORA)).toBe(true);
+    expect(vaAlRenglonDeCancelados(s({ status: "no_cubierto" }), AHORA)).toBe(true);
+    expect(vaAlRenglonDeCancelados(s({ status: "pagado" }), AHORA)).toBe(false);
+  });
+
+  it("el que todavía pide algo se queda con su tarjeta", () => {
+    const llego = { check_in_at: "2026-12-24T10:00:00-03:00" };
+    expect(vaAlRenglonDeCancelados(s(llego), AHORA)).toBe(false);
+    expect(vaAlRenglonDeCancelados(s({ ...llego, paid_at: "2026-12-25T10:00:00-03:00" }), AHORA)).toBe(true);
+    expect(vaAlRenglonDeCancelados(s({ problem_open: true }), AHORA)).toBe(false);
   });
 });
