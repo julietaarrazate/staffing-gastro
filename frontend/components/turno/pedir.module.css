@@ -1,0 +1,131 @@
+/* «Nuevo turno»: el color del sector en el cuadradito del puesto, las hojas y
+   el papel de «Tu turno». */
+.salon {
+  --c: var(--sector-salon);
+}
+.cocina {
+  --c: var(--sector-cocina);
+}
+.barra {
+  --c: var(--sector-barra);
+}
+/* Dos clases: le gana al fondo del cuadradito común. */
+.deSector.deSector {
+  background: var(--c);
+  border-color: transparent;
+  color: #ffffff;
+}
+
+.sectorTitulo {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 8px;
+  font-size: 0.75rem;
+  font-weight: 700;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+}
+.sectorTitulo > i {
+  width: 10px;
+  height: 10px;
+  border-radius: 3px;
+  background: var(--c);
+}
+.puestos {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(5.5rem, 1fr));
+  gap: 8px;
+}
+.puestos > button {
+  display: flex;
+  min-width: 0;
+  min-height: 44px;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+  padding: 12px 6px;
+  border-radius: 10px;
+  background: var(--fino-fondo);
+  box-shadow: var(--fino-relieve);
+  text-align: center;
+  font-size: 0.75rem;
+  font-weight: 700;
+  line-height: 1.2;
+  overflow-wrap: anywhere;
+}
+.puestos > button[aria-pressed="true"] {
+  box-shadow: inset 0 0 0 2px var(--ink);
+}
+.puestos > button:active {
+  transform: scale(0.96);
+}
+
+/* El pago, enorme: se cambia con − y + o tocando el número. */
+.monto {
+  display: flex;
+  min-width: 0;
+  flex: 1;
+  align-items: baseline;
+  justify-content: center;
+  gap: 4px;
+  font-size: clamp(2rem, 11vw, 3rem);
+  font-weight: 800;
+  letter-spacing: -0.03em;
+}
+.monto > input {
+  width: 100%;
+  min-width: 0;
+  max-width: 7.5em;
+  min-height: 56px;
+  background: none;
+  font: inherit;
+  letter-spacing: inherit;
+  font-variant-numeric: tabular-nums;
+}
+
+.cifra {
+  border-bottom: 2px dashed var(--line);
+  font-size: 1.25rem;
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
+}
+
+.locales {
+  display: flex;
+  flex-direction: column;
+}
+.locales > label {
+  display: flex;
+  min-height: 56px;
+  align-items: center;
+  gap: 12px;
+  padding: 8px 0;
+  border-bottom: 1px solid var(--line);
+  cursor: pointer;
+}
+.locales > label > input {
+  width: 22px;
+  height: 22px;
+  flex-shrink: 0;
+  accent-color: var(--ink);
+}
+.locales > label[data-apagado] {
+  cursor: default;
+  opacity: 0.65;
+}
+
+/* La comanda de «Tu turno»: un papel con el borde de abajo cortado en picos. */
+.ticket {
+  padding-bottom: 20px;
+  border-bottom-left-radius: 0;
+  border-bottom-right-radius: 0;
+  -webkit-mask: conic-gradient(from -45deg at bottom, #0000, #000 1deg 89deg, #0000 90deg) 50% / 16px 100%;
+  mask: conic-gradient(from -45deg at bottom, #0000, #000 1deg 89deg, #0000 90deg) 50% / 16px 100%;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .puestos > button:active {
+    transform: none;
+  }
+}

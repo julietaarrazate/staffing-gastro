@@ -5,6 +5,7 @@ import {
   guardarSesion,
   leerSesion,
 } from "@/lib/almacen-sesion";
+import type { Cuando } from "@/lib/cuando";
 
 /**
  * Borrador del asistente de publicar (`/shifts/new`) en `sessionStorage`:
@@ -19,6 +20,7 @@ export const CLAVE_KEYS_TURNO = `${PREFIJO_BORRADOR}publicar-turno:keys`;
 
 export type CampoTurno =
   | "position"
+  | "dia"
   | "startAt"
   | "endAt"
   | "payAmount"
@@ -50,6 +52,11 @@ export interface BorradorTurno {
   city: string;
   latitude: number | null;
   longitude: number | null;
+  /** El local del comercio elegido (ADR-0063). Un borrador de antes no lo trae. */
+  locationId?: string | null;
+  /** El día y las horas sueltos: guarda un día tocado que todavía no tiene hora,
+   *  o una hora sin día, que `startAt`/`endAt` no pueden decir. */
+  cuando?: Cuando | null;
   describeText: string;
   tocados: CampoTurno[];
   /** Borrador ya creado en el servidor y lo que tiene guardado. */
@@ -148,7 +155,7 @@ export function avisoAlPublicarRetomado(status: ShiftStatus): string {
 export function hayBorradorTurno(owner: string | null): boolean {
   const b = leerSesion<Partial<BorradorTurno>>(CLAVE_BORRADOR_TURNO);
   if (!b || typeof b !== "object" || (b.owner ?? null) !== owner) return false;
-  return Boolean(b.position || b.startAt || b.payAmount || b.describeText);
+  return Boolean(b.position || b.startAt || b.cuando?.dia || b.payAmount || b.describeText);
 }
 
 /** Lee el borrador; `null` si no hay, está corrupto o es de otra cuenta. */
@@ -206,6 +213,11 @@ export function leerBorradorTurno(
     city: b.city,
     latitude: b.latitude ?? null,
     longitude: b.longitude ?? null,
+    locationId: esTexto(b.locationId) ? b.locationId : null,
+    cuando:
+      b.cuando && esTexto(b.cuando.dia) && esTexto(b.cuando.entra) && esTexto(b.cuando.sale)
+        ? { dia: b.cuando.dia, entra: b.cuando.entra, sale: b.cuando.sale }
+        : null,
     describeText: esTexto(b.describeText) ? b.describeText : "",
     tocados: Array.isArray(b.tocados) ? (b.tocados.filter(esTexto) as CampoTurno[]) : [],
     servidor: vencido ? null : servidor,

@@ -100,3 +100,99 @@
     grid-template-columns: minmax(0, 1fr);
   }
 }
+
+/* «¿Para cuándo?» con sus atajos, en «Nuevo turno». */
+.pregunta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px 12px;
+  margin: 14px 4px 0;
+}
+.pregunta > p {
+  margin: 0;
+}
+.atajos {
+  display: flex;
+  gap: 8px;
+}
+.atajos > button {
+  min-height: 44px;
+  padding: 0 16px;
+  border-radius: 10px;
+  background: rgb(255 255 255 / 0.12);
+  box-shadow: inset 0 0 0 1px rgb(255 255 255 / 0.22);
+  color: #ffffff;
+  font-size: 0.875rem;
+  font-weight: 700;
+}
+.atajos > button:active {
+  background: rgb(255 255 255 / 0.22);
+}
+/* Dentro del negro el contorno del foco va en blanco. */
+.atajos > button:focus-visible {
+  outline: 3px solid #ffffff;
+  outline-offset: 2px;
+}
+
+/* Los días que ya tienen un pedido, con el color de su sector. El papel del
+   taco es blanco también de noche. */
+.marcado[data-sector="salon"],
+.puntos > [data-sector="salon"],
+.leyenda i[data-sector="salon"] {
+  --c: var(--sector-salon);
+}
+.marcado[data-sector="cocina"],
+.puntos > [data-sector="cocina"],
+.leyenda i[data-sector="cocina"] {
+  --c: var(--sector-cocina);
+}
+.marcado[data-sector="barra"],
+.puntos > [data-sector="barra"],
+.leyenda i[data-sector="barra"] {
+  --c: var(--sector-barra);
+}
+.marcado {
+  background: linear-gradient(color-mix(in srgb, var(--c) 22%, #ffffff), color-mix(in srgb, var(--c) 22%, #ffffff))
+    center / calc(100% - 6px) calc(100% - 6px) no-repeat;
+}
+.puntos {
+  position: absolute;
+  bottom: 5px;
+  left: 0;
+  right: 0;
+  display: flex;
+  justify-content: center;
+  gap: 3px;
+  pointer-events: none;
+}
+.puntos > i {
+  width: 5px;
+  height: 5px;
+  border-radius: 50%;
+  background: var(--c);
+}
+.leyenda {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 14px;
+  margin: 8px 12px 0;
+  color: rgb(255 255 255 / 0.75);
+  font-size: 0.75rem;
+}
+.leyenda > span {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+.leyenda i {
+  width: 9px;
+  height: 9px;
+  border-radius: 3px;
+  background: color-mix(in srgb, var(--c) 70%, #ffffff);
+}
+.leyenda > b {
+  margin-left: auto;
+  font-weight: 600;
+}
