@@ -2,7 +2,8 @@ import { test, expect, type Page } from "@playwright/test";
 import AxeBuilder from "@axe-core/playwright";
 import { ANTES_DEL_TURNO, ID_TURNO as ID_TURNO_SERVIDOR, PUERTO_TURNO } from "./turno-api-simulada";
 import { ID_POR_CONFIRMAR, ID_TURNO, prepararGuardian, type Rol } from "./guardian-mocks";
-import { enDias, pasarApertura, elegirPuesto } from "./mocks";
+import { enDias, pasarApertura } from "./mocks";
+import { armarTurno, seguir as seguirTurno } from "./turno-pasos";
 import { elegirBarrio, ponerHorario, seguir, sumarPuesto } from "./evento-pasos";
 
 /**
@@ -66,15 +67,15 @@ const pestana = (nombre: RegExp, texto: string) => async (page: Page) => {
   await quieta(page);
 };
 
-/** «Publicar turno» hasta el último paso, con todo puesto: ahí está la tarjeta «Así lo van a ver». */
+/** «Publicar turno» con todo puesto (el local ya viene) y «Seguir» a la vista. */
+const turnoArmado = async (page: Page) => {
+  await armarTurno(page, { inicio: enDias(3, "20:00"), fin: enDias(3, "23:30"), pago: "48000" });
+  await expect(page.getByRole("button", { name: "Seguir", exact: true })).toBeEnabled();
+  await quieta(page);
+};
 const hastaPublicar = async (page: Page) => {
-  await elegirPuesto(page);
-  await page.locator('input[type="datetime-local"]').first().fill(enDias(3, "20:00"));
-  await page.locator('input[type="datetime-local"]').nth(1).fill(enDias(3, "23:30"));
-  await page.getByRole("button", { name: "Continuar" }).click();
-  await page.getByPlaceholder("48.000").fill("48000");
-  await page.getByRole("button", { name: "Continuar" }).click();
-  await page.locator("select").nth(1).selectOption("Palermo");
+  await turnoArmado(page);
+  await seguirTurno(page);
   await expect(page.getByRole("button", { name: "Publicar turno" })).toBeEnabled();
   await quieta(page);
 };
@@ -166,8 +167,9 @@ export const PANTALLAS: Pantalla[] = [
   { ruta: "/support/t1", rol: "trabajador", espera: "Probá con una foto" },
   // --- Comercio ---
   { ruta: "/shifts", rol: "comercio", tomates: 1, tomatesCelular: 0, porqueTomates: "En la compu, «Publicar turno». En el celular ese lugar es el «+» de la barra, que no se cuenta: los botones del Panel van claros, con el color en el ícono (Julieta, 2026-12-27).", espera: /Mozo\/a/ },
-  { ruta: "/shifts/new", rol: "comercio", espera: "Elegí el puesto a cubrir" },
-  { ruta: "/shifts/new", rol: "comercio", nombre: "· último paso", tomates: 1, espera: "Elegí el puesto a cubrir", antes: hastaPublicar },
+  { ruta: "/shifts/new", rol: "comercio", tomates: 0, porqueTomates: "«Seguir» está apagado (con su motivo) hasta tocar el día.", espera: "Contalo con tus palabras" },
+  { ruta: "/shifts/new", rol: "comercio", nombre: "· con todo", tomates: 1, espera: "Contalo con tus palabras", antes: turnoArmado },
+  { ruta: "/shifts/new", rol: "comercio", nombre: "· último paso", tomates: 1, espera: "Contalo con tus palabras", antes: hastaPublicar },
   { ruta: "/shifts/new-event", rol: "comercio", tomates: 0, porqueTomates: "«Seguir» está apagado (con su motivo) hasta armar el evento.", espera: "Sumar un puesto" },
   { ruta: "/shifts/new-event", rol: "comercio", nombre: "· con puestos", tomates: 0, porqueTomates: "«Seguir» sigue apagado: falta el día.", espera: "Sumar un puesto", antes: eventoConPuestos },
   { ruta: "/shifts/new-event", rol: "comercio", nombre: "· cuándo y dónde", tomates: 1, espera: "Sumar un puesto", antes: eventoCuando },
