@@ -38,3 +38,19 @@
   revisión: el daño es volver a ingresar.
 - El servidor no reconoce un alta de vencimiento repetida (sin
   `Idempotency-Key`): la guarda de la pantalla se pierde si se recarga.
+
+## Biblioteca actualizada para destrabar «Security» (2027-01-01)
+
+**Pedido:** Abril (tanda junta; «lo que sea mejor para el sistema»).
+
+El 1/1 salió un aviso de severidad alta para `js-yaml` 4.x anterior a la 4.3.3
+(GHSA-2xrw-5p2q-h55j, consumo de recursos sin tope). El control de bibliotecas
+de «Security» empezó a fallar en este PR y fallaría en cualquier otro: no lo
+trajo ningún cambio de acá. Se subió el `override` de `frontend/package.json`
+a `^4.3.3` y la entrada del `package-lock.json` (sólo esa: versión, dirección
+y huella, la misma que publica el registro).
+
+`js-yaml` sólo la usa la revisión de estilo (ESLint): no entra en lo que se
+publica. Comprobado en la sesión: `npm ci`, la revisión de estilo y el mismo
+script que corre GitHub (`.github/scripts/npm-audit.mjs`), que vuelve a dar
+«sin avisos de severidad alta o crítica».
