@@ -1,4 +1,4 @@
-# Administración: quién está activo ahora, y «Personas» con color por sector (#PR)
+# Administración: quién está activo ahora, y «Personas» con color por sector (#998)
 
 **Pedido:** Abril, 2026-12-29. Quería ver desde el panel quién está activo en el
 momento (dibujo 11) y que «Personas» dejara de ser «una sola cosa gris hacia abajo»,

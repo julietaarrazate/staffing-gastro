@@ -1,4 +1,4 @@
-# Acceso: hoja blanca y piezas grises con relieve (#PR)
+# Acceso: hoja blanca y piezas grises con relieve (#998)
 
 **Pedido:** Abril, 2026-12-29: en «Crear cuenta» la parte de abajo era toda gris;
 quería probarla «a la inversa», blanca, con los botones y los campos en gris. Aprobó

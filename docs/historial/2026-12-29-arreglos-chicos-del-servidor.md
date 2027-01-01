@@ -1,4 +1,4 @@
-# Cinco arreglos chicos del servidor (#PR)
+# Cinco arreglos chicos del servidor (#998)
 
 **Pedido:** Abril, 2026-12-29: cerrar antes de abrir los arreglos chicos que
 dejó anotados la auditoría, sin dejarlos para después.

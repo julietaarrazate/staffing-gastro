@@ -1,4 +1,4 @@
-# Arreglos chicos de pantallas: mail, reseña, admin, asistente y cierre de sesión (#PR)
+# Arreglos chicos de pantallas: mail, reseña, admin, asistente y cierre de sesión (#998)
 
 **Pedido:** Abril, 2026-12-29, siguiendo la auditoría antes de la beta.
 
