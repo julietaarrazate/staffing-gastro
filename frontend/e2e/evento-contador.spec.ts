@@ -2,7 +2,7 @@ import { test, expect, type Page } from "@playwright/test";
 import { blockExternalHosts, injectSession, mockEmptyNotifications, skipSplash } from "./mocks";
 
 /**
- * El contador del evento en el Panel del comercio (U083): «N/M cubiertos» no cuenta los
+ * El contador del evento en el Panel del comercio (U083): «faltan N de M» no cuenta los
  * cancelados, y «cubiertos» son los confirmados en adelante, no los asignados
  * que todavía no confirmaron.
  */
@@ -72,11 +72,13 @@ test("el contador del evento no cuenta cancelados ni asignados sin confirmar", a
     puesto("s6", "cocinero", "cancelado"),
   ]);
   await page.goto("/shifts");
-  await expect(page.getByText("2/4 cubiertos")).toBeVisible();
+  await expect(page.getByTestId("evento-estado")).toHaveText("Faltan 2 de 4");
 });
 
 test("un evento con todos los puestos cancelados no muestra contador", async ({ page }) => {
   await mockPanel(page, [puesto("s1", "mozo", "cancelado"), puesto("s2", "mozo", "cancelado")]);
   await page.goto("/shifts");
-  await expect(page.getByText(/cubiertos/)).toHaveCount(0);
+  await expect(page.getByTestId("shift-card")).toHaveCount(0);
+  await expect(page.getByRole("button", { name: /^Cancelados/ })).toBeVisible();
+  await expect(page.getByTestId("evento-panel")).toHaveCount(0);
 });

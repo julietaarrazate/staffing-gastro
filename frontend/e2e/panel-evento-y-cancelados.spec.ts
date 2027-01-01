@@ -1,0 +1,281 @@
+import { test, expect, type Page } from "@playwright/test";
+import { blockExternalHosts, injectSession, mockEmptyNotifications, setTheme, skipSplash } from "./mocks";
+
+/**
+ * El Panel del comercio: el evento es una sola tarjeta que se abre, y los
+ * cancelados van en un renglón al final
+ * (docs/historial/2027-01-01-panel-evento-que-se-abre-y-cancelados.md).
+ * Reloj fijo: domingo 27/12/2026 al mediodía (la semana del 21 al 27).
+ */
+const SESSION = { id: "u-e", email: "e@oido.test", full_name: "Julieta Demo", role: "employer", status: "activo", is_active: true, is_verified: true };
+const json = (body: unknown) => ({ status: 200, contentType: "application/json", body: JSON.stringify(body) });
+const AHORA = new Date("2026-12-27T12:00:00-03:00");
+
+function turno(id: string, status: string, position: string, dia: string, extra: Record<string, unknown> = {}) {
+  return {
+    id,
+    company_id: "c1",
+    position,
+    quantity: 1,
+    start_at: `${dia}T20:00:00-03:00`,
+    end_at: `${dia}T23:30:00-03:00`,
+    pay_amount: position === "bartender" ? "60000" : "50000",
+    currency: "ARS",
+    tips: false,
+    meal: false,
+    dress_code: null,
+    urgent: false,
+    address: null,
+    city: "Palermo, CABA",
+    latitude: null,
+    longitude: null,
+    title: null,
+    description: null,
+    status,
+    worker_profile_id: null as string | null,
+    event_id: null,
+    event_name: null,
+    created_at: "2026-12-01T12:00:00-03:00",
+    company_name: "Bar Lavalle",
+    company_logo_url: null,
+    ...extra,
+  };
+}
+const delEvento = (id: string, status: string, position: string, dia: string, nombre?: string, extra: Record<string, unknown> = {}) =>
+  turno(id, status, position, dia, {
+    event_id: "e1",
+    event_name: "Aperol",
+    ...(nombre ? { worker_profile_id: `w-${id}`, worker_name: nombre } : {}),
+    ...extra,
+  });
+
+const SIN_NADIE = (dia: string) => [
+  delEvento("m1", "buscando_personal", "mozo", dia),
+  delEvento("m2", "buscando_personal", "mozo", dia),
+  delEvento("m3", "buscando_personal", "mozo", dia),
+  delEvento("b1", "buscando_personal", "bartender", dia),
+  delEvento("b2", "buscando_personal", "bartender", dia, undefined, { pending_applicants_count: 2 }),
+];
+const CON_GENTE = (dia: string) => [
+  delEvento("m1", "confirmado", "mozo", dia, "Ana Soto"),
+  delEvento("m2", "confirmado", "mozo", dia, "Lucas Paz"),
+  delEvento("m3", "buscando_personal", "mozo", dia),
+  delEvento("b1", "confirmado", "bartender", dia, "Tomás Ruiz"),
+  delEvento("b2", "confirmado", "bartender", dia, "Tina Urquiza"),
+];
+const CANCELADOS = [
+  turno("c1", "no_cubierto", "bachero", "2026-12-22"),
+  turno("c2", "cancelado", "mozo", "2026-12-23"),
+  turno("c3", "cancelado", "cocinero", "2026-12-25"),
+];
+
+async function abrir(page: Page, turnos: () => unknown[], url = "/shifts") {
+  await page.clock.setFixedTime(AHORA);
+  await injectSession(page);
+  await skipSplash(page);
+  await blockExternalHosts(page);
+  await page.route("**/api/v1/**", (r) => (r.request().method() === "GET" ? r.fulfill(json([])) : r.continue()));
+  await mockEmptyNotifications(page);
+  await page.route("**/api/v1/auth/me", (r) => r.fulfill(json(SESSION)));
+  await page.route("**/api/v1/shifts/me", (r) => r.fulfill(json(turnos())));
+  await page.goto(url);
+  await expect(page.getByTestId((page.viewportSize()?.width ?? 0) >= 1024 ? "panel-compu" : "panel-cielo")).toBeVisible();
+}
+
+const evento = (page: Page) => page.getByTestId("evento-panel");
+const cabeza = (page: Page) => evento(page).getByRole("button", { name: /^DIC|Aperol/ }).first();
+const puesto = (page: Page, cual: string) => evento(page).locator(`[data-puesto="${cual}"]`);
+const tarjetas = (page: Page) => page.getByTestId("shift-card");
+const cancelados = (page: Page) => page.getByTestId("panel-cancelados");
+
+test("el evento es una tarjeta cerrada; abierta muestra un renglón por puesto, el total y sus acciones", async ({ page }) => {
+  await abrir(page, () => SIN_NADIE("2026-12-27"));
+  await expect(evento(page)).toHaveCount(1);
+  await expect(cabeza(page)).toContainText("Aperol");
+  await expect(cabeza(page)).toContainText("domingo 27 · 20:00 → 23:30");
+  await expect(page.getByTestId("evento-estado")).toHaveText("Buscando · faltan 5 de 5");
+  await expect(cabeza(page)).toHaveAttribute("aria-expanded", "false");
+  // Los que buscan no se repiten como tarjetas, ni se ve lo de adentro.
+  await expect(tarjetas(page)).toHaveCount(0);
+  await expect(page.getByRole("button", { name: "Cancelar el evento Aperol" })).toHaveCount(0);
+  await expect(page.getByTestId("dia-vacio")).toHaveCount(0);
+
+  await cabeza(page).click();
+  await expect(cabeza(page)).toHaveAttribute("aria-expanded", "true");
+  await expect(puesto(page, "mozo")).toContainText("$50.000 c/u");
+  await expect(puesto(page, "mozo")).toContainText("0 de 3");
+  await expect(puesto(page, "mozo")).toContainText("faltan 3");
+  await expect(puesto(page, "bartender")).toContainText("0 de 2");
+  await expect(page.getByTestId("evento-total")).toHaveText("$270.000");
+  await expect(evento(page)).toContainText("por 5 personas");
+  await expect(evento(page)).toContainText("Palermo, CABA");
+  await expect(evento(page).getByRole("link", { name: "Ver postulantes" })).toHaveAttribute("href", "/shifts/b2/candidates");
+  await expect(evento(page).getByRole("button", { name: "Cancelar el evento Aperol" })).toBeVisible();
+
+  // Cada puesto se abre con las acciones de siempre, sobre el primero que busca.
+  await puesto(page, "mozo").getByRole("button", { name: /Mozo\/a/ }).click();
+  await expect(puesto(page, "mozo").getByRole("link", { name: /Elegir a alguien/ })).toHaveAttribute("href", "/shifts/m1/candidates");
+  await puesto(page, "mozo").getByRole("button", { name: "Más acciones" }).click();
+  await expect(page.getByRole("dialog").getByRole("button", { name: /Cancelar/ })).toBeVisible();
+});
+
+test("en el evento de una semana que viene: bajo «Más adelante», sin repetir los puestos, y la semana vacía en una línea", async ({ page }) => {
+  await abrir(page, () => SIN_NADIE("2026-12-31"));
+  const mas = page.getByTestId("mas-adelante");
+  await expect(mas.getByRole("heading", { name: /Más adelante/ })).toHaveText("Más adelante· 1 evento");
+  await expect(mas.getByTestId("evento-panel")).toHaveCount(1);
+  await expect(mas.locator(".mas-adelante-fila")).toHaveCount(0);
+  await expect(page.getByTestId("dia-vacio")).toHaveText("Esta semana no hay turnos");
+  // En su semana, la tarjeta es la primera y ya no está «Más adelante».
+  await page.getByRole("button", { name: /^Semana siguiente/ }).click();
+  await expect(evento(page)).toHaveCount(1);
+  await expect(page.getByTestId("mas-adelante")).toHaveCount(0);
+  await expect(page.getByTestId("dia-vacio")).toHaveCount(0);
+  // Y no aparece suelta en otra semana.
+  await page.getByRole("button", { name: /^Semana siguiente/ }).click();
+  await expect(evento(page)).toHaveCount(0);
+});
+
+test("con gente: caras, «Completo» en su puesto y las tarjetas de siempre con el nombre del evento", async ({ page }) => {
+  await abrir(page, () => CON_GENTE("2026-12-27"));
+  await expect(page.getByTestId("evento-estado")).toHaveText("Falta 1 de 5");
+  await expect(tarjetas(page)).toHaveCount(4);
+  await expect(tarjetas(page).first()).toContainText("Aperol");
+  await cabeza(page).click();
+  await expect(puesto(page, "mozo")).toContainText("2 de 3");
+  await expect(puesto(page, "mozo")).toContainText("Confirmaron: Ana Soto, Lucas Paz.");
+  await expect(puesto(page, "bartender")).toContainText("Completo");
+  // Un puesto completo no se abre.
+  await expect(puesto(page, "bartender").getByRole("button")).toHaveCount(0);
+});
+
+test("en «Más adelante», con gente ya elegida, «Ver esa semana» lleva a sus tarjetas", async ({ page }) => {
+  await abrir(page, () => CON_GENTE("2026-12-31"));
+  await cabeza(page).click();
+  await evento(page).getByRole("button", { name: "Ver esa semana" }).click();
+  await expect(page.getByTestId("semana-tira")).toContainText("28 dic – 3 ene");
+  await expect(tarjetas(page)).toHaveCount(4);
+});
+
+test("?tab=buscando abre el evento que tiene puestos buscando", async ({ page }) => {
+  await abrir(page, () => SIN_NADIE("2026-12-31"), "/shifts?tab=buscando");
+  await expect(page.getByTestId("semana-tira")).toContainText("28 dic – 3 ene");
+  await expect(cabeza(page)).toHaveAttribute("aria-expanded", "true");
+  await expect(puesto(page, "mozo")).toBeInViewport();
+});
+
+test("un aviso de un turno que está adentro del evento lo abre en su puesto, y actúa sobre ese turno", async ({ page }) => {
+  await abrir(page, () => SIN_NADIE("2026-12-27"), "/shifts?turno=b2");
+  await expect(cabeza(page)).toHaveAttribute("aria-expanded", "true");
+  const renglon = page.locator('[data-shift-id="b2"]');
+  await expect(renglon).toBeInViewport();
+  await expect(renglon.getByRole("link", { name: /Elegir a alguien/ })).toHaveAttribute("href", "/shifts/b2/candidates");
+});
+
+test("los cancelados van en un renglón cerrado; se abre, y tocar uno muestra su tarjeta con «Más»", async ({ page }) => {
+  await abrir(page, () => CANCELADOS);
+  await expect(page.getByTestId("dia-vacio")).toHaveText("Esta semana no hay turnos");
+  await expect(tarjetas(page)).toHaveCount(0);
+  const renglon = cancelados(page).getByRole("button", { name: /^Cancelados/ });
+  await expect(renglon).toHaveText("Cancelados3");
+  await expect(renglon).toHaveAttribute("aria-expanded", "false");
+  await expect(page.getByTestId("cancelado-renglon")).toHaveCount(0);
+
+  await renglon.click();
+  const filas = page.getByTestId("cancelado-renglon");
+  await expect(filas).toHaveCount(3);
+  await expect(filas.nth(0)).toContainText("mar 22");
+  await expect(filas.nth(0)).toContainText("No cubierto");
+  await expect(filas.nth(1)).toContainText("Cancelado");
+  await expect(filas.nth(1)).toContainText("$50.000");
+  await expect(tarjetas(page)).toHaveCount(0);
+
+  await filas.nth(1).getByRole("button").click();
+  await expect(tarjetas(page)).toHaveCount(1);
+  await expect(tarjetas(page).getByRole("button", { name: "Más acciones" })).toBeVisible();
+});
+
+test("después de cancelar un turno, el renglón queda cerrado", async ({ page }) => {
+  let turnos = [turno("h1", "publicado", "mozo", "2026-12-27")];
+  await abrir(page, () => turnos);
+  await page.route("**/api/v1/shifts/h1", (r) => r.fulfill(json(turnos[0])));
+  await page.route("**/api/v1/shifts/h1/cancel", (r) => {
+    turnos = [{ ...turnos[0], status: "cancelado" }];
+    return r.fulfill(json(turnos[0]));
+  });
+  await page.getByRole("button", { name: "Más acciones" }).click();
+  await page.getByRole("dialog").getByRole("button", { name: /Cancelar/ }).click();
+  await page.getByRole("button", { name: "Sí, cancelar turno" }).click();
+  await expect(cancelados(page).getByRole("button", { name: /^Cancelados/ })).toHaveAttribute("aria-expanded", "false");
+  await expect(tarjetas(page)).toHaveCount(0);
+});
+
+test("?tab=cancelado abre el renglón, y ?turno= de un cancelado muestra su tarjeta", async ({ page }) => {
+  await abrir(page, () => CANCELADOS, "/shifts?tab=cancelado");
+  await expect(cancelados(page).getByRole("button", { name: /^Cancelados/ })).toHaveAttribute("aria-expanded", "true");
+  await page.goto("/shifts?turno=c3");
+  await expect(page.locator('[data-testid="shift-card"][data-shift-id="c3"]')).toBeInViewport();
+});
+
+test("el cancelado que falta pagar no baja al renglón", async ({ page }) => {
+  const falta = turno("p1", "cancelado", "mozo", "2026-12-24", {
+    worker_name: "Ana Soto",
+    worker_profile_id: "w1",
+    check_in_at: "2026-12-24T20:05:00-03:00",
+  });
+  await abrir(page, () => [falta, ...CANCELADOS]);
+  await expect(tarjetas(page)).toHaveCount(1);
+  await expect(tarjetas(page).getByRole("button", { name: "Marcar como pagado" })).toBeVisible();
+  await expect(cancelados(page).getByRole("button", { name: /^Cancelados/ })).toHaveText("Cancelados3");
+  const arriba = (await tarjetas(page).boundingBox())!;
+  expect(arriba.y).toBeLessThan((await cancelados(page).boundingBox())!.y);
+});
+
+test("sin nada más en la pantalla queda el vacío grande con «Repetir»", async ({ page }) => {
+  await abrir(page, () => [turno("v1", "pagado", "mozo", "2026-12-14", { worker_name: "Ana Soto" })]);
+  await expect(page.getByTestId("dia-vacio")).toContainText("Nada en esta semana");
+  await expect(page.getByTestId("panel-repetir")).toBeVisible();
+});
+
+test("la semana vacía en una línea no pierde «Repetir»", async ({ page }) => {
+  await abrir(page, () => [turno("v1", "pagado", "mozo", "2026-12-14", { worker_name: "Ana Soto" }), ...CANCELADOS]);
+  await expect(page.getByTestId("dia-vacio")).toHaveText("Esta semana no hay turnos");
+  await expect(page.getByTestId("panel-repetir")).toBeVisible();
+});
+
+test("en la compu: la tarjeta del evento y los cancelados plegados al final de «Esta semana»", async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 900 });
+  await abrir(page, () => [...SIN_NADIE("2026-12-27"), ...CANCELADOS]);
+  const semana = page.getByTestId("panel-semana-compu");
+  await expect(semana.getByTestId("evento-panel")).toHaveCount(1);
+  await expect(semana.getByTestId("shift-card")).toHaveCount(0);
+  await expect(semana.getByRole("button", { name: /^Cancelados/ })).toHaveAttribute("aria-expanded", "false");
+  await cabeza(page).click();
+  await puesto(page, "mozo").getByRole("button", { name: /Mozo\/a/ }).click();
+  await expect(puesto(page, "mozo").getByRole("link", { name: /Elegir a alguien/ })).toBeVisible();
+  await semana.getByRole("button", { name: /^Cancelados/ }).click();
+  await semana.getByTestId("cancelado-renglon").first().getByRole("button").click();
+  await expect(semana.getByTestId("shift-card")).toHaveCount(1);
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
+});
+
+for (const theme of ["light", "dark"] as const) {
+  test(`${theme} a 320 px con la letra grande: abierto, nada se sale y todo mide 44 px o más`, async ({ page }) => {
+    await page.setViewportSize({ width: 320, height: 800 });
+    await setTheme(page, theme);
+    await abrir(page, () => [...CON_GENTE("2026-12-27"), ...CANCELADOS]);
+    await page.evaluate(() => (document.documentElement.style.fontSize = "150%"));
+    await cabeza(page).click();
+    await puesto(page, "mozo").getByRole("button", { name: /Mozo\/a/ }).click();
+    await cancelados(page).getByRole("button", { name: /^Cancelados/ }).click();
+    expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
+    for (const boton of [
+      cabeza(page),
+      puesto(page, "mozo").getByRole("button", { name: /Mozo\/a/ }),
+      page.getByRole("button", { name: "Cancelar el evento Aperol" }),
+      page.getByTestId("cancelado-renglon").first().getByRole("button"),
+    ]) {
+      expect((await boton.boundingBox())!.height).toBeGreaterThanOrEqual(44);
+    }
+  });
+}

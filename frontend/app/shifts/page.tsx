@@ -11,7 +11,9 @@ import { useRequireAuth } from "@/lib/use-require-auth";
 import { useIdempotencyKeys } from "@/lib/idempotency";
 import { TAP_SETTLE_MS, useTapGuard } from "@/lib/use-tap-guard";
 import { useLiveRefresh } from "@/lib/live-refresh";
-import { coberturaPorEvento } from "@/lib/evento-cobertura";
+import { eventosDelPanel, type EventoDelPanel } from "@/lib/eventos-del-panel";
+import EventoPanel from "@/components/employer/EventoPanel";
+import CanceladosPanel from "@/components/employer/CanceladosPanel";
 import { SIN_TURNOS, conCarga, type TurnosDelPanel } from "@/lib/historial-del-panel";
 import { useHistorialDelPanel } from "@/lib/use-historial-del-panel";
 import {
@@ -37,13 +39,14 @@ import {
   resumenPanel,
   tituloDelDia,
   turnosEnLaVista,
+  vaAlRenglonDeCancelados,
   type Family,
 } from "@/lib/panel-comercio";
 import { claveDeVista, claveDiaArgentina, diaEnPalabras, semanaArgentina, semanasHasta, turnosPorDia } from "@/lib/semana";
 import { useNow } from "@/lib/use-now";
 import { formatPayCompact } from "@/lib/pay";
 import { formatShiftStartPhrase } from "@/lib/datetime";
-import { SKILL_LABELS, STATUS_LABELS, Shift, type MyReview } from "@/lib/types";
+import { SKILL_LABELS, STATUS_LABELS, Shift, type MyReview, type WorkerSkill } from "@/lib/types";
 import SemanaTira from "@/components/SemanaTira";
 import MasAdelante, { type FilaFutura } from "@/components/MasAdelante";
 import { CLASE_TONO, TONO_ESTADO } from "@/components/worker/TurnoSuave";
@@ -70,7 +73,7 @@ import dynamic from "next/dynamic";
 import type { TourStep } from "@/components/GuidedTour";
 import { useTourPendiente } from "@/lib/use-tour-pendiente";
 import { medir } from "@/lib/analitica";
-import { CalendarPlusIcon, HeartIcon, PlusIcon } from "@/components/icons";
+import { CalendarIcon, CalendarPlusIcon, HeartIcon, PlusIcon } from "@/components/icons";
 import Link from "next/link";
 import { Button, CardSkeletons, DibujoAlmanaque, ErrorBanner, Modal, Skeleton, useToast } from "@/components/ui";
 
@@ -92,7 +95,9 @@ const TITULO_GRUPO: Record<Family, string> = {
   buscando: "Buscando personal",
   en_marcha: "En marcha",
   terminado: "Terminados",
-  cancelado: "Cancelados",
+  // Acá sólo queda el cancelado al que falta pagarle lo trabajado (o con un
+  // problema abierto); el resto va al renglón «Cancelados» (`CanceladosPanel`).
+  cancelado: "Falta pagar",
 };
 
 /** Pedido de Julieta: el comercio no tenía nada parecido al mini-tour que ya
@@ -256,6 +261,17 @@ function MyShiftsPanel() {
   const turnoParam = searchParams.get("turno");
   const turnoHandledRef = useRef<string | null>(null);
   const [resaltado, setResaltado] = useState<string | null>(null);
+  // Lo que está abierto: los eventos, sus puestos («evento:puesto») y el
+  // renglón de los cancelados. Todo nace cerrado; un enlace abre lo suyo.
+  const [eventosAbiertos, setEventosAbiertos] = useState<Record<string, boolean>>({});
+  const [puestosAbiertos, setPuestosAbiertos] = useState<Record<string, boolean>>({});
+  const [enfocado, setEnfocado] = useState<string | null>(null);
+  const [canceladosAbiertos, setCanceladosAbiertos] = useState(false);
+  const [canceladoAbierto, setCanceladoAbierto] = useState<string | null>(null);
+  const cerrarCancelados = () => {
+    setCanceladosAbiertos(false);
+    setCanceladoAbierto(null);
+  };
   const [error, setError] = useState<string | null>(null);
   // La cuenta del comercio todavía no tiene perfil (se cortó la bienvenida):
   // en vez del error del backend, el cartel que lleva a completarlo.
@@ -657,6 +673,17 @@ function MyShiftsPanel() {
   const semana = semanaArgentina(now, semanaOffset);
   const dia = diaElegido && semana.some((d) => d.clave === diaElegido) ? diaElegido : null;
   const vistos = turnosEnLaVista(shifts, semana, dia, now);
+  // Los eventos van como una tarjeta (`EventoPanel`) que representa a sus
+  // puestos que siguen buscando: esos no se repiten en la lista.
+  const eventos = useMemo(() => eventosDelPanel(shifts, now), [shifts, now]);
+  const enLaSemana = new Set(semana.map((d) => d.clave));
+  const eventosEnVista = eventos.filter((e) => (dia ? e.clave === dia : enLaSemana.has(e.clave)));
+  const absorbidos = new Set(eventos.flatMap((e) => [...e.absorbidos]));
+  // Los cancelados que ya no piden nada van a su renglón, al final.
+  const cancelados = vistos
+    .filter((s) => vaAlRenglonDeCancelados(s, nowMs))
+    .sort((a, b) => new Date(a.start_at).getTime() - new Date(b.start_at).getTime());
+  const tarjetas = vistos.filter((s) => !absorbidos.has(s.id) && !vaAlRenglonDeCancelados(s, nowMs));
   // Agrupa por familia lo que se ve; la lista y los títulos leen de acá.
   const families = (() => {
     const grouped: Record<Family, Shift[]> = {
@@ -666,7 +693,7 @@ function MyShiftsPanel() {
       terminado: [],
       cancelado: [],
     };
-    for (const shift of vistos) grouped[familyOf(shift.status)].push(shift);
+    for (const shift of tarjetas) grouped[familyOf(shift.status)].push(shift);
     return grouped;
   })();
   const claveInicio = semana[0].clave;
@@ -677,7 +704,14 @@ function MyShiftsPanel() {
   const hayAntes = turnos.desde !== null || shifts.some((s) => claveDeVista(s, now) < claveInicio);
   const conteoPorDia = useMemo(() => turnosPorDia(shifts.map((s) => claveDeVista(s, now))), [shifts, now]);
   // «Más adelante»: lo de semanas que vienen, los que buscan personal primero.
-  const futuros: FilaFutura[] = ordenMasAdelante(shifts, claveFin).map((s) => ({
+  // Los eventos van arriba como tarjeta y sus puestos no se repiten en filas.
+  const eventosDespues = eventos.filter((e) => e.clave > claveFin);
+  const deEventoDespues = new Set(eventosDespues.flatMap((e) => [...e.deSuSemana]));
+  const despues = ordenMasAdelante(shifts, claveFin);
+  // El día del más cercano de todo lo que viene (para «Ver el próximo turno»).
+  const proximoDiaDespues = despues.map((s) => claveDiaArgentina(s.start_at)).sort()[0];
+  const filasDespues = despues.filter((s) => !deEventoDespues.has(s.id) && !absorbidos.has(s.id));
+  const futuros: FilaFutura[] = filasDespues.map((s) => ({
     id: s.id,
     clave: claveDiaArgentina(s.start_at),
     puesto: SKILL_LABELS[s.position],
@@ -686,6 +720,7 @@ function MyShiftsPanel() {
     pago: formatPayCompact(s),
   }));
   const irADia = (clave: string) => {
+    cerrarCancelados();
     setSemanaOffset(semanasHasta(clave, now));
     setDiaElegido(clave);
     window.scrollTo({ top: 0 });
@@ -695,12 +730,23 @@ function MyShiftsPanel() {
   const [filaPendiente, setFilaPendiente] = useState<string | null>(null);
   const verTurno = useCallback(
     (shift: Shift) => {
-      const clave = claveDeVista(shift, now);
+      // Si lo representa la tarjeta de un evento, va a la tarjeta y la abre.
+      const evento = eventos.find((e) => e.absorbidos.has(shift.id));
+      if (evento) {
+        setEventosAbiertos((a) => ({ ...a, [evento.id]: true }));
+        setPuestosAbiertos((a) => ({ ...a, [`${evento.id}:${shift.position}`]: true }));
+        setEnfocado(shift.id);
+      }
+      if (vaAlRenglonDeCancelados(shift, now.getTime())) {
+        setCanceladosAbiertos(true);
+        setCanceladoAbierto(shift.id);
+      }
+      const clave = evento ? evento.clave : claveDeVista(shift, now);
       setSemanaOffset(semanasHasta(clave, now));
       setDiaElegido(clave);
       setFilaPendiente(shift.id);
     },
-    [now]
+    [now, eventos]
   );
   useEffect(() => {
     // Si esa semana todavía está llegando, espera.
@@ -771,23 +817,27 @@ function MyShiftsPanel() {
     router.replace(qs ? `${pathname}?${qs}` : pathname, { scroll: false });
   }, [grupoParam, loading, error, sinPerfil, shifts, now, router, pathname, searchParams]);
 
-  // Ya dibujada la semana, baja hasta el grupo.
+  // Ya dibujada la semana, baja hasta el grupo. Lo que está adentro de algo
+  // cerrado (los cancelados, los puestos de un evento) se abre solo.
   useEffect(() => {
     if (!grupoPendiente) return;
-    const el = document.querySelector(`[data-family="${grupoPendiente}"]`);
+    if (grupoPendiente === "cancelado") setCanceladosAbiertos(true);
+    const evento =
+      grupoPendiente === "buscando"
+        ? eventos.find((e) => e.absorbidos.size > 0 && semana.some((d) => d.clave === e.clave))
+        : undefined;
+    if (evento) setEventosAbiertos((a) => ({ ...a, [evento.id]: true }));
+    const el = evento
+      ? document.querySelector(`[data-evento="${evento.id}"]`)
+      : document.querySelector(`[data-family="${grupoPendiente}"]`);
     if (el) {
       const reduce = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
       el.scrollIntoView({ block: "start", behavior: reduce ? "auto" : "smooth" });
     }
     setGrupoPendiente(null);
+    // Sólo cuando llega el enlace o cambia lo que se ve; `eventos` y `semana` son de ese dibujo.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [grupoPendiente, semanaOffset, dia]);
-
-  // Progreso de cobertura por evento (publicación masiva, /shifts/new-event):
-  // cruza TODAS las familias — un evento de 6 roles puede tener 4 ya
-  // confirmados y 2 todavía buscando, repartidos en pestañas distintas. No
-  // cuenta los cancelados; «cubiertos» son los confirmados en adelante
-  // (`lib/evento-cobertura.ts`).
-  const eventGroups = useMemo(() => coberturaPorEvento(shifts), [shifts]);
 
   const cancelCopy = cancelConfirmCopy(
     confirmCancelId ? shifts.find((s) => s.id === confirmCancelId) : undefined
@@ -826,38 +876,79 @@ function MyShiftsPanel() {
     if (cargado) medirCubiertos(shifts);
   }, [cargado, shifts]);
 
-  // Los eventos con su cobertura y «Cancelar» (U084): arriba de la lista en el
-  // celular y en la tarjeta «Esta semana» en la compu (`compu`).
-  const eventos = (compu: boolean) =>
-    !loading && !error && !sinPerfil && eventGroups.length > 0 ? (
-      <div className={compu ? "mb-4 space-y-2.5" : "mt-4 space-y-2.5"}>
-        {eventGroups.map((event) => (
-          <div key={event.eventId} className="turno-fila flex items-center justify-between gap-3 px-4 py-3">
-            <p className="min-w-0 flex-1 truncate text-sm font-semibold text-ink">{event.name}</p>
-            <span
-              className={`shrink-0 rounded-full px-2.5 py-1 text-xs font-bold ${
-                event.covered === event.total
-                  ? "bg-success-tint text-success-text"
-                  : "bg-primary-tint text-primary-text"
-              }`}
-            >
-              {event.covered}/{event.total} cubiertos
-            </span>
-            {shifts.some((s) => s.event_id === event.eventId && isCancellable(s, nowMs)) && (
-              <button
-                type="button"
-                onClick={() => void askCancelEvent(event.eventId)}
-                disabled={busy !== null || tapGuard.locked}
-                aria-label={`Cancelar el evento ${event.name}`}
-                className="-my-2 -mr-2 min-h-[44px] shrink-0 rounded-full px-2 text-sm font-semibold text-danger-text hover:underline disabled:opacity-50"
-              >
-                Cancelar
-              </button>
-            )}
-          </div>
-        ))}
-      </div>
-    ) : null;
+  // Las tarjetas, con las acciones de siempre (celular y compu).
+  const accionesDe = (shift: Shift, compacta = false) => (
+    <ShiftActions
+      compacta={compacta}
+      shift={shift}
+      hecho={hecho?.id === shift.id ? hecho.palabra : null}
+      busy={busy}
+      locked={tapGuard.locked}
+      onRun={run}
+      onMarkPaid={() => askMarkPaid(shift.id)}
+      onNoShow={() => setConfirmNoShowId(shift.id)}
+      onYaLlego={(aHorario) => void yaLlego(shift.id, aHorario)}
+      onLlegadaAvisada={(llego) => void responderLlegada(shift.id, llego)}
+      onOtraPersona={() => void tapGuard.run(() => setConfirmUnassignId(shift.id))}
+      onCancel={() => void askCancel(shift.id)}
+      onChanged={() => load({ silent: true })}
+    />
+  );
+  const tarjetaDe = (shift: Shift) => (
+    <TurnoPanel key={shift.id} shift={shift} resaltado={resaltado === shift.id}>
+      {accionesDe(shift)}
+      {/* Lo que dijo del cobro, si lo canceló con la persona ya en el local. */}
+      {canceladoTrasLaLlegada(shift) && cobroParaElComercio(shift) && (
+        <div className="mt-3">
+          <CobroEnElTurno shift={shift} />
+        </div>
+      )}
+      {(shift.status === "finalizado" || shift.status === "pagado") && (
+        <div className="mt-3 flex flex-col gap-2">
+          <CobroEnElTurno shift={shift} />
+          <ReviewBox
+            shiftId={shift.id}
+            cierraEl={shift.review_closes_at}
+            miResena={shift.my_review}
+            onCalificado={(r) => calificado(shift.id, r)}
+            preguntarLlegada={shift.asks_arrival_at_close === true}
+            minutosTarde={shift.arrival_late_minutes ?? null}
+            onLlegadaRespondida={llegadaRespondida}
+          />
+        </div>
+      )}
+    </TurnoPanel>
+  );
+  const eventoDe = (evento: EventoDelPanel, compu: boolean, despuesDeLaSemana = false) => (
+    <EventoPanel
+      key={evento.id}
+      compu={compu}
+      evento={evento}
+      abierto={eventosAbiertos[evento.id] === true}
+      onAbierto={(v) => setEventosAbiertos((a) => ({ ...a, [evento.id]: v }))}
+      puestoAbierto={(puesto: WorkerSkill) => puestosAbiertos[`${evento.id}:${puesto}`] === true}
+      onPuesto={(puesto, v) => setPuestosAbiertos((a) => ({ ...a, [`${evento.id}:${puesto}`]: v }))}
+      enfocado={enfocado}
+      resaltado={resaltado}
+      acciones={(shift) => accionesDe(shift, compu)}
+      puedeCancelar={busy === null && !tapGuard.locked}
+      onCancelar={() => void askCancelEvent(evento.id)}
+      onVerSemana={despuesDeLaSemana ? () => irADia(evento.clave) : undefined}
+    />
+  );
+  // La semana sin otra cosa que lo cancelado cuenta como vacía. Se dice en una
+  // línea cuando abajo hay algo para mirar; si no, el vacío grande.
+  const semanaVacia = tarjetas.length === 0 && eventosEnVista.length === 0;
+  const conRepetir = !dia && semanaOffset >= 0 && elUltimo !== null;
+  const algoAbajo =
+    eventosDespues.length > 0 || futuros.length > 0 || cancelados.length > 0 || (borrador && conRepetir);
+  const lineaVacia = dia
+    ? dia === claveDiaArgentina(now)
+      ? "Hoy no hay turnos"
+      : `Nada el ${diaEnPalabras(dia)}`
+    : semanaOffset === 0
+      ? "Esta semana no hay turnos"
+      : "Esa semana no hay turnos";
 
   return (
     // Desde el 2026-11-20 el panel lleva la dirección suave (ADR-0028,
@@ -888,41 +979,38 @@ function MyShiftsPanel() {
           semana={semana}
           semanaOffset={semanaOffset}
           dia={dia}
-          vistos={vistos}
+          vistos={tarjetas}
           conteoPorDia={conteoPorDia}
           hayAntes={hayAntes}
           historial={historial}
           futuros={futuros}
-          onElegirDia={setDiaElegido}
+          onElegirDia={(clave) => {
+            cerrarCancelados();
+            setDiaElegido(clave);
+          }}
           onSemana={(paso) => {
+            cerrarCancelados();
             setSemanaOffset((o) => o + paso);
             setDiaElegido(null);
           }}
           onVolver={() => {
+            cerrarCancelados();
             setSemanaOffset(0);
             setDiaElegido(null);
           }}
           irADia={irADia}
           verTurno={verTurno}
           resaltado={resaltado}
-          eventos={eventos(true)}
-          acciones={(shift) => (
-            <ShiftActions
-              compacta
-              shift={shift}
-              hecho={hecho?.id === shift.id ? hecho.palabra : null}
-              busy={busy}
-              locked={tapGuard.locked}
-              onRun={run}
-              onMarkPaid={() => askMarkPaid(shift.id)}
-              onNoShow={() => setConfirmNoShowId(shift.id)}
-              onYaLlego={(aHorario) => void yaLlego(shift.id, aHorario)}
-              onLlegadaAvisada={(llego) => void responderLlegada(shift.id, llego)}
-              onOtraPersona={() => void tapGuard.run(() => setConfirmUnassignId(shift.id))}
-              onCancel={() => void askCancel(shift.id)}
-              onChanged={() => load({ silent: true })}
-            />
-          )}
+          eventos={eventosEnVista.map((e) => eventoDe(e, true))}
+          eventosDespues={eventosDespues.map((e) => eventoDe(e, true, true))}
+          cuantosEventos={eventosEnVista.length}
+          cuantosDespues={eventosDespues.length}
+          cancelados={cancelados}
+          canceladosAbiertos={canceladosAbiertos}
+          onCancelados={setCanceladosAbiertos}
+          canceladoAbierto={canceladoAbierto}
+          onCancelado={setCanceladoAbierto}
+          acciones={(shift) => accionesDe(shift, true)}
           cobro={(shift) =>
             shift.status === "finalizado" || shift.status === "pagado" || canceladoTrasLaLlegada(shift) ? (
               <CobroEnElTurno shift={shift} />
@@ -969,15 +1057,20 @@ function MyShiftsPanel() {
                 ancha
                 turnosPorDia={conteoPorDia}
                 elegido={dia}
-                onElegir={setDiaElegido}
+                onElegir={(clave) => {
+                  cerrarCancelados();
+                  setDiaElegido(clave);
+                }}
                 onSemana={(paso) => {
+                  cerrarCancelados();
                   setSemanaOffset((o) => o + paso);
                   setDiaElegido(null);
                 }}
                 esActual={semanaOffset === 0}
                 hayAntes={hayAntes}
-                hayDespues={futuros.length > 0}
+                hayDespues={futuros.length > 0 || eventosDespues.length > 0}
                 onVolver={() => {
+                  cerrarCancelados();
                   setSemanaOffset(0);
                   setDiaElegido(null);
                 }}
@@ -1098,8 +1191,6 @@ function MyShiftsPanel() {
         </section>
         </>
       )}
-      {eventos(false)}
-
       {!loading && !error && !sinPerfil && shifts.length > 0 && (
         <>
           {/* Las familias se acomodan en la MISMA grilla que las filas, y
@@ -1109,7 +1200,27 @@ function MyShiftsPanel() {
               tarjeta de 360px y media pantalla vacía, grupo tras grupo
               (auditoría visual 2026-09-24, A3). Ahora dos familias de un
               turno cada una comparten fila, cada una con su título. */}
-          {vistos.length === 0 && !historial.falta && (
+          {eventosEnVista.length > 0 && (
+            <div className="mt-4 flex flex-col gap-2.5">{eventosEnVista.map((e) => eventoDe(e, false))}</div>
+          )}
+          {semanaVacia && !historial.falta && algoAbajo && (
+            <>
+              <p
+                data-testid="dia-vacio"
+                role="status"
+                className="mt-4 flex items-center gap-2 px-1 text-sm text-ink-soft"
+              >
+                <CalendarIcon size={18} aria-hidden className="shrink-0" />
+                {lineaVacia}
+              </p>
+              {conRepetir && (
+                <div className="mt-3 md:max-w-xl">
+                  <RepetirTurno shift={elUltimo!} borrador={borrador} />
+                </div>
+              )}
+            </>
+          )}
+          {semanaVacia && !historial.falta && !algoAbajo && (
             // Desde `lg` (ADR-0032, revisión del 2026-11-30) el vacío se
             // compone en su columna: el dibujo grande, el título, qué viene
             // (o qué fue) y, con la semana entera vacía, las acciones. En el
@@ -1138,13 +1249,11 @@ function MyShiftsPanel() {
                   >
                     <PlusIcon size={18} /> Publicar turno
                   </Link>
-                  {futuros.length > 0 && (
+                  {proximoDiaDespues && (
                     <button
                       type="button"
-                      // Al día del próximo turno (el más cercano: «Más adelante» va
-                      // ordenado con los que buscan personal primero), aunque esté a
-                      // varias semanas.
-                      onClick={() => irADia(futuros.reduce((a, b) => (b.clave < a.clave ? b : a)).clave)}
+                      // Al día del próximo turno, aunque esté a varias semanas.
+                      onClick={() => irADia(proximoDiaDespues)}
                       className="tecla atajo-tecla cursor-pointer px-6"
                     >
                       Ver el próximo turno
@@ -1155,68 +1264,46 @@ function MyShiftsPanel() {
               {!dia && semanaOffset >= 0 && elUltimo && <RepetirTurno shift={elUltimo} borrador={borrador} />}
             </VacioPanel>
           )}
-          <div
-            data-testid="shifts-panel-list"
-            className="panel-lista mt-6 grid items-start gap-x-4 gap-y-7"
-          >
-            {/* En la compu, una columna (ADR-0032): la hoja tiene 8 de las 12
-                columnas y a la derecha va lo que hay que atender; de a dos
-                partían el horario y la persona en dos líneas. */}
-            {visibleFamilies.map((family) => {
-              const list = families[family];
-              return (
-                <section key={family} className="min-w-0 scroll-mt-4" data-family={family}>
-                  <h2 className="titulo-seccion mb-3">
-                    {TITULO_GRUPO[family]}
-                    <span className="ml-1.5 text-sm font-semibold text-ink-soft">{list.length}</span>
-                  </h2>
+          {visibleFamilies.length > 0 && (
+            <div
+              data-testid="shifts-panel-list"
+              className="panel-lista mt-6 grid items-start gap-x-4 gap-y-7"
+            >
+              {/* En la compu, una columna (ADR-0032): la hoja tiene 8 de las 12
+                  columnas y a la derecha va lo que hay que atender; de a dos
+                  partían el horario y la persona en dos líneas. */}
+              {visibleFamilies.map((family) => {
+                const list = families[family];
+                return (
+                  <section key={family} className="min-w-0 scroll-mt-4" data-family={family}>
+                    <h2 className="titulo-seccion mb-3">
+                      {TITULO_GRUPO[family]}
+                      <span className="ml-1.5 text-sm font-semibold text-ink-soft">{list.length}</span>
+                    </h2>
 
-                  <div className="grid grid-cols-1 items-start gap-3">
-                    {list.map((shift) => (
-                      <TurnoPanel key={shift.id} shift={shift} resaltado={resaltado === shift.id}>
-                        <ShiftActions
-                          shift={shift}
-                          hecho={hecho?.id === shift.id ? hecho.palabra : null}
-                          busy={busy}
-                          locked={tapGuard.locked}
-                          onRun={run}
-                          onMarkPaid={() => askMarkPaid(shift.id)}
-                          onNoShow={() => setConfirmNoShowId(shift.id)}
-                          onYaLlego={(aHorario) => void yaLlego(shift.id, aHorario)}
-                          onLlegadaAvisada={(llego) => void responderLlegada(shift.id, llego)}
-                          onOtraPersona={() => void tapGuard.run(() => setConfirmUnassignId(shift.id))}
-                          onCancel={() => void askCancel(shift.id)}
-                          onChanged={() => load({ silent: true })}
-                        />
-                        {/* Lo que dijo del cobro, si lo canceló con la persona ya en el local. */}
-                        {canceladoTrasLaLlegada(shift) && cobroParaElComercio(shift) && (
-                          <div className="mt-3">
-                            <CobroEnElTurno shift={shift} />
-                          </div>
-                        )}
-                        {(shift.status === "finalizado" || shift.status === "pagado") && (
-                          <div className="mt-3 flex flex-col gap-2">
-                            <CobroEnElTurno shift={shift} />
-                            <ReviewBox
-                              shiftId={shift.id}
-                              cierraEl={shift.review_closes_at}
-                              miResena={shift.my_review}
-                              onCalificado={(r) => calificado(shift.id, r)}
-                              preguntarLlegada={shift.asks_arrival_at_close === true}
-                              minutosTarde={shift.arrival_late_minutes ?? null}
-                              onLlegadaRespondida={llegadaRespondida}
-                            />
-                          </div>
-                        )}
-                      </TurnoPanel>
-                    ))}
-                  </div>
-                </section>
-              );
-            })}
-          </div>
+                    <div className="grid grid-cols-1 items-start gap-3">
+                      {list.map(tarjetaDe)}
+                    </div>
+                  </section>
+                );
+              })}
+            </div>
+          )}
           <HistorialEnCamino historial={historial} />
-          <MasAdelante filas={futuros} onElegir={irADia} />
+          <CanceladosPanel
+            turnos={cancelados}
+            abierto={canceladosAbiertos}
+            onAbierto={setCanceladosAbiertos}
+            turnoAbierto={canceladoAbierto}
+            onTurno={setCanceladoAbierto}
+            tarjeta={tarjetaDe}
+          />
+          <MasAdelante
+            filas={futuros}
+            onElegir={irADia}
+            cuantosEventos={eventosDespues.length}
+            eventos={eventosDespues.map((e) => eventoDe(e, false, true))}
+          />
         </>
       )}
       </div>

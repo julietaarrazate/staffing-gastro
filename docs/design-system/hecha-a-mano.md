@@ -98,6 +98,7 @@ que es como aparece en la documentación y en los glosarios de diseño.
 |---|---|---|
 | Hoja que sube (*bottom sheet*) | Panel que aparece desde abajo, con su X, y que también se cierra tirándolo | `frontend/components/ui/Sheet.tsx`. Para una tarea corta sin salir de la pantalla |
 | Pasos (*wizard*) | Una pregunta por pantalla | Publicar turno (`app/shifts/new`) y la bienvenida |
+| Fila que se abre (*disclosure*) | Un renglón o una tarjeta que se toca y despliega lo suyo debajo, sin salir de la lista | `frontend/components/ui/FilaQueSeAbre.tsx`. Panel del comercio: el evento, sus puestos y «Cancelados» |
 | Partes que se abren | Una lista con lo ya cargado; cada renglón abre sólo lo suyo | Para editar algo que ya existe |
 | Pliegue de la hoja (*page curl*) | La hoja se despega desde una esquina y deja ver el dorso | Almanaque de «Servicios» |
 | Deslizar (*swipe*) | Pasar de una cosa a la siguiente con el dedo | «Descubrir rápido», el almanaque |

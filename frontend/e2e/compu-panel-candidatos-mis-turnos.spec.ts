@@ -77,12 +77,13 @@ test("Panel a 1440: sin cielo ni hoja, las tarjetas en la grilla de la barra, «
 });
 
 // ADR-0033: con un turno más adelante, ése es la protagonista; la lista de la
-// semana está vacía y dice cuál es el próximo.
-test("Panel a 1440, semana vacía: el próximo turno es la protagonista y la lista lo nombra (sin «Para atender»)", async ({ page }) => {
+// semana está vacía: desde el 2027-01-01 se dice en una línea y el que viene
+// está abajo, en «Más adelante».
+test("Panel a 1440, semana vacía: el próximo turno es la protagonista y está en «Más adelante» (sin «Para atender»)", async ({ page }) => {
   await panel(page, [shift("s9", "publicado", "mozo", { start_at: isoDesdeJueves(12, "20:00"), end_at: isoDesdeJueves(13, "01:00") })]);
   await page.goto("/shifts");
-  await expect(page.getByTestId("dia-vacio")).toContainText("Nada en esta semana");
-  await expect(page.getByTestId("dia-vacio-proximo")).toContainText("Tu próximo turno es");
+  await expect(page.getByTestId("dia-vacio")).toContainText("Esta semana no hay turnos");
+  await expect(page.getByTestId("mas-adelante")).toContainText("Mozo/a");
   await expect(page.getByTestId("panel-protagonista")).toContainText("Mozo/a para");
   await expect(page.getByTestId("protagonista-estado")).toHaveText("Sin cubrir");
   await expect(page.getByTestId("panel-para-atender")).toHaveCount(0);
