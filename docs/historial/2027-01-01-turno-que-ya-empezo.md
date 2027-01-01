@@ -20,6 +20,9 @@ sistema»); se aplicó lo que la auditoría recomendaba.
   esperando desde el inicio. Lo que se paga no cambia.
 - **El servidor dice desde cuándo se espera a la persona** (`expected_from`, sólo a las
   partes) y las pantallas dejan de repetir la cuenta.
+- **Tampoco «llegó 45 min tarde».** A quien eligieron con el turno empezado, el comercio la
+  lee «llegó al local», sin minutos: esos minutos se contaban contra un inicio que ya había
+  pasado cuando la eligió. Al cerrar tampoco se le pregunta «¿Llegó a horario?».
 - **Invitar con el turno ya empezado.** Ya no se puede: la invitación nacía vencida y al
   rato el comercio recibía «nadie aceptó» por una invitación que nadie llegó a ver. El
   servidor contesta «Este turno ya empezó: ya no se puede invitar. Podés elegir entre quienes
@@ -28,7 +31,7 @@ sistema»); se aplicó lo que la auditoría recomendaba.
   inicio: la misma regla que ver y postularse (antes se cortaba justo en el inicio).
 
 **Dónde:** `shift/domain/entities.py` (`is_open_for_applications`, `taken_after_start`,
-`no_show`), `shift/infrastructure/repositories.py` (`list_open`),
+`no_show`, `arrival_late_minutes`), `shift/infrastructure/repositories.py` (`list_open`),
 `application/application/services.py` (`apply`, `_ahora`), `application/api/routes.py`
 (409 `turno_ya_empezo`), `shift/api/schemas.py` (`expected_from`),
 `shift/domain/invitacion.py` (`sigue_buscando`, `TurnoEmpezadoNoInvitableError`),
@@ -43,8 +46,9 @@ cuando el servidor contesta que ya empezó. Decisión escrita en
 [ADR-0008](../adr/ADR-0008-asistencia-simplificada-y-no-show-automatico.md), actualizaciones
 del 2027-01-01.
 
-**Pruebas:** `backend/tests/test_turno_empezado.py`, trece; de las doce primeras, siete
-fallan con el código de antes, y la de invitar falla sin su arreglo. En las pantallas: `lib/turno-reofrecido.test.ts` y `lib/applications.test.ts`
+**Pruebas:** `backend/tests/test_turno_empezado.py`, quince; de las doce primeras, siete
+fallan con el código de antes, y la de invitar y las dos de «llegó tarde» fallan sin su
+arreglo. En las pantallas: `lib/turno-reofrecido.test.ts` y `lib/applications.test.ts`
 (unitarias), cuatro casos nuevos en `components/ShiftDetail.test.tsx` (el detalle: son los
 que corren en GitHub, porque los de Playwright del detalle necesitan la API simulada; esa
 prueba ahora tiene el reloj fijo unas horas antes de su turno, que es de septiembre), tres
@@ -86,3 +90,13 @@ sin él: `test_no_se_invita_a_un_turno_que_ya_empezo_aunque_siga_ofreciendose`,
 `test_open_shift_that_started_two_minutes_ago_can_still_be_tied`
 (`test_support_referencia.py`) y los casos del 409 en `saved-shifts.spec.ts` y
 `compu-tarjetas-detalle.spec.ts`.
+
+La segunda revisión dio por buenos esos cuatro arreglos y las ayudas de prueba, y lo volvió a
+rechazar por una cosa: la puntualidad no se movía, pero el comercio seguía leyendo «Ana llegó
+45 min tarde» (`Shift.arrival_late_minutes` y `llegadaDe`, en `frontend/lib/shift-next-step.ts`,
+medían contra el inicio). Arreglado en los dos lados, con dos pruebas del servidor (una de
+punta a punta por la API: ni minutos tarde, ni pregunta al cerrar, ni muestra de puntualidad)
+y un caso en `lib/shift-next-step.test.ts`; las tres fallan sin el arreglo. Dejó además una
+nota que es decisión de producto y queda anotada en el ADR-0008: a quien eligen dos minutos
+antes del inicio se la espera desde el inicio, aunque confirme dentro de su plazo con el
+turno ya empezado.

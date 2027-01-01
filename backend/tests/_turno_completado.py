@@ -116,6 +116,7 @@ async def ciclo_real(
     *,
     empezo_hace: timedelta = timedelta(0),
     pagar: bool = False,
+    elegida_tarde: bool = False,
 ) -> str:
     """Un turno de punta a punta por la API: publicar, postular, asignar,
     confirmar, salir, marcar la llegada (ahora, así que queda `empezo_hace`
@@ -125,8 +126,9 @@ async def ciclo_real(
 
     Lo único que se toca en la base: queda anotado que a la persona la
     eligieron antes del inicio. Elegida con el turno ya empezado se la espera
-    desde que confirmó y el turno no le mueve la puntualidad
-    (`test_turno_empezado.py`), que no es lo que estas pruebas miden."""
+    desde que confirmó y el turno no le mueve la puntualidad, que no es lo
+    que estas pruebas miden; la que sí quiere ese caso pasa `elegida_tarde`
+    y entonces no se toca nada (`test_turno_empezado.py`)."""
     inicio = ahora() - empezo_hace
     created = await client.post(
         "/api/v1/shifts",
@@ -156,7 +158,7 @@ async def ciclo_real(
         kwargs = {"json": body} if body is not None else {}
         response = await client.post(url, headers=headers, **kwargs)
         assert response.status_code in (200, 201), f"{url}: {response.text}"
-        if url.endswith("/confirm"):
+        if url.endswith("/confirm") and not elegida_tarde:
             await elegida_antes_de_empezar(shift_id)
     return shift_id
 

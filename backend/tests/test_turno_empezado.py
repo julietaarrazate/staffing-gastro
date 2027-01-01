@@ -236,6 +236,53 @@ def test_a_quien_eligen_tarde_no_le_baja_la_puntualidad_por_llegar_despues_del_i
     assert turno.counted_punctuality is None
 
 
+def test_a_quien_eligen_tarde_no_se_le_cuentan_minutos_tarde_contra_un_inicio_que_ya_habia_pasado():
+    """Al comercio no se le dice «llegó 45 min tarde» de alguien a quien él
+    mismo eligió media hora después del inicio."""
+    llegada = CONFIRMO_TARDE + timedelta(minutes=12)
+    tarde = _confirmado(
+        elegida=ELEGIDA_TARDE,
+        confirmo=CONFIRMO_TARDE,
+        status=ShiftStatus.CHECK_IN,
+        check_in_at=llegada,
+    )
+    assert llegada - INICIO > timedelta(minutes=5)
+    assert tarde.arrival_late_minutes is None
+
+    # A quien eligieron antes del inicio sí: el horario estaba pactado.
+    antes = _confirmado(
+        elegida=INICIO - timedelta(minutes=10),
+        confirmo=CONFIRMO_TARDE,
+        status=ShiftStatus.CHECK_IN,
+        check_in_at=llegada,
+    )
+    assert antes.arrival_late_minutes == int((llegada - INICIO).total_seconds() // 60)
+
+
+async def test_elegida_tarde_de_punta_a_punta_ni_minutos_tarde_ni_pregunta_ni_puntualidad(
+    client: AsyncClient,
+):
+    """El turno entero por la API, con la persona elegida media hora después
+    del inicio: el comercio no lee «llegó tarde», al cerrar no se le pregunta
+    «¿Llegó a horario?» y el turno cuenta como completado sin mover la
+    puntualidad."""
+    from tests._turno_completado import ciclo_real, comercio_en_palermo, trabajador_en_palermo
+
+    comercio = await comercio_en_palermo(client, "tarde_punta_emp@staffya.com")
+    persona, perfil_id = await trabajador_en_palermo(client, "tarde_punta_w@staffya.com")
+    shift_id = await ciclo_real(
+        client, comercio, persona, perfil_id, empezo_hace=timedelta(minutes=30), elegida_tarde=True
+    )
+
+    detalle = (await client.get(f"/api/v1/shifts/{shift_id}", headers=comercio)).json()
+    assert detalle["status"] == "finalizado"
+    assert detalle["arrival_late_minutes"] is None
+    assert detalle["asks_arrival_at_close"] is False
+    perfil = (await client.get("/api/v1/workers/me/profile", headers=persona)).json()
+    assert perfil["events_completed"] == 1
+    assert perfil["punctuality_samples"] == 0
+
+
 def test_lo_que_se_paga_no_cambia_por_haberla_elegido_tarde():
     turno = _confirmado(elegida=ELEGIDA_TARDE, confirmo=CONFIRMO_TARDE)
     assert turno.amount_due == turno.pay_amount

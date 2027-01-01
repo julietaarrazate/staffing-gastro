@@ -1465,8 +1465,13 @@ class Shift:
         """Minutos tarde de la llegada que marcó la persona con ubicación (no
         el comercio: su «Ya llegó» dice a horario o tarde, no cuándo; ni un
         aviso sin ubicación confirmado: esa hora la declaró ella, ADR-0061).
-        `None` si no quedó tarde."""
+        `None` si no quedó tarde, y también si tomó el turno ya empezado
+        (`taken_after_start`): no tiene una hora pactada contra la cual
+        medirla, así que al comercio no se le dice «llegó 45 min tarde» por
+        un inicio que ya había pasado cuando la eligió."""
         if self.arrival_on_time is not None or self.arrival_confirmed_from_report:
+            return None
+        if self.taken_after_start:
             return None
         return minutes_late(self.check_in_at, self.start_at)
 

@@ -86,6 +86,15 @@ export function esperadoDesde(shift: Esperable): number {
   return Number.isFinite(confirmo) && confirmo > inicio ? confirmo : inicio;
 }
 
+/**
+ * ¿La persona tomó el turno con el horario ya empezado? Entonces no tiene una
+ * hora pactada: no se le dice «llegó tarde» ni se le mueve la puntualidad
+ * (espejo de `Shift.taken_after_start`).
+ */
+export function tomoElTurnoEmpezado(shift: Esperable): boolean {
+  return esperadoDesde(shift) > new Date(shift.start_at).getTime();
+}
+
 /** ¿Ya se puede marcar «No se presentó»? El servidor aplica la misma regla. */
 export function puedeMarcarAusencia(shift: Esperable, now: number = Date.now()): boolean {
   return now >= esperadoDesde(shift) + NO_SHOW_AFTER_MS;

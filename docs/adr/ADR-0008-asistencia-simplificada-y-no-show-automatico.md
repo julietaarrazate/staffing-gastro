@@ -308,10 +308,16 @@ figura «tarde» aunque llegue a los diez minutos de confirmar, y el comercio le
   inicio (`assigned_at` > `start_at`) y confirmó. A las dos se las espera desde que
   confirmaron (`expected_from`): de ahí salen el recordatorio de llegada, la ausencia
   automática, «No se presentó» (el mensaje dice «después de que confirmó») y «Ya llegó». No
-  se les mide la puntualidad.
+  se les mide la puntualidad, y al comercio tampoco se le dice «llegó N min tarde»
+  (`Shift.arrival_late_minutes` devuelve `None`; en las pantallas, `llegadaDe`): no hay una
+  hora pactada contra la cual contarlo.
 - **Lo decide la hora en que eligió el comercio, no la hora en que confirmó la persona.** A
   quien eligieron **antes** del inicio y confirmó tarde se la sigue esperando desde el
   inicio, como hasta ahora: el horario ya estaba pactado y confirmar tarde no lo corre.
+  Queda un borde conocido y sin decidir: a quien eligen un par de minutos antes del inicio
+  y confirma dentro de su plazo, ya empezado el turno, se la espera desde el inicio, así
+  que el comercio le puede marcar «No se presentó» apenas confirma si ya pasaron diez
+  minutos del inicio.
 - **Lo que se paga no cambia.** El monto prorrateado sigue siendo sólo del turno reofrecido
   (`Shift.amount_due`).
 - **Las pantallas ya no repiten la regla:** el servidor manda `expected_from` en el turno

@@ -126,6 +126,29 @@ describe("nextStepFor con nombre y cantidad", () => {
     expect(
       nextStepFor(shift({ ...base, check_in_at: "2026-11-28T00:20:00Z", reoffered_at: "2026-11-27T23:30:00Z" })).hint,
     ).toBe("Ana llegó al local.");
+    // La eligieron con el turno ya empezado (a las 23:30) y confirmó a las
+    // 23:33: se la espera desde ahí, así que no «llegó 45 min tarde».
+    expect(
+      nextStepFor(
+        shift({
+          ...base,
+          check_in_at: "2026-11-27T23:45:00Z",
+          confirmed_at: "2026-11-27T23:33:00Z",
+          expected_from: "2026-11-27T23:33:00Z",
+        }),
+      ).hint,
+    ).toBe("Ana llegó al local.");
+    // Elegida antes del inicio y confirmó tarde: se la mide contra el inicio.
+    expect(
+      nextStepFor(
+        shift({
+          ...base,
+          check_in_at: "2026-11-27T23:45:00Z",
+          confirmed_at: "2026-11-27T23:33:00Z",
+          expected_from: "2026-11-27T23:00:00Z",
+        }),
+      ).hint,
+    ).toBe("Ana llegó 45 min tarde.");
     // Avisó sin ubicación 20 minutos tarde y el comercio dijo «Sí, llegó»
     // (ADR-0061): esa hora la declaró ella y no entra en la puntualidad, así
     // que no se le dice al comercio «llegó 20 min tarde».
