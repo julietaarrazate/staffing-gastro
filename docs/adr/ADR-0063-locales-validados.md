@@ -39,7 +39,12 @@ dirección libre sin pasar por un lugar guardado.
    barrio y punto, y un estado: **en revisión**, **validado** o **rechazado** (con motivo).
    Viven en el módulo `company` (`company_locations`).
 2. **Valida una persona del equipo**, desde administración. Mira que el negocio esté
-   verificado y que el lugar exista con ese nombre. No se piden documentos nuevos.
+   verificado (la cola lo muestra) y que el lugar exista con ese nombre. No se piden
+   documentos nuevos. Puede rechazar, con un motivo que el comercio lee; al corregirlo, el
+   local vuelve a la cola. **Se decide sobre lo que se vio:** el pedido de validar o rechazar
+   lleva la dirección y el punto que quien revisa tenía a la vista, y si el comercio los
+   cambió mientras tanto no se decide nada. *(Decisión de quien coordina.)* La decisión se le
+   avisa al comercio en la app.
 3. **Un local nuevo, o uno al que le cambian la dirección o el punto, queda en revisión.**
    Cambiarle el nombre no. Los turnos ya publicados no cambian: llevan copiada la dirección
    con la que salieron.
@@ -49,21 +54,28 @@ dirección libre sin pasar por un lugar guardado.
 5. **El local principal es la dirección del perfil.** Para que todo lo que hoy lee la
    dirección del comercio siga andando (mapa, «cerca», ficha pública), el primer local y la
    dirección del perfil son el mismo dato: cambiar uno cambia el otro, y manda a revisión.
-   *(Decisión de quien coordina.)*
+   El principal no se borra (se muda). Hay un tope técnico de 20 locales por comercio, para
+   que una cuenta no llene la cola; no es un tope comercial. *(Decisión de quien coordina.)*
 6. **El evento puede ser en otro lugar**, con tres condiciones: negocio verificado, al menos
    un local validado, y nombre del lugar. Durante la beta cada uno se revisa antes de salir,
    y la dirección exacta la ve sólo quien queda elegido; antes, el barrio. *(Esta parte llega
-   en su propio cambio; hasta entonces el evento sigue como hoy, con las dos primeras
-   condiciones cuando el interruptor está prendido.)*
+   en su propio cambio, la parte C. Hasta entonces el evento sigue como hoy y, con el
+   interruptor prendido, lo pide un comercio con al menos un local validado: quien validó ese
+   local ya miró si el negocio estaba verificado.)*
 7. **Entra apagado.** La regla del punto 4 vive detrás de `LOCALES_VALIDADOS_OBLIGATORIO`
-   (apagado por defecto). Con el interruptor apagado el servidor guarda el local si viene,
-   pero no rechaza nada. Se prende cuando los locales que ya existen estén revisados y la
+   (apagado por defecto). Con el interruptor apagado el servidor guarda el local si viene
+   (y copia de él la dirección), pero no rechaza nada por el estado del local. Un local que
+   no es del comercio se rechaza siempre. Se prende cuando los locales que ya existen estén revisados y la
    pantalla nueva esté en todos los teléfonos, con el «sí» de quien autoriza. Apagarlo
    vuelve todo a como estaba. *(Decisión de quien coordina: es la forma reversible.)*
 8. **Una app de antes sigue andando** ([ADR-0052](./ADR-0052-volver-atras-con-la-base-migrada.md)).
    Si el pedido no trae local, el servidor busca entre los locales validados del comercio uno
    con esa misma dirección o a menos de 100 metros del punto; si lo encuentra, lo usa; si no,
-   con el interruptor prendido, rechaza con un mensaje que dice qué hacer.
+   con el interruptor prendido, rechaza con un mensaje que dice qué hacer. Sólo se reconocen
+   locales **validados**: si no, alcanzaría con cargar un local para publicar ahí.
+   **Lo ya publicado no se traba:** corregir el horario o el pago de un turno no vuelve a
+   discutir su lugar, aunque su local haya vuelto a revisión. Un **borrador**, en cambio, se
+   publica con el lugar de su local como está en ese momento.
 9. **Los locales que ya existen** (la dirección de cada perfil) se crean solos como local
    principal **en revisión**: nadie los miró nunca. Los valida a mano la administración antes
    de prender el interruptor.
