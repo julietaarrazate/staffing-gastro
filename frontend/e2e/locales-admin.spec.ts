@@ -24,12 +24,36 @@ const pendiente = (id: string, name: string, address: string, extra: Record<stri
   ...extra,
 });
 
-async function preparar(page: Page, { escritura }: { escritura?: ReturnType<typeof json> } = {}) {
-  let cola = [
-    pendiente("a", "Colegiales", "Conde 1002"),
-    pendiente("b", "Palermo", "Thames 1810", { business_verified: true, company_validated_locations: 2, is_main: false }),
-  ];
-  const mandado: { ruta: string; cuerpo: unknown }[] = [];
+type Pendiente = ReturnType<typeof pendiente>;
+
+/** Lo que el servidor de mentira tiene y lo que recibió. Cada prueba lo puede
+ *  tocar entre un paso y otro (otro admin decide, el comercio muda un local). */
+interface Servidor {
+  cola: Pendiente[];
+  mandado: { ruta: string; cuerpo: unknown }[];
+  /** Lo que contesta la PRÓXIMA escritura, una sola vez (un 409, un 404). */
+  proximaEscritura?: ReturnType<typeof json>;
+  /** Cuánto tarda en contestar la cola (una recarga que llega tarde). */
+  demoraDeLaCola: number;
+  /** El comercio le cambia la dirección a un local: el servidor ordena la cola
+   *  por último cambio, así que el mudado pasa al final. */
+  mudar: (id: string, address: string) => void;
+}
+
+async function preparar(page: Page, colaInicial?: Pendiente[]): Promise<Servidor> {
+  const servidor: Servidor = {
+    cola: colaInicial ?? [
+      pendiente("a", "Colegiales", "Conde 1002"),
+      pendiente("b", "Palermo", "Thames 1810", { business_verified: true, company_validated_locations: 2, is_main: false }),
+    ],
+    mandado: [],
+    demoraDeLaCola: 0,
+    mudar(id, address) {
+      const local = servidor.cola.find((l) => l.id === id);
+      if (!local) return;
+      servidor.cola = [...servidor.cola.filter((l) => l.id !== id), { ...local, address }];
+    },
+  };
   await injectSession(page);
   await skipSplash(page);
   await blockExternalHosts(page);
@@ -38,29 +62,40 @@ async function preparar(page: Page, { escritura }: { escritura?: ReturnType<type
   await page.route("**/api/v1/**", (r) => r.fulfill(json([])));
   await page.route("**/api/v1/auth/me", (r) => r.fulfill(json(deContrato("auth_me_admin"))));
   await page.route("**/api/v1/auth/2fa", (r) => r.fulfill(json({ enabled: true, enabled_at: null, recovery_codes_left: 8 })));
-  await page.route("**/api/v1/admin/locations/**", (r) => {
+  await page.route("**/api/v1/admin/locations/**", async (r) => {
     const req = r.request();
     const ruta = new URL(req.url()).pathname.replace(/^.*\/api\/v1/, "");
-    if (ruta === "/admin/locations/pending/summary") return r.fulfill(json({ total: cola.length }));
-    if (req.method() === "GET") return r.fulfill(json({ total: cola.length, items: cola }));
-    mandado.push({ ruta, cuerpo: req.postDataJSON() });
-    if (escritura) {
-      // El comercio lo mudó mientras se miraba.
-      cola = cola.map((l) => (l.id === "a" ? { ...l, address: "Conde 1500" } : l));
-      return r.fulfill(escritura);
+    if (ruta === "/admin/locations/pending/summary") return r.fulfill(json({ total: servidor.cola.length }));
+    if (req.method() === "GET") {
+      if (servidor.demoraDeLaCola) await new Promise((listo) => setTimeout(listo, servidor.demoraDeLaCola));
+      return r.fulfill(json({ total: servidor.cola.length, items: servidor.cola }));
+    }
+    servidor.mandado.push({ ruta, cuerpo: req.postDataJSON() });
+    if (servidor.proximaEscritura) {
+      const respuesta = servidor.proximaEscritura;
+      servidor.proximaEscritura = undefined;
+      return r.fulfill(respuesta);
     }
     const id = ruta.split("/")[3];
-    const decidido = cola.find((l) => l.id === id);
-    cola = cola.filter((l) => l.id !== id);
+    const decidido = servidor.cola.find((l) => l.id === id);
+    servidor.cola = servidor.cola.filter((l) => l.id !== id);
     return r.fulfill(json(decidido));
   });
-  return mandado;
+  return servidor;
 }
+
+const CAMBIO = "El comercio cambió este local mientras lo mirabas. Miralo de nuevo antes de decidir.";
+const YA_NO_ESPERA = "El local que estabas mirando ya no espera";
+const tres = () => [
+  pendiente("a", "Colegiales", "Conde 1002"),
+  pendiente("b", "Palermo", "Thames 1810", { is_main: false }),
+  pendiente("c", "Chacarita", "Av. Corrientes 6271", { is_main: false }),
+];
 
 const abierto = (page: Page) => page.getByTestId("local-abierto");
 
 test("muestra lo que hay para decidir y valida sobre lo que se vio", async ({ page }) => {
-  const mandado = await preparar(page);
+  const { mandado } = await preparar(page);
   await page.goto("/admin/locales");
 
   await expect(page.getByText("2 locales esperan")).toBeVisible();
@@ -94,7 +129,7 @@ test("muestra lo que hay para decidir y valida sobre lo que se vio", async ({ pa
 });
 
 test("un renglón cerrado se abre y el rechazo pide el motivo", async ({ page }) => {
-  const mandado = await preparar(page);
+  const { mandado } = await preparar(page);
   await page.goto("/admin/locales");
 
   await page.getByRole("button", { name: /Thames 1810/ }).click();
@@ -119,14 +154,100 @@ test("un renglón cerrado se abre y el rechazo pide el motivo", async ({ page })
   ]);
 });
 
-test("409: avisa y vuelve a pedir la cola", async ({ page }) => {
-  const detail = "El comercio cambió el lugar mientras revisabas. Miralo de nuevo.";
-  await preparar(page, { escritura: json({ detail }, 409) });
+test("409 al validar: sigue abierto el MISMO local, con lo nuevo, aunque la cola lo mande al final", async ({ page }) => {
+  const servidor = await preparar(page);
   await page.goto("/admin/locales");
+  await expect(abierto(page)).toContainText("Conde 1002");
+
+  // El comercio lo mudó mientras se miraba: la cola lo ordena último.
+  servidor.mudar("a", "Conde 1500");
+  servidor.proximaEscritura = json({ detail: "El comercio cambió el lugar mientras revisabas. Miralo de nuevo." }, 409);
   await abierto(page).getByRole("button", { name: "Validar" }).click();
-  await expect(page.getByText(detail)).toBeVisible();
+
+  await expect(page.getByText(CAMBIO)).toBeVisible();
+  await expect(abierto(page)).toContainText("La Esquina · Colegiales");
   await expect(abierto(page)).toContainText("Conde 1500");
+  await expect(page.getByTestId("local-cerrado")).toContainText("Thames 1810");
+
+  // Lo que se valida después es lo que quedó a la vista.
+  await expect(abierto(page).getByRole("button", { name: "Validar" })).toBeEnabled();
+  await abierto(page).getByRole("button", { name: "Validar" }).click();
+  await expect(abierto(page)).toContainText("La Esquina · Palermo");
+  expect(servidor.mandado.map((m) => [m.ruta, (m.cuerpo as { address: string }).address])).toEqual([
+    ["/admin/locations/a/validate", "Conde 1002"],
+    ["/admin/locations/a/validate", "Conde 1500"],
+  ]);
 });
+
+test("una recarga que llega tarde no cambia la tarjeta por otra: avisa y frena los botones", async ({ page }) => {
+  const servidor = await preparar(page, tres());
+  await page.goto("/admin/locales");
+  await expect(abierto(page)).toContainText("Conde 1002");
+
+  // Valida el primero y queda abierto el segundo. Mientras la cola vuelve
+  // (tarda más que la guarda de los toques), el comercio muda el segundo.
+  servidor.demoraDeLaCola = 1600;
+  await abierto(page).getByRole("button", { name: "Validar" }).click();
+  await expect(abierto(page)).toContainText("Thames 1810");
+  servidor.mudar("b", "Thames 1900");
+
+  await expect(page.getByText(CAMBIO)).toBeVisible();
+  await expect(abierto(page).getByRole("button", { name: "Validar" })).toBeDisabled();
+  await expect(abierto(page)).toContainText("La Esquina · Palermo");
+  await expect(abierto(page)).toContainText("Thames 1900");
+  await expect(abierto(page).getByRole("button", { name: "Validar" })).toBeEnabled();
+  expect(servidor.mandado).toHaveLength(1);
+});
+
+test("si el local abierto ya no espera, se abre otro avisando y con los botones frenados", async ({ page }) => {
+  const servidor = await preparar(page, tres());
+  await page.goto("/admin/locales");
+
+  servidor.demoraDeLaCola = 1600;
+  await abierto(page).getByRole("button", { name: "Validar" }).click();
+  await expect(abierto(page)).toContainText("Thames 1810");
+  // Otra persona del equipo decide el segundo mientras tanto.
+  servidor.cola = servidor.cola.filter((l) => l.id !== "b");
+
+  await expect(page.getByText(YA_NO_ESPERA)).toBeVisible();
+  await expect(abierto(page).getByRole("button", { name: "Validar" })).toBeDisabled();
+  await expect(abierto(page)).toContainText("La Esquina · Chacarita");
+  expect(servidor.mandado).toHaveLength(1);
+});
+
+test("dos toques seguidos en «Validar» validan un solo local", async ({ page }) => {
+  const servidor = await preparar(page, tres());
+  await page.goto("/admin/locales");
+  await expect(abierto(page)).toContainText("Conde 1002");
+
+  await abierto(page).getByRole("button", { name: "Validar" }).dblclick();
+  await expect(abierto(page)).toContainText("La Esquina · Palermo");
+  await expect(abierto(page).getByRole("button", { name: "Validar" })).toBeEnabled();
+  expect(servidor.mandado.map((m) => m.ruta)).toEqual(["/admin/locations/a/validate"]);
+});
+
+for (const caso of [
+  { status: 409, detail: "El comercio cambió el lugar mientras revisabas. Miralo de nuevo.", queda: "Conde 1500", aviso: CAMBIO },
+  { status: 404, detail: "Ese local ya no existe.", queda: "La Esquina · Palermo", aviso: YA_NO_ESPERA },
+]) {
+  test(`${caso.status} al rechazar: la hoja se cierra, se avisa y no se decide nada más`, async ({ page }) => {
+    const servidor = await preparar(page);
+    await page.goto("/admin/locales");
+    await abierto(page).getByRole("button", { name: "Rechazar" }).click();
+    const hoja = page.getByRole("dialog", { name: "¿Por qué no se valida?" });
+    await hoja.getByRole("button", { name: "No encontramos el local en esa dirección" }).click();
+
+    if (caso.status === 409) servidor.mudar("a", "Conde 1500");
+    else servidor.cola = servidor.cola.filter((l) => l.id !== "a");
+    servidor.proximaEscritura = json({ detail: caso.detail }, caso.status);
+    await hoja.getByRole("button", { name: "Rechazar local" }).dblclick();
+
+    await expect(hoja).toBeHidden();
+    await expect(page.getByText(caso.aviso)).toBeVisible();
+    await expect(abierto(page)).toContainText(caso.queda);
+    expect(servidor.mandado.map((m) => m.ruta)).toEqual(["/admin/locations/a/reject"]);
+  });
+}
 
 test("el menú muestra cuántos esperan; con un servidor de antes no se rompe nada", async ({ page }) => {
   await page.setViewportSize({ width: 1280, height: 800 });

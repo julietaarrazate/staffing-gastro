@@ -32,8 +32,17 @@ const THAMES_2000 = {
   address: { road: "Thames", house_number: "2000", suburb: "Palermo", "ISO3166-2-lvl4": "AR-C" },
 };
 
-/** La API con su lista en memoria; `escritura` reemplaza la respuesta de los pedidos que cambian. */
-async function preparar(page: Page, { locales = TRES(), escritura }: { locales?: Local[]; escritura?: ReturnType<typeof json> } = {}) {
+/** La API con su lista en memoria; `escritura` reemplaza la respuesta de los
+ *  pedidos que cambian, y `trasEscritura` es la lista que queda después (lo que
+ *  cambió del otro lado mientras tanto). */
+async function preparar(
+  page: Page,
+  {
+    locales = TRES(),
+    escritura,
+    trasEscritura,
+  }: { locales?: Local[]; escritura?: ReturnType<typeof json>; trasEscritura?: Local[] } = {}
+) {
   let lista = locales;
   const mandado: { metodo: string; ruta: string; cuerpo: Record<string, unknown> | null }[] = [];
   await injectSession(page);
@@ -50,7 +59,10 @@ async function preparar(page: Page, { locales = TRES(), escritura }: { locales?:
     const ruta = new URL(req.url()).pathname.replace(/^.*\/api\/v1/, "");
     const cuerpo = req.postDataJSON() as Record<string, unknown> | null;
     mandado.push({ metodo, ruta, cuerpo });
-    if (escritura) return r.fulfill(escritura);
+    if (escritura) {
+      if (trasEscritura) lista = trasEscritura;
+      return r.fulfill(escritura);
+    }
     const id = ruta.split("/").pop()!;
     if (metodo === "POST") {
       const nuevo = { ...local("l9", "x", "x", "en_revision"), ...cuerpo, id: "l9" };
@@ -141,19 +153,62 @@ test("borrar una sucursal pide confirmación", async ({ page }) => {
   await fila(page, "Colegiales").click();
   await page.getByRole("button", { name: "Borrar este local" }).click();
   expect(mandado).toEqual([]);
-  await page.getByRole("button", { name: "Borrar local" }).click();
+  // Dos toques seguidos borran una sola vez.
+  await page.getByRole("button", { name: "Borrar local" }).dblclick();
   await expect(fila(page, "Colegiales")).toHaveCount(0);
+  expect(mandado).toHaveLength(1);
   expect(mandado[0]).toMatchObject({ metodo: "DELETE", ruta: "/companies/me/locations/l2" });
+});
+
+test("dos toques seguidos en «Guardar» guardan una sola vez", async ({ page }) => {
+  const mandado = await preparar(page);
+  await page.goto("/profile/locales");
+  await fila(page, "Colegiales").click();
+  const hoja = page.getByRole("dialog", { name: "Editar local" });
+  await hoja.getByLabel("Nombre del local").fill("Colegiales 2");
+  await hoja.getByRole("button", { name: "Guardar" }).dblclick();
+  await expect(hoja).toBeHidden();
+  await expect(fila(page, "Colegiales 2")).toBeVisible();
+  expect(mandado.map((m) => m.metodo)).toEqual(["PUT"]);
+});
+
+test("un nombre, una dirección o un motivo larguísimos y sin espacios no ensanchan la pantalla", async ({ page }) => {
+  const nombre = "X".repeat(60);
+  await preparar(page, {
+    locales: [
+      local("l1", "Palermo", "Thames 1810", "validado", { is_main: true }),
+      local("l2", nombre, `Avenida${"y".repeat(200)}`, "rechazado", { rejection_reason: "m".repeat(300) }),
+    ],
+  });
+  await page.goto("/profile/locales");
+  await expect(fila(page, nombre)).toBeVisible();
+  const ancho = () => page.evaluate(() => [document.documentElement.scrollWidth, window.innerWidth]);
+  let [contenido, ventana] = await ancho();
+  expect(contenido).toBeLessThanOrEqual(ventana);
+
+  await fila(page, nombre).click();
+  await page.getByRole("button", { name: "Borrar este local" }).click();
+  const cartel = page.getByRole("dialog", { name: "¿Borrar este local?" });
+  await expect(cartel).toContainText(nombre);
+  const caja = (await cartel.boundingBox())!;
+  [contenido, ventana] = await ancho();
+  expect(caja.x).toBeGreaterThanOrEqual(0);
+  expect(caja.x + caja.width).toBeLessThanOrEqual(ventana);
 });
 
 test("409: avisa con el mensaje del servidor y vuelve a pedir la lista", async ({ page }) => {
   const detail = "Tu local cambió mientras lo guardabas. Volvé a abrirlo y probá de nuevo.";
-  await preparar(page, { escritura: json({ detail }, 409) });
+  // Mientras lo guardaba, la administración lo validó: la lista que vuelve ya
+  // lo dice. Si no se volviera a pedir, seguiría «En revisión».
+  const validado = TRES().map((l) => (l.id === "l2" ? { ...l, status: "validado" } : l));
+  await preparar(page, { escritura: json({ detail }, 409), trasEscritura: validado });
   await page.goto("/profile/locales");
+  await expect(fila(page, "Colegiales")).toContainText("En revisión");
   await fila(page, "Colegiales").click();
   await page.getByRole("button", { name: "Guardar" }).click();
   await expect(page.getByRole("dialog")).toHaveCount(0);
   await expect(page.getByText(detail)).toBeVisible();
+  await expect(fila(page, "Colegiales")).toContainText("Validado");
 });
 
 test("422: el motivo del servidor se ve en la hoja", async ({ page }) => {

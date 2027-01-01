@@ -10,8 +10,8 @@ import { api, ApiError } from "@/lib/api";
 import { getErrorMessage } from "@/lib/errors";
 import { useAuth } from "@/lib/auth-context";
 import { useEsCompu } from "@/lib/use-es-compu";
-import { useTapGuard } from "@/lib/use-tap-guard";
-import { cuantosEsperan, lugarRevisado, type LocalPendiente } from "@/lib/locales";
+import { TAP_SETTLE_MS, useTapGuard } from "@/lib/use-tap-guard";
+import { cambioElLugar, cuantosEsperan, lugarRevisado, type LocalPendiente } from "@/lib/locales";
 import { useAdminInbox } from "@/components/admin/AdminInbox";
 import { AdminHeading } from "@/components/admin/AdminStats";
 import BloqueAdmin, { TarjetaPapel } from "@/components/admin/BloqueAdmin";
@@ -21,6 +21,9 @@ import { CardSkeletons, CuadroPapel, EmptyState, ErrorBanner, Renglon, useToast 
 import { ChevronRightIcon, MapPinIcon } from "@/components/icons";
 
 type Cola = { total: number; items: LocalPendiente[] };
+
+const CAMBIO_MIENTRAS_MIRABAS = "El comercio cambió este local mientras lo mirabas. Miralo de nuevo antes de decidir.";
+const YA_NO_ESPERA = "El local que estabas mirando ya no espera: lo resolvió otra persona o el comercio lo sacó. Este es otro.";
 
 export default function AdminLocalesPage() {
   const { token } = useAuth();
@@ -39,6 +42,32 @@ export default function AdminLocalesPage() {
   const [errorDeRechazo, setErrorDeRechazo] = useState<string | null>(null);
   const pedido = useRef(0);
   const traerALaVista = useRef(false);
+  // El local que está abierto en pantalla, tal como se lo ve. Una recarga no
+  // lo puede cambiar por otro sin avisar: se decide sobre lo que se miró.
+  const mostrado = useRef<LocalPendiente | null>(null);
+  // Cuando una recarga cambia lo que hay en la tarjeta abierta, los botones
+  // esperan un instante desde ese momento (la guarda de los toques cuenta
+  // desde que terminó la acción, y la recarga puede llegar después). Decide el
+  // ref, que se consulta en el toque; el estado es para pintarlos apagados.
+  const frenadoRef = useRef(false);
+  const frenoTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const [frenado, setFrenado] = useState(false);
+  const frenar = useCallback(() => {
+    frenadoRef.current = true;
+    setFrenado(true);
+    if (frenoTimer.current !== null) clearTimeout(frenoTimer.current);
+    frenoTimer.current = setTimeout(() => {
+      frenoTimer.current = null;
+      frenadoRef.current = false;
+      setFrenado(false);
+    }, TAP_SETTLE_MS);
+  }, []);
+  useEffect(
+    () => () => {
+      if (frenoTimer.current !== null) clearTimeout(frenoTimer.current);
+    },
+    [],
+  );
 
   const cargar = useCallback(() => {
     if (!token) return;
@@ -47,12 +76,34 @@ export default function AdminLocalesPage() {
     api
       .get<Cola>("/admin/locations/pending", token)
       .then((d) => {
-        if (mio === pedido.current) setCola(d);
+        if (mio !== pedido.current) return;
+        const antes = mostrado.current;
+        const ahora = antes && d.items.find((l) => l.id === antes.id);
+        if (antes && ahora) {
+          // Sigue esperando: queda abierto el mismo, aunque la cola lo haya
+          // movido (el servidor la ordena por último cambio). Si el comercio
+          // le cambió el lugar, se avisa y los botones esperan un instante:
+          // el toque que venía bajando no decide sobre lo que no se leyó.
+          setAbiertoId(antes.id);
+          if (cambioElLugar(antes, ahora)) {
+            setAviso(CAMBIO_MIENTRAS_MIRABAS);
+            frenar();
+          }
+        } else if (antes) {
+          // Ya no está en la cola: se abre el primero, avisando y con la misma
+          // espera, para que «Validar» no caiga sobre otro local.
+          setAbiertoId(null);
+          if (d.items.length > 0) {
+            setAviso(YA_NO_ESPERA);
+            frenar();
+          }
+        }
+        setCola(d);
       })
       .catch((err) => {
         if (mio === pedido.current) setErrorDeCarga(getErrorMessage(err, "No pudimos cargar los locales"));
       });
-  }, [token]);
+  }, [token, frenar]);
 
   useEffect(() => {
     cargar();
@@ -60,6 +111,9 @@ export default function AdminLocalesPage() {
 
   const items = cola?.items ?? [];
   const abierto = items.find((l) => l.id === abiertoId) ?? items[0] ?? null;
+  useEffect(() => {
+    mostrado.current = abierto;
+  }, [abierto]);
 
   // Al abrir otro renglón la tarjeta aparece arriba: se la trae a la vista.
   useEffect(() => {
@@ -74,11 +128,15 @@ export default function AdminLocalesPage() {
   const abrir = (id: string) =>
     void guarda.run(() => {
       traerALaVista.current = true;
+      mostrado.current = items.find((l) => l.id === id) ?? null;
       setAbiertoId(id);
     });
 
   /** Ya está decidido: sale de la lista, se abre el siguiente y se vuelve a pedir. */
   function sacar(id: string, mensaje: string) {
+    // El que queda abierto es el siguiente: se anota ya, sin esperar al
+    // próximo dibujo, porque la recarga de abajo compara contra él.
+    mostrado.current = items.find((l) => l.id !== id) ?? null;
     setCola((c) => c && { total: Math.max(0, c.total - 1), items: c.items.filter((l) => l.id !== id) });
     setAbiertoId(null);
     toast(mensaje);
@@ -86,9 +144,13 @@ export default function AdminLocalesPage() {
     cargar();
   }
 
-  /** Cambió o ya no está: se cuenta y se vuelve a pedir la cola. */
-  function desactualizado(err: unknown): boolean {
+  /** Cambió o ya no está: se cuenta y se vuelve a pedir la cola. El local
+   *  sigue abierto (lo fija `cargar`): la cola lo manda al final, y sin eso el
+   *  aviso quedaba encima de otro local con «Validar» a mano. */
+  function desactualizado(err: unknown, local: LocalPendiente): boolean {
     if (!(err instanceof ApiError) || (err.status !== 409 && err.status !== 404)) return false;
+    mostrado.current = local;
+    setAbiertoId(local.id);
     setAviso(err.message);
     actualizarContadores();
     cargar();
@@ -97,13 +159,14 @@ export default function AdminLocalesPage() {
 
   const validar = (local: LocalPendiente) =>
     void guarda.run(async () => {
+      if (frenadoRef.current) return;
       setAviso(null);
       setValidando(true);
       try {
         await api.post(`/admin/locations/${local.id}/validate`, lugarRevisado(local), token);
         sacar(local.id, "Local validado");
       } catch (err) {
-        if (!desactualizado(err)) setAviso(getErrorMessage(err, "No pudimos validar el local"));
+        if (!desactualizado(err, local)) setAviso(getErrorMessage(err, "No pudimos validar el local"));
       } finally {
         setValidando(false);
       }
@@ -126,7 +189,7 @@ export default function AdminLocalesPage() {
       cerrar();
       sacar(local.id, "Local rechazado");
     } catch (err) {
-      if (desactualizado(err)) cerrar();
+      if (desactualizado(err, local)) cerrar();
       else setErrorDeRechazo(getErrorMessage(err, "No pudimos rechazar el local"));
     } finally {
       setRechazando(false);
@@ -139,10 +202,11 @@ export default function AdminLocalesPage() {
     <TarjetaLocal
       key={abierto.id}
       local={abierto}
-      bloqueada={guarda.locked}
+      bloqueada={guarda.locked || frenado}
       validando={validando}
       onValidar={() => validar(abierto)}
       onRechazar={() => {
+        if (frenadoRef.current) return;
         setErrorDeRechazo(null);
         setRechazo((r) => ({ local: abierto, vez: (r?.vez ?? 0) + 1, abierta: true }));
       }}

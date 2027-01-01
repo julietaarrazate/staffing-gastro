@@ -189,8 +189,19 @@ export default function HojaLocal({
             </button>
           ))}
       </HojaDeCarga>
-      <Modal open={confirmando} onClose={() => setConfirmando(false)} title={`¿Borrar «${local?.name}»?`}>
-        <p className="text-sm text-ink-soft">Los turnos ya publicados quedan como están.</p>
+      <Modal
+        open={confirmando}
+        // Mientras se borra no se cierra: si se abriera otro local, la
+        // respuesta del borrado le cerraría esa hoja con lo que tuviera escrito.
+        onClose={() => {
+          if (!borrando) setConfirmando(false);
+        }}
+        title="¿Borrar este local?"
+      >
+        {/* El nombre va en el texto, que corta una palabra larga; el título no. */}
+        <p className="break-words text-sm text-ink-soft">
+          Vas a borrar «{local?.name}». Los turnos ya publicados quedan como están.
+        </p>
         <div className="mt-5 flex justify-end gap-2">
           <Button variant="surface" onClick={() => setConfirmando(false)} disabled={borrando}>
             Volver

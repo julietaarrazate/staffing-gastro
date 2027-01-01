@@ -161,7 +161,7 @@ export default function TusLocalesPage() {
                 >
                   {local.status === "rechazado" && (
                     <span className="mt-1.5 block text-xs leading-snug">
-                      <span className="block text-danger-text">{local.rejection_reason}</span>
+                      <span className="block break-words text-danger-text">{local.rejection_reason}</span>
                       <span className="mt-1 inline-block font-bold underline underline-offset-2">Corregir</span>
                     </span>
                   )}
