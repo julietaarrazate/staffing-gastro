@@ -66,6 +66,31 @@ una de las pruebas de «dos cambios a la vez» no podía fallar (ahora comprueba
 intento conserva lo que pasó en el medio); y la migración podía crear un local ilegible si un
 perfil tenía la dirección hecha sólo de saltos de línea (ahora pide al menos una letra).
 
+**Las pantallas** (las hizo un agente en Sonnet; las revisó otro):
+
+- **«Tus locales»** (`/profile/locales`, se entra desde el perfil del comercio): la lista con
+  el estado de cada uno, el motivo si fue rechazado, y una hoja para sumar, corregir o borrar
+  (`components/company/HojaLocal.tsx`). El lugar se elige en el mapa con el buscador que ya
+  había (`MapAddressPicker`).
+- **«Para validar»** (`/admin/locales`, con su número en el menú de administración y su
+  tarjeta en «Hoy»): un local abierto por vez con su mapa (`components/admin/TarjetaLocal.tsx`),
+  «Validar» y «Rechazar» con motivo. Entraron al guardián de diseño y a
+  `MAPA_DEL_CODIGO.md`.
+- La cuenta de pantalla vive en `frontend/lib/locales.ts` (con pruebas en `locales.test.ts`).
+
+La revisión de las pantallas las **rechazó**: después de un «cambió mientras tanto», o de una
+recarga que llegaba tarde, la tarjeta abierta pasaba a ser **otro** local con «Validar»
+prendido: un toque validaba un local que nadie había mirado. Se arregló: el local abierto
+queda fijo; si el comercio lo cambió, se ve lo nuevo con un aviso y los botones frenados un
+segundo; si ya no espera, se abre otro avisándolo. La segunda revisión lo aprobó con tres
+notas, también arregladas: el aviso se va al abrir otro renglón, un cambio chico (el punto
+corrido unos metros) también avisa y frena, y la prueba del cartel de borrar ahora sí mide
+el desborde. Pruebas: `e2e/locales-admin.spec.ts` y `e2e/locales-comercio.spec.ts`, 19
+casos; seis fallan con las pantallas de antes del arreglo.
+
+No se vio con el mapa de verdad: en la sesión las imágenes del mapa están bloqueadas. Hay
+que mirarlo en un teléfono antes de prender nada.
+
 **Queda abierto:**
 
 - Prender el interruptor: primero validar los locales que ya existen y tener la pantalla
