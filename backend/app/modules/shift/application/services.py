@@ -1,6 +1,7 @@
 """Casos de uso del módulo shift (publicación y ciclo de vida del turno)."""
 
 import logging
+from collections import Counter
 from collections.abc import Awaitable, Callable
 from dataclasses import replace
 from datetime import datetime, timedelta, timezone
@@ -47,6 +48,7 @@ from app.modules.shift.application.problemas import ProblemasMixin
 from app.modules.shift.application.scheduler_signal import notify_scheduler
 from app.modules.shift.application.tandas import TandasMixin
 from app.modules.shift.application.zones import locals_of_unplaced
+from app.modules.shift.domain.lugares_iguales import clave_de_lugar, lugares_iguales
 from app.modules.shift.domain.cobro import PLAZO_DE_PAGO_A_TIEMPO
 from app.modules.shift.domain.entities import (
     REOFFER_MIN_OFFER_WINDOW,
@@ -707,6 +709,12 @@ class ShiftService(
             await self._restore_rejected_applicants(updated.id)
         if left_worker_profile_id is not None:
             await self._mark_unassigned(updated.id, left_worker_profile_id, motivo)
+            # Quien rechaza o cancela no puede ir a ese horario: tampoco queda
+            # en los lugares iguales (ADR-0064).
+            if motivo in (MotivoDesasignacion.RECHAZO, MotivoDesasignacion.CANCELACION):
+                await self._leave_equal_places(left_worker_profile_id, updated)
+        if outcome is not Reapertura.SIN_CUBRIR:
+            await self._join_reopened_place(updated)
         if outcome is Reapertura.REOFRECIDO:
             logger.info(
                 "shift.reoffered",
@@ -1009,12 +1017,22 @@ class ShiftService(
             raise InvalidShiftTransitionError(
                 "Este evento ya no tiene puestos para cancelar."
             )
-        return [await self._cancel_owned(company_id, puesto) for puesto in pendientes]
+        # Una persona, un aviso por el evento entero, no uno por lugar
+        # (ADR-0064). Quien tiene un puesto recibe el suyo, no el de postulante.
+        avisados = {p.worker_profile_id for p in pendientes if p.worker_profile_id}
+        return [
+            await self._cancel_owned(company_id, puesto, avisados=avisados)
+            for puesto in pendientes
+        ]
 
-    async def _cancel_owned(self, company_id: UUID, shift: Shift) -> Shift:
+    async def _cancel_owned(
+        self, company_id: UUID, shift: Shift, *, avisados: set[UUID] | None = None
+    ) -> Shift:
         """Cancela un turno que ya se sabe del comercio: guarda, rechaza las
         postulaciones pendientes, suma la tardía si correspondía y avisa. Lo
-        comparten cancelar un turno y cancelar un evento entero."""
+        comparten cancelar un turno y cancelar un evento entero. `avisados`:
+        al cancelar el evento, quienes ya recibieron (o van a recibir) su
+        aviso."""
         shift_id = shift.id
         was_committed = shift.status in COMMITTED_STATUSES
         affected_worker_profile_id = shift.worker_profile_id
@@ -1035,6 +1053,15 @@ class ShiftService(
             and await self._counts_for_company(updated, affected_worker_profile_id)
         ):
             await self._companies.record_late_cancellation(company_id)
+        if avisados is not None:
+            applicant_profile_ids = [w for w in applicant_profile_ids if w not in avisados]
+            avisados.update(applicant_profile_ids)
+        else:
+            # Quien sigue pendiente en un lugar igual abierto no perdió nada
+            # (ADR-0064): no se le avisa.
+            applicant_profile_ids = await self._without_open_equal_place(
+                updated, applicant_profile_ids
+            )
         await self._notify_shift_cancelled(
             updated,
             assigned_worker_profile_id=affected_worker_profile_id,
@@ -1628,6 +1655,10 @@ class ShiftService(
         # poder confirmar, y este turno quedaba esperándola para nada.
         if await self._shifts.busy_worker_ids([worker_profile_id], shift):
             raise AssigneeBusyError()
+        # Ni dos lugares iguales del mismo evento (ADR-0064), tampoco sin
+        # confirmar todavía.
+        if await self._holds_equal_place(shift, worker_profile_id):
+            raise AssigneeBusyError()
         if await self._se_ofrecio_para_ya(shift, worker_profile_id):
             return await self._aceptar_y_confirmar(shift, worker_profile_id, company_id)
         shift.assign(worker_profile_id)
@@ -1849,6 +1880,103 @@ class ShiftService(
         await self._applications.update(application)
         return True
 
+    # --- Lugares iguales de un evento (ADR-0064) ----------------------------
+
+    async def _equal_places(self, shift: Shift) -> list[Shift]:
+        if shift.event_id is None:
+            return []
+        puestos = await self._shifts.list_by_event(shift.company_id, shift.event_id)
+        return lugares_iguales(shift, puestos)
+
+    async def _holds_equal_place(self, shift: Shift, worker_profile_id: UUID) -> bool:
+        """¿Ya tiene asignado o confirmado otro lugar igual? Con la agenda
+        tomada, para que dos elecciones a la vez no pasen las dos."""
+        if shift.event_id is None:
+            return False
+        await self._workers.lock_agenda(worker_profile_id)
+        return any(
+            s.worker_profile_id == worker_profile_id and s.status != ShiftStatus.CANCELADO
+            for s in await self._equal_places(shift)
+        )
+
+    async def _leave_equal_places(self, worker_profile_id: UUID, shift: Shift) -> None:
+        """Retira, sin aviso, sus postulaciones pendientes o rechazadas en los
+        lugares iguales a `shift`: porque confirmó ése, o porque lo rechazó o
+        canceló."""
+        for lugar in await self._equal_places(shift):
+            application = await self._applications.get_by_shift_and_worker(
+                lugar.id, worker_profile_id
+            )
+            if application is not None and application.leave_equal_place():
+                await self._applications.update(application)
+
+    async def _join_reopened_place(self, shift: Shift) -> None:
+        """Al reabrirse un lugar, entra quien sigue en carrera: tiene una
+        postulación pendiente o rechazada en un lugar igual y ninguno del
+        grupo es suyo. Sin fila en éste se crea, y la retirada se reactiva;
+        donde figura como desasignada no se toca."""
+        otros = await self._equal_places(shift)
+        if not otros:
+            return
+        con_lugar = {s.worker_profile_id for s in otros if s.worker_profile_id}
+        en_carrera: dict[UUID, None] = {}
+        for lugar in [shift, *otros]:
+            for application in await self._applications.list_by_shift(lugar.id):
+                if application.status == ApplicationStatus.ACEPTADA:
+                    con_lugar.add(application.worker_profile_id)
+                elif lugar.id != shift.id and application.status in (
+                    ApplicationStatus.PENDIENTE,
+                    ApplicationStatus.RECHAZADA,
+                ):
+                    en_carrera[application.worker_profile_id] = None
+        for worker_profile_id in en_carrera:
+            if worker_profile_id in con_lugar:
+                continue
+            application = await self._applications.get_by_shift_and_worker(
+                shift.id, worker_profile_id
+            )
+            if application is None:
+                await self._applications.add(
+                    ShiftApplication(shift_id=shift.id, worker_profile_id=worker_profile_id)
+                )
+            elif application.status == ApplicationStatus.RETIRADA:
+                application.reapply()
+                await self._applications.update(application)
+
+    async def _without_open_equal_place(
+        self, shift: Shift, worker_profile_ids: list[UUID]
+    ) -> list[UUID]:
+        """De esas personas, las que no siguen pendientes en un lugar igual
+        abierto."""
+        if not worker_profile_ids:
+            return []
+        ahora = datetime.now(timezone.utc)
+        siguen: set[UUID] = set()
+        for lugar in await self._equal_places(shift):
+            if not lugar.is_open_for_applications(ahora):
+                continue
+            siguen.update(
+                a.worker_profile_id
+                for a in await self._applications.list_by_shift(lugar.id)
+                if a.status == ApplicationStatus.PENDIENTE
+            )
+        return [w for w in worker_profile_ids if w not in siguen]
+
+    async def equal_places_open(self, shifts: list[Shift]) -> dict[UUID, int]:
+        """Cuántos lugares iguales abiertos tiene cada turno de un evento,
+        contándolo. Una sola consulta para todos; un turno sin evento no está
+        en el resultado."""
+        event_ids = {s.event_id for s in shifts if s.event_id is not None}
+        if not event_ids:
+            return {}
+        ahora = datetime.now(timezone.utc)
+        abiertos = Counter(
+            clave_de_lugar(s)
+            for s in await self._shifts.list_open_by_events(list(event_ids))
+            if s.is_open_for_applications(ahora)
+        )
+        return {s.id: abiertos[clave_de_lugar(s)] for s in shifts if s.event_id is not None}
+
     async def _release_application(self, shift_id: UUID, worker_profile_id: UUID) -> None:
         """La postulación ACEPTADA de quien perdió el turno por la suspensión
         de su cuenta vuelve a PENDIENTE, sin marca (ADR-0024): no fue una
@@ -1994,7 +2122,11 @@ class ShiftService(
         """Retira (RETIRADA) las postulaciones PENDIENTE del trabajador cuyo
         turno se solapa con el que acaba de confirmar (no puede trabajarlas),
         y le avisa una sola vez cuáles fueron y por qué (U123): antes
-        desaparecían de «Postulaciones» sin ninguna explicación."""
+        desaparecían de «Postulaciones» sin ninguna explicación.
+
+        Las de los lugares iguales del evento se retiran antes y sin aviso
+        (ADR-0064): ya consiguió ese trabajo, no perdió ninguno."""
+        await self._leave_equal_places(worker_profile_id, confirmed_shift)
         pending = await self._applications.list_pending_by_worker(worker_profile_id)
         withdrawn: list[Shift] = []
         for application in pending:
@@ -2483,6 +2615,7 @@ class ShiftService(
         try:
             if outcome is not Reapertura.SIN_CUBRIR:
                 await self._restore_rejected_applicants(updated.id)
+                await self._join_reopened_place(updated)
             if released_worker_profile_id is not None:
                 await self._release_application(updated.id, released_worker_profile_id)
         except Exception:

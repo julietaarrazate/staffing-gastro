@@ -788,6 +788,14 @@ class SqlAlchemyShiftRepository(ShiftRepository):
         result = await self._session.execute(stmt)
         return [_to_entity(m) for m in result.scalars().all()]
 
+    async def list_open_by_events(self, event_ids: Sequence[UUID]) -> list[Shift]:
+        stmt = select(ShiftModel).where(
+            ShiftModel.event_id.in_(event_ids),
+            ShiftModel.status.in_([s.value for s in OPEN_STATUSES]),
+        )
+        result = await self._session.execute(stmt)
+        return [_to_entity(m) for m in result.scalars().all()]
+
     async def list_by_company_and_statuses(
         self, company_id: UUID, statuses: frozenset[ShiftStatus]
     ) -> list[Shift]:

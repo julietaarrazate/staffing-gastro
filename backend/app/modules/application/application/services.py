@@ -25,10 +25,12 @@ from app.modules.notification.domain.entities import Notification
 from app.modules.notification.domain.repositories import NotificationRepository
 from app.modules.notification.domain.value_objects import NotificationType
 from app.modules.shift.domain.entities import Shift
+from app.modules.shift.domain.exceptions import TurnoCambioError
 from app.modules.shift.domain.lo_acordado import LoQueVio
+from app.modules.shift.domain.lugares_iguales import lugares_iguales
 from app.modules.shift.domain.repositories import ShiftRepository
 from app.modules.shift.domain.urgente import postularse_compromete
-from app.modules.shift.domain.value_objects import OPEN_STATUSES
+from app.modules.shift.domain.value_objects import OPEN_STATUSES, ShiftStatus
 from app.modules.worker.domain.repositories import WorkerProfileRepository
 
 logger = logging.getLogger(__name__)
@@ -78,27 +80,26 @@ class ApplicationService:
     ) -> ShiftApplication:
         """Registra el interés de un trabajador por un turno abierto.
 
+        En un evento, postularse a un lugar es postularse a todos los lugares
+        iguales que aceptan postulaciones en ese momento (ADR-0064), una fila
+        por lugar; el comercio recibe un solo aviso. Si el turno pedido ya no
+        está abierto pero queda un lugar igual abierto, vale igual. Devuelve la
+        postulación del turno pedido y, si no quedó, la de otro lugar.
+
         Hay una sola postulación por (turno, trabajador). Si la que existe está
         RETIRADA (la canceló el trabajador, o el sistema por la regla de doble
         turno), postularse de nuevo la reactiva: vuelve a PENDIENTE con fecha
         nueva y el comercio recibe el aviso como con una postulación nueva. Es
         lo que promete la app al cancelar ("si sigue abierto, podés volver a
         postularte"). También se reactiva la de quien fue elegido y no
-        contestó a tiempo (`can_reapply`, ADR-0053). Cualquier otro estado es
-        `AlreadyAppliedError`; si tuvo
-        el turno asignado y lo dejó (DESASIGNADA), `AlreadyUnassignedError`:
-        ya está en la lista del comercio, al final, y es el comercio quien
-        decide si lo vuelve a elegir."""
+        contestó a tiempo (`can_reapply`, ADR-0053). Un lugar donde figura con
+        cualquier otro estado se saltea; si no queda ninguno para escribir, es
+        `AlreadyAppliedError`, y si en todos tuvo el turno asignado y lo dejó
+        (DESASIGNADA), `AlreadyUnassignedError`: ya está en la lista del
+        comercio, al final, y es el comercio quien decide si la vuelve a
+        elegir."""
         shift = await self._shifts.get_by_id(shift_id)
-        if shift is None or shift.status not in OPEN_STATUSES:
-            raise ShiftNotApplicableError(str(shift_id))
-        if shift.is_reoffered and not shift.is_open_for_applications(
-            datetime.now(timezone.utc)
-        ):
-            # Turno reofrecido (U080): se ofrece mientras le queden al menos 2
-            # horas de horario (`Shift.offered_until`). Desde ahí, y hasta la
-            # pasada que lo cierra como «no cubierto», ya no acepta
-            # postulaciones.
+        if shift is None:
             raise ShiftNotApplicableError(str(shift_id))
         company = await self._companies.get_by_id(shift.company_id)
         if not await self._account_active(company.user_id if company else None):
@@ -113,11 +114,16 @@ class ApplicationService:
             # turno real ni uno real a uno de prueba. Para quien no está en
             # ese arenero el turno no existe: el mismo 404.
             raise ShiftNotApplicableError(str(shift_id))
-        if not shift.is_open_for_applications(_ahora()):
-            # Ya empezó (hallazgo A1 de la auditoría): quien lo tenía guardado
-            # o abierto de antes se postulaba a un turno al que ya no llega, y
-            # el comercio recibía a alguien que no podía venir.
-            raise ShiftAlreadyStartedError(str(shift_id))
+        otros = await self._equal_places(shift)
+        abiertos = [s for s in [shift, *otros] if self._why_closed(s) is None]
+        if not abiertos:
+            raise self._why_closed(shift)(str(shift_id))
+        if any(
+            s.worker_profile_id == worker_profile_id and s.status != ShiftStatus.CANCELADO
+            for s in otros
+        ):
+            # Ya tiene uno de los lugares: no vuelve a figurar en los otros.
+            raise AlreadyAppliedError(str(shift_id))
 
         # Carril urgente (ADR-0034): postularse a un turno que empieza pronto
         # compromete, y el reconocimiento se GUARDA (no se deduce de la fecha).
@@ -128,13 +134,15 @@ class ApplicationService:
         )
         se_ofrecio_para_ya = bool(en_ventana and puedo_ir_ya)
 
-        existing = await self._applications.get_by_shift_and_worker(
-            shift_id, worker_profile_id
-        )
+        lugares = [
+            (s, await self._applications.get_by_shift_and_worker(s.id, worker_profile_id))
+            for s in abiertos
+        ]
         # Primero «ya postulado» / «ya tuvo el turno»: a quien ya está en la
         # lista no se le pregunta nada.
-        if existing is not None and not existing.can_reapply:
-            if existing.status == ApplicationStatus.DESASIGNADA:
+        para_escribir = [(s, e) for s, e in lugares if e is None or e.can_reapply]
+        if not para_escribir:
+            if all(e.status == ApplicationStatus.DESASIGNADA for _, e in lugares):
                 raise AlreadyUnassignedError(str(shift_id))
             raise AlreadyAppliedError(str(shift_id))
         if en_ventana and not puedo_ir_ya:
@@ -143,46 +151,99 @@ class ApplicationService:
             # No hay un segundo paso donde darse cuenta: si el comercio cambió el
             # horario mientras lo miraba, decide de nuevo. Quien sólo se postula
             # todavía tiene que confirmar, con el horario y el pago a la vista.
-            shift.ensure_es_lo_que_vio(visto)
-        if existing is None:
-            application = await self._applications.add(
-                ShiftApplication(
-                    shift_id=shift_id,
-                    worker_profile_id=worker_profile_id,
-                    se_ofrecio_para_ya=se_ofrecio_para_ya,
+            para_escribir[0][0].ensure_es_lo_que_vio(visto)
+
+        guardadas: list[tuple[Shift, ShiftApplication]] = []
+        fallo: Exception | None = None
+        reapplied = False
+        for lugar, existing in para_escribir:
+            try:
+                if existing is None:
+                    application = await self._applications.add(
+                        ShiftApplication(
+                            shift_id=lugar.id,
+                            worker_profile_id=worker_profile_id,
+                            se_ofrecio_para_ya=se_ofrecio_para_ya,
+                        )
+                    )
+                else:
+                    existing.reapply(se_ofrecio_para_ya=se_ofrecio_para_ya)
+                    application = await self._applications.update(existing)
+                    reapplied = True
+                # El turno pudo asignarse o cancelarse entre la lectura de
+                # arriba y esta escritura (CON-04):
+                # `_reject_pending_applicants` ya recorrió la lista sin ver
+                # esta fila, y quedaría «pendiente» para siempre. Lo mismo con
+                # el horario: al borrar los «Puedo ir ya», la edición todavía
+                # no la vio.
+                application = await self._undo_if_shift_closed(
+                    application, lugar.id, visto if se_ofrecio_para_ya else None
                 )
-            )
-        else:
-            existing.reapply(se_ofrecio_para_ya=se_ofrecio_para_ya)
-            application = await self._applications.update(existing)
-        # El turno pudo asignarse o cancelarse entre la lectura de arriba y esta
-        # escritura (CON-04): `_reject_pending_applicants` ya recorrió la lista
-        # sin ver esta fila, y quedaría «pendiente» para siempre. Lo mismo con el
-        # horario: al borrar los «Puedo ir ya», la edición todavía no la vio.
-        application = await self._undo_if_shift_closed(
-            application, shift_id, visto if se_ofrecio_para_ya else None
+            except (AlreadyAppliedError, ShiftNotApplicableError, TurnoCambioError) as exc:
+                fallo = exc
+                continue
+            guardadas.append((lugar, application))
+        if not guardadas:
+            raise fallo
+        application = next(
+            (a for s, a in guardadas if s.id == shift_id), guardadas[0][1]
         )
         logger.info(
             "application.submitted",
             extra={
-                "shift_id": str(shift_id),
+                "shift_id": str(application.shift_id),
                 "worker_profile_id": str(worker_profile_id),
+                "equal_places": len(guardadas),
                 # True cuando no es la primera vez: reactivó una retirada.
-                "reapplied": existing is not None,
+                "reapplied": reapplied,
             },
         )
 
         # Ya tiene el turno (lo asignaron en el medio): no es un postulante
         # nuevo para el comercio.
-        if company is not None and application.status == ApplicationStatus.PENDIENTE:
-            if shift.notified_count == 0:
-                # «No encontramos gente cerca» dejó de ser cierto (ADR-0054).
-                await self._shifts.forget_notices(shift_id, wide_too=False)
-            await self._notify_new_applicant(company.user_id, shift, worker_profile_id)
+        ya_asignado = any(a.status == ApplicationStatus.ACEPTADA for _, a in guardadas)
+        pendientes = [(s, a) for s, a in guardadas if a.status == ApplicationStatus.PENDIENTE]
+        if company is not None and pendientes and not ya_asignado:
+            for lugar, _ in pendientes:
+                if lugar.notified_count == 0:
+                    # «No encontramos gente cerca» dejó de ser cierto (ADR-0054).
+                    await self._shifts.forget_notices(lugar.id, wide_too=False)
+            # Un solo aviso por postulación al grupo, no uno por lugar.
+            avisado = next(
+                (s for s, _ in pendientes if s.id == application.shift_id), pendientes[0][0]
+            )
+            await self._notify_new_applicant(company.user_id, avisado, worker_profile_id)
             worker = await self._workers.get_by_id(worker_profile_id)
             if self._identity_review is not None and worker is not None:
                 await self._identity_review.postulacion_nueva(worker.user_id)
         return application
+
+    async def _equal_places(self, shift: Shift) -> list[Shift]:
+        """Los otros lugares iguales de su evento (ADR-0064)."""
+        if shift.event_id is None:
+            return []
+        puestos = await self._shifts.list_by_event(shift.company_id, shift.event_id)
+        return lugares_iguales(shift, puestos)
+
+    def _why_closed(self, shift: Shift) -> type[Exception] | None:
+        """El error con el que este turno rechaza una postulación ahora;
+        `None` si la acepta."""
+        if shift.status not in OPEN_STATUSES:
+            return ShiftNotApplicableError
+        if shift.is_reoffered and not shift.is_open_for_applications(
+            datetime.now(timezone.utc)
+        ):
+            # Turno reofrecido (U080): se ofrece mientras le queden al menos 2
+            # horas de horario (`Shift.offered_until`). Desde ahí, y hasta la
+            # pasada que lo cierra como «no cubierto», ya no acepta
+            # postulaciones.
+            return ShiftNotApplicableError
+        if not shift.is_open_for_applications(_ahora()):
+            # Ya empezó (hallazgo A1 de la auditoría): quien lo tenía guardado
+            # o abierto de antes se postulaba a un turno al que ya no llega, y
+            # el comercio recibía a alguien que no podía venir.
+            return ShiftAlreadyStartedError
+        return None
 
     async def _undo_if_shift_closed(
         self, application: ShiftApplication, shift_id: UUID, visto: LoQueVio | None
@@ -321,13 +382,33 @@ class ApplicationService:
     async def withdraw(
         self, worker_profile_id: UUID, application_id: UUID
     ) -> ShiftApplication:
-        """El trabajador retira su propia postulación PENDIENTE."""
+        """El trabajador retira su propia postulación PENDIENTE. En un evento,
+        retirarse es retirarse de todos los lugares iguales (ADR-0064): las
+        pendientes y también las rechazadas, que si no volverían al reabrirse
+        ese lugar. La pedida puede estar rechazada (el comercio eligió a otra
+        persona para ese lugar) si queda alguna pendiente en un lugar igual."""
         application = await self._applications.get_by_id(application_id)
         # No-disclosure: postulación ajena o inexistente se trata igual (404).
         if application is None or application.worker_profile_id != worker_profile_id:
             raise ApplicationNotFoundError(str(application_id))
-        application.withdraw()
+        shift = await self._shifts.get_by_id(application.shift_id)
+        otras: list[ShiftApplication] = []
+        for lugar in await self._equal_places(shift) if shift else []:
+            otra = await self._applications.get_by_shift_and_worker(
+                lugar.id, worker_profile_id
+            )
+            if otra is not None:
+                otras.append(otra)
+        if application.status == ApplicationStatus.RECHAZADA and any(
+            o.status == ApplicationStatus.PENDIENTE for o in otras
+        ):
+            application.withdraw_rejected()
+        else:
+            application.withdraw()
         updated = await self._applications.update(application)
+        for otra in otras:
+            if otra.leave_equal_place():
+                await self._applications.update(otra)
         logger.info(
             "application.withdrawn",
             extra={

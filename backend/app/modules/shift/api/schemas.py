@@ -170,6 +170,10 @@ class ShiftResponse(BaseModel):
     last_no_show_worker_profile_id: UUID | None = None
     event_id: UUID | None = None
     event_name: str | None = None
+    # Cuántos lugares iguales abiertos hay contando éste (ADR-0064): mismo
+    # evento, puesto, horario y pago. `None` si no es de un evento. Lo llenan
+    # el listado y el detalle de un turno.
+    equal_places_open: int | None = None
     published_at: datetime | None = None
     # A cuántas personas de la zona les avisamos (ADR-0054). Cero: no hay nadie
     # cerca con ese puesto. `None`: no se sabe (publicado antes de contarlo).

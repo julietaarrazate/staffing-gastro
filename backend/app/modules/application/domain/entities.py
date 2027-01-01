@@ -186,6 +186,28 @@ class ShiftApplication:
         self.status = ApplicationStatus.RETIRADA
         self.se_ofrecio_para_ya = False
 
+    def withdraw_rejected(self) -> None:
+        """RECHAZADA → RETIRADA: la persona se bajó de un lugar igual, o ya
+        consiguió (o dejó) uno (ADR-0064). Sin esto, al reabrirse este lugar
+        `restore()` volvería a ponerla en carrera."""
+        if self.status != ApplicationStatus.RECHAZADA:
+            raise InvalidApplicationTransitionError(
+                f"No se puede retirar una postulación en estado {self.status.value}"
+            )
+        self.status = ApplicationStatus.RETIRADA
+
+    def leave_equal_place(self) -> bool:
+        """Sale de un lugar igual (ADR-0064): retira la que está pendiente o
+        rechazada. Devuelve si había algo que retirar; con cualquier otro
+        estado no toca nada."""
+        if self.status == ApplicationStatus.PENDIENTE:
+            self.withdraw()
+        elif self.status == ApplicationStatus.RECHAZADA:
+            self.withdraw_rejected()
+        else:
+            return False
+        return True
+
     @property
     def can_reapply(self) -> bool:
         """¿La persona se puede volver a postular por su cuenta? Si la retiró
