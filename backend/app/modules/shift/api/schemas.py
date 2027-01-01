@@ -101,6 +101,12 @@ class SeenTermsRequest(BaseModel):
         )
 
 
+class PublishRulesResponse(BaseModel):
+    """Las reglas del servidor que la pantalla de publicar necesita conocer."""
+
+    locales_validados_obligatorio: bool
+
+
 class MyReviewResponse(BaseModel):
     model_config = ConfigDict(from_attributes=True)
 

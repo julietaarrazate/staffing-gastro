@@ -58,6 +58,7 @@ from app.modules.shift.api.schemas import (
     GeoCheckRequest,
     ParsedShiftDraftResponse,
     ParseShiftTextRequest,
+    PublishRulesResponse,
     SeenTermsRequest,
     ShiftInput,
     ShiftPublicIndexItem,
@@ -419,6 +420,20 @@ async def parse_text(
         dress_code=draft.dress_code,
         missing=draft.missing,
         assumptions=draft.assumptions,
+    )
+
+
+@router.get(
+    "/publish-rules",
+    response_model=PublishRulesResponse,
+    summary="Qué pide el servidor para publicar un turno (comercio)",
+)
+async def publish_rules(_current_user: EmployerDep) -> PublishRulesResponse:
+    # Sólo lectura: la pantalla de publicar lo usa para saber si tiene que
+    # exigir un local validado antes de dejar seguir (ADR-0063). La regla la
+    # sigue aplicando el servidor al crear, editar y publicar.
+    return PublishRulesResponse(
+        locales_validados_obligatorio=settings.locales_validados_obligatorio
     )
 
 

@@ -1004,3 +1004,27 @@ async def test_apagada_todo_sigue_como_antes_y_el_local_se_guarda_si_viene(
 
     evento = await client.post(f"{API}/shifts/events", headers=headers, json=_evento())
     assert evento.status_code == 201, evento.text
+
+
+# --- Qué pide el servidor para publicar (lo lee la pantalla) ---
+
+
+async def test_las_reglas_de_publicar_dicen_si_la_regla_esta_prendida(
+    client: AsyncClient, session_factory, monkeypatch
+):
+    comercio = await _comercio(client, session_factory, "reglas@bar.com")
+
+    resp = await client.get(f"{API}/shifts/publish-rules", headers=comercio)
+    assert resp.status_code == 200, resp.text
+    assert resp.json() == {"locales_validados_obligatorio": False}
+
+    monkeypatch.setattr(settings, "locales_validados_obligatorio", True)
+    resp = await client.get(f"{API}/shifts/publish-rules", headers=comercio)
+    assert resp.json() == {"locales_validados_obligatorio": True}
+
+
+async def test_las_reglas_de_publicar_son_solo_del_comercio(client: AsyncClient):
+    assert (await client.get(f"{API}/shifts/publish-rules")).status_code == 401
+    trabajador = await auth_headers(client, "worker", "reglas-trabajador@bar.com")
+    resp = await client.get(f"{API}/shifts/publish-rules", headers=trabajador)
+    assert resp.status_code == 403
