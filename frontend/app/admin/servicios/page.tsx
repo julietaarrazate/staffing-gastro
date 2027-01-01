@@ -8,6 +8,7 @@
 import { useCallback, useEffect, useRef, useState, type FormEvent } from "react";
 import { api, ApiError, SESSION_EXPIRED_CODE, NetworkError } from "@/lib/api";
 import { getErrorMessage } from "@/lib/errors";
+import { noSeSabe } from "@/lib/idempotency";
 import { useAuth } from "@/lib/auth-context";
 import { useEsCelular, useEsCompu } from "@/lib/use-es-compu";
 import {
@@ -44,6 +45,27 @@ const ALTA_SIN_RESPUESTA =
 
 /** `linaje` sigue a un mismo borrador aunque se cierre, se vuelva a abrir o se edite. */
 type Envio = { tipo: "guardar" | "borrar"; linaje: number; borrador: Borrador };
+
+/** Lo que viaja al servidor en un alta o una edición. */
+type Cuerpo = Pick<Vencimiento, "servicio" | "concepto" | "vence" | "moneda" | "repite"> & {
+  nota: string | null;
+  importe: string | null;
+};
+
+const claveDeAlta = (v: { servicio: string; concepto: string; vence: string }) =>
+  JSON.stringify([v.servicio.trim(), v.concepto.trim(), v.vence]);
+
+// El servidor devuelve «10.00» donde se mandó «10».
+const importeComoNumero = (importe: string | number | null | undefined) =>
+  importe === null || importe === undefined || importe === "" ? null : Number(importe);
+
+/** ¿El de la lista es lo que se mandó? Con el mismo nombre y fecha puede haber otro. */
+const esLoMandado = (v: Vencimiento, c: Cuerpo) =>
+  claveDeAlta(v) === claveDeAlta(c) &&
+  (v.nota ?? "").trim() === (c.nota ?? "").trim() &&
+  importeComoNumero(v.importe) === importeComoNumero(c.importe) &&
+  v.moneda === c.moneda &&
+  v.repite === c.repite;
 
 const comoBorrador = (v: Vencimiento): Borrador => ({
   id: v.id,
@@ -179,10 +201,42 @@ export default function AdminServiciosPage() {
     setErrorDelFormulario(null);
   }
 
+  // Altas que se mandaron y no contestaron: pueden haber llegado igual. El
+  // servidor no reconoce un pedido repetido acá, así que antes de repetir se
+  // mira la lista. De cada una: los que ya estaban (para no confundirlos con
+  // ella), lo que se mandó y desde qué borrador (`null` si ya se descartó).
+  type AltaDudosa = { antes: Set<string>; linaje: number | null; mandados: Cuerpo[]; borrador: Borrador };
+  const altasSinRespuesta = useRef(new Map<string, AltaDudosa>());
+
+  /** El de la lista que es esta alta: nuevo y con lo mismo que se mandó. */
+  const elQueLlego = (lista: Vencimiento[], alta: AltaDudosa) =>
+    lista.find((v) => !alta.antes.has(v.id) && alta.mandados.some((c) => esLoMandado(v, c)));
+
+  /**
+   * Al cerrar o descartar un alta que no contestó. Si la lista ya la muestra,
+   * la persona la vio: lo que cargue después es otro vencimiento. Si el
+   * borrador se pierde, sólo un pedido idéntico cuenta como reintento.
+   * Devuelve `true` si el borrador ya está guardado tal cual.
+   */
+  function soltarAlta(conservaElBorrador: boolean): boolean {
+    if (!borrador || borrador.id) return false;
+    for (const [clave, alta] of altasSinRespuesta.current) {
+      if (alta.linaje !== linaje) continue;
+      const aLaVista = Boolean(elQueLlego(datos?.vencimientos ?? [], alta));
+      const sinCambios = sonIguales(borrador, alta.borrador);
+      if (aLaVista && (sinCambios || !conservaElBorrador)) altasSinRespuesta.current.delete(clave);
+      else if (!conservaElBorrador) alta.linaje = null;
+      return aLaVista && sinCambios;
+    }
+    return false;
+  }
+
   /** Cerrar sin guardar ni descartar (la X, Escape, tocar afuera, tirar la hoja). */
   function cerrar() {
     const sinTocar = borrador?.id && abiertoCon.current && sonIguales(borrador, abiertoCon.current);
-    if (borrador && deLaHoja.current && !sinTocar) {
+    const yaGuardado = soltarAlta(deLaHoja.current);
+    if (yaGuardado) pendientes.current.delete("");
+    if (borrador && deLaHoja.current && !sinTocar && !yaGuardado) {
       const clave = borrador.id ?? "";
       const guardado = datos?.vencimientos.find((v) => v.id === borrador.id);
       // Una edición sin cambios no deja nada pendiente: igual a lo guardado y,
@@ -198,6 +252,7 @@ export default function AdminServiciosPage() {
 
   /** «Descartar» en la hoja, «Cancelar» en el diálogo. */
   function descartar() {
+    soltarAlta(false);
     if (borrador) pendientes.current.delete(borrador.id ?? "");
     setBorrador(null);
   }
@@ -207,6 +262,51 @@ export default function AdminServiciosPage() {
   // Mientras viaja algo de este vencimiento (o un alta, si es uno nuevo), no se
   // manda otra cosa: quedaría creado dos veces, o borrado y guardado a la vez.
   const enViaje = borrador ? enviando.find((e) => e.borrador.id === borrador.id) : undefined;
+
+  /** Un alta que no contestó se repite sin cargarla dos veces: sólo si es el
+   *  mismo borrador que sigue abierto, o exactamente lo mismo que se mandó. Con
+   *  el mismo nombre y fecha pero otra cosa es otro vencimiento. */
+  async function cargarUnaVez(cuerpo: Cuerpo, envio: Envio): Promise<Vencimiento> {
+    const clave = claveDeAlta(cuerpo);
+    const alta = altasSinRespuesta.current.get(clave);
+    const igual = JSON.stringify(cuerpo);
+    const reintento =
+      alta && (alta.linaje === envio.linaje || alta.mandados.some((c) => JSON.stringify(c) === igual));
+    let antes = reintento ? alta.antes : undefined;
+    if (antes) {
+      // Si la lista no se puede leer, esto falla y no se manda nada.
+      const { vencimientos } = await api.getFresco<Servicios>("/admin/servicios", token, TOPE_DE_RELECTURA_MS);
+      const llego = elQueLlego(vencimientos, alta!);
+      // Ya estaba: se le pone lo último escrito en vez de cargar otro.
+      if (llego) {
+        // Si esta respuesta también se corta, lo de la lista puede ser esto.
+        alta!.mandados.push(cuerpo);
+        const puesto = await api.put<Vencimiento>(
+          `/admin/servicios/vencimientos/${llego.id}`,
+          cuerpo,
+          token,
+          TOPE_DE_ESCRITURA_MS,
+        );
+        altasSinRespuesta.current.delete(clave);
+        return puesto;
+      }
+    }
+    antes ??= new Set((datos?.vencimientos ?? []).map((v) => v.id));
+    try {
+      const creado = await api.post<Vencimiento>("/admin/servicios/vencimientos", cuerpo, token, TOPE_DE_ESCRITURA_MS);
+      altasSinRespuesta.current.delete(clave);
+      return creado;
+    } catch (err) {
+      if (noSeSabe(err))
+        altasSinRespuesta.current.set(clave, {
+          antes,
+          linaje: envio.linaje,
+          mandados: reintento ? [...alta.mandados, cuerpo] : [cuerpo],
+          borrador: envio.borrador,
+        });
+      throw err;
+    }
+  }
 
   /**
    * Manda un guardado o un borrado y, si falla, lo dice en la hoja de ese
@@ -261,7 +361,7 @@ export default function AdminServiciosPage() {
       () =>
         enviado.id
           ? api.put<Vencimiento>(`/admin/servicios/vencimientos/${enviado.id}`, cuerpo, token, TOPE_DE_ESCRITURA_MS)
-          : api.post<Vencimiento>("/admin/servicios/vencimientos", cuerpo, token, TOPE_DE_ESCRITURA_MS),
+          : cargarUnaVez(cuerpo, envio),
       "No se pudo guardar",
       (creado) => {
         const id = enviado.id ?? creado.id;

@@ -283,9 +283,13 @@ class ApplicationService:
         requests HTTP (una por postulación), cada una pagando el round-trip a la
         base remota. Ahora es 1 request + 1 query batch (ver
         `docs/audits/PERFORMANCE_REPORT.md`)."""
-        applications = await self._applications.list_by_worker(
-            worker_profile_id, limit=limit, offset=offset
-        )
+        applications = [
+            a
+            for a in await self._applications.list_by_worker(
+                worker_profile_id, limit=limit, offset=offset
+            )
+            if not a.is_hidden_from_worker
+        ]
         shift_ids = list({a.shift_id for a in applications})
         shifts = await self._shifts.list_by_ids(shift_ids)
         # Los turnos de un comercio suspendido dejan de verse (ADR-0024): la

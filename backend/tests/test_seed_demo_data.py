@@ -81,8 +81,8 @@ async def test_second_seed_run_is_cheap_regardless_of_demo_size(session_factory,
     # 2 queries batch (1 `_existing_emails` para comercios + 1 para
     # trabajadores) + 0 de turnos (el seed de turnos corta apenas ve que no
     # hay comercios nuevos) + 3 de `_seed_shared_account_photos` (2026-08-16:
-    # 1 select de las 4 cuentas compartidas + 1 `photo_urls_by_user_ids` de
-    # comercios + 1 de trabajadores) = 5 en el caso real medido. Se deja
+    # 1 select de las 4 cuentas compartidas + 1 de las fotos de los
+    # comercios + 1 de las de trabajadores) = 5 en el caso real medido. Se deja
     # margen (<=8, no ajustado al número exacto) para no acoplar el test a
     # detalles internos menores, pero bien lejos de 26+.
     assert counter["n"] <= 8, (

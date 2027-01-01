@@ -1,0 +1,108 @@
+/* «Quién está activo ahora», en «Turnos en vivo» (dibujo 11). Claro a
+   propósito: debajo del bloque negro no va otro negro. */
+.vistas {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 4px;
+  margin-bottom: 12px;
+  padding: 4px;
+  border-radius: 15px;
+  background: var(--fino-fondo);
+  box-shadow: var(--fino-relieve);
+}
+.vista {
+  min-width: 0;
+  min-height: 44px;
+  padding: 4px 6px;
+  border-radius: 11px;
+  font-size: 0.8125rem;
+  font-weight: 700;
+  line-height: 1.25;
+  color: var(--color-ink-soft);
+  font-variant-numeric: tabular-nums;
+  -webkit-tap-highlight-color: transparent;
+}
+.vista[aria-pressed="true"] {
+  background: var(--color-card);
+  color: var(--color-ink);
+  box-shadow:
+    inset 0 0 0 2px var(--color-ink),
+    0 1px 2px rgb(0 0 0 / 0.12);
+}
+.vista:active {
+  transform: scale(0.98);
+}
+.cerca {
+  display: inline-flex;
+  min-height: 44px;
+  align-items: center;
+  gap: 7px;
+  padding: 0 14px;
+  border-radius: 12px;
+  background: var(--fino-fondo);
+  color: var(--color-ink);
+  font-size: 0.8125rem;
+  font-weight: 800;
+  box-shadow: var(--fino-relieve);
+  transition: transform 0.12s ease;
+}
+/* Sobre la tarjeta gris el botón va en blanco, para que se vea que se toca. */
+.cerca {
+  background: var(--color-card);
+}
+.cerca:active {
+  transform: translateY(1px) scale(0.98);
+}
+.persona {
+  display: flex;
+  /* El `li` de la grilla de la compu es flex: sin esto cada tarjeta mide lo que su texto. */
+  width: 100%;
+  height: 100%;
+  align-items: center;
+  gap: 11px;
+  padding: 12px;
+}
+.datos {
+  min-width: 0;
+  flex: 1;
+  overflow-wrap: anywhere;
+}
+.hasta {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin-top: 2px;
+  font-size: 0.75rem;
+  font-weight: 700;
+  color: var(--estado-verde-tinta);
+}
+.hasta::before {
+  content: "";
+  flex-shrink: 0;
+  width: 7px;
+  height: 7px;
+  border-radius: 99px;
+  background: var(--estado-verde);
+}
+.lejos {
+  flex-shrink: 0;
+  text-align: right;
+  font-size: 0.9375rem;
+  font-weight: 800;
+  white-space: nowrap;
+}
+.lejos small {
+  display: block;
+  font-size: 0.75rem;
+  font-weight: 500;
+  color: var(--color-ink-soft);
+}
+@media (prefers-reduced-motion: reduce) {
+  .cerca {
+    transition: none;
+  }
+  .cerca:active,
+  .vista:active {
+    transform: none;
+  }
+}

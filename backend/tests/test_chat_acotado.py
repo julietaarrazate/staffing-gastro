@@ -101,6 +101,33 @@ def test_links_siempre_bloqueados(texto, contacto):
     assert _motivo(texto, contacto=contacto) == "link"
 
 
+@pytest.mark.parametrize("contacto", [False, True])
+@pytest.mark.parametrize(
+    "texto",
+    ["Llego tarde.Es por el tren", "Todo bien.es en la puerta de atrás", "Vení de negro.Es obligatorio"],
+)
+def test_dos_oraciones_pegadas_no_son_un_link(texto, contacto):
+    assert _motivo(texto, contacto=contacto) is None
+
+
+@pytest.mark.parametrize("contacto", [False, True])
+@pytest.mark.parametrize(
+    "texto",
+    [
+        "mirá oido.com.ar",
+        "wa.me/5491155551234",
+        "bit.ly/x",
+        "Llego tarde.Es por el tren, mirá oido.com.ar",
+        "entrá a otrabolsa.es",
+        "entrá a otrabolsa.es/turnos ahora",
+        "mirá www.otrabolsa.es ahora",
+        "mi mail es ana@correo.es escribime",
+    ],
+)
+def test_la_excepcion_de_la_oracion_pegada_no_deja_pasar_enlaces(texto, contacto):
+    assert _motivo(texto, contacto=contacto) == "link"
+
+
 CONTACTOS = [
     "llamame al 11 5555 1234",
     "mi cel es 1155551234",

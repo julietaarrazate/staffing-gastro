@@ -388,6 +388,19 @@ listados más abajo.
   real, redondeada a 4 decimales (TECH_DEBT.md S4; ADR-0014, actualización
   2026-11-19) — un desplazamiento determinístico (mismo trabajador en el
   mismo lugar, mismo punto en cada render), no aleatorio en cada carga.
+  **Quién lo ve:** el comercio (en «Buscar personas» y en los recomendados
+  de un turno) y, desde el 2026-12-29 (pedido de Abril, nota en el
+  ADR-0062), la administración en «Turnos en vivo»: la lista de quienes lo
+  tienen prendido (nombre, oficios, la zona de su perfil, hasta qué hora
+  dura y si tienen la identidad verificada) y, en cada turno sin cubrir con
+  punto, quiénes de esas personas están a menos de 3 km (`CERCA_TUYO_KM`, el
+  corte de «cerca tuyo»), con su distancia y si hacen ese puesto. La
+  distancia es la misma que ve el comercio (`core/geo.py::public_distance_km`:
+  desde el punto desplazado, redondeada a 0,1 km) y el tablero no recibe
+  coordenadas, ni exactas ni desplazadas. Sí ve hasta cuándo dura cada una, y de ahí
+  se deduce cuándo lo prendió (lo mismo que el comercio ve como «hace X»).
+  Entran las mismas personas que encuentra un comercio real: ni cuentas de
+  prueba ni suspendidas.
 - **«Urgentes» en el Inicio de quien trabaja** (2026-11-21): arriba de la
   hoja, una fila horizontal con los turnos que **empiezan en las próximas
   6 horas** (el que empieza antes primero, hasta 8) y una cuenta regresiva

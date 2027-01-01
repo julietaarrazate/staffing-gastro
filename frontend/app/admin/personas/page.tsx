@@ -12,16 +12,30 @@ import Link from "next/link";
 import { api } from "@/lib/api";
 import { getErrorMessage } from "@/lib/errors";
 import { useAuth } from "@/lib/auth-context";
-import type { AdminUser, PlatformStats } from "@/lib/types";
-import { Avatar, Badge, Button, CardSkeletons, EmptyState, ErrorBanner, SegmentedControl } from "@/components/ui";
+import { SKILL_LABELS } from "@/lib/types";
+import type { AdminUser, PlatformStats, WorkerSkill } from "@/lib/types";
+import { BloqueNegro, Button, CardSkeletons, EmptyState, ErrorBanner, SegmentedControl } from "@/components/ui";
 import { ChevronRightIcon, SearchIcon, UsersIcon } from "@/components/icons";
 import { AdminHeading } from "@/components/admin/AdminStats";
-import BloqueAdmin, { BUSCADOR, Etiqueta, Filtro, TarjetaPapel } from "@/components/admin/BloqueAdmin";
+import BloqueAdmin, { BUSCADOR, Filtro, TarjetaPapel } from "@/components/admin/BloqueAdmin";
 import {
+  BarraPorSector,
+  CifrasDePersonas,
+  CON_AIRE,
+  CuadroDePersona,
+  Hoy,
+  IconoDeRol,
+  Pastilla,
+  Punto,
+  RotuloDeGrupo,
+} from "@/components/admin/PiezasPersonas";
+import {
+  CATEGORY_LABELS,
   INACTIVE_DAYS,
   ROLE_LABELS,
   STATUS_LABELS,
   emailBadge,
+  haceCuanto,
   textoActividad,
 } from "@/components/admin/people";
 import type { InactiveDays } from "@/components/admin/people";
@@ -50,6 +64,28 @@ const ROLES: { value: Filter; label: string }[] = [
   { value: "employer", label: "Comercios" },
   { value: "admin", label: "Admins" },
 ];
+
+/** «Bartender · San Telmo»: qué hace (o qué local es) y dónde. Lo que no vino
+ * (un servidor anterior, una admin) no se escribe. */
+function queHaceYDonde(u: AdminUser): string {
+  let que: string | null | undefined;
+  if (u.role === "worker") {
+    que = u.main_skill === null ? "Sin oficio" : u.main_skill && (SKILL_LABELS[u.main_skill as WorkerSkill] ?? u.main_skill);
+  } else if (u.role === "employer") {
+    que = u.company_name || (u.company_category ? (CATEGORY_LABELS[u.company_category] ?? u.company_category) : null);
+  }
+  return [que, u.zone].filter(Boolean).join(" · ");
+}
+
+/** Cuándo estuvo por última vez. `undefined` = el dato no vino: no se dice nada. */
+function Actividad({ u }: { u: AdminUser }) {
+  if (u.last_activity_at === undefined || u.role === "admin" || u.status === "deleted") return null;
+  const cuando = u.last_activity_at ? haceCuanto(u.last_activity_at) : textoActividad(u);
+  if (!cuando) return null;
+  return (
+    <span className="whitespace-nowrap text-xs font-semibold text-ink-soft">{cuando === "Hoy" ? <Hoy /> : cuando}</span>
+  );
+}
 
 function buildQuery(search: string, filter: Filter, inactive: InactiveDays | null, offset: number): string {
   const params = new URLSearchParams({ limit: String(PAGE_SIZE), offset: String(offset) });
@@ -155,6 +191,18 @@ export default function AdminPeoplePage() {
       className={compu ? "w-full bg-transparent text-sm text-ink placeholder:text-ink-soft" : undefined}
     />
   );
+  // Los filtros de estado dicen de qué color es cada uno. Sin número: el resumen
+  // no cuenta lo mismo que trae el filtro (suspendidas y de prueba).
+  const rotulo = (f: { value: Filter; label: string }) => {
+    const tono = f.value === "unverified" ? "ambar" : f.value === "suspended" ? "rojo" : null;
+    if (!tono) return f.label;
+    return (
+      <span className="inline-flex items-center gap-[7px]">
+        <Punto tono={tono} />
+        {f.label}
+      </span>
+    );
+  };
   const chips = (
     <div
       className="mt-4 flex flex-wrap gap-2"
@@ -169,7 +217,7 @@ export default function AdminPeoplePage() {
           aria-pressed={filter === f.value}
           className={`chip-suave chip-filtro${filter === f.value ? " chip-elegido" : ""}`}
         >
-          {f.label}
+          {rotulo(f)}
         </button>
       ))}
       <button
@@ -209,27 +257,37 @@ export default function AdminPeoplePage() {
       }
     />
   );
-  const filas = users.map((u) => {
+  const fila = (u: AdminUser) => {
     // A una cuenta eliminada no le falta confirmar nada: la dirección que le
     // queda no es de nadie.
     const marcaEmail = u.status === "deleted" ? null : emailBadge(u.role, u.is_verified);
+    const linea = queHaceYDonde(u);
+    const actividad = inactive === null ? <Actividad u={u} /> : null;
     return (
     <li key={u.id}>
       <Link
         href={`/admin/personas/${u.id}`}
         className={`admin-fila-link flex items-center gap-3 py-3 ${compu ? "" : "flex-wrap gap-y-1 px-4"}`}
       >
-        <Avatar src={u.photo_url} name={u.full_name} size="md" />
-        {/* En el celular, cuando no entra al lado, el rol baja: el nombre no se parte. */}
+        <CuadroDePersona user={u} />
+        {/* En el celular, cuando no entra al lado, la actividad baja: el nombre no se parte. */}
         <div className={`min-w-0 ${compu ? "flex-1" : "flex-[1_1_7.5rem]"}`}>
           <p className="font-semibold text-ink">
             <span className="min-w-0 break-words">{u.full_name}</span>
           </p>
+          {linea && <p className="break-words text-caption font-semibold text-ink">{linea}</p>}
           <p className="break-all text-xs text-ink-soft">{u.email}</p>
           <p className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-1">
             {/* Sólo lo que falta: confirmado es lo normal. */}
-            {marcaEmail && !u.is_verified && <Etiqueta punto>{marcaEmail.texto}</Etiqueta>}
-            {u.is_test_account && <Etiqueta>De prueba</Etiqueta>}
+            {marcaEmail && !u.is_verified && (
+              <Pastilla tono="ambar">
+                <span className="sr-only">Email: </span>Sin confirmar
+              </Pastilla>
+            )}
+            {u.status !== "active" && (
+              <Pastilla tono={u.status === "suspended" ? "rojo" : "gris"}>{STATUS_LABELS[u.status] ?? u.status}</Pastilla>
+            )}
+            {u.is_test_account && <Pastilla tono="gris">De prueba</Pastilla>}
             {inactive !== null && (
               <span className="text-xs font-medium text-ink-soft" data-testid="actividad-fila">
                 {textoActividad(u)}
@@ -237,22 +295,51 @@ export default function AdminPeoplePage() {
             )}
           </p>
         </div>
-        <div className={compu ? undefined : "ml-auto flex shrink-0 items-center gap-1.5"}>
-          <div className="flex shrink-0 flex-col items-end gap-1 md:flex-row md:items-center md:gap-2">
-            <Etiqueta>{ROLE_LABELS[u.role] ?? u.role}</Etiqueta>
-            {u.status !== "active" &&
-              (compu ? (
-                <Etiqueta punto>{STATUS_LABELS[u.status] ?? u.status}</Etiqueta>
-              ) : (
-                <Badge tone="danger">{STATUS_LABELS[u.status] ?? u.status}</Badge>
-              ))}
+        {compu ? (
+          <div className="flex shrink-0 items-center gap-4">
+            <span className="flex items-center gap-1.5 text-xs font-semibold text-ink-soft">
+              <IconoDeRol role={u.role} />
+              {ROLE_LABELS[u.role] ?? u.role}
+            </span>
+            <span className="flex min-w-[6.5rem] justify-end">{actividad}</span>
           </div>
-          {!compu && <ChevronRightIcon size={18} className="shrink-0 text-ink-soft" aria-hidden="true" />}
-        </div>
+        ) : (
+          <div className="ml-auto flex shrink-0 items-center gap-1.5">
+            {/* El cuadradito ya lo muestra; acá se dice para quien no lo ve. */}
+            <span className="sr-only">{ROLE_LABELS[u.role] ?? u.role}</span>
+            {actividad}
+            <ChevronRightIcon size={18} className="shrink-0 text-ink-soft" aria-hidden="true" />
+          </div>
+        )}
       </Link>
     </li>
     );
-  });
+  };
+  // Lo que hay que mirar, primero (el servidor ya manda la lista en ese orden).
+  const paraMirar = users.filter((u) => u.needs_attention);
+  const resto = users.filter((u) => !u.needs_attention);
+  const lista = (personas: AdminUser[]) => (
+    <ul className={compu ? "filas-compu-2" : "divide-y divide-line"}>{personas.map(fila)}</ul>
+  );
+  const grupo = (id: string, nombre: string, personas: AdminUser[], hayMas: boolean) =>
+    personas.length > 0 && (
+      <section aria-labelledby={`${id}-nombre`}>
+        <RotuloDeGrupo id={id} cuantos={`${personas.length}${hayMas ? "+" : ""}`} className={compu ? "pb-1 pt-3" : "px-4 pb-1 pt-4"}>
+          <span id={`${id}-nombre`}>{nombre}</span>
+        </RotuloDeGrupo>
+        {lista(personas)}
+      </section>
+    );
+  // Sin nadie para mirar no hay grupos: la lista de siempre.
+  const listado =
+    paraMirar.length === 0 ? (
+      lista(users)
+    ) : (
+      <div className={compu ? undefined : "divide-y divide-line"}>
+        {grupo("para-mirar", "Para mirar", paraMirar, hasMore && resto.length === 0)}
+        {grupo("resto", "El resto", resto, hasMore)}
+      </div>
+    );
   const verMas = !loading && hasMore && (
     <div className="mt-4 flex justify-center">
       <Button variant="surface" size="sm" loading={loadingMore} onClick={loadMore}>
@@ -265,6 +352,9 @@ export default function AdminPeoplePage() {
     return (
       <div className="admin-grilla admin-grilla-alta">
         {encabezado}
+        <BloqueNegro className="admin-c12" data-testid="bloque-admin">
+          <CifrasDePersonas stats={stats} />
+        </BloqueNegro>
         <TarjetaAdmin className="admin-c12">
           <label className="campo foco-contenedor flex min-h-[48px] items-center gap-2 px-4">
             <SearchIcon size={16} className="shrink-0 text-ink-soft" />
@@ -286,7 +376,7 @@ export default function AdminPeoplePage() {
         {!loading && !error && users.length === 0 && <TarjetaAdmin className="admin-c12">{vacio}</TarjetaAdmin>}
         {!loading && users.length > 0 && (
           <TarjetaAdmin className="admin-c12">
-            <ul className="filas-compu-2">{filas}</ul>
+            {listado}
             {verMas}
           </TarjetaAdmin>
         )}
@@ -305,6 +395,7 @@ export default function AdminPeoplePage() {
           { valor: stats?.employers ?? null, rotulo: stats?.employers === 1 ? "Comercio" : "Comercios" },
         ]}
       >
+        <BarraPorSector stats={stats} className={CON_AIRE} />
         <label className={`foco-contenedor ${BUSCADOR}`}>
           <SearchIcon size={18} className="shrink-0" aria-hidden="true" />
           {campo}
@@ -315,7 +406,7 @@ export default function AdminPeoplePage() {
       <div className="no-scrollbar -mx-4 mt-3 flex gap-2 overflow-x-auto px-4 py-1" role="group" aria-label="Filtrar">
         {FILTERS.filter((f) => !ROLES.some((r) => r.value === f.value)).map((f) => (
           <Filtro key={f.value} puesto={filter === f.value} onCambiar={() => setFilter(filter === f.value ? "todos" : f.value)}>
-            {f.label}
+            {rotulo(f)}
           </Filtro>
         ))}
         <Filtro puesto={inactive !== null} onCambiar={() => setInactive((actual) => (actual === null ? 14 : null))}>
@@ -341,7 +432,7 @@ export default function AdminPeoplePage() {
 
       {!loading && users.length > 0 && (
         <TarjetaPapel className="mt-3 overflow-hidden">
-          <ul className="divide-y divide-line">{filas}</ul>
+          {listado}
         </TarjetaPapel>
       )}
 

@@ -194,6 +194,11 @@ const SESSION_END_KEY = "staffya_session_end";
 // esta marca (una recuperación que falló, la puerta de los dos pasos) no es
 // una salida: la misma cuenta puede volver y retomar. Se limpia al ingresar.
 const SESSION_LOGOUT_KEY = "staffya_session_logout";
+// Una salida que el servidor todavía no confirmó (sin conexión): las cookies
+// son `HttpOnly` y siguen en el navegador hasta que las borre él. No guarda
+// nada de la sesión, sólo que falta mandarla. Se limpia al ingresar: la salida
+// vieja cerraría la sesión nueva.
+const SALIDA_PENDIENTE_KEY = "staffya_logout_pending";
 // De qué cuenta es la sesión de este navegador (su id, que no es un
 // secreto). La cookie de renovación es una sola para todas las pestañas: si
 // otra pestaña ingresa con otra cuenta, la cookie pasa a ser de esa cuenta y
@@ -264,6 +269,7 @@ function markSessionOpen() {
   localStorage.setItem(HAS_SESSION_KEY, "1");
   localStorage.removeItem(SESSION_END_KEY);
   localStorage.removeItem(SESSION_LOGOUT_KEY);
+  localStorage.removeItem(SALIDA_PENDIENTE_KEY);
 }
 
 /** Si este navegador dejó dicho que hay una sesión abierta (marca sin
@@ -1227,6 +1233,13 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     // y no a "/login" (Julieta, 2026-10-13): desde la app instalada era la
     // única forma de volver a verla; "Ingresar" está en su encabezado.
     router.replace("/");
+    localStorage.setItem(SALIDA_PENDIENTE_KEY, "1");
+    await mandarSalida();
+  }
+
+  /** Le pide al servidor que revoque la sesión y borre las cookies. Si no
+   * llega, queda pendiente y se reintenta (ver el efecto de abajo). */
+  async function mandarSalida(): Promise<void> {
     // Si quedó una renovación en vuelo, su respuesta trae una cookie nueva y
     // válida: la salida va después, para que el servidor revoque esa y no la
     // anterior (si no, quedaría una sesión viva en este navegador).
@@ -1236,11 +1249,12 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       await settleRefresh();
       try {
         await api.post("/auth/logout", undefined, undefined, AUTH_TIMEOUT_MS);
-      } catch {
-        // Best-effort: el usuario ya quedó deslogueado localmente. Si el
-        // backend no respondió (red caída, sin conexión), el refresh token
-        // sigue siendo válido server-side hasta que expire solo — no vale
-        // la pena bloquear ni mostrarle un error por esto.
+        localStorage.removeItem(SALIDA_PENDIENTE_KEY);
+      } catch (err) {
+        // El usuario ya quedó deslogueado acá: no se le muestra un error.
+        // Sin respuesta queda pendiente; un rechazo (la cookie ya no vale)
+        // no se arregla repitiendo.
+        if (!isTransientFailure(err)) localStorage.removeItem(SALIDA_PENDIENTE_KEY);
       }
     })();
     loggingOut.current = salida;
@@ -1250,6 +1264,28 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       if (loggingOut.current === salida) loggingOut.current = null;
     }
   }
+
+  // La salida que quedó pendiente sale sola: al abrir la app, al volver la
+  // conexión y al volver la pestaña al frente. Con una sesión abierta (acá o
+  // en otra pestaña) o un ingreso en curso no se manda.
+  useEffect(() => {
+    function retry() {
+      if (!localStorage.getItem(SALIDA_PENDIENTE_KEY) || localStorage.getItem(HAS_SESSION_KEY)) return;
+      if (signingIn.current > 0 || loggingOut.current) return;
+      void mandarSalida();
+    }
+    function onVisible() {
+      if (document.visibilityState === "visible") retry();
+    }
+    retry();
+    window.addEventListener("online", retry);
+    document.addEventListener("visibilitychange", onVisible);
+    return () => {
+      window.removeEventListener("online", retry);
+      document.removeEventListener("visibilitychange", onVisible);
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- `mandarSalida` sólo usa refs y localStorage
+  }, []);
 
   // Sólo se retiene la cuenta de la admin mientras la marca siga vigente: si
   // algo la borró (cierre de sesión, otra pestaña, ingreso) y `resuming`

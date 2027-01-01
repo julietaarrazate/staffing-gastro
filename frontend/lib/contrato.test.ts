@@ -5,10 +5,13 @@ import { SERVER_BUSY_CODE, SERVER_BUSY_MESSAGE } from "./api";
 import type { ChequeoDeBaja } from "./mis-datos";
 import {
   STATUS_LABELS,
+  type AdminUser,
   type Applicant,
   type CandidateMatch,
   type CompanyProfile,
+  type LiveShiftsBoard,
   type Notification,
+  type PlatformStats,
   type Shift,
   type ShiftApplication,
   type ShiftPublic,
@@ -140,6 +143,39 @@ describe("los tipos del frontend calzan con lo que manda el backend", () => {
   it("métricas: la serie semanal M7", () => {
     const serie: Ensanchar<WeeklyMetrics> = contrato.metricas_semanales.body;
     expect(serie.weeks[0].signups_by_origin.length).toBeGreaterThan(0);
+  });
+
+  it("admin: turnos en vivo, con quién está disponible ahora y cerca", () => {
+    const tablero: Ensanchar<LiveShiftsBoard> = contrato.admin_turnos_en_vivo.body;
+    expect(tablero.available_now?.[0].user_id).toBe("user-worker-2");
+    expect(tablero.shifts[0].nearby_available?.[0].user_id).toBe("user-worker-2");
+    // Ni una coordenada de nadie en lo que el tablero dice de las personas.
+    const dePersonas = JSON.stringify([
+      tablero.available_now,
+      tablero.shifts.map((s) => s.nearby_available),
+    ]);
+    expect(dePersonas).not.toMatch(/"(latitude|longitude|lat|lng|position_updated_at)"/);
+  });
+
+  it("admin: personas, con lo que muestra cada fila y los números de la cabecera", () => {
+    const filas: Ensanchar<AdminUser>[] = contrato.admin_personas.body;
+    const resumen: Ensanchar<PlatformStats> = contrato.admin_resumen.body;
+    const trabaja = filas.find((u) => u.email === "contrato_w2@staffya.com");
+    expect([trabaja?.main_skill, trabaja?.skills, trabaja?.needs_attention]).toEqual([
+      "mozo",
+      ["mozo"],
+      true,
+    ]);
+    const comercio = filas.find((u) => u.email === "contrato_emp@staffya.com");
+    expect([comercio?.company_name, comercio?.zone, comercio?.needs_attention]).toEqual([
+      "Bar Palermo",
+      "Palermo",
+      false,
+    ]);
+    // La cabecera cuenta las mismas cuentas que la lista marca.
+    expect(resumen.needs_attention_count).toBe(filas.filter((u) => u.needs_attention).length);
+    expect(resumen.workers_by_skill).toEqual({ mozo: 2 });
+    expect(resumen.companies_published_7d).toBe(1);
   });
 });
 

@@ -266,7 +266,7 @@ test.describe("la compu, con el mismo estilo claro", () => {
     await expect(todos).toHaveCSS("background-color", "rgb(255, 255, 255)");
     await expect(page.getByRole("button", { name: "Comercios", exact: true })).toHaveCSS("background-color", "rgb(244, 243, 242)");
     // Confirmado es lo normal: sólo se dice lo que falta.
-    await expect(page.getByText("Email sin confirmar", { exact: true }).last()).toBeVisible();
+    await expect(page.getByText("Sin confirmar").last()).toBeVisible();
     await expect(page.getByText("Email confirmado", { exact: true })).toHaveCount(0);
   });
 

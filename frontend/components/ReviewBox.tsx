@@ -58,7 +58,8 @@ export default function ReviewBox({
   // «¿Llegó a horario?»: `null` = sin responder (no cuenta).
   const [llegoAHorario, setLlegoAHorario] = useState<boolean | null>(null);
   const [llegadaSinGuardar, setLlegadaSinGuardar] = useState(false);
-  // El servidor dijo que el turno ya no la pide (se respondió por otro lado).
+  // Ya quedó respondida: se guardó recién, o el servidor dijo que el turno ya
+  // no la pide (se respondió por otro lado).
   const [llegadaYaRespondida, setLlegadaYaRespondida] = useState(false);
   // Idempotencia (product/IDEMPOTENCIA_SPEC.md): una key por intento de
   // calificar. Se reusa mientras el pedido (rating+comment) sea el mismo
@@ -117,6 +118,59 @@ export default function ReviewBox({
     );
   }
 
+  const preguntaLlegada = preguntarLlegada && (
+    <fieldset className="mt-3" data-testid="pregunta-llegada">
+      <legend className="text-xs font-semibold text-ink-soft">
+        {minutosTarde != null
+          ? `Marcó la llegada ${minutosTarde} min tarde. ¿Llegó a horario?`
+          : "¿Llegó a horario?"}
+      </legend>
+      <div className="mt-1.5 flex flex-wrap gap-2">
+        {([
+          [true, "Sí"],
+          [false, "No"],
+        ] as const).map(([valor, rotulo]) => (
+          <button
+            key={rotulo}
+            type="button"
+            aria-pressed={llegoAHorario === valor}
+            // Tocar la elegida la desmarca: la respuesta es opcional.
+            onClick={() => setLlegoAHorario(llegoAHorario === valor ? null : valor)}
+            className={`chip-suave chip-filtro${llegoAHorario === valor ? " chip-elegido" : ""}`}
+          >
+            {rotulo}
+          </button>
+        ))}
+      </div>
+      <p className="mt-1.5 text-xs text-ink-soft">
+        {minutosTarde != null
+          ? "Si no respondés, queda como llegada tarde."
+          : "Nadie marcó la llegada. Si no respondés, este turno no cuenta para su puntualidad."}
+      </p>
+    </fieldset>
+  );
+
+  const guardarRespuesta = (
+    <div className="mt-2">
+      <Button
+        type="button"
+        size="sm"
+        variant="surface"
+        className="boton-hondo"
+        loading={submitting}
+        textoCargando="Guardando…"
+        disabled={llegoAHorario === null || submitting}
+        onClick={async () => {
+          setSubmitting(true);
+          await guardarLlegada();
+          setSubmitting(false);
+        }}
+      >
+        Guardar respuesta
+      </Button>
+    </div>
+  );
+
   if (myReview) {
     return (
       <div className="caja-resena rounded-xl bg-surface px-3 py-2.5">
@@ -158,41 +212,17 @@ export default function ReviewBox({
             </button>
           </p>
         )}
+        {/* Sin respuesta guardada (se cortó la conexión y se recargó, o no se
+            contestó al calificar) se sigue pudiendo responder. */}
+        {!llegadaSinGuardar && !llegadaYaRespondida && preguntaLlegada ? (
+          <>
+            {preguntaLlegada}
+            {guardarRespuesta}
+          </>
+        ) : null}
       </div>
     );
   }
-
-  const preguntaLlegada = preguntarLlegada && (
-    <fieldset className="mt-3" data-testid="pregunta-llegada">
-      <legend className="text-xs font-semibold text-ink-soft">
-        {minutosTarde != null
-          ? `Marcó la llegada ${minutosTarde} min tarde. ¿Llegó a horario?`
-          : "¿Llegó a horario?"}
-      </legend>
-      <div className="mt-1.5 flex flex-wrap gap-2">
-        {([
-          [true, "Sí"],
-          [false, "No"],
-        ] as const).map(([valor, rotulo]) => (
-          <button
-            key={rotulo}
-            type="button"
-            aria-pressed={llegoAHorario === valor}
-            // Tocar la elegida la desmarca: la respuesta es opcional.
-            onClick={() => setLlegoAHorario(llegoAHorario === valor ? null : valor)}
-            className={`chip-suave chip-filtro${llegoAHorario === valor ? " chip-elegido" : ""}`}
-          >
-            {rotulo}
-          </button>
-        ))}
-      </div>
-      <p className="mt-1.5 text-xs text-ink-soft">
-        {minutosTarde != null
-          ? "Si no respondés, queda como llegada tarde."
-          : "Nadie marcó la llegada. Si no respondés, este turno no cuenta para su puntualidad."}
-      </p>
-    </fieldset>
-  );
 
   if (plazoCerrado(cierraEl)) {
     const cerrado = (
@@ -212,24 +242,7 @@ export default function ReviewBox({
             No pudimos guardar si llegó a horario. Probá de nuevo.
           </p>
         )}
-        <div className="mt-2">
-          <Button
-            type="button"
-            size="sm"
-            variant="surface"
-            className="boton-hondo"
-            loading={submitting}
-            textoCargando="Guardando…"
-            disabled={llegoAHorario === null || submitting}
-            onClick={async () => {
-              setSubmitting(true);
-              await guardarLlegada();
-              setSubmitting(false);
-            }}
-          >
-            Guardar respuesta
-          </Button>
-        </div>
+        {guardarRespuesta}
       </div>
     );
   }
@@ -245,6 +258,7 @@ export default function ReviewBox({
         token
       );
       setLlegadaSinGuardar(false);
+      setLlegadaYaRespondida(true);
       onLlegadaRespondida?.(updated);
     } catch (err) {
       // 400: el turno ya no la pide. Se cortó la conexión y sí había llegado,

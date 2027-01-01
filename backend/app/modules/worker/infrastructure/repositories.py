@@ -1,20 +1,29 @@
 """Adaptador SQLAlchemy del WorkerProfileRepository."""
 
+import json
 from collections.abc import Sequence
 from datetime import datetime
 from uuid import UUID
 
-from sqlalchemy import Float, case, cast, func, select, update
+from sqlalchemy import Float, String, case, cast, func, select, update
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.chunks import chunks
-from app.modules.identity.infrastructure.cuentas_de_prueba import ids_de_cuentas_de_prueba
+from app.modules.identity.domain.value_objects import UserRole, UserStatus
+from app.modules.identity.infrastructure.cuentas_de_prueba import (
+    fuera_de_los_numeros,
+    ids_de_cuentas_de_prueba,
+)
 from app.modules.identity.infrastructure.models import UserModel
 from app.modules.worker.domain.avisos import usar_aviso
 from app.modules.worker.domain.entities import WorkerProfile
 from app.modules.worker.domain.exceptions import WorkerProfileAlreadyExistsError
-from app.modules.worker.domain.repositories import WorkerEngagementStats, WorkerProfileRepository
+from app.modules.worker.domain.repositories import (
+    WorkerEngagementStats,
+    WorkerProfileBrief,
+    WorkerProfileRepository,
+)
 from app.modules.worker.domain.rules import compute_badges, compute_level
 from app.modules.worker.domain.value_objects import (
     CV_PROTECTED_DELIVERY,
@@ -146,14 +155,48 @@ class SqlAlchemyWorkerProfileRepository(WorkerProfileRepository):
         result = await self._session.execute(stmt)
         return result.first() is not None
 
-    async def photo_urls_by_user_ids(self, user_ids: list[UUID]) -> dict[UUID, str | None]:
+    async def briefs_by_user_ids(self, user_ids: list[UUID]) -> dict[UUID, WorkerProfileBrief]:
         if not user_ids:
             return {}
-        stmt = select(WorkerProfileModel.user_id, WorkerProfileModel.photo_url).where(
-            WorkerProfileModel.user_id.in_(user_ids)
-        )
+        stmt = select(
+            WorkerProfileModel.user_id,
+            WorkerProfileModel.photo_url,
+            WorkerProfileModel.skills,
+            WorkerProfileModel.city,
+        ).where(WorkerProfileModel.user_id.in_(user_ids))
         result = await self._session.execute(stmt)
-        return {row[0]: row[1] for row in result.all()}
+        return {
+            user_id: WorkerProfileBrief(photo_url=photo_url, skills=tuple(skills or ()), city=city)
+            for user_id, photo_url, skills, city in result.all()
+        }
+
+    async def count_by_main_skill(
+        self, *, exclude_emails: frozenset[str] = frozenset()
+    ) -> dict[str | None, int]:
+        # `skills` es una lista en una columna JSON: el primero no se puede
+        # sacar igual en Postgres y en SQLite, y `json` no se agrupa. Se
+        # agrupa su texto (como `count_people` de matching) y el primero se
+        # lee acá: vienen tantas filas como combinaciones de oficios haya, no
+        # una por persona. Se parte de `users` para contar también a quien no
+        # cargó el perfil.
+        skills = cast(WorkerProfileModel.skills, String)
+        stmt = (
+            select(skills, func.count())
+            .select_from(UserModel)
+            .outerjoin(WorkerProfileModel, WorkerProfileModel.user_id == UserModel.id)
+            .where(
+                UserModel.role == UserRole.WORKER.value,
+                UserModel.status == UserStatus.ACTIVE.value,
+                ~fuera_de_los_numeros(exclude_emails),
+            )
+            .group_by(skills)
+        )
+        counts: dict[str | None, int] = {}
+        for text, people in (await self._session.execute(stmt)).all():
+            listed = json.loads(text) if text else None
+            main = listed[0] if listed else None
+            counts[main] = counts.get(main, 0) + people
+        return counts
 
     async def names_by_profile_ids(self, profile_ids: list[UUID]) -> dict[UUID, str]:
         if not profile_ids:

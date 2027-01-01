@@ -112,8 +112,13 @@ const NOMBRES = ["Ana Mozo", "Pepe Bodegón", "Beto Cocina", "Caro Barra", "Dant
 const USERS = NOMBRES.map((n, i) => ({
   id: `u${i}`, email: `${n.split(" ")[0].toLowerCase()}@mail.com`, full_name: n, role: i % 3 === 1 ? "employer" : "worker",
   status: "active", is_active: true, is_verified: i % 2 === 0, created_at: "2026-10-01T12:00:00Z",
+  // «Personas» (2026-12-29): qué hace, dónde, cuándo estuvo y si hay algo que mirar.
+  main_skill: [ "mozo", null, "cocinero", "bartender", null ][i], skills: [],
+  company_name: i % 3 === 1 ? "Bodegón Don Pepe" : null, company_category: null,
+  zone: ["Palermo", "Almagro", "Villa Crespo", "San Telmo", "Caballito"][i],
+  last_activity_at: i === 4 ? null : `2026-11-${String(20 - i * 4).padStart(2, "0")}T15:00:00Z`, needs_attention: i % 2 === 1,
 }));
-const STATS = { total_users: 120, workers: 70, employers: 40, admins: 1, active: 110, suspended: 3, verified: 90, coverage_sample_size: 15, avg_time_to_fill_minutes: 8, pct_filled_under_10_min: 80, shift_assignment_rate_sample_size: 10, shift_assignment_rate_pct: 70, shift_completion_rate_sample_size: 10, shift_completion_rate_pct: 50, application_acceptance_sample_size: 20, application_to_acceptance_rate_pct: 35, no_show_sample_size: 8, no_show_rate_pct: 12.5, worker_completion_repeat_sample_size: 6, worker_completion_repeat_rate_pct: 66, employer_return_30d_sample_size: 4, employer_return_30d_rate_pct: 25 };
+const STATS = { total_users: 120, workers: 70, employers: 40, admins: 1, active: 110, suspended: 3, verified: 90, coverage_sample_size: 15, avg_time_to_fill_minutes: 8, pct_filled_under_10_min: 80, shift_assignment_rate_sample_size: 10, shift_assignment_rate_pct: 70, shift_completion_rate_sample_size: 10, shift_completion_rate_pct: 50, application_acceptance_sample_size: 20, application_to_acceptance_rate_pct: 35, no_show_sample_size: 8, no_show_rate_pct: 12.5, worker_completion_repeat_sample_size: 6, worker_completion_repeat_rate_pct: 66, employer_return_30d_sample_size: 4, employer_return_30d_rate_pct: 25, workers_by_skill: { mozo: 34, cocinero: 22, bartender: 14 }, workers_without_skill: 3, needs_attention_count: 2, companies_published_7d: 5 };
 const PS = (n: number) => ({ start: "2026-11-14", end: "2026-11-21", shifts_published: n, shifts_covered: n - 2, covered_pct: 80, covered_under_10_min_pct: 60, avg_minutes_to_cover: 12, applications: 40, median_minutes_to_cover: 9, short_notice_covered: 5, short_notice_under_10_min_pct: 50, fulfilled: 6, fulfilled_pct: 90, active_companies: 8, companies_with_covered: 6 });
 const WEEKS = Array.from({ length: 6 }, (_, i) => ({ start: `2026-10-${12 + i * 7}`, end: `2026-10-${18 + i * 7}`, in_progress: i === 5, shifts_published: 10 + i, shifts_covered: 8 + i, covered_pct: 80, fulfilled: 6, fulfilled_pct: 85, median_minutes_to_cover: 9, short_notice_covered: 3, short_notice_under_10_min_pct: 50, active_companies: 6, companies_with_covered: 5, signups_workers: 4 + i, signups_companies: 2, signups_by_origin: [] }));
 const DETALLE_USUARIO = {
@@ -129,7 +134,11 @@ const RESENAS_DE_PERSONA = [
   { rating: 1, comment: "Un comentario que no corresponde.", comment_hidden: true, written_by_them: true },
   { rating: 5, comment: null, other_user_id: "u1", other_name: null },
 ].map((r, i) => ({ id: `r${i}`, shift_id: `s${i}`, written_by_them: false, other_user_id: "u1", other_name: "Bodegón Pepe", comment_hidden: false, created_at: "2026-10-19T12:00:00Z", ...r }));
-const VIVO = { generated_at: "2026-11-21T15:00:00Z", total: 2, urgent: 1, nobody_near: 1, no_shows: 0, shifts: [1, 2].map((k) => ({ id: `l${k}`, title: "Barra", position: "mozo", status: "publicado", start_at: "2026-11-21T22:00:00Z", end_at: "2026-11-22T02:00:00Z", city: "Palermo", company_name: "Bodegón Pepe", urgent: k === 1, notified_count: k === 1 ? 0 : 12, published_at: "2026-11-21T14:00:00Z", minutes_open: 25 * k, applications: k })) };
+const DISPONIBLES = [
+  { user_id: "u0", full_name: "Ana Mozo", skills: ["mozo", "runner"], zone: "Palermo", available_until: "2026-11-21T20:40:00-03:00", identity_verified: true },
+  { user_id: "u2", full_name: "Beto Cocina", skills: ["cocinero"], zone: "Villa Crespo", available_until: "2026-11-21T20:15:00-03:00", identity_verified: false },
+];
+const VIVO = { available_now: DISPONIBLES, generated_at: "2026-11-21T15:00:00Z", total: 2, urgent: 1, nobody_near: 1, no_shows: 0, shifts: [1, 2].map((k) => ({ id: `l${k}`, title: "Barra", position: "mozo", status: "publicado", start_at: "2026-11-21T22:00:00Z", end_at: "2026-11-22T02:00:00Z", city: "Palermo", company_name: "Bodegón Pepe", urgent: k === 1, notified_count: k === 1 ? 0 : 12, published_at: "2026-11-21T14:00:00Z", minutes_open: 25 * k, applications: k, nearby_available: k === 1 ? [{ user_id: "u0", distance_km: 0.6, same_position: true }, { user_id: "u2", distance_km: 2.1, same_position: false }] : [] })) };
 const LEADS = [1, 2].map((k) => ({ id: `ld${k}`, osm_ref: `n${k}`, name: `Bar ${k}`, kind: "restaurante", barrio: "Palermo", latitude: -34.5, longitude: -58.4, address: "Thames 1234", phone: "+5411", website: null, instagram: "@bar", email: null, status: "nuevo", notes: "", priority: 1, contacted_at: null, updated_at: null }));
 const PENDIENTES = ["Ana", "Beto"].map((n, i) => ({ claim_id: `c${i}`, user_id: `u${i}`, claim_type: "documento_verificado", full_name: `${n} Prueba`, company_name: null, submitted_at: "2026-10-20T12:00:00Z", evidences: [] }));
 
@@ -270,7 +279,7 @@ function contestar(rol: Rol, route: Route, vacio = false) {
   }
   const ok = (b: unknown) => route.fulfill(json(b));
   if (vacio && VACIABLES.some((r) => r.test(ruta))) return ok([]);
-  if (vacio && ruta === "/admin/live-shifts") return ok({ ...VIVO, total: 0, urgent: 0, nobody_near: 0, shifts: [] });
+  if (vacio && ruta === "/admin/live-shifts") return ok({ ...VIVO, total: 0, urgent: 0, nobody_near: 0, shifts: [], available_now: [] });
   if (vacio && ruta === "/admin/servicios") return ok({ ...SERVICIOS, vencimientos: [] });
   if (vacio && ruta === "/admin/leads/summary") return ok({ counts: { nuevo: 0, contactado: 0, visitado: 0, interesado: 0, alta: 0, descartado: 0 }, total: 0 });
 

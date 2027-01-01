@@ -19,6 +19,13 @@ const AUSENCIA_LARGA_MS = 15 * 60 * 1000;
 const TOCABLES =
   'button, canvas, .maplibregl-marker, [role="button"], [role="radio"], [role="checkbox"], [role="switch"], [role="option"]';
 
+/** El asistente acaba de abrir el formulario de publicar con lo que le
+ * pidieron (`?ai=1`). Ese pedido se consume al abrir la pantalla: recargar ahí
+ * lo pierde. Queda para el cambio de pantalla siguiente. */
+function traeUnPedido(): boolean {
+  return new URLSearchParams(window.location.search).get("ai") === "1";
+}
+
 /** Sin UI. Compara la versión del bundle con la servida (`/version.json`) al
  * montar, al volver a primer plano y cada ~10 min. Si hay una nueva:
  * - al montar (carga fresca, no hay nada que perder), recarga ya;
@@ -26,7 +33,8 @@ const TOCABLES =
  * - si no, espera al próximo cambio de pantalla y recarga ahí, así nunca
  *   corta lo que la persona está haciendo.
  * Si la persona escribió o eligió algo en esta pantalla no se recarga en el acto en
- * ningún caso: queda para el próximo cambio de pantalla.
+ * ningún caso: queda para el próximo cambio de pantalla. Tampoco al abrir la
+ * pantalla que recibe un pedido del asistente (`traeUnPedido`).
  * A lo sumo una recarga por versión (anti-loop en sessionStorage). También le
  * pide al service worker que busque una versión nueva. */
 export default function ActualizadorVersion() {
@@ -47,7 +55,7 @@ export default function ActualizadorVersion() {
       primeraRuta.current = false;
       return;
     }
-    if (pendiente.current) recargar(pendiente.current);
+    if (pendiente.current && !traeUnPedido()) recargar(pendiente.current);
   }, [pathname]);
 
   useEffect(() => {
@@ -71,7 +79,7 @@ export default function ActualizadorVersion() {
         if (!remota || !debeRecargar({ local: VERSION_LOCAL, remota, yaRecargadoPor: leerRecargadoPor() })) {
           return;
         }
-        if (recargarYa && !hizoAlgo.current) recargar(remota);
+        if (recargarYa && !hizoAlgo.current && !traeUnPedido()) recargar(remota);
         else pendiente.current = remota;
       } finally {
         chequeando = false;

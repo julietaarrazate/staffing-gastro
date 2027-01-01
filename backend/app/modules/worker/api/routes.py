@@ -44,7 +44,7 @@ from app.modules.worker.domain.exceptions import (
     CvFileReleasedError,
     CvNotFoundError,
     PhotoNotAcceptedError,
-    ProfileTextNotAllowedError,
+    ProfileDataNotAllowedError,
     WorkerProfileAlreadyExistsError,
     WorkerProfileNotFoundError,
 )
@@ -130,7 +130,7 @@ async def create_my_profile(
         raise _CV_RELEASED from exc
     except PhotoNotAcceptedError as exc:
         raise _PHOTO_NOT_ACCEPTED from exc
-    except ProfileTextNotAllowedError as exc:
+    except ProfileDataNotAllowedError as exc:
         raise HTTPException(
             status_code=status.HTTP_400_BAD_REQUEST, detail=str(exc)
         ) from exc
@@ -179,7 +179,7 @@ async def update_my_profile(
         raise _CV_RELEASED from exc
     except PhotoNotAcceptedError as exc:
         raise _PHOTO_NOT_ACCEPTED from exc
-    except ProfileTextNotAllowedError as exc:
+    except ProfileDataNotAllowedError as exc:
         raise HTTPException(
             status_code=status.HTTP_400_BAD_REQUEST, detail=str(exc)
         ) from exc

@@ -99,6 +99,8 @@ describe("armarPedido", () => {
 
 describe("pasoDelError", () => {
   it.each([
+    [422, "Un evento puede tener hasta 25 personas en total. Si necesitás más, publicalo en dos eventos.", 0],
+    // Lo que decía el servidor hasta el 2026-12-29: una app al día con un servidor de antes.
     [422, "Un evento puede tener hasta 25 puestos en total. Si necesitás más, publicalo en dos eventos.", 0],
     [422, "Pago: Tiene que ser 1 o más.", 0],
     [422, "El horario propio de un puesto necesita inicio y fin.", 0],

@@ -184,6 +184,12 @@ export const PANTALLAS: Pantalla[] = [
   // --- Administración ---
   { ruta: "/admin", rol: "admin", espera: "Ver ausencias" },
   { ruta: "/admin/en-vivo", rol: "admin", espera: /^Todos ?\(?2\)?$/ },
+  { ruta: "/admin/en-vivo?vista=personas", rol: "admin", espera: "Beto Cocina" },
+  { ruta: "/admin/en-vivo", nombre: "· disponibles cerca", rol: "admin", espera: "2 disponibles cerca", antes: async (page) => {
+      await page.getByRole("button", { name: "2 disponibles cerca" }).click();
+      await expect(page.getByText("La distancia es aproximada.", { exact: false })).toBeVisible();
+      await quieta(page);
+    } },
   { ruta: "/admin/personas", rol: "admin", espera: "Ana Mozo" },
   { ruta: "/admin/personas/u0", rol: "admin", espera: "ana@mail.com" },
   { ruta: "/admin/verificacion", rol: "admin", espera: "Ana Prueba" },
@@ -207,6 +213,7 @@ export const PANTALLAS: Pantalla[] = [
   { ruta: `/shifts/${ID_TURNO}/candidates`, rol: "comercio", vacio: true, espera: "Todavía nadie se postuló" },
   { ruta: "/favorites", rol: "comercio", vacio: true, tomates: 0, espera: "Tu gente de confianza va acá" },
   { ruta: "/admin/en-vivo", rol: "admin", vacio: true, espera: "Nada esperando" },
+  { ruta: "/admin/en-vivo?vista=personas", rol: "admin", vacio: true, espera: "Nadie disponible ahora" },
   { ruta: "/admin/personas", rol: "admin", vacio: true, espera: "No hay nadie con ese criterio" },
   { ruta: "/admin/verificacion", rol: "admin", vacio: true, espera: "No hay identidades por revisar" },
   { ruta: "/admin/support", rol: "admin", vacio: true, espera: "No hay consultas acá" },

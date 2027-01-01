@@ -752,7 +752,7 @@ async def test_check_in_far_from_venue_is_rejected_and_not_stored(client: AsyncC
     assert res.status_code == 400
     detail = res.json()["detail"]
     assert "Tenés que estar en el local para marcar la llegada" in detail
-    assert "estás a 100" in detail  # ~1000 m
+    assert "(estás a 1,0 km)" in detail  # ~1000 m
     # No quedó registrada ninguna llegada: el trabajador sigue confirmado.
     shift = await client.get(f"/api/v1/shifts/{shift_id}", headers=worker)
     assert shift.json()["status"] == "confirmado"

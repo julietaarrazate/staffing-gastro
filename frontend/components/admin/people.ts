@@ -1,6 +1,6 @@
 // Etiquetas de "Personas" en el panel de admin (lista y ficha).
 
-import { formatShiftDate } from "@/lib/datetime";
+import { argentinaDateOf, formatShiftDate } from "@/lib/datetime";
 import type { AdminCloseAction, AdminShiftClosure, AdminUser, SuspensionPreview } from "@/lib/types";
 
 export const ROLE_LABELS: Record<string, string> = {
@@ -37,6 +37,31 @@ export type InactiveDays = (typeof INACTIVE_DAYS)[number];
 export function textoActividad(u: Pick<AdminUser, "role" | "last_activity_at">): string {
   if (u.last_activity_at) return `Sin actividad desde ${formatShiftDate(u.last_activity_at)}`;
   return u.role === "employer" ? "Nunca publicó" : "Nunca se postuló";
+}
+
+/** Los rubros del comercio (`CompanyCategory` del backend). */
+export const CATEGORY_LABELS: Record<string, string> = {
+  restaurante: "Restaurante",
+  bar: "Bar",
+  cafeteria: "Cafetería",
+  salon_eventos: "Salón de eventos",
+  catering: "Catering",
+  empresa_gastronomica: "Empresa gastronómica",
+};
+
+/** La última actividad de una fila: «Hoy», «Ayer», «Hace 5 días»… por días de
+ * calendario en Argentina. Una fecha futura (un turno asignado que todavía no
+ * empezó) es «Hoy», nunca «en 3 días». Una fecha que no se entiende, nada. */
+export function haceCuanto(iso: string, ahora: Date = new Date()): string {
+  if (Number.isNaN(Date.parse(iso))) return "";
+  const dia = (fecha: string) => Date.parse(`${fecha}T00:00:00Z`);
+  const dias = Math.round((dia(argentinaDateOf(ahora.toISOString())) - dia(argentinaDateOf(iso))) / 86_400_000);
+  if (dias <= 0) return "Hoy";
+  if (dias === 1) return "Ayer";
+  if (dias < 30) return `Hace ${dias} días`;
+  if (dias >= 365) return "Hace más de un año";
+  const meses = Math.floor(dias / 30);
+  return meses === 1 ? "Hace 1 mes" : `Hace ${Math.min(meses, 11)} meses`;
 }
 
 export const TICKET_STATUS_LABELS: Record<string, string> = {

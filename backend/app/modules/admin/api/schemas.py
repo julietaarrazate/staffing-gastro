@@ -27,8 +27,28 @@ class AdminUserResponse(BaseModel):
     photo_url: str | None = None
     # Cuenta de prueba (ADR-0049).
     is_test_account: bool = False
-    # Sólo con el filtro «Inactivos» (`inactive_days`): la última actividad.
+    # La última actividad (postularse o tener un turno asignado; publicar):
+    # `null` = nunca hizo nada. No es el último ingreso, que no se guarda.
+    # Sólo en la lista y la ficha; las acciones no la calculan.
     last_activity_at: datetime | None = None
+
+
+class AdminUserRowResponse(AdminUserResponse):
+    """La fila de «Personas» (`GET /admin/users`) y la cuenta de la ficha: la
+    cuenta más lo de su perfil. Las acciones sobre una cuenta (suspender,
+    verificar…) contestan `AdminUserResponse`, sin estos datos: no los leen,
+    y mandarlos vacíos sería decir algo que no es."""
+
+    # Quien trabaja: el oficio principal (el primero) y todos sus oficios.
+    main_skill: str | None = None
+    skills: list[str] = []
+    # Comercio: el nombre del local y el rubro (`null` si no lo cargó).
+    company_name: str | None = None
+    company_category: str | None = None
+    # La ciudad o el barrio del perfil.
+    zone: str | None = None
+    # Hoy: le falta confirmar el email.
+    needs_attention: bool = False
 
 
 class TestAccountFlagRequest(BaseModel):
@@ -204,7 +224,7 @@ class AdminUserDetailResponse(BaseModel):
 
     model_config = ConfigDict(from_attributes=True)
 
-    user: AdminUserResponse
+    user: AdminUserRowResponse
     worker: AdminWorkerSummaryResponse | None = None
     company: AdminCompanySummaryResponse | None = None
     recent_shifts: list[AdminShiftRowResponse] = []
@@ -272,6 +292,14 @@ class PlatformStatsResponse(BaseModel):
     employer_return_30d_sample_size: int
     employer_return_30d_rate_pct: float | None
 
+    # Cabecera de «Personas»: quienes trabajan (cuentas activas y reales) por
+    # oficio principal y cuántas no cargaron ninguno; cuántas cuentas
+    # necesitan atención; comercios que publicaron en los últimos 7 días.
+    workers_by_skill: dict[str, int] = {}
+    workers_without_skill: int = 0
+    needs_attention_count: int = 0
+    companies_published_7d: int = 0
+
 
 class SubscriptionStatsResponse(BaseModel):
     """Ver `AdminService.get_subscription_stats`."""
@@ -286,6 +314,29 @@ class SubscriptionStatsResponse(BaseModel):
     committed_companies: int = 0
     committed_mrr_ars: Decimal = Decimal("0")
     billing_enabled: bool
+
+
+class AvailablePersonResponse(BaseModel):
+    """Alguien con «Disponible ahora» prendido. Sin coordenadas, a propósito:
+    ver `AvailablePerson`. No sumarle `latitude`/`longitude` ni
+    `position_updated_at`."""
+
+    model_config = ConfigDict(from_attributes=True)
+
+    user_id: UUID
+    full_name: str
+    skills: list[str] = []
+    zone: str | None = None
+    available_until: datetime
+    identity_verified: bool = False
+
+
+class NearbyAvailableResponse(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
+    user_id: UUID
+    distance_km: float
+    same_position: bool
 
 
 class LiveShiftResponse(BaseModel):
@@ -306,6 +357,8 @@ class LiveShiftResponse(BaseModel):
     applications: int
     no_show_at: datetime | None = None
     company_user_id: UUID | None = None
+    # `null`: el turno no tiene punto contra el que medir.
+    nearby_available: list[NearbyAvailableResponse] | None = None
 
 
 class LiveShiftsResponse(BaseModel):
@@ -321,6 +374,7 @@ class LiveShiftsResponse(BaseModel):
     shown_live: int = 0
     limit: int = 0
     shifts: list[LiveShiftResponse]
+    available_now: list[AvailablePersonResponse] = []
 
 
 class SkillReachResponse(BaseModel):

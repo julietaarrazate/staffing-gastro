@@ -147,12 +147,14 @@ for (const tema of ["light", "dark"] as const) {
       let carta: Element = fila;
       while (fondo(carta) === "rgba(0, 0, 0, 0)") carta = carta.parentElement!;
       const main = document.querySelector("main:has(.admin-suave)")!;
-      return { filtro: fondo(f), carta: fondo(carta), hoja: fondo(document.querySelector(".admin-hoja")!), main: fondo(main), esHoja: carta.classList.contains("admin-hoja") };
+      return { body: fondo(document.body), filtro: fondo(f), carta: fondo(carta), hoja: fondo(document.querySelector(".admin-hoja")!), main: fondo(main), esHoja: carta.classList.contains("admin-hoja") };
     });
     expect(c.esHoja).toBe(false);
     if (tema === "light") expect(c.carta).toBe(c.filtro);
     expect(c.hoja).toBe(tema === "light" ? "rgb(255, 255, 255)" : "rgb(15, 15, 15)");
     expect(c.main).toBe(c.hoja);
+    // Sin franja al pie: lo que asoma debajo de `main` es del mismo color.
+    expect(c.body).toBe(c.hoja);
     expect(c.carta).not.toBe(c.hoja);
   });
 }
@@ -228,10 +230,10 @@ for (const [ancho, letra] of [...CASOS_LETRA, [360, 100]] as const) {
     await page.setViewportSize({ width: ancho, height: 844 });
     await prepararGuardian(page, "admin", "light");
     await page.goto("/admin/personas");
-    const pendiente = page.getByRole("link", { name: /Email sin confirmar/ }).first();
+    const pendiente = page.getByRole("link", { name: /Sin confirmar/ }).first();
     await expect(pendiente).toBeVisible();
     await page.evaluate((l) => (document.documentElement.style.fontSize = `${l}%`), letra);
-    for (const que of [pendiente.locator("p").first(), pendiente.getByText("Email sin confirmar"), pendiente.getByText(/^(Trabajador|Comercio)$/)]) {
+    for (const que of [pendiente.locator("p").first(), pendiente.getByText("Sin confirmar"), pendiente.locator("p").nth(1)]) {
       await expect.poll(() => palabrasPartidas(que)).toEqual([]);
     }
     await sinDesborde(page);

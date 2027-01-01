@@ -1,5 +1,11 @@
 import { describe, expect, it } from "vitest";
-import { formatDelta, formatMinutesOpen, periodDelta } from "./live";
+import { formatDelta, formatMinutesOpen, periodDelta,
+  TOPE_CERCA,
+  TOPE_DISPONIBLES,
+  conTope,
+  formatDistancia,
+  oficiosEnUnRenglon,
+} from "./live";
 
 describe("formatMinutesOpen", () => {
   it("minutos, horas y días", () => {
@@ -43,5 +49,25 @@ describe("formatDelta", () => {
     expect(formatDelta(periodDelta(5, 5))).toBe("= igual");
     expect(formatDelta(periodDelta(3, 0))).toBe("↑ desde 0");
     expect(formatDelta(periodDelta(null, 2))).toBe("sin datos");
+  });
+});
+
+describe("quién está disponible ahora", () => {
+  it("una lista que llegó al tope no dice un número exacto", () => {
+    expect(conTope(4, TOPE_DISPONIBLES)).toBe("4");
+    expect(conTope(200, TOPE_DISPONIBLES)).toBe("200+");
+    expect(conTope(20, TOPE_CERCA)).toBe("20+");
+  });
+
+  it("la distancia en metros o en kilómetros con coma", () => {
+    expect(formatDistancia(0)).toBe("Menos de 100 m");
+    expect(formatDistancia(0.6)).toBe("600 m");
+    expect(formatDistancia(1.4)).toBe("1,4 km");
+    expect(formatDistancia(2)).toBe("2 km");
+  });
+
+  it("los oficios en un renglón", () => {
+    expect(oficiosEnUnRenglon(["mozo", "runner"], { mozo: "Mozo/a", runner: "Runner" })).toBe("Mozo/a, runner");
+    expect(oficiosEnUnRenglon([], {})).toBe("");
   });
 });

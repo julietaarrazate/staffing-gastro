@@ -12566,6 +12566,12 @@ button.pase-mosaico-tarjeta {
   :root:root:root:root main:has(.estilo-suave.admin-suave) {
     background-color: var(--admin-pagina);
   }
+  /* `main` no llega a lo que asoma por debajo (la barra del teléfono que se
+     esconde, el rebote al final): eso lo pinta `body`, que seguía en el color
+     del lienzo y dejaba una franja al pie. */
+  :root:root:has(main .estilo-suave.admin-suave) body {
+    background: var(--admin-pagina);
+  }
   :root:root:has(main .estilo-suave.admin-suave) {
     --barra-velo: var(--admin-pagina);
     --lienzo-compu: var(--admin-pagina);
@@ -13124,34 +13130,52 @@ button.pase-mosaico-tarjeta {
 /* ── El acceso con la estética de «Pase» (2026-12-14, ADR-0038) ──
    `/login`, `/register`, `/recuperar`, `/restablecer` y `/verificar-email`
    sin sesión (`components/acceso/pase/PantallaAccesoPase.tsx`): arriba el
-   negro con la foto de las comandas y el título en tiza; debajo la hoja, que de día
-   es el papel de la landing y de noche es oscura. Es el primer paso para
+   negro con la foto de las comandas y el título en tiza; debajo la hoja, blanca de
+   día y oscura de noche. Es el primer paso para
    acercar la app a la landing; el resto de la app y la bienvenida no cambian.
 
    No se viste pieza por pieza: adentro de `.acceso-pase` cambian los mismos
    tokens que usa la app, y los campos, las teclas, la casilla y los botones
    compartidos los toman solos. El único acento es el tomate, y el único
    relleno tomate de cada pantalla es su botón principal.
-   Contrastes de día (sobre el papel #f0eded): tinta #0a0a0a, 17; texto suave
-   #575656, 6,3; apagado #6b6a6a, 4,6; borde del campo, 3,2; blanco sobre el
-   botón #b8321c, 5,98. De noche (sobre #161616): blanco, 18; suave #b8b8b8,
-   9; apagado #9b9b9b, 6,4; borde del campo, 3,3. */
+   Desde el 2026-12-29 (Abril) la hoja es blanca y las piezas, grises con el
+   relieve fino de Administración (`--fino-*`): lo que se aprieta sobresale y
+   contesta al cursor; donde se escribe está hundido y con un borde que se ve.
+
+   Contrastes de día (sobre la hoja #ffffff): tinta #0a0a0a, 19,8; texto suave
+   #575656, 7,3; apagado #6b6a6a, 5,4; borde del campo, 3,1 (contra la hoja y
+   contra su relleno #f4f3f2); blanco sobre el botón #b8321c, 5,98. De noche
+   (sobre #161616): blanco, 18; suave #b8b8b8, 9; apagado #9b9b9b, 6,4; borde
+   del campo, 3,4 contra la hoja y 3,2 contra su relleno #2b2b2b. */
+:root {
+  --acceso-hoja-fondo: #ffffff;
+}
+:root[data-theme="dark"] {
+  --acceso-hoja-fondo: #161616;
+}
 :root .acceso-pase {
-  --color-card: #f0eded;
+  --color-card: var(--acceso-hoja-fondo);
   --color-ink: #0a0a0a;
   --color-ink-soft: #575656;
   --color-ink-mute: #6b6a6a;
   --color-primary-text: #0a0a0a;
   --color-line: rgb(10 10 10 / 0.14);
-  --color-surface: #e2dfdf;
-  --suave-campo: #ffffff;
-  --suave-tecla: #ffffff;
+  --color-surface: #ebe8e8;
+  --suave-campo: var(--fino-fondo);
+  --suave-tecla: var(--fino-fondo);
   --suave-sombra: none;
   --suave-elegido: linear-gradient(#0a0a0a, #0a0a0a);
   --suave-elegido-letra: #ffffff;
   --suave-tilde: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='white' stroke-width='3.2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M5 12.5l4.5 4.5L19 7.5'/%3E%3C/svg%3E");
   --suave-casilla-borde: rgb(10 10 10 / 0.6);
-  --acceso-borde: rgb(10 10 10 / 0.6);
+  /* El borde de donde se escribe; al 42 % del dibujo daba 2,9 sobre blanco. */
+  --acceso-borde: rgb(10 10 10 / 0.45);
+  --acceso-hondo: inset 0 2px 3px rgb(10 10 10 / 0.08);
+  /* La pieza con el cursor encima: un poco más oscura y con el canto más alto. */
+  --acceso-encima: #e9e6e4;
+  --acceso-encima-relieve:
+    inset 0 0 0 1px #c9c5c2, inset 0 2px 0 #ffffff, inset 0 -3px 0 rgb(10 10 10 / 0.2);
+  --acceso-linea: #e4e1df;
   --acceso-aro: #0a0a0a;
   --acceso-quieto: rgb(10 10 10 / 0.1);
   --acceso-quieto-tinta: rgb(10 10 10 / 0.64);
@@ -13160,20 +13184,23 @@ button.pase-mosaico-tarjeta {
   color: var(--color-ink);
 }
 :root[data-theme="dark"] .acceso-pase {
-  --color-card: #161616;
   --color-ink: #ffffff;
   --color-ink-soft: #b8b8b8;
   --color-ink-mute: #9b9b9b;
   --color-primary-text: #ffffff;
   --color-line: rgb(255 255 255 / 0.14);
   --color-surface: #262626;
-  --suave-campo: #232323;
-  --suave-tecla: #232323;
   --suave-elegido: linear-gradient(rgb(255 255 255 / 0.16), rgb(255 255 255 / 0.16));
   --suave-elegido-letra: #ffffff;
   --suave-tilde: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='white' stroke-width='3.2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M5 12.5l4.5 4.5L19 7.5'/%3E%3C/svg%3E");
   --suave-casilla-borde: rgb(255 255 255 / 0.6);
   --acceso-borde: rgb(255 255 255 / 0.36);
+  --acceso-hondo: inset 0 2px 3px rgb(0 0 0 / 0.55);
+  /* De noche, encima se aclara: oscurecerla la perdía contra la hoja. */
+  --acceso-encima: #353535;
+  --acceso-encima-relieve:
+    inset 0 0 0 1px #5c5c5c, inset 0 2px 0 rgb(255 255 255 / 0.12), inset 0 -3px 0 rgb(0 0 0 / 0.55);
+  --acceso-linea: rgb(255 255 255 / 0.14);
   --acceso-aro: #ffffff;
   --acceso-quieto: rgb(255 255 255 / 0.1);
   --acceso-quieto-tinta: rgb(255 255 255 / 0.62);
@@ -13188,12 +13215,7 @@ main:has(.acceso-pase) {
   :root main:has(.acceso-pase) {
     background:
       linear-gradient(var(--color-pase-fondo), var(--color-pase-fondo)) top / 100% env(safe-area-inset-top) no-repeat,
-      #f0eded;
-  }
-  :root[data-theme="dark"] main:has(.acceso-pase) {
-    background:
-      linear-gradient(var(--color-pase-fondo), var(--color-pase-fondo)) top / 100% env(safe-area-inset-top) no-repeat,
-      #161616;
+      var(--acceso-hoja-fondo);
   }
 }
 /* Arriba: el negro con la foto de la mano que elige una comanda. Va agarrada
@@ -13267,32 +13289,40 @@ main:has(.acceso-pase) {
     border-radius: 24px;
   }
 }
-/* Los campos: blancos, con un borde que se ve (3:1). El foco es el contorno
-   de siempre, uno solo, en la tinta. */
+/* Donde se escribe: gris, hundido y con un borde que se ve (3:1). El foco es el
+   contorno de siempre, uno solo, en la tinta. */
 :root .acceso-pase .campo,
 :root .acceso-pase .campo:focus,
 :root .acceso-pase .campo:focus-within {
   min-height: 50px;
   border-radius: 12px;
   background: var(--suave-campo);
-  box-shadow: inset 0 0 0 1px var(--acceso-borde);
+  box-shadow: inset 0 0 0 1px var(--acceso-borde), var(--acceso-hondo);
 }
 :root .acceso-pase .campo[aria-invalid="true"],
 :root .acceso-pase .campo:has([aria-invalid="true"]) {
-  box-shadow: inset 0 0 0 2px var(--color-danger);
+  box-shadow: inset 0 0 0 2px var(--color-danger), var(--acceso-hondo);
 }
 :root .acceso-pase .campo:-webkit-autofill,
 :root .acceso-pase .campo:-webkit-autofill:hover,
 :root .acceso-pase .campo:-webkit-autofill:focus {
   box-shadow:
     inset 0 0 0 1px var(--acceso-borde),
+    var(--acceso-hondo),
+    inset 0 0 0 1000px var(--suave-campo);
+}
+/* El autocompletado no puede borrar el borde de error. */
+:root .acceso-pase .campo[aria-invalid="true"]:-webkit-autofill {
+  box-shadow:
+    inset 0 0 0 2px var(--color-danger),
+    var(--acceso-hondo),
     inset 0 0 0 1000px var(--suave-campo);
 }
 /* Las teclas (el rol) y la casilla: lo elegido va lleno, en la tinta de día y
    en un blanco apenas marcado, con su aro, de noche. */
 :root .acceso-pase .tecla {
   border-radius: 12px;
-  box-shadow: inset 0 0 0 1px var(--acceso-borde);
+  box-shadow: var(--fino-relieve);
 }
 :root .acceso-pase .tecla[aria-pressed="true"] {
   box-shadow: inset 0 0 0 1.5px var(--acceso-aro);
@@ -13316,8 +13346,45 @@ main:has(.acceso-pase) {
 :root .acceso-pase .caja-suave {
   border-radius: 12px;
 }
-:root .acceso-pase .boton-quieto {
-  box-shadow: inset 0 0 0 1px var(--color-line);
+/* Los demás botones (Google, el PIN de invitado, «Reintentar», «Volver»): como
+   las teclas sin elegir. */
+:root .acceso-pase .boton:not(.boton-relieve) {
+  background: var(--fino-fondo);
+  box-shadow: var(--fino-relieve);
+  transition:
+    transform 0.12s ease,
+    box-shadow 0.12s ease,
+    background-color 0.12s ease;
+}
+/* Con el cursor encima (sólo donde hay cursor: en el teléfono quedaba pegado) y
+   al apretar, que se hunde. */
+@media (hover: hover) {
+  :root .acceso-pase .tecla:not([aria-pressed="true"]):hover,
+  :root .acceso-pase .boton:not(.boton-relieve):hover:not(:disabled) {
+    background: var(--acceso-encima);
+    box-shadow: var(--acceso-encima-relieve);
+    filter: none;
+  }
+}
+:root .acceso-pase .tecla:not([aria-pressed="true"]):active,
+:root .acceso-pase .boton:not(.boton-relieve):active:not(:disabled) {
+  box-shadow: var(--fino-hundido);
+}
+:root .acceso-pase .boton:not(.boton-relieve):disabled {
+  background: var(--acceso-quieto);
+  color: var(--acceso-quieto-tinta);
+  box-shadow: none;
+}
+@media (prefers-reduced-motion: reduce) {
+  :root .acceso-pase .boton:not(.boton-relieve) {
+    transition: none;
+  }
+}
+/* La caja de «Explorar sin cuenta» y del rol de Google: blanca con una línea,
+   para que sus botones y campos grises se despeguen. */
+:root .acceso-pase .caja-suave {
+  background: var(--color-card);
+  box-shadow: inset 0 0 0 1px var(--acceso-linea);
 }
 :root .acceso-pase .boton-relieve,
 :root .acceso-pase .boton-relieve:active {
@@ -13371,16 +13438,12 @@ main:has(.acceso-pase) {
   padding-bottom: 4px;
   border-bottom: 2px solid var(--color-pase-tomate);
 }
-/* En la compu (desde `lg`): la grilla de tarjetas del acceso (ADR-0033), con
-   el lienzo claro de la landing de día y negro de noche; la tarjeta del
-   formulario blanca, y al lado la de Oído, negra con la foto. */
+/* En la compu (desde `lg`): la grilla de tarjetas del acceso (ADR-0033), sobre
+   blanco de día y negro de noche; la tarjeta del formulario con una línea fina,
+   y al lado la de Oído, negra con la foto. */
 @media screen and (min-width: 1024px) {
   :root:not([data-theme="dark"]) main:has(.acceso-pase) {
-    background: var(--color-pase-claro);
-  }
-  :root:not([data-theme="dark"]) .acceso-pase {
-    --color-card: #ffffff;
-    --color-surface: #ebe8e8;
+    background: var(--acceso-hoja-fondo);
   }
   :root .acceso-pase-titulo,
   :root .acceso-pase-titulo[data-largo] {
@@ -13409,7 +13472,7 @@ main:has(.acceso-pase) {
   }
   :root .acceso-pase .acceso-hoja {
     padding: 32px;
-    border-color: var(--color-line);
+    border-color: var(--acceso-linea);
     box-shadow: none;
   }
   :root .acceso-compu[data-columnas="6-6"] > .acceso-hoja {
@@ -13743,4 +13806,46 @@ main:has(.acceso-pase) {
   :root:root:root:root .panel-fino :is(.boton-panel, .boton-hondo, .boton-quieto, .flecha-vidrio, .flecha-compu, .boton-compu-sec, .volver-semana, .boton-vidrio) {
     transition: none;
   }
+}
+
+/* ===== Administración: el color por sector y por estado (pedido de Abril,
+   2026-12-29) =====
+   El sector sale del oficio (`lib/sector-del-puesto.ts`); con letra o ícono
+   blanco encima dan 4,8 a 1 o más, y sobre el bloque negro 3,3 o más, así que
+   son los mismos de día y de noche. Las pastillas: fondo suave del color y
+   tinta del mismo color, hecha oscura de día y clara de noche (el ámbar, un
+   paso más hondo que el resto para llegar a 4,5). */
+:root {
+  --sector-salon: #84527c;
+  --sector-cocina: #9a6238;
+  --sector-barra: #2c7a8c;
+  --sector-gris: #6e6b69;
+  --cuadro-comercio: #161616;
+  --cuadro-comercio-borde: transparent;
+  /* «Para mirar» sobre la tarjeta negra, igual en los dos temas. */
+  --cifra-para-mirar: #f0b53d;
+  --estado-verde: #1f8a5b;
+  --estado-verde-fondo: #bcdcce;
+  --estado-verde-tinta: #166342;
+  --estado-ambar: #c98a12;
+  --estado-ambar-fondo: #efdcb8;
+  --estado-ambar-tinta: #7a530a;
+  --estado-rojo: #c8321f;
+  --estado-rojo-fondo: #eec2bc;
+  --estado-rojo-tinta: #902416;
+  --estado-gris: #8a8785;
+  --estado-gris-fondo: #e2e0de;
+  --estado-gris-tinta: #454443;
+}
+:root[data-theme="dark"] {
+  --cuadro-comercio: #050505;
+  --cuadro-comercio-borde: rgb(255 255 255 / 0.22);
+  --estado-verde-fondo: #1d3d2f;
+  --estado-verde-tinta: #9bcab5;
+  --estado-ambar-fondo: #503d19;
+  --estado-ambar-tinta: #e7ca94;
+  --estado-rojo-fondo: #50231d;
+  --estado-rojo-tinta: #e9aca4;
+  --estado-gris-fondo: #3a3a3a;
+  --estado-gris-tinta: #d6d6d6;
 }

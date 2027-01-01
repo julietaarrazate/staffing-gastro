@@ -41,6 +41,8 @@ from app.modules.notification.infrastructure.repositories import (
 )
 from app.modules.shift.api.dependencies import get_shift_service
 from app.modules.shift.application.services import ShiftService
+from app.modules.shift.application.tandas import CERCA_TUYO_KM
+from app.modules.shift.infrastructure.identidad import verificados_con
 from app.modules.shift.infrastructure.repositories import SqlAlchemyShiftRepository
 from app.modules.subscription.api.dependencies import get_billing_gateway
 from app.modules.subscription.domain.billing_gateway import BillingGateway
@@ -102,6 +104,11 @@ def get_admin_service(
         claims=SqlAlchemyClaimRepository(session),
         reputation_refresher=reputacion_con(session),
         candidates=SqlAlchemyCandidateRepository(session),
+        # «Quién está activo ahora» de "Turnos en vivo": la identidad de las
+        # personas, de a muchas, y qué es «cerca» de un turno (el mismo corte
+        # que el aviso «cerca tuyo»).
+        identity_verified=verificados_con(session),
+        near_km=CERCA_TUYO_KM,
     )
 
 

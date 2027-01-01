@@ -301,8 +301,8 @@ test("«Atrás», el de la pantalla y el del navegador, no pierden datos", async
 const RECHAZOS = [
   {
     caso: "el tope",
-    respuesta: () => json({ detail: [{ type: "evento_demasiado_grande", loc: ["body"], msg: "Un evento puede tener hasta 25 puestos en total. Si necesitás más, publicalo en dos eventos." }] }, 422),
-    mensaje: "Un evento puede tener hasta 25 puestos en total.",
+    respuesta: () => json({ detail: [{ type: "evento_demasiado_grande", loc: ["body"], msg: "Un evento puede tener hasta 25 personas en total. Si necesitás más, publicalo en dos eventos." }] }, 422),
+    mensaje: "Un evento puede tener hasta 25 personas en total.",
   },
   {
     caso: "el horario",

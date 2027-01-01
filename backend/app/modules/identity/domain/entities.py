@@ -86,6 +86,19 @@ class User:
         return self.status == UserStatus.DELETED
 
     @property
+    def awaits_email_confirmation(self) -> bool:
+        """Si es una cuenta a la que tiene sentido insistirle: de una persona
+        (trabajador o comercio, no admin), activa y con el email sin
+        confirmar. La misma regla que el repositorio escribe en la base para
+        contarlas (`UserRepository.count_unconfirmed`) y para ponerlas
+        primero en una lista (`list_all(attention_first=True)`)."""
+        return (
+            not self.is_verified
+            and self.is_active
+            and self.role in (UserRole.WORKER, UserRole.EMPLOYER)
+        )
+
+    @property
     def has_password(self) -> bool:
         """Si la cuenta tiene una contraseña propia. Las creadas con Google
         desde el 2026-12-16 llevan la marca `NO_PASSWORD_HASH`; las de antes

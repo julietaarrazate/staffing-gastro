@@ -4,6 +4,7 @@ import hashlib
 import hmac
 import math
 import unicodedata
+from collections.abc import Callable
 
 EARTH_RADIUS_KM = 6371.0
 
@@ -21,6 +22,16 @@ def haversine_km(
 
     a = math.sin(d_phi / 2) ** 2 + math.cos(phi1) * math.cos(phi2) * math.sin(d_lambda / 2) ** 2
     return 2 * EARTH_RADIUS_KM * math.asin(math.sqrt(a))
+
+
+def distancia_en_palabras(distance_km: float) -> str:
+    """La distancia como se le dice a una persona: en metros hasta 999
+    («850 metros») y desde los 1000 en kilómetros con una decimal y coma
+    («5,8 km»). Mismo corte que `formatDistancia` del frontend."""
+    metros = round(distance_km * 1000)
+    if metros < 1000:
+        return f"{metros} metros"
+    return f"{distance_km:.1f} km".replace(".", ",")
 
 
 def bounding_box(
@@ -189,3 +200,40 @@ def fuzz_point(
         round(centro_lat + d_lat * math.cos(angle), FUZZ_DECIMALS),
         round(centro_lng + d_lng * math.sin(angle), FUZZ_DECIMALS),
     )
+
+
+def public_distance_from(
+    lat: float | None, lng: float | None, seed: str
+) -> Callable[[float | None, float | None], float | None]:
+    """La distancia pública de un punto, lista para medirla contra varios
+    orígenes: el punto desplazado se calcula una sola vez y de acá no sale.
+    Ver `public_distance_km`."""
+    fuzzed_lat, fuzzed_lng = fuzz_point(lat, lng, seed)
+
+    def measure(from_lat: float | None, from_lng: float | None) -> float | None:
+        distance = haversine_km(fuzzed_lat, fuzzed_lng, from_lat, from_lng)
+        return None if distance is None else round(distance, 1)
+
+    return measure
+
+
+def public_distance_km(
+    lat: float | None,
+    lng: float | None,
+    seed: str,
+    from_lat: float | None,
+    from_lng: float | None,
+) -> float | None:
+    """Distancia que ve el comercio (ADR-0014 §3: "qué tan lejos, no dónde").
+
+    Se mide desde el MISMO punto desplazado que muestra el mapa, nunca desde el
+    domicilio o la posición en vivo exactos: con la distancia real, tres
+    búsquedas desde puntos distintos alcanzaban para triangular la casa del
+    trabajador (revisión de seguridad 2026-10-20). Así la distancia no dice
+    nada que el pin no diga ya. Redondeada a 0,1 km, que es lo que muestra la
+    UI.
+
+    Una sola para todos: «Buscar personas», los recomendados de un turno y el
+    tablero «Turnos en vivo» de la administración dicen el mismo número de la
+    misma persona."""
+    return public_distance_from(lat, lng, seed)(from_lat, from_lng)

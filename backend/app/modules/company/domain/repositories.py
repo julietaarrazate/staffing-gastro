@@ -2,9 +2,23 @@
 
 from abc import ABC, abstractmethod
 from collections.abc import Sequence
+from dataclasses import dataclass
 from uuid import UUID
 
 from app.modules.company.domain.entities import CompanyProfile
+from app.modules.company.domain.value_objects import CompanyCategory
+
+
+@dataclass(frozen=True)
+class CompanyProfileBrief:
+    """Lo que una lista de personas muestra del perfil de un comercio (panel
+    de admin): el logo, el nombre del local, el rubro (si lo cargó) y la
+    zona."""
+
+    photo_url: str | None
+    name: str
+    category: CompanyCategory | None
+    city: str | None
 
 
 class CompanyProfileRepository(ABC):
@@ -39,16 +53,17 @@ class CompanyProfileRepository(ABC):
         """Indica si el usuario ya tiene un perfil de comercio."""
 
     @abstractmethod
-    async def photo_urls_by_user_ids(self, user_ids: list[UUID]) -> dict[UUID, str | None]:
-        """Logo del comercio (`logo_url`) por id de usuario, en una sola
-        consulta (misma idea que `VerificationRepository.verified_user_ids`).
-        Usado para anotar listados que no pasan por `get_by_user_id` fila por
-        fila (panel de admin)."""
+    async def briefs_by_user_ids(self, user_ids: list[UUID]) -> dict[UUID, CompanyProfileBrief]:
+        """Logo (`logo_url`), nombre, rubro y zona del comercio por id de
+        usuario, en una sola consulta (misma idea que
+        `VerificationRepository.verified_user_ids`). Para anotar listados que
+        no pasan por `get_by_user_id` fila por fila (panel de admin). Quien no
+        creó el perfil no viene."""
 
     @abstractmethod
     async def names_by_user_ids(self, user_ids: list[UUID]) -> dict[UUID, str]:
         """Nombre del comercio por id de usuario, en una sola consulta (mismo
-        patrón que `photo_urls_by_user_ids`).
+        patrón que `briefs_by_user_ids`).
 
         Lo usa la cola de revisión del admin (ADR-0013): para decidir sobre
         una constancia de AFIP hay que poder comparar la razón social del PDF

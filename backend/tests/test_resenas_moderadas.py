@@ -31,6 +31,8 @@ ADMIN = "moderacion@oido.com.ar"
         "Pagó por adelantado, un lujo.",
         "Pagaron $45.000 en el acto. Turno de 19.30 a 01.30.",
         "Trabajé el 20/12/2026 en Av. Corrientes 1234, mesas 10 11 12 13 14.",
+        "Atendió las mesas 101 102 103 104 sin problema.",
+        "Le tocaron las mesas 11 12 13 14 15 y sacó todo.",
         "Me gritaron toda la noche y no me dieron de comer.",
         "La vajilla negra de la mesa 4 estaba rota. El trato, malísimo.",
         "Volvería. 10 puntos!!! 👏",
@@ -48,6 +50,19 @@ def test_contar_lo_que_paso_se_puede(texto: str):
 @pytest.mark.parametrize(
     ("texto", "motivo"),
     [
+        ("Mi número: 11 55 55 44 44", "contacto"),
+        ("15 44 44 33 33", "contacto"),
+        ("+54 9 11 55 55 44 44", "contacto"),
+        ("11 5555 12 34", "contacto"),
+        ("11   5555   1234", "contacto"),
+        ("11 - 5555 - 1234", "contacto"),
+        ("11 5555 1234", "contacto"),
+        ("15 4444 3333", "contacto"),
+        ("+54 9 11 5555 1234", "contacto"),
+        # La excepción de las mesas es angosta: en orden, cortos y sin nada atrás.
+        ("Mesas 11 55 55 44 44", "contacto"),
+        ("mesas 101 102 103 104 5555 1234", "contacto"),
+        ("mesas 115 555 123 456 789", "contacto"),
         ("Llamala al 11 2345 6789", "contacto"),
         ("Escribime a ana.paz@gmail.com", "contacto"),
         ("Buscame como @anapaz en insta", "contacto"),

@@ -49,6 +49,9 @@ El comercio puede no esperar más a quien eligió y todavía no confirmó
 postulación queda con la marca «No había confirmado» (`cambio`). Con la persona ya
 confirmada no se puede: eso es cancelar.
 
+Si la habían elegido **sin que se postulara**, esa marca no le impide postularse:
+nunca pidió el turno y no hizo nada para perderlo (2026-12-29).
+
 ### 3. Terminado el horario, la salida la marca cualquiera de los dos
 
 - La persona, desde donde esté: después del fin no se le pide la ubicación. Antes

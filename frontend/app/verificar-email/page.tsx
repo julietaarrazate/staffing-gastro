@@ -156,11 +156,15 @@ function VerificarEmailContent() {
         </div>
       )}
 
-      <p className="mt-5 text-center text-sm text-ink-soft">
-        <Link href={destino} className="inline-flex min-h-11 items-center font-semibold text-primary-text">
-          {user ? "Volver al inicio" : "Volver a ingresar"}
-        </Link>
-      </p>
+      {/* Con el mail confirmado la salida es el botón de arriba: este enlace
+          iba al mismo lugar. */}
+      {status !== "success" && (
+        <p className="mt-5 text-center text-sm text-ink-soft">
+          <Link href={destino} className="inline-flex min-h-11 items-center font-semibold text-primary-text">
+            {user ? "Volver al inicio" : "Volver a ingresar"}
+          </Link>
+        </p>
+      )}
     </PantallaAcceso>
   );
 }

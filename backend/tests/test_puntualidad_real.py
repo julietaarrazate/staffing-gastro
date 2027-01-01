@@ -188,6 +188,11 @@ async def test_ya_llego_marca_la_llegada_y_la_puntualidad_es_la_que_dijo_el_come
     assert cuerpo["arrival_marked_by_company_at"] is not None
     [aviso] = await _notices(client, worker, "arrival_marked_by_company")
     assert ("a horario" if a_horario else "tarde") in aviso["message"]
+    # La llegada ya está marcada y la persona no la puede marcar de nuevo: el
+    # aviso no la invita a hacerlo, y le dice a dónde ir si no fue así.
+    assert "Si marcás tu llegada" not in aviso["message"]
+    assert "ya quedó marcada" in aviso["message"]
+    assert "Soporte" in aviso["message"]
 
     # Hasta el final: la puntualidad que se guarda es la que dijo el comercio,
     # no los 25 minutos que tardó en marcarla.

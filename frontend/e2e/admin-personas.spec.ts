@@ -349,9 +349,9 @@ test("en la lista, una cuenta eliminada no figura con el mail «sin confirmar»"
   await page.goto("/admin/personas");
   const fila = page.getByRole("link", { name: /Cuenta eliminada/ });
   await expect(fila).toContainText("Eliminado");
-  await expect(fila).not.toContainText("sin confirmar");
+  await expect(fila).not.toContainText("Sin confirmar");
   // La que sí tiene que confirmar lo sigue diciendo.
-  await expect(page.getByRole("link", { name: /Ana Mozo/ })).toContainText("Email sin confirmar");
+  await expect(page.getByRole("link", { name: /Ana Mozo/ })).toContainText("Sin confirmar");
 });
 
 test("la ficha de una cuenta eliminada lo dice y no ofrece nada que dé error", async ({ page }) => {

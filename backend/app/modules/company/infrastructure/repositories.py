@@ -11,6 +11,7 @@ from app.core.chunks import chunks
 from app.modules.company.domain.entities import CompanyProfile
 from app.modules.company.domain.exceptions import CompanyProfileAlreadyExistsError
 from app.modules.company.domain.repositories import (
+    CompanyProfileBrief,
     CompanyProfileRepository,
 )
 from app.modules.company.domain.value_objects import CompanyCategory
@@ -114,14 +115,26 @@ class SqlAlchemyCompanyProfileRepository(CompanyProfileRepository):
         result = await self._session.execute(stmt)
         return result.first() is not None
 
-    async def photo_urls_by_user_ids(self, user_ids: list[UUID]) -> dict[UUID, str | None]:
+    async def briefs_by_user_ids(self, user_ids: list[UUID]) -> dict[UUID, CompanyProfileBrief]:
         if not user_ids:
             return {}
-        stmt = select(CompanyProfileModel.user_id, CompanyProfileModel.logo_url).where(
-            CompanyProfileModel.user_id.in_(user_ids)
-        )
+        stmt = select(
+            CompanyProfileModel.user_id,
+            CompanyProfileModel.logo_url,
+            CompanyProfileModel.name,
+            CompanyProfileModel.category,
+            CompanyProfileModel.city,
+        ).where(CompanyProfileModel.user_id.in_(user_ids))
         result = await self._session.execute(stmt)
-        return {row[0]: row[1] for row in result.all()}
+        return {
+            user_id: CompanyProfileBrief(
+                photo_url=logo_url,
+                name=name,
+                category=CompanyCategory(category) if category else None,
+                city=city,
+            )
+            for user_id, logo_url, name, category, city in result.all()
+        }
 
     async def user_ids_by_name_search(self, search: str, *, limit: int = 200) -> list[UUID]:
         escaped = search.replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_")

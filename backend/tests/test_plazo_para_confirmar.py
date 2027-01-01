@@ -17,6 +17,8 @@ from uuid import UUID, uuid4
 
 import pytest
 
+from app.modules.application.domain.entities import ShiftApplication
+from app.modules.application.domain.value_objects import MotivoDesasignacion
 from app.modules.shift.application import scheduler
 from app.modules.shift.domain.entities import Reapertura, Shift
 from app.modules.shift.domain.exceptions import InvalidShiftTransitionError
@@ -408,6 +410,38 @@ async def test_elegir_a_otra_persona(client):
     assert tarde.json()["detail"] == (
         "Esta persona ya confirmó el turno. Si no lo necesitás, cancelalo."
     )
+
+
+@pytest.mark.asyncio
+async def test_elegida_sin_postularse_y_soltada_se_puede_postular(client):
+    duenio = await comercio(client, "pc_emp12@staffya.com")
+    ana, ana_id = await persona(client, "pc_ana12@staffya.com", "Ana Gomez")
+    turno = await publicado(client, duenio, en=10 * HORA)
+    await elegir(client, turno, duenio, ana_id)
+    assert (await accion(client, turno, "unassign", duenio)).status_code == 200
+
+    # El comercio la sigue viendo con su marca, pero para ella no es una
+    # postulación: la pantalla no puede decirle «ya tuviste este turno».
+    [en_la_lista] = await postulantes(client, turno, duenio)
+    assert (en_la_lista["status"], en_la_lista["motivo"]) == ("desasignada", "cambio")
+    mias = await client.get(f"{API}/applications/mine", headers=ana)
+    assert [a for a in mias.json() if a["shift_id"] == turno] == []
+
+    postulada = await postular(client, turno, ana)
+    assert postulada.status_code == 201, postulada.text
+    mia = await mi_postulacion(client, turno, ana)
+    assert (mia["status"], mia["motivo"]) == ("pendiente", None)
+    assert (await elegir(client, turno, duenio, ana_id)).status_code == 200
+
+
+@pytest.mark.parametrize(
+    "motivo",
+    [MotivoDesasignacion.RECHAZO, MotivoDesasignacion.CANCELACION, MotivoDesasignacion.AUSENCIA],
+)
+def test_sin_postularse_pero_con_una_decision_suya_no_se_reactiva(motivo):
+    fila = ShiftApplication.unassigned(uuid4(), uuid4(), motivo)
+    assert not fila.can_reapply
+    assert not fila.is_hidden_from_worker
 
 
 # --- Quien ya tomó otro turno a esa hora ---------------------------------------

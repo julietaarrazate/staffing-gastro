@@ -28,7 +28,7 @@ Una línea por PR abierto: quién, área, PR. Se agrega al abrir el PR y se borr
 mismo PR que se mergea (`CLAUDE.md` → «Dos cuentas, un repo»). Si vas a tocar un área
 de esta lista que no es tuya, avisá primero.
 
-- **Abril** · Auditoría antes de la beta: lo que Julieta encontró probando el 27/12 y la lista de arreglos (fila 9 de la tabla de abajo y las que sigan). Sin PR abierto al 29/12 (del #981 al #986 y del #989 al #993 ya están en producción). Lo que viene toca «Publicar un turno» y el perfil del comercio, con la dirección exacta: avisar antes de tocar esas pantallas.
+- **Abril** · Auditoría antes de la beta: lo que Julieta encontró probando el 27/12 y la lista de arreglos (fila 9 de la tabla de abajo y las que sigan). Sin PR abierto (del #981 al #986, del #989 al #993 y el #998 ya están en producción). Lo que viene toca «Publicar un turno» y el perfil del comercio, con la dirección exacta: avisar antes de tocar esas pantallas.
 
 ---
 
@@ -62,6 +62,7 @@ todas (2026-12-24); **cada paso a producción lleva su «sí»**. Cuando no qued
 | 17 | Quién puede buscar personas: «Buscar personas» y la ficha de alguien con quien no hubo trato piden el mail confirmado y el perfil del local, con tope por cuenta, y el apellido se ve sólo si hubo trato ([historial](./historial/2026-12-28-quien-puede-buscar-personas.md)); la página pública de un turno se anuncia a Google sólo si el comercio está verificado y no muestra contactos en la vestimenta ni en la zona ([historial](./historial/2026-12-28-avisos-falsos-pagina-publica-del-turno.md)); un mail mal escrito se corrige antes de confirmarlo, con la contraseña, y los enlaces que salieron a la dirección vieja dejan de servir ([historial](./historial/2026-12-28-corregir-un-mail-mal-escrito.md)); `/historia` sin planes ni precios ([historial](./historial/2026-12-28-historia-sin-planes.md)). Límite conocido: un comercio verificado puede cambiarse el nombre y sigue anunciándose | ✅ En producción (#991) |
 | 18 | Tanda del 29/12, lo chico: la vestimenta de un turno y la presentación, los idiomas y las certificaciones del perfil no se guardan con un teléfono, un mail, un usuario de redes o un enlace ([historial](./historial/2026-12-29-sin-contacto-en-perfil-y-vestimenta.md)); `/historia` sin «10 minutos», la promesa de zona sin día, a quien navega sin sesión no se lo graba, y la verificación avisa cuando se demora ([historial](./historial/2026-12-29-promesas-medicion-y-demora.md)) | ✅ En producción (#992) |
 | 19 | Tanda del 29/12, reseñas y documentos: una reseña se publica cuando calificaron los dos o a los 14 días de terminado el turno, y «Descargar mis datos» no la adelanta ([historial](./historial/2026-12-29-resenas-que-se-publican-juntas.md)); las fotos de documento que se suben y no se envían a revisión se borran solas al día ([historial](./historial/2026-12-29-documentos-sin-enviar-se-borran-solos.md)) | ✅ En producción (#993) |
+| 20 | Tanda del 29/12, lo que quedaba: arreglos chicos del servidor y de pantallas ([historial](./historial/2026-12-29-arreglos-chicos-del-servidor.md), [historial](./historial/2026-12-29-arreglos-chicos-de-pantallas.md)); acceso con hoja blanca y piezas grises ([historial](./historial/2026-12-29-acceso-hoja-blanca.md)); en administración, quién está activo ahora y «Personas» con color por sector ([historial](./historial/2026-12-29-admin-activo-ahora-y-personas.md)) | ✅ En producción (#998) |
 
 El 2026-12-24 se repasó lo que ya estaba en producción (nada para volver atrás) y se evaluaron
 los 39 puntos más chicos que quedaban: por qué cada cosa está así, quién lo decidió y si el
@@ -212,10 +213,8 @@ Si arrancás una sesión sin otra instrucción, esto es lo que hay, en orden.
   propuesta» antes de programar. El tablero
   de pantallas, los dibujos y las instrucciones para seguir están en el repositorio privado
   (`pantallas/TABLERO_HECHA_A_MANO.md` y `relevo/PARA_SEGUIR_PANTALLAS.md`). Del #973 quedó
-  anotado: el servidor todavía dice «hasta 25 puestos en total» donde la web dice «personas»
-  (`backend/app/modules/shift/api/schemas.py`; si se cambia, también `pasoDelError` en
-  `frontend/lib/evento.ts`), y en los carteles de confirmación, en claro, el botón secundario
-  se lee como texto.
+  anotado: en los carteles de confirmación, en claro, el botón secundario se lee como texto
+  (el servidor ya dice «hasta 25 personas en total», igual que la web, desde el 2026-12-29).
 - **Relevo del 2026-12-26 (empezá por acá).** Qué pasó a producción ese día y por dónde
   seguir: [`planning/RELEVO_2026-12-26.md`](./planning/RELEVO_2026-12-26.md). El relevo entero
   (decisiones de Julieta, lo aprobado sin programar y lo dibujado sin empezar) está en el

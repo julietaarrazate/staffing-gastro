@@ -30,7 +30,12 @@ class CvFileReleasedError(WorkerError):
     desde antes."""
 
 
-class ProfileTextNotAllowedError(WorkerError):
+class ProfileDataNotAllowedError(WorkerError):
+    """Un dato del perfil no se puede guardar. El mensaje se le muestra a la
+    persona."""
+
+
+class ProfileTextNotAllowedError(ProfileDataNotAllowedError):
     """La presentación, un idioma o una certificación trae un teléfono, un
     mail, un usuario de redes o un enlace. El mensaje se le muestra a la
     persona."""

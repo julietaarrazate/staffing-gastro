@@ -1,0 +1,186 @@
+/* Personas: la barra por sector, el cuadradito de cada fila, las pastillas y la
+   tarjeta negra de la compu (dibujo 13, opción A). Los colores, en
+   `globals.css` (`--sector-*`, `--estado-*`). */
+:is(.barra > span, .leyenda li, .cuadro)[data-sector="salon"] {
+  --c: var(--sector-salon);
+}
+:is(.barra > span, .leyenda li, .cuadro)[data-sector="cocina"] {
+  --c: var(--sector-cocina);
+}
+:is(.barra > span, .leyenda li, .cuadro)[data-sector="barra"] {
+  --c: var(--sector-barra);
+}
+:is(.barra > span, .leyenda li, .cuadro)[data-sector="gris"] {
+  --c: var(--sector-gris);
+}
+
+/* ── La barra y su leyenda, sobre el negro ── */
+.barra {
+  display: flex;
+  height: 10px;
+  gap: 3px;
+  overflow: hidden;
+  border-radius: 99px;
+}
+.barra > span {
+  min-width: 6px;
+  background: var(--c);
+}
+.leyenda {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 14px;
+  margin-top: 9px;
+  font-size: 0.75rem;
+  color: rgb(255 255 255 / 0.82);
+}
+.leyenda li {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  white-space: nowrap;
+}
+.leyenda li::before {
+  content: "";
+  width: 8px;
+  height: 8px;
+  border-radius: 3px;
+  background: var(--c);
+}
+.leyenda b {
+  font-weight: 800;
+  color: #ffffff;
+}
+.conAire {
+  margin-bottom: 14px;
+}
+
+/* ── El cuadradito de la fila ── */
+.cuadro {
+  display: grid;
+  flex-shrink: 0;
+  place-items: center;
+  width: 46px;
+  height: 46px;
+  border-radius: 13px;
+  background: var(--c);
+  color: #ffffff;
+  box-shadow:
+    0 1px 0 rgb(0 0 0 / 0.18),
+    inset 0 1px 0 rgb(255 255 255 / 0.22);
+}
+.cuadro[data-sector="comercio"] {
+  background: var(--cuadro-comercio);
+  box-shadow: 0 0 0 1px var(--cuadro-comercio-borde);
+}
+
+/* ── La pastilla de estado, con su punto ── */
+.pastilla {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 3px 10px;
+  border-radius: 999px;
+  background: var(--fondo);
+  color: var(--tinta);
+  font-size: 0.75rem;
+  font-weight: 700;
+  line-height: 1.35;
+}
+.pastilla::before,
+.punto {
+  content: "";
+  flex-shrink: 0;
+  width: 7px;
+  height: 7px;
+  border-radius: 99px;
+  background: var(--punto);
+}
+:is(.pastilla, .punto, .hoy)[data-tono="verde"] {
+  --punto: var(--estado-verde);
+  --fondo: var(--estado-verde-fondo);
+  --tinta: var(--estado-verde-tinta);
+}
+:is(.pastilla, .punto, .hoy)[data-tono="ambar"] {
+  --punto: var(--estado-ambar);
+  --fondo: var(--estado-ambar-fondo);
+  --tinta: var(--estado-ambar-tinta);
+}
+:is(.pastilla, .punto, .hoy)[data-tono="rojo"] {
+  --punto: var(--estado-rojo);
+  --fondo: var(--estado-rojo-fondo);
+  --tinta: var(--estado-rojo-tinta);
+}
+:is(.pastilla, .punto, .hoy)[data-tono="gris"] {
+  --punto: var(--estado-gris);
+  --fondo: var(--estado-gris-fondo);
+  --tinta: var(--estado-gris-tinta);
+}
+.hoy {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-weight: 700;
+  color: var(--tinta);
+}
+
+/* ── El rótulo de cada grupo de la lista ── */
+.rotulo {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 0.6875rem;
+  font-weight: 800;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: var(--color-ink-soft);
+}
+.rotulo b {
+  letter-spacing: 0;
+  color: var(--color-ink);
+}
+
+/* ── La tarjeta negra de la compu ── */
+.cifrasCompu {
+  display: grid;
+  grid-template-columns: minmax(0, 1.5fr) minmax(0, 1fr) minmax(0, 1fr);
+  padding: 4px;
+}
+.cifrasCompu > div {
+  min-width: 0;
+  padding-inline: 20px;
+}
+.cifrasCompu > div:first-child {
+  padding-left: 0;
+}
+.cifrasCompu > div + div {
+  border-left: 1px solid rgb(255 255 255 / 0.22);
+}
+.cifraCompu {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 10px;
+  margin-bottom: 14px;
+}
+.cifraCompu b {
+  font-size: 2.5rem;
+  font-weight: 900;
+  line-height: 1;
+  letter-spacing: -0.025em;
+  font-variant-numeric: tabular-nums;
+}
+.cifraCompu span {
+  font-size: 0.6875rem;
+  font-weight: 800;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: rgb(255 255 255 / 0.75);
+}
+.paraMirar b {
+  color: var(--cifra-para-mirar);
+}
+.bajadaCompu {
+  font-size: 0.8125rem;
+  color: rgb(255 255 255 / 0.75);
+}

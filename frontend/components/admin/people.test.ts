@@ -6,6 +6,7 @@ import {
   emailBadge,
   suspensionImpactLines,
   textoActividad,
+  haceCuanto,
 } from "./people";
 
 describe("suspensionImpactLines", () => {
@@ -114,5 +115,33 @@ describe("textoActividad", () => {
     expect(textoActividad({ role: "worker", last_activity_at: null })).toBe("Nunca se postuló");
     expect(textoActividad({ role: "worker" })).toBe("Nunca se postuló");
     expect(textoActividad({ role: "employer", last_activity_at: null })).toBe("Nunca publicó");
+  });
+});
+
+describe("haceCuanto", () => {
+  // 29/12 a las 19:00 en Argentina (22:00 UTC).
+  const ahora = new Date("2026-12-29T22:00:00Z");
+
+  it("cuenta días de calendario en Argentina, no bloques de 24 horas", () => {
+    expect(haceCuanto("2026-12-29T03:00:00Z", ahora)).toBe("Hoy");
+    // 28/12 a las 23:59 de Argentina, menos de 24 h antes: igual es ayer.
+    expect(haceCuanto("2026-12-29T02:59:00Z", ahora)).toBe("Ayer");
+    expect(haceCuanto("2026-12-24T12:00:00Z", ahora)).toBe("Hace 5 días");
+  });
+
+  it("una fecha futura (un turno que todavía no empezó) es «Hoy»", () => {
+    expect(haceCuanto("2027-01-02T12:00:00Z", ahora)).toBe("Hoy");
+  });
+
+  it("con una fecha que no se entiende no dice nada (ni tira la pantalla)", () => {
+    expect(haceCuanto("2026-11-0T15:00:00Z", ahora)).toBe("");
+    expect(haceCuanto("", ahora)).toBe("");
+  });
+
+  it("pasado un mes cuenta meses, y pasado un año lo dice", () => {
+    expect(haceCuanto("2026-11-20T12:00:00Z", ahora)).toBe("Hace 1 mes");
+    expect(haceCuanto("2026-09-29T12:00:00Z", ahora)).toBe("Hace 3 meses");
+    expect(haceCuanto("2026-01-01T12:00:00Z", ahora)).toBe("Hace 11 meses");
+    expect(haceCuanto("2025-12-01T12:00:00Z", ahora)).toBe("Hace más de un año");
   });
 });
