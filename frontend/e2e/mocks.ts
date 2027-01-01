@@ -200,8 +200,12 @@ export async function textosCortados(textos: Locator): Promise<(string | null)[]
   );
 }
 
-/** Primer paso de «Publicar turno»: se toca el puesto y se sigue. */
+/** El puesto de «Publicar turno»: se abre su renglón y se toca en la hoja. */
 export async function elegirPuesto(page: Page, puesto = "Mozo/a") {
-  await page.getByRole("button", { name: puesto, exact: true }).click();
-  await page.getByRole("button", { name: `Seguir con ${puesto}`, exact: true }).click();
+  await page.locator("#turno-puesto button").click();
+  const caja = page.getByRole("dialog", { name: "¿Qué puesto?" });
+  const ficha = caja.getByRole("button", { name: puesto, exact: true });
+  if (!(await ficha.isVisible())) await caja.getByRole("button", { name: /^Ver los \d+$/ }).click();
+  await ficha.click();
+  await expect(caja).toHaveCount(0);
 }
