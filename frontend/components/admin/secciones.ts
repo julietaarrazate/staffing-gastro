@@ -9,6 +9,7 @@ import {
   CalendarIcon,
   ChartIcon,
   IdCardIcon,
+  MapPinIcon,
   MessageIcon,
   RegistroIcon,
   ShieldIcon,
@@ -40,6 +41,13 @@ export const NAV: NavItem[] = [
     label: "Verificación",
     Icon: IdCardIcon,
     badge: (i) => (i.identities ? formatCount(i.identities, Infinity) : null),
+  },
+  // Locales de los comercios que esperan validación (ADR-0063).
+  {
+    href: "/admin/locales",
+    label: "Locales",
+    Icon: MapPinIcon,
+    badge: (i) => (i.pendingLocations ? formatCount(i.pendingLocations, Infinity) : null),
   },
   {
     href: "/admin/support",

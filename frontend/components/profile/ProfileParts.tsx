@@ -232,9 +232,12 @@ export function SubpaginaSuave({
   volver = VOLVER_AL_PERFIL,
   datos,
   datosLabel,
+  debajo,
   children,
 }: {
   title: string;
+  /** Algo más sobre el cielo, debajo de la bajada (una barra de estado). */
+  debajo?: React.ReactNode;
   /** Una pantalla de lectura (soporte): en la compu, la columna de leer mide
    *  640 px a la izquierda de la grilla. */
   lectura?: boolean;
@@ -298,6 +301,7 @@ export function SubpaginaSuave({
         </Link>
         <h1 className={`titulo-pantalla ${enRenglon && !compu ? "min-w-0 flex-[1_1_9rem] text-h1!" : "mt-4"} break-words ${enBarra ? "md:mt-0" : ""} ${tarjetas ? "encabezado-compu-titulo" : ""}`}>{title}</h1>
         {bajada && <p className={`mt-1 break-words text-sm font-medium ${tarjetas ? "encabezado-compu-bajada" : ""}`}>{bajada}</p>}
+        {debajo}
         {tarjetas && cola && <div className="cola-compu hidden lg:flex">{cola}</div>}
       </div>
       {/* Mismo relleno de la hoja en las tres variantes (ADR-0032): 16 px en el

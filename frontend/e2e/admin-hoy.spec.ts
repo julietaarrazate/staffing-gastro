@@ -60,6 +60,7 @@ async function mockAdmin(page: Page, { tickets = 2 }: { tickets?: number } = {})
   await mockEmptyNotifications(page);
   await page.route("**/api/v1/auth/me", (route) => route.fulfill(json(ADMIN_SESSION)));
   await page.route("**/api/v1/admin/stats", (route) => route.fulfill(json(STATS)));
+  await page.route("**/api/v1/admin/locations/pending/summary", (route) => route.fulfill(json({ total: 0 })));
   // El contador del menú y de «Hoy» sale del resumen de la cola, no del largo
   // de una página.
   await page.route("**/api/v1/identity/claims/pending/summary", (route) =>
@@ -115,11 +116,11 @@ test("Hoy (celular): cabecera de una línea, pendientes con número y todas las 
   await expect(page.getByRole("link", { name: /Comercios sin contactar/ })).toContainText("14");
   // Lo que está en cero, en una línea (no una tarjeta).
   await expect(page.getByRole("link", { name: /Ausencias de hoy/ })).toHaveCount(0);
-  await expect(page.getByTestId("hoy-ceros")).toHaveText("Sin ausencias.");
+  await expect(page.getByTestId("hoy-ceros")).toHaveText("Sin ausencias, sin locales por validar.");
 
   // Todas las secciones a la vista, sin arrastrar: dentro de los 390 px de ancho y de los 844 de alto.
   const grilla = page.getByRole("region", { name: "Secciones del panel" });
-  const etiquetas = ["Turnos en vivo", "Personas", "Verificación", "Soporte", "Crecimiento", "Métricas", "Herramientas", "Servicios", "Seguridad", "Registro"];
+  const etiquetas = ["Turnos en vivo", "Personas", "Verificación", "Locales", "Soporte", "Crecimiento", "Métricas", "Herramientas", "Servicios", "Seguridad", "Registro"];
   for (const e of etiquetas) {
     const link = grilla.getByRole("link", { name: new RegExp(`^${e}`) });
     await expect(link).toBeVisible();
@@ -169,7 +170,7 @@ test("sin pendientes, Hoy lo dice en una línea", async ({ page }) => {
   await page.route("**/api/v1/admin/leads/summary**", (r) => r.fulfill(json({ counts: { nuevo: 0 }, total: 0 })));
   await page.route("**/api/v1/admin/today", (r) => r.fulfill(json({ urgent_uncovered: 0, no_shows_today: 0 })));
   await page.goto("/admin");
-  await expect(page.getByTestId("hoy-ceros")).toContainText("Todo al día. Sin urgentes, sin ausencias, identidades al día, soporte al día, sin comercios por contactar.");
+  await expect(page.getByTestId("hoy-ceros")).toContainText("Todo al día. Sin urgentes, sin ausencias, identidades al día, sin locales por validar, soporte al día, sin comercios por contactar.");
   await expect(page.getByRole("link", { name: /Consultas de soporte abiertas/ })).toHaveCount(0);
   // Las secciones siguen a la vista, sin contadores.
   await expect(page.getByRole("region", { name: "Secciones del panel" }).getByRole("link", { name: "Soporte", exact: true })).toBeVisible();

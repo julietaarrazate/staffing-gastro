@@ -8,6 +8,7 @@
 import { createContext, useCallback, useContext, useEffect, useState } from "react";
 import type { ReactNode } from "react";
 import { api } from "@/lib/api";
+import { isNotFound } from "@/lib/errors";
 import type { AdminTodayCounts, LeadSummary } from "@/lib/types";
 
 /** Tope de la consulta de tickets: si llega al tope se muestra "100+". */
@@ -26,6 +27,8 @@ export interface AdminInbox {
   openProblems: number | null;
   /** Llegadas avisadas sin ubicación que el comercio no confirmó (ADR-0061). */
   arrivalReviews: number | null;
+  /** Locales que esperan validación (ADR-0063). */
+  pendingLocations: number | null;
 }
 
 const EMPTY: AdminInbox = {
@@ -36,6 +39,7 @@ const EMPTY: AdminInbox = {
   noShowsToday: null,
   openProblems: null,
   arrivalReviews: null,
+  pendingLocations: null,
 };
 
 const AdminInboxContext = createContext<{
@@ -76,7 +80,7 @@ export function AdminInboxProvider({
 
   const load = useCallback(async () => {
     if (!token) return;
-    const [identities, openTickets, newLeads, today] = await Promise.all([
+    const [identities, openTickets, newLeads, today, pendingLocations] = await Promise.all([
       // El total de la cola, no el largo de una página (la cola se pagina).
       api
         .get<{ total: number }>("/identity/claims/pending/summary", token)
@@ -90,6 +94,11 @@ export function AdminInboxProvider({
         .then((s) => s.counts.nuevo ?? 0)
         .catch(() => null),
       api.get<AdminTodayCounts>("/admin/today", token).catch(() => null),
+      // Un servidor anterior no tiene este pedido (404): ahí no hay nada que validar.
+      api
+        .get<{ total: number }>("/admin/locations/pending/summary", token)
+        .then((s) => (typeof s.total === "number" ? s.total : 0))
+        .catch((err) => (isNotFound(err) ? 0 : null)),
     ]);
     setInbox({
       identities,
@@ -100,6 +109,7 @@ export function AdminInboxProvider({
       // Viene en el mismo pedido. Un servidor anterior no lo manda: cero.
       openProblems: today ? (today.open_problems ?? 0) : null,
       arrivalReviews: today ? (today.arrival_reviews ?? 0) : null,
+      pendingLocations,
     });
     setLoaded(true);
   }, [token]);

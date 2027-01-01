@@ -15,6 +15,7 @@ import {
   ChevronRightIcon,
   FlameIcon,
   IdCardIcon,
+  MapPinIcon,
   MessageIcon,
   StoreIcon,
   UserXIcon,
@@ -55,7 +56,7 @@ function PendingCard({
   // ADR-0033; desde el 2026-12-27 con el mismo ícono que lleva en el celular.
   return (
     <Link href={href} className="rec-compu rec-compu-link admin-tarjeta-link">
-      <span className="mb-2.5 block">
+      <span className="mb-1 block">
         <CuadroPapel>
           <Icon size={19} />
         </CuadroPapel>
@@ -331,6 +332,14 @@ export default function AdminTodayPage() {
           action="Revisar"
         />
         <PendingCard
+          Icon={MapPinIcon}
+          href="/admin/locales"
+          label="Locales por validar"
+          count={inbox.pendingLocations === null ? null : formatCount(inbox.pendingLocations, Infinity)}
+          doneLabel="Al día"
+          action="Revisar"
+        />
+        <PendingCard
           Icon={MessageIcon}
           href="/admin/support"
           label="Consultas de soporte abiertas"
@@ -362,8 +371,8 @@ export default function AdminTodayPage() {
           </div>
         </TarjetaAdmin>
         <TarjetaAdmin titulo="Pendientes" className="admin-c8 admin-hoy-ancho">
-          <div className="rec-compu-grilla rec-compu-3">
-            {loaded ? pendientes : (<><RecAdminSkeleton /><RecAdminSkeleton /><RecAdminSkeleton /></>)}
+          <div className="rec-compu-grilla rec-compu-4">
+            {loaded ? pendientes : (<><RecAdminSkeleton /><RecAdminSkeleton /><RecAdminSkeleton /><RecAdminSkeleton /></>)}
           </div>
         </TarjetaAdmin>
         <HoyEnNumeros token={token} />
@@ -456,6 +465,7 @@ export default function AdminTodayPage() {
     { href: "/admin/en-vivo?filtro=urgentes", label: "Urgentes sin cubrir", Icon: FlameIcon, n: inbox.urgentUncovered, count: num(inbox.urgentUncovered), action: "Ver en vivo", cero: "sin urgentes" },
     { href: "/admin/en-vivo?filtro=ausencias", label: "Ausencias de hoy", Icon: UserXIcon, n: inbox.noShowsToday, count: num(inbox.noShowsToday), action: "Ver ausencias", cero: "sin ausencias" },
     { href: "/admin/verificacion", label: "Identidades por verificar", Icon: IdCardIcon, n: inbox.identities, count: num(inbox.identities, Infinity), action: "Revisar", cero: "identidades al día" },
+    { href: "/admin/locales", label: "Locales por validar", Icon: MapPinIcon, n: inbox.pendingLocations, count: num(inbox.pendingLocations, Infinity), action: "Revisar", cero: "sin locales por validar" },
     { href: "/admin/support", label: "Consultas de soporte", Icon: MessageIcon, n: inbox.openTickets, count: num(inbox.openTickets, INBOX_LIST_LIMIT), action: "Responder", cero: "soporte al día" },
     { href: "/admin/leads", label: "Comercios sin contactar", Icon: StoreIcon, n: inbox.newLeads, count: num(inbox.newLeads, Infinity), action: "Contactar", cero: "sin comercios por contactar" },
   ];
