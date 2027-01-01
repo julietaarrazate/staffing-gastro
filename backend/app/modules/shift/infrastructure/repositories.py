@@ -77,6 +77,7 @@ _EDITABLE_FIELDS = (
     "city",
     "latitude",
     "longitude",
+    "location_id",
     "title",
     "description",
     # Sólo los completa la publicación masiva de un evento (`create_event`):
@@ -141,6 +142,7 @@ def _to_entity(model: ShiftModel) -> Shift:
         city=model.city,
         latitude=model.latitude,
         longitude=model.longitude,
+        location_id=model.location_id,
         title=model.title,
         description=model.description,
         status=ShiftStatus(model.status),

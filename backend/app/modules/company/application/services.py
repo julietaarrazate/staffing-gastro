@@ -4,20 +4,30 @@ from uuid import UUID
 
 from app.core.url import imagen_cambiada_es_aceptable
 from app.modules.company.application.dtos import UNSET, CompanyProfileData
+from app.modules.company.application.locations import sincronizar_local_principal
 from app.modules.company.domain.entities import CompanyProfile
 from app.modules.company.domain.exceptions import (
     CompanyProfileAlreadyExistsError,
     CompanyProfileNotFoundError,
     ImageNotAcceptedError,
 )
-from app.modules.company.domain.repositories import CompanyProfileRepository
+from app.modules.company.domain.repositories import (
+    CompanyLocationRepository,
+    CompanyProfileRepository,
+)
 
 
 class CompanyProfileService:
     """Servicio de aplicación para gestionar el perfil del comercio."""
 
-    def __init__(self, profiles: CompanyProfileRepository) -> None:
+    def __init__(
+        self, profiles: CompanyProfileRepository, locations: CompanyLocationRepository
+    ) -> None:
         self._profiles = profiles
+        # La dirección del perfil es el local principal (ADR-0063): cada vez
+        # que se guarda el perfil, el local se pone al día y, si el lugar
+        # cambió, vuelve a revisión.
+        self._locations = locations
 
     async def create_profile(
         self, user_id: UUID, data: CompanyProfileData
@@ -29,7 +39,9 @@ class CompanyProfileService:
         profile = CompanyProfile(user_id=user_id, name=data.name)
         _check_images(profile, data)
         _apply(profile, data)
-        return await self._profiles.add(profile)
+        saved = await self._profiles.add(profile)
+        await sincronizar_local_principal(self._locations, saved)
+        return saved
 
     async def update_profile(
         self, user_id: UUID, data: CompanyProfileData
@@ -39,7 +51,9 @@ class CompanyProfileService:
             raise CompanyProfileNotFoundError(str(user_id))
         _check_images(profile, data)
         _apply(profile, data)
-        return await self._profiles.update(profile)
+        saved = await self._profiles.update(profile)
+        await sincronizar_local_principal(self._locations, saved)
+        return saved
 
     async def get_my_profile(self, user_id: UUID) -> CompanyProfile:
         profile = await self._profiles.get_by_user_id(user_id)

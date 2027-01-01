@@ -27,12 +27,16 @@ from app.modules.notification.domain.email_sender import EmailSender
 from app.modules.notification.infrastructure.repositories import (
     SqlAlchemyNotificationRepository,
 )
+from app.modules.company.infrastructure.location_repository import (
+    SqlAlchemyCompanyLocationRepository,
+)
 from app.modules.favorite.infrastructure.repositories import SqlAlchemyFavoriteRepository
 from app.modules.matching.infrastructure.repositories import (
     SqlAlchemyCandidateRepository,
 )
 from app.modules.shift.application.services import ShiftService
 from app.modules.shift.domain.exceptions import TurnoCambioError
+from app.modules.shift.domain.lugar import LocalDelComercio, LocalesDelComercio
 from app.modules.shift.domain.nearby import FeedOrigin
 from app.modules.shift.infrastructure.repositories import (
     SqlAlchemyInvitacionRepository,
@@ -52,6 +56,29 @@ from app.modules.worker.domain.value_objects import WorkerSkill
 from app.modules.worker.infrastructure.repositories import (
     SqlAlchemyWorkerProfileRepository,
 )
+
+
+class LocalesDelComercioSql(LocalesDelComercio):
+    """Los locales del comercio vistos desde el turno (ADR-0063). Vive en
+    `api/` porque cruza al módulo `company` sólo para leer."""
+
+    def __init__(self, session: AsyncSession) -> None:
+        self._locations = SqlAlchemyCompanyLocationRepository(session)
+
+    async def del_comercio(self, company_id: UUID) -> list[LocalDelComercio]:
+        return [
+            LocalDelComercio(
+                id=local.id,
+                name=local.name,
+                address=local.address,
+                city=local.city,
+                latitude=local.latitude,
+                longitude=local.longitude,
+                validado=local.validado,
+                rechazado=local.status.value == "rechazado",
+            )
+            for local in await self._locations.list_by_company(company_id)
+        ]
 
 
 def get_shift_service(
@@ -85,6 +112,8 @@ def get_shift_service(
         payment_reports=SupportPaymentReportOpener(session),
         invitaciones=SqlAlchemyInvitacionRepository(session),
         admin_alerts=admin_alerts,
+        locales=LocalesDelComercioSql(session),
+        locales_obligatorios=settings.locales_validados_obligatorio,
     )
 
 

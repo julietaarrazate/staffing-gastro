@@ -80,6 +80,7 @@ from app.modules.shift.domain.exceptions import (
     PaymentReportNotAllowedError,
     ShiftNotAssignedToWorkerError,
     ShiftNotEditableError,
+    ShiftPlaceNotAllowedError,
     ShiftTextNotAllowedError,
     ShiftNotFoundError,
     TurnoCambioError,
@@ -334,7 +335,11 @@ async def create_shift(
 ):
     try:
         shift = await service.create_shift(company_id, _to_data(payload))
-    except (InvalidShiftScheduleError, ShiftTextNotAllowedError) as exc:
+    except (
+        InvalidShiftScheduleError,
+        ShiftTextNotAllowedError,
+        ShiftPlaceNotAllowedError,
+    ) as exc:
         raise _bad_request(str(exc)) from exc
     response = ShiftResponse.model_validate(shift)
     # Idempotencia (D3, auditoría de producto/UI 2026-08-09): sin esto, un
@@ -788,7 +793,11 @@ async def create_event(
                 "Ese evento ya quedó publicado. Miralo en tu Panel antes de publicarlo de nuevo."
             ),
         )
-    except (InvalidShiftScheduleError, ShiftTextNotAllowedError) as exc:
+    except (
+        InvalidShiftScheduleError,
+        ShiftTextNotAllowedError,
+        ShiftPlaceNotAllowedError,
+    ) as exc:
         raise _bad_request(str(exc)) from exc
     except PublishingNotAllowedError as exc:
         raise HTTPException(
@@ -1017,7 +1026,11 @@ async def update_shift(
         raise _not_found() from exc
     except ShiftNotEditableError as exc:
         raise _bad_request(str(exc)) from exc
-    except (InvalidShiftScheduleError, ShiftTextNotAllowedError) as exc:
+    except (
+        InvalidShiftScheduleError,
+        ShiftTextNotAllowedError,
+        ShiftPlaceNotAllowedError,
+    ) as exc:
         raise _bad_request(str(exc)) from exc
 
 
@@ -1042,6 +1055,7 @@ async def publish_shift(
         InvalidShiftTransitionError,
         InvalidShiftScheduleError,
         ShiftTextNotAllowedError,
+        ShiftPlaceNotAllowedError,
     ) as exc:
         raise _bad_request(str(exc)) from exc
     except PublishingNotAllowedError as exc:

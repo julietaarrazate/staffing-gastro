@@ -62,6 +62,11 @@ class ShiftModel(Base):
     city: Mapped[str | None] = mapped_column(String(120), nullable=True, index=True)
     latitude: Mapped[float | None] = mapped_column(Float, nullable=True)
     longitude: Mapped[float | None] = mapped_column(Float, nullable=True)
+    # El local del comercio (ADR-0063). Si el local se borra, el turno queda
+    # con su dirección copiada y sin la referencia.
+    location_id: Mapped[uuid.UUID | None] = mapped_column(
+        GUID(), ForeignKey("company_locations.id", ondelete="SET NULL"), nullable=True
+    )
 
     title: Mapped[str | None] = mapped_column(String(255), nullable=True)
     description: Mapped[str | None] = mapped_column(String(1000), nullable=True)

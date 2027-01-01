@@ -194,6 +194,11 @@ class Shift:
     city: str | None = None
     latitude: float | None = None
     longitude: float | None = None
+    # El local del comercio donde se hace (ADR-0063). La dirección de arriba
+    # es una copia de la del local al momento de crear o publicar: si el local
+    # cambia después, el turno ya publicado no. `None` en los turnos de antes,
+    # en los eventos y si el local se borró.
+    location_id: UUID | None = None
     title: str | None = None
     description: str | None = None
 

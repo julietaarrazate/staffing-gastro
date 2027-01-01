@@ -6,6 +6,7 @@ from dataclasses import dataclass
 from uuid import UUID
 
 from app.modules.company.domain.entities import CompanyProfile
+from app.modules.company.domain.locations import CompanyLocation, LocationStatus
 from app.modules.company.domain.value_objects import CompanyCategory
 
 
@@ -114,3 +115,40 @@ class CompanyProfileRepository(ABC):
         `subscriptions` (implícitamente en el plan por defecto, ver
         `SubscriptionRepository.get_or_create`). Sin los comercios de esos emails
         (cuentas de prueba e invitadas)."""
+
+
+class CompanyLocationRepository(ABC):
+    """Puerto de persistencia de los locales del comercio (ADR-0063)."""
+
+    @abstractmethod
+    async def add(self, location: CompanyLocation) -> CompanyLocation:
+        """Guarda un local nuevo y lo devuelve."""
+
+    @abstractmethod
+    async def update(self, location: CompanyLocation) -> CompanyLocation:
+        """Guarda los cambios de un local que ya existe."""
+
+    @abstractmethod
+    async def delete(self, location_id: UUID) -> None:
+        """Borra un local. Los turnos que salieron de ahí conservan su
+        dirección copiada; sólo pierden la referencia."""
+
+    @abstractmethod
+    async def get(self, location_id: UUID) -> CompanyLocation | None:
+        """Un local por id, sin mirar de quién es (lo mira quien llama)."""
+
+    @abstractmethod
+    async def list_by_company(self, company_id: UUID) -> list[CompanyLocation]:
+        """Los locales de un comercio: el principal primero, después por
+        orden de alta."""
+
+    @abstractmethod
+    async def list_by_status(
+        self, status: LocationStatus, *, limit: int = 200
+    ) -> list[CompanyLocation]:
+        """Locales en un estado, del que hace más que espera al más nuevo.
+        Es la cola de revisión de administración."""
+
+    @abstractmethod
+    async def count_by_status(self, status: LocationStatus) -> int:
+        """Cuántos locales hay en un estado (el número de la cola)."""

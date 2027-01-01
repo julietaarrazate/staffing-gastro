@@ -37,6 +37,12 @@ class ShiftNotEditableError(ShiftError):
     """El turno no puede editarse en su estado actual."""
 
 
+class ShiftPlaceNotAllowedError(ShiftError):
+    """El turno no se puede hacer en ese lugar: no es un local del comercio,
+    o el local todavía no está validado (ADR-0063). El mensaje dice qué
+    hacer."""
+
+
 class TurnoCambioError(ShiftError):
     """La persona dijo que sí a un horario o a un pago que ya no son los del
     turno: el comercio lo editó mientras ella lo miraba (`lo_acordado.py`)."""

@@ -64,6 +64,9 @@ class ShiftInput(BaseModel):
     city: str | None = Field(default=None, max_length=120)
     latitude: float | None = Field(default=None, ge=-90, le=90)
     longitude: float | None = Field(default=None, ge=-180, le=180)
+    # El local del comercio donde se hace el turno (ADR-0063). Si viene, la
+    # dirección, el barrio y el punto salen del local: los de arriba no se usan.
+    location_id: UUID | None = None
     title: str | None = Field(default=None, max_length=255)
     description: str | None = Field(default=None, max_length=1000)
 
@@ -129,6 +132,8 @@ class ShiftResponse(BaseModel):
     city: str | None
     latitude: float | None
     longitude: float | None
+    # El local del comercio (ADR-0063); `None` en turnos de antes y eventos.
+    location_id: UUID | None = None
     title: str | None
     description: str | None
     status: ShiftStatus

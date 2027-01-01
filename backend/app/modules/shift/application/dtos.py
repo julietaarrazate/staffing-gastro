@@ -27,6 +27,8 @@ class ShiftData:
     city: str | None = None
     latitude: float | None = None
     longitude: float | None = None
+    # El local del comercio (ADR-0063). Si viene, la dirección sale de ahí.
+    location_id: UUID | None = None
     title: str | None = None
     description: str | None = None
     # Sólo lo completa `ShiftService.create_event` (publicación masiva); un
