@@ -203,6 +203,9 @@ export interface Shift {
   // comparten `event_id` se publicaron juntos desde /shifts/new-event.
   event_id: string | null;
   event_name: string | null;
+  /** Cuántos lugares iguales abiertos hay contando éste (ADR-0064); `null` si
+   *  no es de un evento. Lo traen el listado y el detalle. */
+  equal_places_open?: number | null;
   created_at: string | null;
   // Turno reofrecido (U080): se reabrió con el horario ya empezado y se
   // ofrece como urgente hasta `end_at`. Mientras nadie marcó la llegada, el

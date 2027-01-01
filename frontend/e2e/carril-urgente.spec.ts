@@ -95,7 +95,8 @@ for (const theme of ["light", "dark"] as const) {
     expect(posts[0]).toContain("/applications/shifts/b1");
     // El reconocimiento viaja en el cuerpo, con lo que se veía: el servidor lo guarda.
     expect(posts.cuerpos[0]).toEqual({ puedo_ir_ya: true, visto: visto() });
-    await expect(page.getByTestId("buscar-card")).toHaveCount(1);
+    // La tarjeta queda en su lugar, ya postulada (ADR-0064).
+    await expect(primero.getByTestId("buscar-postulado")).toBeVisible();
   });
 }
 
@@ -120,7 +121,7 @@ test("pantalla vieja: el servidor contesta 409 con código, se abre la pregunta 
   await dialogo.getByRole("button", { name: "Sí, puedo ir" }).click();
   await expect.poll(() => posts.length).toBe(1);
   expect(posts.cuerpos[0]).toEqual({ puedo_ir_ya: true, visto: visto() });
-  await expect(page.getByTestId("buscar-card")).toHaveCount(1);
+  await expect(primero.getByTestId("buscar-postulado")).toBeVisible();
 });
 
 for (const theme of ["light", "dark"] as const) {
@@ -153,7 +154,8 @@ for (const theme of ["light", "dark"] as const) {
     await dialogo.getByRole("button", { name: "Sí, puedo ir" }).click();
     await expect.poll(() => posts.length).toBe(1);
     expect(posts.cuerpos[0]).toEqual({ puedo_ir_ya: true, visto: nuevo });
-    await expect(page.getByTestId("buscar-card")).toHaveCount(1);
+    // La tarjeta queda en su lugar, ya postulada (ADR-0064).
+    await expect(page.getByTestId("buscar-card").first().getByTestId("buscar-postulado")).toBeVisible();
   });
 }
 

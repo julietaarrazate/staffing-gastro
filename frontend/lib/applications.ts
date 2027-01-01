@@ -94,13 +94,13 @@ export async function enviarPostulacion(opts: {
   shift: Pick<Shift, "id"> & TurnoVisto & { apply_commits?: boolean };
   key: string;
   confirmar: (shift: TurnoVisto & { apply_commits?: boolean; cambio?: boolean }) => Promise<boolean>;
-}): Promise<{ ofrecido: boolean } | null> {
+}): Promise<{ ofrecido: boolean; id?: string } | null> {
   const { token, shift, key, confirmar } = opts;
   let reconocido = Boolean(shift.apply_commits);
   let visto = loQueVio(shift);
   for (;;) {
     try {
-      const respuesta = await api.post<{ se_ofrecio_para_ya?: boolean } | null>(
+      const respuesta = await api.post<{ id?: string; se_ofrecio_para_ya?: boolean } | null>(
         `/applications/shifts/${shift.id}`,
         reconocido ? { puedo_ir_ya: true, visto } : undefined,
         token,
@@ -109,7 +109,7 @@ export async function enviarPostulacion(opts: {
       );
       medir("postulacion_enviada");
       // Lo que el servidor GUARDÓ, no lo que la pantalla creyó mandar.
-      return { ofrecido: Boolean(respuesta?.se_ofrecio_para_ya) };
+      return { ofrecido: Boolean(respuesta?.se_ofrecio_para_ya), id: respuesta?.id };
     } catch (err) {
       if (await avisarSiFaltaPerfil(err, token, shift.id)) return null;
       if (reconocido && esTurnoCambio(err)) {

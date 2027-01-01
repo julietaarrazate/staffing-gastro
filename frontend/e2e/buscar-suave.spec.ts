@@ -116,10 +116,10 @@ for (const theme of ["light", "dark"] as const) {
     }
     // La fila entera lleva al detalle.
     await expect(lavalle.getByRole("link", { name: /Ver el turno de Bartender en Bar Lavalle/ })).toHaveAttribute("href", "/turno/b1");
-    // Un solo ámbar en la pantalla: «Postularme» del primero; los demás, quietos.
-    await expect(page.locator("main .boton-relieve")).toHaveCount(1);
+    // Un solo tomate en la pantalla: «Postularme» del primero; los demás, llenos en negro.
+    await expect(page.locator("main .boton-relieve:not(.boton-hondo)")).toHaveCount(1);
     await expect(lavalle.getByRole("button", { name: "Postularme" })).toHaveClass(/boton-relieve/);
-    await expect(cards.filter({ hasText: "Café Belgrano" }).getByRole("button", { name: "Postularme" })).toHaveClass(/boton-quieto/);
+    await expect(cards.filter({ hasText: "Café Belgrano" }).getByRole("button", { name: "Postularme" })).toHaveClass(/boton-hondo/);
     // Sin foto, la miniatura es el cielo (no el marrón por rubro).
     await expect(lavalle.locator("[data-portada='mini']")).toBeVisible();
     await expect(lavalle.locator(".rubro-tile")).toHaveCount(0);

@@ -1,6 +1,7 @@
 "use client";
 
 import { enviarPostulacion, falloDePostulacion } from "@/lib/applications";
+import { claveDeLugar, postulacionesAgrupadas } from "@/lib/lugares-iguales";
 import { Suspense, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useNow } from "@/lib/use-now";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
@@ -345,14 +346,21 @@ function MatchesContent() {
     if (loading || error || turnoHandledRef.current === turnoParam) return;
     turnoHandledRef.current = turnoParam;
     const suyo = shifts.find((s) => s.id === turnoParam);
-    const postulado = applications.some((a) => a.shift_id === turnoParam && a.status === "pendiente");
-    const deAviso = suyo ?? (postulado ? appShifts[turnoParam] : undefined);
+    // El aviso puede ser de cualquier lugar del grupo: se abre la tarjeta que lo muestra.
+    const grupo = suyo
+      ? undefined
+      : postulacionesAgrupadas(
+          applications.filter((a) => a.status === "pendiente"),
+          appShifts,
+          shifts
+        ).find((g) => g.turnoIds.includes(turnoParam));
+    const deAviso = suyo ?? grupo?.turno;
     if (deAviso) {
       setTab(suyo ? "asignados" : "postulaciones");
       // La tarjeta tiene que estar en lo que se ve: va a su semana, sin día elegido.
       setSemanaOffset(semanasHasta(claveDeVista(deAviso, now), now));
       setDiaElegido(null);
-      setHighlightId(turnoParam);
+      setHighlightId(deAviso.id);
     }
     const rest = new URLSearchParams(searchParams.toString());
     rest.delete("turno");
@@ -483,15 +491,23 @@ function MatchesContent() {
     withdrawingRef.current = true;
     setConfirmWithdrawId(null);
     setWithdrawing(applicationId);
-    const removedAt = applications.findIndex((a) => a.id === applicationId);
-    const removed = applications[removedAt];
+    const removed = applications.find((a) => a.id === applicationId);
+    const removedShift = removed ? appShifts[removed.shift_id] : undefined;
     // U088: si el turno ya no se abre, «Quitar de la lista» no cancela nada
     // real: el aviso no puede decir «Cancelaste».
-    const closedStatus = removed ? appShifts[removed.shift_id]?.status : undefined;
+    const closedStatus = removedShift?.status;
     const wasClosed = closedStatus !== undefined && !OPEN_SHIFT_STATUSES.includes(closedStatus);
+    // El servidor retira también las de los lugares iguales (ADR-0064).
+    const delGrupo = (a: ShiftApplication) =>
+      a.id === applicationId ||
+      (a.status === "pendiente" &&
+        removedShift?.event_id != null &&
+        appShifts[a.shift_id] !== undefined &&
+        claveDeLugar(appShifts[a.shift_id]) === claveDeLugar(removedShift));
+    const quitadas = applications.map((a, index) => ({ a, index })).filter(({ a }) => delGrupo(a));
     // Optimista: la sacamos de la lista ya (el usuario no espera al servidor
     // para dejar de ver la postulación que acaba de cancelar).
-    setApplications((prev) => prev.filter((a) => a.id !== applicationId));
+    setApplications((prev) => prev.filter((a) => !delGrupo(a)));
     try {
       await api.post(`/applications/${applicationId}/withdraw`, undefined, token);
       toast(wasClosed ? "Quitamos la postulación de tu lista" : "Cancelaste tu postulación");
@@ -501,13 +517,17 @@ function MatchesContent() {
         // Ya estaba retirada (o decidida): volver a mostrarla sería mentir.
         // La lista se pone al día con lo que dice el servidor.
         void load({ silent: true });
-      } else if (removed) {
+      } else {
         // No se pudo cancelar de verdad: vuelve a su lugar (mismo índice), sin pisar otros
         // cambios de la lista.
         setApplications((prev) =>
-          prev.some((a) => a.id === removed.id)
-            ? prev
-            : [...prev.slice(0, removedAt), removed, ...prev.slice(removedAt)]
+          quitadas.reduce(
+            (lista, { a, index }) =>
+              lista.some((otra) => otra.id === a.id)
+                ? lista
+                : [...lista.slice(0, index), a, ...lista.slice(index)],
+            prev
+          )
         );
       }
       toast(getErrorMessage(err, wasClosed ? "No se pudo quitar la postulación" : "No se pudo cancelar la postulación"), "error");
@@ -944,10 +964,16 @@ function MatchesContent() {
   }
 
   // Lo que se hace con una postulación (celular y compu comparten manejadores).
-  function accionesPostulacion(application: ShiftApplication, shift: Shift) {
+  function accionesPostulacion(application: ShiftApplication, shift: Shift, lugares = 1) {
     const isOpen = OPEN_SHIFT_STATUSES.includes(shift.status);
     return isOpen ? (
       <div className="flex flex-wrap items-center gap-2">
+        {shift.event_id && shift.event_name && (
+          <p data-testid="postulacion-evento" className="w-full break-words text-caption font-semibold text-ink-soft">
+            Evento {shift.event_name}
+            {lugares > 1 && ` · vale para ${lugares} lugares`}
+          </p>
+        )}
         <p className="chip-suave text-primary-text">
           <ClockIcon size={15} /> {etiquetaPostulacion(application)}
         </p>
@@ -1053,8 +1079,14 @@ function MatchesContent() {
     );
   }
 
-  // Postulaciones pendientes: las que todavía no se volvieron un turno asignado.
-  const pending = applications.filter((a) => a.status === "pendiente");
+  // Postulaciones pendientes: las que todavía no se volvieron un turno
+  // asignado. Las de lugares iguales de un evento se ven como una (ADR-0064).
+  const grupos = postulacionesAgrupadas(
+    applications.filter((a) => a.status === "pendiente"),
+    appShifts,
+    shifts
+  );
+  const pending = grupos.map((g) => g.postulacion);
 
   // La tira de días filtra las tres pestañas por la fecha del turno (hora de
   // Argentina): sin día elegido, la semana que se ve; con uno, sólo ese día.
@@ -1215,8 +1247,9 @@ function MatchesContent() {
         title="¿Cancelar tu postulación?"
       >
         <p className="text-sm text-ink-soft">
-          El comercio ya no te va a ver como candidato para este turno. Si
-          sigue abierto, podés volver a postularte más adelante.
+          {(grupos.find((g) => g.postulacion.id === confirmWithdrawId)?.lugares ?? 1) > 1
+            ? "El comercio ya no te va a ver como candidato en ninguno de esos lugares. Si siguen abiertos, podés volver a postularte más adelante."
+            : "El comercio ya no te va a ver como candidato para este turno. Si sigue abierto, podés volver a postularte más adelante."}
         </p>
         <div className="mt-4 flex justify-end gap-2">
           <Button variant="surface" size="sm" onClick={() => setConfirmWithdrawId(null)}>
@@ -1510,16 +1543,15 @@ function MatchesContent() {
                   <h2 className="sr-only">Postulaciones</h2>
                   {avisoVerificar}
                   <div className="grilla-compu">
-                    {pending.map((application) => {
-                      const shift = appShifts[application.shift_id];
-                      if (!shift || !enLaVista(shift)) return null;
+                    {grupos.map(({ postulacion: application, turno: shift, lugares }) => {
+                      if (!enLaVista(shift)) return null;
                       return (
                         <div
                           key={application.id}
                           id={`turno-${shift.id}`}
                           className={`col-span-4 h-full min-w-0 scroll-mt-24 rounded-[24px] transition-shadow motion-reduce:transition-none ${aro(shift.id)}`}
                         >
-                          <TurnoSuave shift={shift} compu="tarjeta" partes={{ extra: accionesPostulacion(application, shift) }} />
+                          <TurnoSuave shift={shift} compu="tarjeta" partes={{ extra: accionesPostulacion(application, shift, lugares) }} />
                         </div>
                       );
                     })}
@@ -1751,16 +1783,15 @@ function MatchesContent() {
               </div>
             )}
             <div className="grid grid-cols-1 items-start gap-3 md:grid-cols-[repeat(auto-fill,minmax(360px,1fr))] md:gap-4 2xl:gap-6">
-            {pending.map((application) => {
-              const shift = appShifts[application.shift_id];
-              if (!shift || !enLaVista(shift)) return null;
+            {grupos.map(({ postulacion: application, turno: shift, lugares }) => {
+              if (!enLaVista(shift)) return null;
               return (
                 <div
                   key={application.id}
                   id={`turno-${shift.id}`}
                   className={`min-w-0 scroll-mt-24 rounded-[18px] transition-shadow motion-reduce:transition-none ${aro(shift.id)}`}
                 >
-                  <TurnoSuave shift={shift}>{accionesPostulacion(application, shift)}</TurnoSuave>
+                  <TurnoSuave shift={shift}>{accionesPostulacion(application, shift, lugares)}</TurnoSuave>
                 </div>
               );
             })}

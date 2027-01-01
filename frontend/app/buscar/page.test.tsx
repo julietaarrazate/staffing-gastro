@@ -28,10 +28,10 @@ vi.mock("@/components/ui", async (importOriginal) => ({
   useToast: () => vi.fn(),
 }));
 vi.mock("@/components/worker/OportunidadFila", () => ({
-  default: ({ shift, onApply, onPass }: { shift: Shift; onApply: () => void; onPass: () => void }) => (
+  default: ({ shift, onApply, onPass, postulado }: { shift: Shift; onApply: () => void; onPass: () => void; postulado?: object }) => (
     <div>
       <span>{shift.company_name}</span>
-      <button onClick={onApply}>Postularme a {shift.company_name}</button>
+      {postulado ? <span data-testid="buscar-postulado">Te postulaste</span> : <button onClick={onApply}>Postularme a {shift.company_name}</button>}
       <button onClick={onPass}>Pasar {shift.company_name}</button>
     </div>
   ),
@@ -94,10 +94,12 @@ describe("Buscar", () => {
     await recargar();
     await waitFor(() => expect(lentas.length).toBe(1));
     await user.click(screen.getByRole("button", { name: "Postularme a Bar Alfa" }));
-    await waitFor(() => expect(screen.queryByText("Bar Alfa")).not.toBeInTheDocument());
+    // La tarjeta queda en su lugar, ya postulada (ADR-0064).
+    await screen.findByTestId("buscar-postulado");
 
     await act(async () => lentas[0]([A, B])); // llega la respuesta vieja, con Alfa
-    expect(screen.queryByText("Bar Alfa")).not.toBeInTheDocument();
+    expect(screen.getByTestId("buscar-postulado")).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Postularme a Bar Alfa" })).not.toBeInTheDocument();
     lentas = [];
   });
 });
