@@ -48,9 +48,9 @@ cuando el servidor contesta que ya empezó. Decisión escrita en
 [ADR-0008](../adr/ADR-0008-asistencia-simplificada-y-no-show-automatico.md), actualizaciones
 del 2027-01-01.
 
-**Pruebas:** `backend/tests/test_turno_empezado.py`, quince; de las doce primeras, siete
-fallan con el código de antes, y la de invitar y las dos de «llegó tarde» fallan sin su
-arreglo. En las pantallas: `lib/turno-reofrecido.test.ts` y `lib/applications.test.ts`
+**Pruebas:** `backend/tests/test_turno_empezado.py`, diecisiete; de las doce primeras, siete
+fallan con el código de antes, y la de invitar, las dos de «llegó tarde» y las dos de «Ya
+llegó» fallan sin su arreglo. En las pantallas: `lib/turno-reofrecido.test.ts` y `lib/applications.test.ts`
 (unitarias), cuatro casos nuevos en `components/ShiftDetail.test.tsx` (el detalle: son los
 que corren en GitHub, porque los de Playwright del detalle necesitan la API simulada; esa
 prueba ahora tiene el reloj fijo unas horas antes de su turno, que es de septiembre), tres
@@ -110,5 +110,4 @@ le llegaba «el comercio indicó que llegaste tarde». Ahora esa hoja sólo conf
 llegó?» → «Sí, ya llegó»), el servidor no guarda «a horario» ni «tarde» para quien tomó el
 turno empezado y el aviso no lo dice. Le pasaba desde antes al reemplazo de un turno
 reofrecido; queda arreglado para los dos. Pruebas: dos del servidor en
-`test_turno_empezado.py` (ya son diecisiete) y una en `components/ShiftActions.test.tsx`;
-fallan sin el arreglo.
+`test_turno_empezado.py` y una en `components/ShiftActions.test.tsx`; fallan sin el arreglo.
