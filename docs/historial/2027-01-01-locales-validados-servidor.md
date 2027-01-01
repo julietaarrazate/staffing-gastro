@@ -59,6 +59,13 @@ dirección en un solo lugar (sólo en el local): demasiadas pantallas leen la de
 
 Las tres tienen su prueba en `test_locales_validados.py`, y fallan con el código de antes.
 
+Una segunda revisión lo aprobó con tres notas, también arregladas: cambiar la dirección del
+perfil **sin mandar el punto** dejaba el perfil mostrando una dirección nueva al lado de un
+local «validado» (ahora el local toma la dirección, conserva su punto y vuelve a revisión);
+una de las pruebas de «dos cambios a la vez» no podía fallar (ahora comprueba que el segundo
+intento conserva lo que pasó en el medio); y la migración podía crear un local ilegible si un
+perfil tenía la dirección hecha sólo de saltos de línea (ahora pide al menos una letra).
+
 **Queda abierto:**
 
 - Prender el interruptor: primero validar los locales que ya existen y tener la pantalla

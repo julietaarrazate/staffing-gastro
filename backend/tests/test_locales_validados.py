@@ -685,29 +685,74 @@ async def test_guardar_el_perfil_justo_cuando_lo_validan_vuelve_a_mirar_y_no_pis
     client: AsyncClient, session_factory
 ):
     """El comercio guarda el perfil con otra dirección en el mismo momento en
-    que la administración valida la anterior. El guardado vuelve a leer: el
-    local queda con la dirección nueva y en revisión, nunca validado."""
+    que, desde otra pestaña, le cambia el nombre al local y la administración
+    lo valida. El guardado choca, vuelve a leer y decide sobre lo que hay: el
+    local queda con la dirección nueva y en revisión, **y con el nombre que
+    le pusieron en el medio** (sin la versión, se guardaba encima lo que se
+    había leído antes y el nombre nuevo se perdía)."""
     headers = await _comercio(client, session_factory, "carrera_perfil@staffya.com")
     comercio_id, local_id = await _local_principal(session_factory, "carrera_perfil@staffya.com")
 
-    async def la_administracion_valida() -> None:
+    async def en_el_medio() -> None:
         async with session_factory() as otra:
             repo = SqlAlchemyCompanyLocationRepository(otra)
             local = await repo.get(local_id)
+            local.renombrar("Casa central")
+            local = await repo.update(local)
             local.validar(admin_id=uuid4(), now=datetime.now(timezone.utc))
             await repo.update(local)
+
+    guardados = []
+
+    class _Contando(_RepoConAlguienEnElMedio):
+        async def update(self, location: CompanyLocation) -> CompanyLocation:
+            guardados.append(location.version)
+            return await super().update(location)
 
     async with session_factory() as session:
         perfil = await SqlAlchemyCompanyProfileRepository(session).get_by_id(comercio_id)
         perfil.address, perfil.city = OTRO_LADO["address"], OTRO_LADO["city"]
         perfil.latitude, perfil.longitude = OTRO_LADO["latitude"], OTRO_LADO["longitude"]
-        await sincronizar_local_principal(
-            _RepoConAlguienEnElMedio(session, la_administracion_valida), perfil
-        )
+        await sincronizar_local_principal(_Contando(session, en_el_medio), perfil)
 
+    # Dos intentos: el primero chocó con lo que pasó en el medio.
+    assert len(guardados) == 2 and guardados[0] < guardados[1]
     [final] = await _locales(client, headers)
-    assert final["status"] == "en_revision"
-    assert final["address"] == OTRO_LADO["address"]
+    assert (final["status"], final["address"]) == ("en_revision", OTRO_LADO["address"])
+    assert final["name"] == "Casa central"
+
+
+async def test_cambiar_la_direccion_del_perfil_sin_el_punto_tambien_manda_a_revision(
+    client: AsyncClient, session_factory
+):
+    """Un pedido armado a mano: la dirección escrita cambia y el punto no
+    viaja. El perfil quedaba mostrando «Calle Falsa 123» y el local seguía
+    «validado» en la dirección de antes."""
+    headers = await _comercio(client, session_factory, "sin_punto@staffya.com")
+    admin = await make_admin(client, session_factory, "admin_sin_punto@staffya.com")
+    [local] = await _locales(client, headers)
+    await _validar(client, admin, local)
+
+    resp = await client.put(
+        f"{API}/companies/me/profile",
+        headers=headers,
+        json={"name": "Bar Palermo", "address": "Calle Falsa 123", "city": "Palermo"},
+    )
+    assert resp.status_code == 200, resp.text
+    [despues] = await _locales(client, headers)
+    assert (despues["status"], despues["address"]) == ("en_revision", "Calle Falsa 123")
+    # El punto que tenía, hasta que lo corrijan: quien revisa ve las dos cosas.
+    assert despues["latitude"] == PALERMO["latitude"]
+
+    # Sin local principal todavía, una dirección sin punto no crea nada.
+    otro = await auth_headers(client, "employer", "sin_punto_nuevo@staffya.com")
+    creado = await client.post(
+        f"{API}/companies/me/profile",
+        headers=otro,
+        json={"name": "Bar nuevo", "address": "Thames 1810", "city": "Palermo"},
+    )
+    assert creado.status_code == 201, creado.text
+    assert await _locales(client, otro) == []
 
 
 async def test_dos_guardados_a_la_vez_no_rompen_ni_dejan_dos_principales(

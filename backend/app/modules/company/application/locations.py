@@ -57,17 +57,16 @@ async def sincronizar_local_principal(
 
     Se llama después de guardar el perfil. Si el perfil tiene el lugar
     completo, crea el local principal (en revisión) o lo muda; si el lugar
-    cambió, el local vuelve a revisión. Con el lugar incompleto no toca nada:
-    no hay qué validar."""
-    if not (
-        profile.address
-        and profile.address.strip()
-        and profile.city
-        and profile.city.strip()
-        and profile.latitude is not None
-        and profile.longitude is not None
-    ):
+    cambió, el local vuelve a revisión. Sin dirección o sin barrio no toca
+    nada: no hay qué validar.
+
+    Si llega la dirección escrita pero **sin el punto** y ya hay un local
+    principal, el local toma la dirección nueva, conserva su punto y vuelve a
+    revisión: el perfil no puede mostrar una dirección que nadie miró al lado
+    de un local que dice «validado»."""
+    if not (profile.address and profile.address.strip() and profile.city and profile.city.strip()):
         return None
+    sin_punto = profile.latitude is None or profile.longitude is None
     # Si otro pedido tocó el principal en el medio (dos «Guardar» seguidos, o la
     # administración que justo lo validó), se vuelve a leer y se decide de
     # nuevo sobre lo que hay: no se pisa una validación ni se crea un segundo
@@ -75,6 +74,8 @@ async def sincronizar_local_principal(
     for _intento in range(_REINTENTOS):
         existentes = await locations.list_by_company(profile.id)
         principal = next((local for local in existentes if local.is_main), None)
+        if sin_punto and principal is None:
+            return None
         try:
             if principal is None:
                 return await locations.add(
@@ -91,18 +92,21 @@ async def sincronizar_local_principal(
             lugar = {
                 "address": profile.address,
                 "city": profile.city,
-                "latitude": profile.latitude,
-                "longitude": profile.longitude,
+                "latitude": principal.latitude if sin_punto else profile.latitude,
+                "longitude": principal.longitude if sin_punto else profile.longitude,
             }
             # Guardar el perfil sin tocar la dirección no mueve el local: uno
             # rechazado no vuelve solo a la cola por cambiar la descripción.
             if principal.esta_exactamente_en(**lugar):
                 return principal
-            antes = (principal.latitude, principal.longitude, principal.status)
+            antes = (principal.address, principal.city, principal.latitude, principal.longitude)
+            estado = principal.status
             principal.mudar(**lugar)
             # Un local validado al que le corrieron el punto unos metros queda
             # como se validó: no hay nada que guardar.
-            if antes == (principal.latitude, principal.longitude, principal.status):
+            if principal.status == estado and principal.esta_exactamente_en(
+                address=antes[0], city=antes[1], latitude=antes[2], longitude=antes[3]
+            ):
                 return principal
             return await locations.update(principal)
         except CompanyLocationChangedError:

@@ -83,17 +83,21 @@ def upgrade() -> None:
 
     # El local principal de cada comercio que ya cargó su dirección completa.
     # El nombre es el barrio, que es como el comercio ya lo conoce; lo puede
-    # cambiar después. Entra en revisión.
+    # cambiar después. Entra en revisión. `~ '\S'` pide al menos una letra: un
+    # perfil con la dirección o el barrio hechos sólo de espacios, tabulaciones
+    # o saltos de línea no genera un local (no se podría leer después).
     op.execute(
         sa.text(
-            """
+            r"""
             INSERT INTO company_locations
                 (id, company_id, name, address, city, latitude, longitude, is_main, status)
-            SELECT gen_random_uuid(), id, left(btrim(city), 60), btrim(address), btrim(city),
+            SELECT gen_random_uuid(), id,
+                   left(btrim(city, E' \t\n\r'), 60),
+                   btrim(address, E' \t\n\r'),
+                   btrim(city, E' \t\n\r'),
                    latitude, longitude, true, 'en_revision'
             FROM company_profiles
-            WHERE address IS NOT NULL AND btrim(address) <> ''
-              AND city IS NOT NULL AND btrim(city) <> ''
+            WHERE address ~ '\S' AND city ~ '\S'
               AND latitude IS NOT NULL AND longitude IS NOT NULL
             """
         )

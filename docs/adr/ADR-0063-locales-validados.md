@@ -55,7 +55,9 @@ dirección libre sin pasar por un lugar guardado.
    mande la pantalla en esos campos no se usa. Se controla al crear, al editar y al publicar.
 5. **El local principal es la dirección del perfil.** Para que todo lo que hoy lee la
    dirección del comercio siga andando (mapa, «cerca», ficha pública), el primer local y la
-   dirección del perfil son el mismo dato: cambiar uno cambia el otro, y manda a revisión.
+   dirección del perfil son el mismo dato: cambiar uno cambia el otro, y manda a revisión
+   (también si al perfil le llega la dirección escrita sin el punto: el local toma la
+   dirección, conserva su punto y vuelve a revisión).
    El principal no se borra (se muda). **Un local validado no se corre de a poco:** si lo
    que llega es el mismo lugar con el punto a metros (hasta 30), queda guardado el punto que
    se validó; más lejos, es otro lugar y vuelve a revisión. Hay un tope técnico de 20
