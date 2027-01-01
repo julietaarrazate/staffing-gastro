@@ -108,12 +108,16 @@ class PendingLocationResponse(BaseModel):
 
 
 class PendingLocationsResponse(BaseModel):
+    # Los listos para decidir (negocio verificado): lo que cuenta el panel.
     total: int
+    # Los que esperan la constancia del negocio, aparte.
+    waiting_verification: int = 0
     items: list[PendingLocationResponse]
 
 
 class PendingLocationsSummary(BaseModel):
     total: int
+    waiting_verification: int = 0
 
 
 class ReviewedPlace(BaseModel):

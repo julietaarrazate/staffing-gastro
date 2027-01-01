@@ -15,6 +15,7 @@ from sqlalchemy import event
 from sqlalchemy.util import await_only
 
 from app.core.config import settings
+from app.modules.company.application import locations as locations_app
 from app.modules.company.application.locations import sincronizar_local_principal
 from app.modules.company.domain.locations import (
     CompanyLocation,
@@ -58,7 +59,9 @@ def regla_prendida(monkeypatch):
     monkeypatch.setattr(settings, "locales_validados_obligatorio", True)
 
 
-async def _comercio(client: AsyncClient, session_factory, email: str, **perfil) -> dict:
+async def _comercio(
+    client: AsyncClient, session_factory, email: str, *, verificado: bool = True, **perfil
+) -> dict:
     headers = await auth_headers(client, "employer", email)
     resp = await client.post(
         f"{API}/companies/me/profile",
@@ -67,6 +70,9 @@ async def _comercio(client: AsyncClient, session_factory, email: str, **perfil) 
     )
     assert resp.status_code == 201, resp.text
     await confirm_email(session_factory, email)
+    # Sin el negocio verificado no se le puede validar ningún local.
+    if verificado:
+        await verificar_comercio(session_factory, email)
     return headers
 
 
@@ -326,18 +332,89 @@ async def test_el_local_de_otro_comercio_no_existe(client: AsyncClient, session_
 # --- Administración ---
 
 
+async def test_no_se_valida_el_local_de_un_negocio_sin_verificar(
+    client: AsyncClient, session_factory
+):
+    headers = await _comercio(
+        client, session_factory, "sin_constancia@staffya.com", verificado=False
+    )
+    admin = await make_admin(client, session_factory, "admin_constancia@staffya.com")
+    [local] = await _locales(client, headers)
+    url = f"{API}/admin/locations/{local['id']}/validate"
+
+    resp = await client.post(url, headers=admin, json=_lugar(local))
+    assert resp.status_code == 409, resp.text
+    assert resp.json()["detail"] == (
+        "Este negocio todavía no está verificado. Falta su constancia."
+    )
+    assert (await _locales(client, headers))[0]["status"] == "en_revision"
+
+    # Con la constancia aprobada, el mismo local pasa solo a «listo».
+    await verificar_comercio(session_factory, "sin_constancia@staffya.com")
+    cola = (await client.get(f"{API}/admin/locations/pending", headers=admin)).json()
+    assert (cola["total"], cola["waiting_verification"]) == (1, 0)
+    assert (await _validar(client, admin, local))["business_verified"] is True
+
+
+async def test_rechazar_se_puede_aunque_el_negocio_no_este_verificado(
+    client: AsyncClient, session_factory
+):
+    headers = await _comercio(
+        client, session_factory, "rechazo_sin@staffya.com", verificado=False
+    )
+    admin = await make_admin(client, session_factory, "admin_rechazo_sin@staffya.com")
+    [local] = await _locales(client, headers)
+    resp = await client.post(
+        f"{API}/admin/locations/{local['id']}/reject",
+        headers=admin,
+        json={**_lugar(local), "reason": "La dirección está incompleta"},
+    )
+    assert resp.status_code == 200, resp.text
+    assert resp.json()["status"] == "rechazado"
+    assert resp.json()["business_verified"] is False
+
+
+async def test_la_cola_pone_primero_los_listos_y_cuenta_solo_esos(
+    client: AsyncClient, session_factory, monkeypatch
+):
+    # El que espera la constancia llegó antes: igual va al final.
+    await _comercio(client, session_factory, "esperando_1@staffya.com", verificado=False)
+    await _comercio(client, session_factory, "listo_1@staffya.com", **CHACARITA)
+    await _comercio(
+        client, session_factory, "esperando_2@staffya.com", verificado=False, **OTRO_LADO
+    )
+    admin = await make_admin(client, session_factory, "admin_orden@staffya.com")
+
+    cola = (await client.get(f"{API}/admin/locations/pending", headers=admin)).json()
+    assert [(i["city"], i["business_verified"]) for i in cola["items"]] == [
+        ("Chacarita", True),
+        ("Palermo", False),
+        ("San Telmo", False),
+    ]
+    assert (cola["total"], cola["waiting_verification"]) == (1, 2)
+    resumen = await client.get(f"{API}/admin/locations/pending/summary", headers=admin)
+    assert resumen.json() == {"total": 1, "waiting_verification": 2}
+
+    # Con la lista recortada, el listo no se queda afuera y las cuentas son de todos.
+    monkeypatch.setattr(locations_app, "_MAX_EN_COLA", 1)
+    corta = (await client.get(f"{API}/admin/locations/pending", headers=admin)).json()
+    assert [i["city"] for i in corta["items"]] == ["Chacarita"]
+    assert (corta["total"], corta["waiting_verification"]) == (1, 2)
+
+
 async def test_la_cola_muestra_de_quien_es_y_si_el_negocio_esta_verificado(
     client: AsyncClient, session_factory
 ):
     verificado = await _comercio(client, session_factory, "verificado_cola@staffya.com")
-    await _comercio(client, session_factory, "sin_verificar_cola@staffya.com", **CHACARITA)
-    await verificar_comercio(session_factory, "verificado_cola@staffya.com")
+    await _comercio(
+        client, session_factory, "sin_verificar_cola@staffya.com", verificado=False, **CHACARITA
+    )
     admin = await make_admin(client, session_factory, "admin_cola@staffya.com")
 
     resp = await client.get(f"{API}/admin/locations/pending", headers=admin)
     assert resp.status_code == 200, resp.text
     cola = resp.json()
-    assert cola["total"] == 2
+    assert (cola["total"], cola["waiting_verification"]) == (1, 1)
     por_barrio = {item["city"]: item for item in cola["items"]}
     assert por_barrio["Palermo"]["business_verified"] is True
     assert por_barrio["Chacarita"]["business_verified"] is False
@@ -357,7 +434,7 @@ async def test_la_cola_muestra_de_quien_es_y_si_el_negocio_esta_verificado(
     # El número para el menú de administración, sin traer la cola.
     resumen = await client.get(f"{API}/admin/locations/pending/summary", headers=admin)
     assert resumen.status_code == 200, resumen.text
-    assert resumen.json() == {"total": 2}
+    assert resumen.json() == {"total": 1, "waiting_verification": 1}
     de_comercio = await client.get(f"{API}/admin/locations/pending/summary", headers=verificado)
     assert de_comercio.status_code == 403
 

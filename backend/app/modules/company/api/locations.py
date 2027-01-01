@@ -7,11 +7,7 @@ from uuid import UUID
 
 from fastapi import APIRouter, Depends, HTTPException, Response, status
 
-from app.modules.company.api.dependencies import (
-    BusinessVerified,
-    get_business_verified,
-    get_company_location_service,
-)
+from app.modules.company.api.dependencies import get_company_location_service
 from app.modules.company.api.schemas import (
     CompanyLocationInput,
     CompanyLocationResponse,
@@ -50,7 +46,6 @@ ServiceDep = Annotated[CompanyLocationService, Depends(get_company_location_serv
 EmployerDep = Annotated[User, Depends(require_roles(UserRole.EMPLOYER))]
 AdminDep = Annotated[User, Depends(require_roles(UserRole.ADMIN))]
 NotificationsDep = Annotated[NotificationRepository, Depends(get_notification_repository)]
-BusinessVerifiedDep = Annotated[BusinessVerified, Depends(get_business_verified)]
 
 # Ajeno o inexistente: la misma respuesta (no se revela que existe).
 _NOT_FOUND = HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Local no encontrado")
@@ -153,14 +148,14 @@ async def remove_my_location(location_id: UUID, current_user: EmployerDep, servi
 # --- Administración ---
 
 
-def _pending_response(item: PendingLocation, verified: set[UUID]) -> PendingLocationResponse:
+def _pending_response(item: PendingLocation) -> PendingLocationResponse:
     local = item.location
     return PendingLocationResponse(
         id=local.id,
         company_id=local.company_id,
         company_user_id=item.company_user_id,
         company_name=item.company_name,
-        business_verified=item.company_user_id in verified,
+        business_verified=item.business_verified,
         company_validated_locations=item.validated_locations,
         name=local.name,
         address=local.address,
@@ -205,14 +200,14 @@ async def _notify_decision(item: PendingLocation, notifications: NotificationRep
     response_model=PendingLocationsResponse,
     summary="Locales que esperan validación (admin)",
 )
-async def list_pending_locations(
-    _admin: AdminDep, service: ServiceDep, business_verified: BusinessVerifiedDep
-):
-    items = await service.pending()
-    verified = await business_verified([item.company_user_id for item in items])
+async def list_pending_locations(_admin: AdminDep, service: ServiceDep):
+    """Primero los listos (negocio verificado) y después los que esperan la
+    constancia; `business_verified` dice cuál es cada uno."""
+    cola = await service.pending()
     return PendingLocationsResponse(
-        total=await service.pending_count(),
-        items=[_pending_response(item, verified) for item in items],
+        total=cola.ready,
+        waiting_verification=cola.waiting_verification,
+        items=[_pending_response(item) for item in cola.items],
     )
 
 
@@ -223,7 +218,10 @@ async def list_pending_locations(
 )
 async def pending_locations_summary(_admin: AdminDep, service: ServiceDep):
     """El número para el menú y la portada de administración, sin traer la cola."""
-    return PendingLocationsSummary(total=await service.pending_count())
+    cola = await service.pending()
+    return PendingLocationsSummary(
+        total=cola.ready, waiting_verification=cola.waiting_verification
+    )
 
 
 @admin_router.post(
@@ -237,7 +235,6 @@ async def validate_location(
     current_user: AdminDep,
     service: ServiceDep,
     notifications: NotificationsDep,
-    business_verified: BusinessVerifiedDep,
 ):
     try:
         item = await service.validate(
@@ -254,7 +251,7 @@ async def validate_location(
     except CompanyLocationNotAllowedError as exc:
         raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail=str(exc)) from exc
     await _notify_decision(item, notifications)
-    return _pending_response(item, await business_verified([item.company_user_id]))
+    return _pending_response(item)
 
 
 @admin_router.post(
@@ -268,7 +265,6 @@ async def reject_location(
     current_user: AdminDep,
     service: ServiceDep,
     notifications: NotificationsDep,
-    business_verified: BusinessVerifiedDep,
 ):
     try:
         item = await service.reject(
@@ -286,4 +282,4 @@ async def reject_location(
     except CompanyLocationNotAllowedError as exc:
         raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail=str(exc)) from exc
     await _notify_decision(item, notifications)
-    return _pending_response(item, await business_verified([item.company_user_id]))
+    return _pending_response(item)
