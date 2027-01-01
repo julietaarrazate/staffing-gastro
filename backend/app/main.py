@@ -62,6 +62,7 @@ from app.modules.review.api.routes import router as review_router
 from app.modules.shift.api.problem_routes import admin_router as shift_problem_admin_router
 from app.modules.shift.api.problem_routes import router as shift_problem_router
 from app.modules.shift.api.routes import router as shift_router
+from app.modules.review.infrastructure.publicacion import run_review_publication
 from app.modules.shift.application.scheduler import start_scheduler
 from app.modules.shift.application.scheduler_signal import notify_scheduler, reloj_en_marcha
 from app.modules.shift.domain.exceptions import ShiftConcurrentModificationError
@@ -71,6 +72,9 @@ from app.modules.upload.api.routes import router as upload_router
 from app.modules.verification.api.routes import router as verification_router
 from app.modules.verification.infrastructure.file_cleanup_job import (
     run_evidence_file_cleanup,
+)
+from app.modules.verification.infrastructure.unsent_uploads import (
+    run_unsent_upload_cleanup,
 )
 from app.modules.verification.infrastructure.queue_digest import run_identity_queue_digest
 from app.modules.worker.api.routes import router as worker_router
@@ -112,6 +116,10 @@ async def lifespan(_: FastAPI):
     set_gemini_threshold_listener(notify_scheduler)
     scheduler_task = start_scheduler(
         extra_checks=(
+            # Documentos subidos y nunca enviados a revisión: al día van a la
+            # cola de borrado. Antes del chequeo que la vacía, así se borran
+            # en la misma pasada.
+            run_unsent_upload_cleanup,
             run_evidence_file_cleanup,
             run_identity_queue_digest,
             run_quota_watch,
@@ -121,6 +129,9 @@ async def lifespan(_: FastAPI):
             # Seguimiento de la confirmación del email: reintento de la que
             # no salió y recordatorios a los 3 y 7 días (una vez por día).
             run_confirmation_follow_ups,
+            # Reseñas que esperaban a la otra parte y a las que les cerró el
+            # plazo para calificar: se publican solas.
+            run_review_publication,
         ),
         # Paso de la pasada de retención (una vez por día): los dispositivos
         # push de las cuentas que se quedaron sin sesión por una revocación.

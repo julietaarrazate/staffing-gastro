@@ -202,6 +202,8 @@ class Mundo:
                         reviewee_user_id=UUID(self.w_user_id),
                         rating=4,
                         comment="Bien",
+                        # Ya publicada: sin esto no se lista ni cuenta.
+                        published_at=datetime.now(timezone.utc),
                     )
                 )
                 await session.commit()

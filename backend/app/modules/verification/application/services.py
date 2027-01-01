@@ -24,6 +24,7 @@ from app.modules.verification.application.dtos import (
     EvidenceLink,
     FileCleanupReport,
     IdentitySummary,
+    UnsentUploadReport,
     PendingClaimItem,
     PendingEvidenceItem,
 )
@@ -36,6 +37,7 @@ from app.modules.verification.domain.exceptions import (
     ClaimNotFoundError,
     ClaimNotPendingError,
     EvidenceNotFoundError,
+    UploadExpiredError,
 )
 from app.modules.verification.domain.review_deadline import (
     is_review_overdue,
@@ -48,7 +50,9 @@ from app.modules.verification.domain.repositories import (
     EvidenceFileStorage,
     EvidenceLinkSigner,
     PendingSummary,
+    PendingUploadRepository,
 )
+from app.modules.verification.domain.unsent_uploads import upload_name
 from app.modules.verification.domain.services import (
     compute_assurance_level,
     has_verified_identity,
@@ -87,13 +91,16 @@ class VerificationService:
         link_signer: EvidenceLinkSigner | None = None,
         delete_files_later: Callable[[list[UUID]], None] | None = None,
         admin_alerts: AdminAlerts | None = None,
+        uploads: PendingUploadRepository | None = None,
     ) -> None:
         """`delete_files_later` recibe los ids de la cola de borrado que dejó
         una decisión o un reenvío, y los borra después de responder
         (`EvidenceFileCleaner.run`, con su propia sesión). Sin él quedan en
         la cola y los borra el scheduler. `admin_alerts`: le avisa a la
-        administración de una identidad que frena un turno."""
+        administración de una identidad que frena un turno. `uploads`: las
+        subidas que todavía nadie envió (`domain/unsent_uploads.py`)."""
         self._admin_alerts = admin_alerts
+        self._uploads = uploads
         self._claims = claims
         self._link_signer = link_signer
         self._delete_files_later = delete_files_later
@@ -122,7 +129,11 @@ class VerificationService:
         Si el claim ya está verificado (también si la aprobación entró en el
         medio), el envío no corresponde: sus archivos ya están subidos y nada
         los apunta, así que van a la cola de borrado (ADR-0021) antes de
-        `ClaimAlreadyVerifiedError`."""
+        `ClaimAlreadyVerifiedError`.
+
+        Antes que nada, los archivos tienen que seguir existiendo: una subida
+        que nadie envió se borra sola al día (`UploadExpiredError`)."""
+        await self._ensure_uploads_can_be_sent(evidences)
         for attempt in range(CLAIM_SUBMIT_ATTEMPTS):
             claim = await self._claims.get_for_user(user_id, claim_type)
             is_new = claim is None
@@ -134,11 +145,45 @@ class VerificationService:
                 await self._discard_files(evidences)
                 raise
             try:
-                return await self._save(claim, is_new=is_new)
+                saved = await self._save(claim, is_new=is_new)
             except (ClaimAlreadyExistsError, ClaimChangedError):
                 if attempt == CLAIM_SUBMIT_ATTEMPTS - 1:
                     raise
+                continue
+            await self._stop_following(evidences)
+            return saved
         raise AssertionError("inalcanzable")  # pragma: no cover
+
+    async def _ensure_uploads_can_be_sent(self, evidences: list[Evidence]) -> None:
+        """Frena el envío si alguno de sus archivos ya se mandó a borrar, o
+        está por borrarse por no haberse enviado a tiempo. Un archivo que
+        este servidor no tiene anotado (subido antes de que se anotaran)
+        pasa, como siempre."""
+        files = [e.file for e in evidences if e.file is not None]
+        if self._uploads is None or not files:
+            return
+        now = _now()
+        pending = await self._uploads.get_many([upload_name(f.public_id) for f in files])
+        if any(not upload.can_still_be_sent(now) for upload in pending):
+            raise UploadExpiredError()
+        if await self._uploads.already_released([f.public_id for f in files]):
+            raise UploadExpiredError()
+
+    async def _stop_following(self, evidences: list[Evidence]) -> None:
+        """Los archivos ya son de un envío guardado (o ya están en la cola de
+        borrado): dejan de contar como subidas sin enviar. Si esto falla no
+        se pierde nada: antes de borrar, la pasada mira si alguna evidencia
+        apunta al archivo."""
+        files = [e.file for e in evidences if e.file is not None]
+        if self._uploads is None or not files:
+            return
+        try:
+            await self._uploads.discard([upload_name(f.public_id) for f in files])
+        except Exception:
+            logger.exception(
+                "No se pudo dejar de seguir las subidas de un envío guardado; "
+                "la pasada las resuelve mirando las evidencias"
+            )
 
     async def _discard_files(self, evidences: list[Evidence]) -> None:
         """Manda a la cola de borrado los archivos de un envío que no se
@@ -147,6 +192,7 @@ class VerificationService:
         if not files:
             return
         ids = await self._claims.queue_file_deletions(files)
+        await self._stop_following(evidences)
         if self._delete_files_later is not None:
             self._delete_files_later(ids)
         # Quien llama corta con un error (409), y lo agendado para después de
@@ -493,4 +539,33 @@ class EvidenceFileCleaner:
             deleted=deleted,
             failed=failed,
             next_attempt_at=await self._deletions.next_attempt_at(),
+        )
+
+
+class UnsentUploadCleaner:
+    """Manda a la cola de borrado las subidas que cumplieron su plazo sin
+    enviarse a revisión (`domain/unsent_uploads.py`). No borra nada del
+    storage: eso lo hace `EvidenceFileCleaner`, con sus reintentos.
+
+    Antes de soltar un archivo mira si alguna evidencia guardada lo apunta:
+    si es así se envió (la fila quedó por un corte entre guardar el envío y
+    dejar de seguirlo) y sólo se deja de seguir."""
+
+    def __init__(self, uploads: PendingUploadRepository) -> None:
+        self._uploads = uploads
+
+    async def run(self, now: datetime | None = None) -> UnsentUploadReport:
+        now = now or _now()
+        released = kept = 0
+        for upload in await self._uploads.list_due(now):
+            if await self._uploads.is_referenced(upload):
+                await self._uploads.discard([upload.name])
+                kept += 1
+                continue
+            await self._uploads.release(upload, now)
+            released += 1
+        return UnsentUploadReport(
+            released=released,
+            kept=kept,
+            next_delete_at=await self._uploads.next_delete_at(),
         )

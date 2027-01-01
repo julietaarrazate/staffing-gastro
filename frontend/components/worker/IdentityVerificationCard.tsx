@@ -4,7 +4,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { useAuth } from "@/lib/auth-context";
 import { api } from "@/lib/api";
 import { uploadIdentityImage, type PrivateFileRef } from "@/lib/cloudinary";
-import { getErrorMessage } from "@/lib/errors";
+import { esSubidaVencida, getErrorMessage } from "@/lib/errors";
 import { checkUploadFile } from "@/lib/upload-validation";
 import { medir } from "@/lib/analitica";
 import {
@@ -175,6 +175,12 @@ export default function IdentityVerificationCard({
       setDniFront(null);
       setSelfie(null);
     } catch (err) {
+      // Las fotos ya no están (pasó un día sin enviarlas): los casilleros
+      // vuelven a vacío para subirlas de nuevo.
+      if (esSubidaVencida(err)) {
+        setDniFront(null);
+        setSelfie(null);
+      }
       setSubmitError(getErrorMessage(err, "No se pudo enviar la verificación"));
     } finally {
       setSubmitting(false);
@@ -281,7 +287,8 @@ export default function IdentityVerificationCard({
           <p className="mt-3 text-label leading-relaxed text-ink-soft">
             Usamos estas imágenes sólo para verificar tu identidad. Quedan
             privadas: las ve una persona de nuestro equipo mientras revisa, y
-            las eliminamos una vez revisadas (Ley 25.326).
+            las eliminamos una vez revisadas (Ley 25.326). Si las subís y no
+            las enviás, se borran solas al día.
           </p>
           <p className="mt-2 text-label leading-relaxed text-ink-soft" data-testid="plazo-revision">
             {plazoDeRevision(summary)}

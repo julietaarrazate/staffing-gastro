@@ -213,7 +213,15 @@ async def test_trae_la_resena_que_ya_dejo_el_comercio(client: AsyncClient, sessi
     por_id = {t["id"]: t["my_review"] for t in await _panel(client, duenio)}
     assert por_id == {
         molde: None,
-        cerrados[0]: {"rating": 5, "comment": "Bien", "comment_hidden": False},
+        # Todavía sin publicar: la otra parte no calificó ese turno.
+        cerrados[0]: {
+            "rating": 5,
+            "comment": "Bien",
+            "comment_hidden": False,
+            "published_at": None,
+            # La fila de esta prueba se guardó a mano, sin fecha de cierre.
+            "window_closes_at": None,
+        },
         cerrados[1]: None,
         cerrados[2]: None,
     }

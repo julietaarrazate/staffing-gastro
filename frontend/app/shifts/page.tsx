@@ -60,6 +60,7 @@ import ShiftActions, { palabraDeListo } from "@/components/ShiftActions";
 import AIAssistantBar from "@/components/AIAssistantBar";
 import PerfilFaltanteCard from "@/components/PerfilFaltanteCard";
 import ReviewBox from "@/components/ReviewBox";
+import { plazoCerrado } from "@/lib/resenas";
 import CobroEnElTurno from "@/components/CobroEnElTurno";
 import PlanLimitModal from "@/components/subscription/PlanLimitModal";
 import ShiftPublishedNextSteps from "@/components/ShiftPublishedNextSteps";
@@ -928,9 +929,17 @@ function MyShiftsPanel() {
             ) : null
           }
           calificar={(shift, onMiNota) =>
-            shift.status === "finalizado" || shift.status === "pagado" ? (
+            (shift.status === "finalizado" || shift.status === "pagado") &&
+            // Sin calificar y con el plazo cerrado no hay nada para abrir,
+            // salvo «¿Llegó a horario?», que no tiene plazo.
+            !(
+              shift.my_review == null &&
+              plazoCerrado(shift.review_closes_at) &&
+              shift.asks_arrival_at_close !== true
+            ) ? (
               <ReviewBox
                 shiftId={shift.id}
+                cierraEl={shift.review_closes_at}
                 miResena={shift.my_review}
                 onCalificado={(r) => calificado(shift.id, r)}
                 onMiNota={onMiNota}
@@ -1190,6 +1199,7 @@ function MyShiftsPanel() {
                             <CobroEnElTurno shift={shift} />
                             <ReviewBox
                               shiftId={shift.id}
+                              cierraEl={shift.review_closes_at}
                               miResena={shift.my_review}
                               onCalificado={(r) => calificado(shift.id, r)}
                               preguntarLlegada={shift.asks_arrival_at_close === true}

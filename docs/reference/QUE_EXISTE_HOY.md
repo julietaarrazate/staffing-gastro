@@ -286,6 +286,18 @@ listados más abajo.
   `backend/app/modules/shift/domain/texto_publico.py`
   (`verificar_textos_del_turno`) y
   `backend/app/modules/worker/domain/textos_del_perfil.py`.
+- **Una reseña se publica cuando calificaron los dos, o a los 14 días**
+  (2026-12-29, auditoría antes de la beta). Antes se le mostraba a quien la
+  recibía en el momento: la leía y recién ahí escribía la suya, cuando
+  quisiera. Ahora un turno se califica hasta 14 días después de que termina, y
+  cada reseña queda guardada sin mostrarse hasta que la otra parte califique o
+  cierre ese plazo; recién ahí aparece en el perfil y entra en el promedio.
+  Quien todavía no calificó recibe «Te dejaron una reseña: calificá vos
+  también para verla», sin la nota ni el comentario. La caja de calificar dice
+  cuándo la va a ver la otra parte, y pasado el plazo dice que el turno quedó
+  sin calificar. Las reseñas de antes de esta fecha siguen como estaban. La
+  regla está en `backend/app/modules/review/domain/plazo.py`; al cierre las
+  publica el planificador (`review/infrastructure/publicacion.py`).
 - **El comentario de una reseña también tiene reglas** (2026-12-24): sin
   teléfonos, mails, usuarios, documentos, links ni insultos; si algo no va, se
   explica junto al campo y se puede corregir (la nota sola se manda igual).
@@ -484,7 +496,12 @@ listados más abajo.
   Cloudinary** después de responder; si Cloudinary falla, quedan en una cola
   (`identity_evidence_file_deletions`) y el scheduler reintenta. Los subidos
   antes se privatizan (pendientes) o se borran (ya decididos) con
-  `backend/scripts/privatize_identity_evidence.py`.
+  `backend/scripts/privatize_identity_evidence.py`. **Lo que se sube y no se
+  envía a revisión se borra solo a las 24 horas** (2026-12-29): el servidor
+  anota cada subida de documento que firma y, si nadie la envía, la manda a
+  esa misma cola. Enviar fotos de más de 23 horas pide subirlas de nuevo, y
+  la tarjeta lo avisa antes («Si las subís y no las enviás, se borran solas
+  al día»).
 - **CV privado** (ADR-0021, actualización 2026-11-19): el CV sube
   `authenticated`, con la marca de la cuenta que lo sube en el nombre. Lo ve
   el dueño, admin o un comercio con un turno o una postulación de esa

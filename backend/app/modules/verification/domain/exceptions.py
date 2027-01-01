@@ -48,3 +48,9 @@ class ClaimAlreadyExistsError(VerificationError):
     """Se intentó crear un claim del mismo tipo para un sujeto que ya tiene
     uno: otro envío casi simultáneo ganó la carrera. El caso de uso lo
     resuelve releyendo el claim existente y reenviando sobre él."""
+
+
+class UploadExpiredError(VerificationError):
+    """Los archivos del envío se subieron hace demasiado y ya se borraron (o
+    están por borrarse): hay que subirlos de nuevo
+    (`domain/unsent_uploads.py`)."""

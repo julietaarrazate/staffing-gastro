@@ -31,3 +31,7 @@ class CommentNotAllowedError(ReviewError):
 
 class ReviewNotFoundError(ReviewError):
     """No hay una reseña con ese id."""
+
+
+class ReviewWindowClosedError(ReviewError):
+    """Pasó el plazo para calificar ese turno (`domain/plazo.py`)."""

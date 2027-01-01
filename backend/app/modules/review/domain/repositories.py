@@ -59,6 +59,21 @@ class ReviewRepository(ABC):
         tiene). Sin las que una cuenta de prueba le dejó a una real (ADR-0049)."""
 
     @abstractmethod
+    async def publish(self, review_id: UUID, at: datetime) -> bool:
+        """Marca una reseña como publicada. `True` si la publicó esta
+        llamada; `False` si ya lo estaba (dos envíos a la vez)."""
+
+    @abstractmethod
+    async def list_due_for_publication(self, now: datetime) -> list[Review]:
+        """Las que siguen sin publicar y ya les toca: cerró su plazo, o la
+        otra parte del turno también calificó (dos envíos a la vez que no se
+        vieron)."""
+
+    @abstractmethod
+    async def next_window_close(self) -> datetime | None:
+        """El cierre de plazo más cercano entre las que siguen sin publicar."""
+
+    @abstractmethod
     async def reviewee_ids_by_reviewer(self, reviewer_user_id: UUID) -> set[UUID]:
         """A quiénes calificó un usuario (ADR-0049: si la cuenta cambia de
         marca de prueba, sus promedios se recalculan)."""

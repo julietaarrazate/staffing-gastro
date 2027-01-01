@@ -3,6 +3,10 @@
 En la baja las reseñas no se tocan: son historia compartida. Las que la
 cuenta dejó siguen en el perfil de la otra persona, a nombre de «Cuenta
 eliminada» (el nombre sale de la fila del usuario, que queda anonimizada).
+
+Una reseña recibida que todavía no se publicó no va en la exportación
+(2026-12-29): la persona la ve cuando califica o cuando cierra el plazo, y
+por acá la leería antes de escribir la suya. Las que dejó van siempre.
 """
 
 from typing import Any
@@ -64,6 +68,6 @@ class ReviewAccountData(AccountDataSection):
             "resenas_que_recibiste": [
                 _row(r, "de", r.reviewer_user_id)
                 for r in reviews
-                if r.reviewee_user_id == user.id
+                if r.reviewee_user_id == user.id and r.published_at is not None
             ],
         }

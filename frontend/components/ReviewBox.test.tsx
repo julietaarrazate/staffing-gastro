@@ -167,3 +167,117 @@ describe("ReviewBox: con la calificación que ya trajo la lista", () => {
     expect(screen.getByTestId("comentario-oculto")).toHaveTextContent("La nota sigue contando");
   });
 });
+
+describe("ReviewBox: la reseña se publica cuando calificaron los dos o al cerrar el plazo", () => {
+  const EN_UN_MES = new Date(Date.now() + 30 * 24 * 3600 * 1000).toISOString();
+  const HACE_UN_MES = new Date(Date.now() - 30 * 24 * 3600 * 1000).toISOString();
+
+  it("sin calificar y con el plazo cerrado lo dice, sin formulario", async () => {
+    render(<ReviewBox shiftId="shift-1" cierraEl={HACE_UN_MES} miResena={null} />);
+    expect(screen.queryByTestId("cuando-se-publica")).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Enviar calificación" })).not.toBeInTheDocument();
+    expect(screen.getByTestId("plazo-para-calificar-cerrado")).toHaveTextContent(
+      "Quedó sin calificar: el plazo cierra a los 14 días de terminado el turno."
+    );
+  });
+
+  // La llegada no tiene plazo: cuenta para la puntualidad de la persona
+  // aunque el turno ya no se pueda calificar (revisión del 2026-12-29).
+  it("con el plazo cerrado y sin llegada marcada, «¿Llegó a horario?» se puede responder igual", async () => {
+    const onLlegadaRespondida = vi.fn();
+    render(
+      <ReviewBox
+        shiftId="shift-1"
+        cierraEl={HACE_UN_MES}
+        miResena={null}
+        preguntarLlegada
+        onLlegadaRespondida={onLlegadaRespondida}
+      />
+    );
+    expect(screen.getByTestId("plazo-para-calificar-cerrado")).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Enviar calificación" })).not.toBeInTheDocument();
+    const guardar = screen.getByRole("button", { name: "Guardar respuesta" });
+    expect(guardar).toBeDisabled();
+
+    await userEvent.click(screen.getByRole("button", { name: "No" }));
+    await userEvent.click(guardar);
+
+    await waitFor(() => expect(onLlegadaRespondida).toHaveBeenCalledTimes(1));
+    expect(post).toHaveBeenCalledTimes(1);
+    expect(post.mock.calls[0].slice(0, 2)).toEqual(["/shifts/shift-1/arrival-at-close", { on_time: false }]);
+  });
+
+  it("con el plazo cerrado, si ya estaba respondida por otro lado, la pregunta se va", async () => {
+    post.mockRejectedValue(new ApiError(400, "El turno ya no pide la llegada"));
+    render(<ReviewBox shiftId="shift-1" cierraEl={HACE_UN_MES} miResena={null} preguntarLlegada />);
+    await userEvent.click(screen.getByRole("button", { name: "Sí" }));
+    await userEvent.click(screen.getByRole("button", { name: "Guardar respuesta" }));
+    await waitFor(() => expect(screen.queryByTestId("pregunta-llegada")).not.toBeInTheDocument());
+    expect(screen.getByTestId("plazo-para-calificar-cerrado")).toBeInTheDocument();
+    expect(screen.queryByRole("alert")).not.toBeInTheDocument();
+  });
+
+  it("con el plazo cerrado, si la llegada no se pudo guardar lo dice", async () => {
+    post.mockRejectedValue(new Error("sin red"));
+    render(<ReviewBox shiftId="shift-1" cierraEl={HACE_UN_MES} miResena={null} preguntarLlegada />);
+    await userEvent.click(screen.getByRole("button", { name: "Sí" }));
+    await userEvent.click(screen.getByRole("button", { name: "Guardar respuesta" }));
+    expect(await screen.findByRole("alert")).toHaveTextContent("No pudimos guardar si llegó a horario");
+  });
+
+  it("con el plazo abierto muestra el formulario y cuándo se publica", async () => {
+    render(<ReviewBox shiftId="shift-1" cierraEl={EN_UN_MES} miResena={null} />);
+    expect(await screen.findByTestId("cuando-se-publica")).toHaveTextContent(
+      /La otra parte la ve cuando también califique, o el \d\d?\/\d\d?, cuando cierra el plazo\. Una vez enviada, no se puede cambiar ni borrar\./
+    );
+    expect(screen.getByRole("button", { name: "Enviar calificación" })).toBeInTheDocument();
+    expect(screen.queryByTestId("plazo-para-calificar-cerrado")).not.toBeInTheDocument();
+  });
+
+  it("una reseña enviada y sin publicar lo dice; una publicada, no", async () => {
+    const sinPublicar = { rating: 4, comment: null, published_at: null, window_closes_at: EN_UN_MES };
+    const { rerender } = render(<ReviewBox shiftId="shift-1" cierraEl={EN_UN_MES} miResena={sinPublicar} />);
+    expect(screen.getByTestId("resena-sin-publicar")).toHaveTextContent(
+      /Todavía no se publicó: la otra parte la ve cuando también califique, o el \d\d?\/\d\d?, cuando cierra el plazo\./
+    );
+    rerender(
+      <ReviewBox
+        shiftId="shift-1"
+        cierraEl={EN_UN_MES}
+        miResena={{ ...sinPublicar, published_at: new Date().toISOString() }}
+      />
+    );
+    expect(screen.queryByTestId("resena-sin-publicar")).not.toBeInTheDocument();
+    // Una respuesta de antes de la regla no trae el dato: no se afirma nada.
+    rerender(<ReviewBox shiftId="shift-1" cierraEl={EN_UN_MES} miResena={{ rating: 4, comment: null }} />);
+    expect(screen.queryByTestId("resena-sin-publicar")).not.toBeInTheDocument();
+  });
+
+  it("quien ya calificó sigue viendo su calificación con el plazo cerrado", async () => {
+    render(
+      <ReviewBox
+        shiftId="shift-1"
+        cierraEl={HACE_UN_MES}
+        miResena={{ rating: 5, comment: "Todo bien", published_at: HACE_UN_MES }}
+      />
+    );
+    expect(screen.getByText("Tu calificación")).toBeInTheDocument();
+    expect(screen.queryByTestId("plazo-para-calificar-cerrado")).not.toBeInTheDocument();
+  });
+
+  it("si el plazo cerró mientras escribía, muestra lo que contesta el servidor", async () => {
+    post.mockRejectedValueOnce(
+      new ApiError(
+        409,
+        "El plazo para calificar este turno ya cerró: son 14 días desde que termina.",
+        "plazo_para_calificar_cerrado"
+      )
+    );
+    render(<ReviewBox shiftId="shift-1" cierraEl={EN_UN_MES} miResena={null} />);
+    await calificar();
+    await userEvent.click(screen.getByRole("button", { name: "Enviar calificación" }));
+    expect(await screen.findByRole("alert")).toHaveTextContent(
+      "El plazo para calificar este turno ya cerró: son 14 días desde que termina."
+    );
+  });
+});

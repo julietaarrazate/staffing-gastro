@@ -4,7 +4,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { useAuth } from "@/lib/auth-context";
 import { api } from "@/lib/api";
 import { uploadBusinessDocument, type PrivateFileRef } from "@/lib/cloudinary";
-import { getErrorMessage } from "@/lib/errors";
+import { esSubidaVencida, getErrorMessage } from "@/lib/errors";
 import { checkUploadFile } from "@/lib/upload-validation";
 import { businessClaim, plazoDeRevision, type IdentitySummary } from "@/lib/identity";
 import { medir } from "@/lib/analitica";
@@ -114,6 +114,12 @@ export default function BusinessVerificationCard({
       setFileRef(null);
       setFileName(null);
     } catch (err) {
+      // La constancia ya no está (pasó un día sin enviarla): el casillero
+      // vuelve a vacío para subirla de nuevo.
+      if (esSubidaVencida(err)) {
+        setFileRef(null);
+        setFileName(null);
+      }
       setError(getErrorMessage(err, "No se pudo enviar la verificación"));
     } finally {
       setSubmitting(false);
@@ -261,7 +267,8 @@ export default function BusinessVerificationCard({
           <p className="mt-3 text-label leading-relaxed text-ink-mute">
             La bajás gratis del sitio de AFIP con tu CUIT. Queda privada: la
             revisa una persona de nuestro equipo y la eliminamos una vez
-            revisada (Ley 25.326).
+            revisada (Ley 25.326). Si la subís y no la enviás, se borra sola
+            al día.
           </p>
           <p className="mt-2 text-label leading-relaxed text-ink-mute" data-testid="plazo-revision">
             {plazoDeRevision(summary)}

@@ -83,3 +83,14 @@ class FileCleanupReport:
     deleted: int
     failed: int
     next_attempt_at: datetime | None
+
+
+@dataclass
+class UnsentUploadReport:
+    """Resultado de una pasada de `UnsentUploadCleaner`: cuántas subidas sin
+    enviar se mandaron a borrar, cuántas resultaron enviadas y cuándo vence
+    la próxima."""
+
+    released: int
+    kept: int
+    next_delete_at: datetime | None

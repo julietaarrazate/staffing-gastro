@@ -849,7 +849,7 @@ function MatchesContent() {
         <CobroDeLaPersona shift={shift} now={now} onChanged={async () => {
           await load({ silent: true });
         }} />
-        {!canceladoConPago && <ReviewBox shiftId={shift.id} />}
+        {!canceladoConPago && <ReviewBox shiftId={shift.id} cierraEl={shift.review_closes_at} />}
       </div>
     );
 

@@ -55,6 +55,16 @@ class ReviewModel(Base):
         DateTime(timezone=True), nullable=True
     )
     comment_hidden_by: Mapped[uuid.UUID | None] = mapped_column(GUID(), nullable=True)
+    # Publicación (`domain/plazo.py`): cuándo se le empezó a mostrar a quien
+    # la recibe. Sin valor: todavía no. Las de antes de la regla quedaron
+    # publicadas con su fecha de creación (migración 0091).
+    published_at: Mapped[datetime | None] = mapped_column(
+        DateTime(timezone=True), nullable=True
+    )
+    # Cierre del plazo para calificar ese turno: ese día se publica sola.
+    window_closes_at: Mapped[datetime | None] = mapped_column(
+        DateTime(timezone=True), nullable=True
+    )
 
     created_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), server_default=func.now(), nullable=False

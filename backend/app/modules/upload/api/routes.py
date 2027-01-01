@@ -6,6 +6,10 @@ negocio acá — es un endpoint chico que traduce una firma criptográfica
 `rate_limit.py` en `app/core/`, sólo que necesita ser alcanzable por HTTP
 (C.2(b), auditoría de producto 2026-08-10).
 
+Lo único que guarda es la anotación de cada subida de documento que firma
+(DNI, selfie y constancia): si nadie la envía a revisión, al día se borra
+sola (`verification/domain/unsent_uploads.py`).
+
 Cada firma tiene un tope por cuenta (por hora y por día; fotos, identidad, CV y
 constancia cuentan por separado): una firma no cuesta nada, pero cada una habilita una
 subida a Cloudinary, que sí tiene cupo. El tope se cuenta después del control
@@ -16,6 +20,7 @@ from enum import StrEnum
 from typing import Annotated
 
 from fastapi import APIRouter, Depends, HTTPException, Request, status
+from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.cloudinary import (
     CloudinaryNotConfiguredError,
@@ -23,6 +28,7 @@ from app.core.cloudinary import (
     sign_cv_upload,
     sign_image_upload,
 )
+from app.core.database import get_session
 from app.core.rate_limit import RateLimiter
 from app.modules.identity.api.dependencies import (
     get_current_user,
@@ -32,6 +38,7 @@ from app.modules.identity.api.dependencies import (
 from app.modules.identity.domain.entities import User
 from app.modules.identity.domain.value_objects import UserRole
 from app.modules.upload.api.schemas import SignedUploadResponse
+from app.modules.verification.infrastructure.unsent_uploads import record_signed_upload
 
 router = APIRouter(prefix="/uploads", tags=["uploads"])
 
@@ -61,6 +68,7 @@ _sign_business_document_daily_limit = RateLimiter(
 WorkerDep = Annotated[User, Depends(require_roles(UserRole.WORKER))]
 EmployerDep = Annotated[User, Depends(require_roles(UserRole.EMPLOYER))]
 UserDep = Annotated[User, Depends(get_current_user)]
+SessionDep = Annotated[AsyncSession, Depends(get_session)]
 
 
 class ImageKind(StrEnum):
@@ -103,7 +111,9 @@ async def sign_cv(current_user: WorkerDep, request: Request):
     response_model=SignedUploadResponse,
     summary="Firma para subir la constancia de AFIP del comercio (ADR-0013)",
 )
-async def sign_business_document(current_user: EmployerDep, request: Request):
+async def sign_business_document(
+    current_user: EmployerDep, request: Request, session: SessionDep
+):
     """Acotado al rol `employer`: el que sube una constancia de negocio es el
     dueño del comercio. Un trabajador que llame acá recibe 403 — no porque la
     firma sea secreta, sino porque cada rol usa la subida de su propio flujo
@@ -112,7 +122,7 @@ async def sign_business_document(current_user: EmployerDep, request: Request):
     _sign_business_document_hourly_limit.check(clave)
     _sign_business_document_daily_limit.check(clave)
     try:
-        return sign_business_document_upload()
+        signed = sign_business_document_upload()
     except CloudinaryNotConfiguredError as exc:
         raise HTTPException(
             status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
@@ -120,6 +130,10 @@ async def sign_business_document(current_user: EmployerDep, request: Request):
                 "La subida firmada de documentos no está configurada en este servidor"
             ),
         ) from exc
+    # Se anota antes de entregar la firma: si nadie envía la constancia a
+    # revisión, al día se borra sola.
+    await record_signed_upload(session, signed)
+    return signed
 
 
 @router.post(
@@ -127,7 +141,9 @@ async def sign_business_document(current_user: EmployerDep, request: Request):
     response_model=SignedUploadResponse,
     summary="Firma para subir una foto (perfil, portada o identidad) a Cloudinary",
 )
-async def sign_image(kind: ImageKind, current_user: UserDep, request: Request):
+async def sign_image(
+    kind: ImageKind, current_user: UserDep, request: Request, session: SessionDep
+):
     """Reemplaza al preset unsigned que viajaba en el código del navegador
     (auditoría de seguridad 2026-10-14). La foto, el logo y la portada llevan
     el nombre marcado para esta cuenta: el perfil sólo guarda las propias."""
@@ -141,9 +157,14 @@ async def sign_image(kind: ImageKind, current_user: UserDep, request: Request):
         _sign_image_hourly_limit.check(clave)
         _sign_image_daily_limit.check(clave)
     try:
-        return sign_image_upload(kind.value, current_user.id)
+        signed = sign_image_upload(kind.value, current_user.id)
     except CloudinaryNotConfiguredError as exc:
         raise HTTPException(
             status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
             detail="La subida de fotos no está configurada en este servidor",
         ) from exc
+    if kind is ImageKind.IDENTITY:
+        # El DNI y la selfie se anotan antes de entregar la firma: si nadie
+        # los envía a revisión, al día se borran solos.
+        await record_signed_upload(session, signed)
+    return signed

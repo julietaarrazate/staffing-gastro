@@ -25,10 +25,21 @@ class Review:
     # La administración ocultó el comentario. La nota sigue contando.
     comment_hidden_at: datetime | None = None
     comment_hidden_by: UUID | None = None
+    # Publicación (`domain/plazo.py`): cuándo se le empezó a mostrar a quien
+    # la recibe y a contar en su promedio. `None`: todavía no (falta que la
+    # otra parte califique o que cierre el plazo).
+    published_at: datetime | None = None
+    # Hasta cuándo se podía calificar ese turno: ese día se publica sola.
+    # `None` en las de antes de la regla, que ya estaban publicadas.
+    window_closes_at: datetime | None = None
 
     @property
     def comment_hidden(self) -> bool:
         return self.comment_hidden_at is not None
+
+    @property
+    def published(self) -> bool:
+        return self.published_at is not None
 
     def vista_por(self, user_id: UUID | None) -> "Review":
         """Como la ve esa persona (`None`: cualquiera). Un comentario oculto

@@ -14,6 +14,7 @@ from sqlalchemy import update
 from app.modules.review.domain.comment_policy import verificar_comentario
 from app.modules.review.domain.exceptions import CommentNotAllowedError
 from app.modules.review.infrastructure.models import ReviewModel
+from app.modules.review.infrastructure.publicacion import run_review_publication
 from tests.conftest import make_admin
 from tests.test_baja_y_exportacion import EXPORT
 from tests.test_review import _shift_at_status
@@ -90,7 +91,18 @@ async def _calificar(client: AsyncClient, turno: str, quien: dict, **cuerpo):
     return await client.post(f"{API}/reviews/shifts/{turno}", headers=quien, json=cuerpo)
 
 
-async def test_un_comentario_que_no_va_no_gasta_la_calificacion(client: AsyncClient):
+async def _cerrar_el_plazo(session_factory) -> None:
+    """Una reseña se le muestra a quien la recibe cuando califica la otra
+    parte o cuando cierra el plazo (`tests/test_resenas_publicacion.py`). Acá
+    hay una sola: se publica como al cierre."""
+    await run_review_publication(
+        sessions=session_factory, now=datetime(2027, 1, 1, tzinfo=UTC)
+    )
+
+
+async def test_un_comentario_que_no_va_no_gasta_la_calificacion(
+    client: AsyncClient, session_factory
+):
     turno, duenio, persona = await _pagado(client, "mod_a")
     frenada = await _calificar(client, turno, duenio, rating=2, comment="Su cel: 1123456789")
     assert frenada.status_code == 422
@@ -98,6 +110,7 @@ async def test_un_comentario_que_no_va_no_gasta_la_calificacion(client: AsyncCli
     assert "teléfono" in frenada.json()["detail"]["message"]
     # Lo corrige y la envía: la reseña es una sola por turno.
     assert (await _calificar(client, turno, duenio, rating=2, comment="Llegó tarde")).status_code == 201
+    await _cerrar_el_plazo(session_factory)
     [recibida] = (await client.get(f"{API}/reviews/received", headers=persona)).json()
     assert (recibida["rating"], recibida["comment"]) == (2, "Llegó tarde")
 
@@ -112,6 +125,7 @@ async def test_ocultar_deja_la_nota_y_saca_el_comentario_de_todos_lados(
 ):
     turno, duenio, persona = await _pagado(client, "mod_c")
     creada = (await _calificar(client, turno, duenio, rating=1, comment="Texto feo")).json()
+    await _cerrar_el_plazo(session_factory)
     admin = await make_admin(client, session_factory, ADMIN)
     de_la_persona = creada["reviewee_user_id"]
     perfil = (await client.get(f"{API}/workers/me/profile", headers=persona)).json()
@@ -127,7 +141,10 @@ async def test_ocultar_deja_la_nota_y_saca_el_comentario_de_todos_lados(
             "recibida": await comentarios("/reviews/received", persona),
             "en el turno, quien la recibió": await comentarios(f"/reviews/shifts/{turno}", persona),
             "en el turno, quien la escribió": await comentarios(f"/reviews/shifts/{turno}", duenio),
-            "panel": panel[0]["my_review"],
+            # Sin las fechas de publicación, que no tienen que ver con ocultar.
+            "panel": {
+                k: panel[0]["my_review"][k] for k in ("rating", "comment", "comment_hidden")
+            },
             "nota": (await client.get(f"{API}/workers/me/profile", headers=persona)).json()["rating"],
         }
 

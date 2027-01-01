@@ -115,15 +115,20 @@ async def test_review_updates_aggregate_rating_used_by_matching(client: AsyncCli
         json={"rating": 5},
     )
 
+    # Una reseña sola todavía no cuenta: se publica cuando califica la otra
+    # parte o cuando cierra el plazo (`tests/test_resenas_publicacion.py`).
     profile = await client.get("/api/v1/workers/me/profile", headers=worker_headers)
-    assert profile.json()["rating"] == 5.0
+    assert profile.json()["rating"] == 0.0
 
-    # El comercio también recibe su propia reputación calculada cuando lo califican.
+    # Con la del trabajador se publican las dos, y cada uno recibe su
+    # reputación calculada.
     await client.post(
         f"/api/v1/reviews/shifts/{shift_id}",
         headers=worker_headers,
         json={"rating": 3},
     )
+    profile = await client.get("/api/v1/workers/me/profile", headers=worker_headers)
+    assert profile.json()["rating"] == 5.0
     company_profile = await client.get(
         "/api/v1/companies/me/profile", headers=employer_headers
     )
@@ -242,6 +247,10 @@ async def test_received_reviews_listed_on_profile(client: AsyncClient):
         headers=employer_headers,
         json={"rating": 5, "comment": "Recomendado"},
     )
+    # Se publica cuando la otra parte también califica.
+    await client.post(
+        f"/api/v1/reviews/shifts/{shift_id}", headers=worker_headers, json={"rating": 5}
+    )
     received = await client.get("/api/v1/reviews/received", headers=worker_headers)
     assert received.status_code == 200
     assert len(received.json()) == 1
@@ -258,6 +267,10 @@ async def test_worker_public_reviews_visible_to_employer(client: AsyncClient):
         f"/api/v1/reviews/shifts/{shift_id}",
         headers=employer_headers,
         json={"rating": 4, "comment": "Puntual y prolijo"},
+    )
+    # Se publica cuando la otra parte también califica.
+    await client.post(
+        f"/api/v1/reviews/shifts/{shift_id}", headers=worker_headers, json={"rating": 5}
     )
 
     # Otro comercio cualquiera (autenticado) puede vetear al trabajador.

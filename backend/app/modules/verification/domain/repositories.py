@@ -12,6 +12,7 @@ from datetime import datetime
 from uuid import UUID
 
 from app.modules.verification.domain.entities import Claim, EvidenceFileDeletion
+from app.modules.verification.domain.unsent_uploads import PendingUpload
 from app.modules.verification.domain.value_objects import ClaimType, EvidenceFile
 
 
@@ -152,6 +153,47 @@ class EvidenceFileDeletionRepository(ABC):
     async def save_failure(self, deletion: EvidenceFileDeletion) -> None:
         """Guarda el intento fallido (`attempts`, `last_error`,
         `next_attempt_at`)."""
+
+
+class PendingUploadRepository(ABC):
+    """Las subidas que el servidor firmó y todavía nadie envió
+    (`domain/unsent_uploads.py`). Una fila vive como mucho un día: sale
+    cuando la subida se envía a revisión o cuando se manda a borrar."""
+
+    @abstractmethod
+    async def add(self, upload: PendingUpload) -> None:
+        """Anota una subida recién firmada."""
+
+    @abstractmethod
+    async def get_many(self, names: Sequence[str]) -> list[PendingUpload]:
+        """Las que siguen anotadas, de esos nombres."""
+
+    @abstractmethod
+    async def discard(self, names: Sequence[str]) -> None:
+        """Ya forman parte de un envío (o ya no hay nada que cuidar): se
+        dejan de seguir. No borra ningún archivo."""
+
+    @abstractmethod
+    async def already_released(self, public_ids: Sequence[str]) -> bool:
+        """¿Alguno de esos archivos ya se mandó a borrar?"""
+
+    @abstractmethod
+    async def list_due(self, now: datetime, limit: int = 100) -> list[PendingUpload]:
+        """Las que ya cumplieron su plazo sin enviarse, las más viejas primero."""
+
+    @abstractmethod
+    async def is_referenced(self, upload: PendingUpload) -> bool:
+        """¿Alguna evidencia guardada apunta a ese archivo? Si es así se
+        envió, aunque la fila haya quedado."""
+
+    @abstractmethod
+    async def release(self, upload: PendingUpload, now: datetime) -> None:
+        """Manda el archivo a la cola de borrado y deja de seguirlo, en el
+        mismo commit."""
+
+    @abstractmethod
+    async def next_delete_at(self) -> datetime | None:
+        """Cuándo vence la próxima, o None si no queda ninguna."""
 
 
 class EvidenceFileStorage(ABC):

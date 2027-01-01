@@ -4,13 +4,15 @@ from collections.abc import Sequence
 from datetime import datetime
 from uuid import UUID
 
-from sqlalchemy import func, or_, select, update
+from sqlalchemy import and_, func, or_, select, update
+from sqlalchemy.orm import aliased
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.modules.identity.infrastructure.cuentas_de_prueba import ids_de_cuentas_de_prueba
 from app.modules.review.domain.entities import Review
 from app.modules.review.domain.exceptions import DuplicateReviewError
+from app.modules.review.domain.plazo import REVIEW_WINDOW
 from app.modules.review.domain.repositories import ReviewRepository
 from app.modules.review.infrastructure.models import ReviewModel
 
@@ -35,6 +37,8 @@ def _to_entity(model: ReviewModel) -> Review:
         created_at=model.created_at,
         comment_hidden_at=model.comment_hidden_at,
         comment_hidden_by=model.comment_hidden_by,
+        published_at=model.published_at,
+        window_closes_at=model.window_closes_at,
     )
 
 
@@ -60,6 +64,8 @@ class SqlAlchemyReviewRepository(ReviewRepository):
             reviewee_user_id=review.reviewee_user_id,
             rating=review.rating,
             comment=review.comment,
+            published_at=review.published_at,
+            window_closes_at=review.window_closes_at,
         )
         self._session.add(model)
         try:
@@ -137,7 +143,11 @@ class SqlAlchemyReviewRepository(ReviewRepository):
     async def list_received_by_user(self, user_id: UUID) -> list[Review]:
         stmt = (
             select(ReviewModel)
-            .where(ReviewModel.reviewee_user_id == user_id, _cuenta_para_quien_la_recibe())
+            .where(
+                ReviewModel.reviewee_user_id == user_id,
+                ReviewModel.published_at.is_not(None),
+                _cuenta_para_quien_la_recibe(),
+            )
             .order_by(ReviewModel.created_at.desc())
         )
         result = await self._session.execute(stmt)
@@ -145,11 +155,59 @@ class SqlAlchemyReviewRepository(ReviewRepository):
 
     async def average_rating(self, user_id: UUID) -> float:
         stmt = select(func.avg(ReviewModel.rating)).where(
-            ReviewModel.reviewee_user_id == user_id, _cuenta_para_quien_la_recibe()
+            ReviewModel.reviewee_user_id == user_id,
+            ReviewModel.published_at.is_not(None),
+            _cuenta_para_quien_la_recibe(),
         )
         result = await self._session.execute(stmt)
         average = result.scalar_one()
         return float(average) if average is not None else 0.0
+
+    async def publish(self, review_id: UUID, at: datetime) -> bool:
+        result = await self._session.execute(
+            update(ReviewModel)
+            .where(ReviewModel.id == review_id, ReviewModel.published_at.is_(None))
+            .values(published_at=at)
+        )
+        await self._session.commit()
+        return result.rowcount == 1
+
+    async def list_due_for_publication(self, now: datetime) -> list[Review]:
+        otra = aliased(ReviewModel)
+        la_otra_parte_califico = (
+            select(otra.id)
+            .where(
+                otra.shift_id == ReviewModel.shift_id,
+                otra.reviewer_user_id == ReviewModel.reviewee_user_id,
+            )
+            .exists()
+        )
+        stmt = (
+            select(ReviewModel)
+            .where(
+                ReviewModel.published_at.is_(None),
+                or_(
+                    ReviewModel.window_closes_at <= now,
+                    # Una fila sin cierre: la guardó la versión anterior de
+                    # la app mientras se desplegaba esta. Se cuenta desde
+                    # que se escribió.
+                    and_(
+                        ReviewModel.window_closes_at.is_(None),
+                        ReviewModel.created_at <= now - REVIEW_WINDOW,
+                    ),
+                    la_otra_parte_califico,
+                ),
+            )
+            .order_by(ReviewModel.created_at)
+        )
+        result = await self._session.execute(stmt)
+        return [_to_entity(m) for m in result.scalars().all()]
+
+    async def next_window_close(self) -> datetime | None:
+        stmt = select(func.min(ReviewModel.window_closes_at)).where(
+            ReviewModel.published_at.is_(None)
+        )
+        return (await self._session.execute(stmt)).scalar_one_or_none()
 
     async def reviewee_ids_by_reviewer(self, reviewer_user_id: UUID) -> set[UUID]:
         stmt = select(ReviewModel.reviewee_user_id).where(

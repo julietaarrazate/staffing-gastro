@@ -24,6 +24,9 @@ from app.modules.verification.infrastructure.file_cleanup_job import (
 from app.modules.verification.infrastructure.repositories import (
     SqlAlchemyClaimRepository,
 )
+from app.modules.verification.infrastructure.unsent_uploads import (
+    SqlAlchemyPendingUploadRepository,
+)
 
 
 def get_evidence_file_storage() -> EvidenceFileStorage:
@@ -51,4 +54,5 @@ def get_verification_service(
         delete_files_later,
         # Sólo frena un turno si el sello hace falta para que la elijan.
         admin_alerts if settings.verificacion_obligatoria else None,
+        SqlAlchemyPendingUploadRepository(session),
     )

@@ -116,6 +116,7 @@ export default function ResenasDePersona({ userId, token, compu }: { userId: str
               </span>
               <span>{formatReviewDate(r.created_at)}</span>
               {r.comment_hidden && <Badge tone="neutral">Comentario oculto</Badge>}
+              {r.published_at === null && <Badge tone="neutral">Sin publicar todavía</Badge>}
             </div>
             {r.comment && (
               <div className="mt-1.5 flex flex-col items-start gap-2.5">

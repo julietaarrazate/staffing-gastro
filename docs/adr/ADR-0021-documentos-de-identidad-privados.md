@@ -201,11 +201,12 @@ cola) y lo borra el paso 2.
 
 ## Queda abierto
 
-- **Subidas que nunca se envían.** Si alguien sube su DNI y no envía el
-  formulario (o cambia la foto antes de enviar), el archivo queda en
-  Cloudinary sin que la base lo apunte. No hay un barrido periódico: listar
-  las carpetas usa la Admin API, que en el plan gratis tiene un tope por
-  hora. Volver a correr el script (es idempotente) los borra.
+- **Subidas que nunca se envían.** *Resuelto el 2026-12-29 para el DNI, la
+  selfie y la constancia: ver «Actualización 2026-12-29».* Si alguien sube su
+  DNI y no envía el formulario (o cambia la foto antes de enviar), el archivo
+  quedaba en Cloudinary sin que la base lo apuntara. Lo subido antes de esa
+  fecha se borra volviendo a correr el script (es idempotente). Sigue abierto
+  para el CV y las fotos de perfil que se suben y no se guardan.
 
 ## Actualización 2026-11-19: el CV también
 
@@ -448,3 +449,46 @@ pide (`is_image_upload_of`).
 Si se cambia el secreto de Cloudinary, las marcas viejas dejan de coincidir:
 esas imágenes pasan a tratarse como las de antes (siguen en su perfil y la baja
 las borra si nadie más las muestra).
+
+## Actualización 2026-12-29: lo que se sube y no se envía se borra solo
+
+**Pedido:** Abril, siguiendo la auditoría antes de la beta (A6 y N2).
+
+Las fotos del DNI, la selfie y la constancia suben al elegir el archivo,
+antes de «Enviar a revisión». Quien cambiaba la foto o cerraba la pantalla
+dejaba un documento guardado para siempre, sin nada en la base que lo
+apuntara.
+
+**Decisión.** El servidor anota cada subida de documento que firma
+(`identity_pending_uploads`: el nombre que él mismo eligió, la carpeta y la
+hora; sin dueño). Al enviarse a revisión, la fila sale. Si pasan **24 horas**
+sin enviarse, un chequeo del planificador manda el archivo a la cola de
+borrado que ya existe y la fila también sale. Un envío con archivos de más de
+23 horas, o que ya están en la cola de borrado, se rechaza (409
+`subida_vencida`) y la pantalla vuelve a pedirlos.
+
+**Por qué anotar y no listar.** La alternativa era hacer correr solo el
+script, que lista las carpetas del storage y borra lo que la base no apunta.
+Corriendo contra otra base con las mismas claves (una copia, una de pruebas)
+borraría los documentos de las verificaciones pendientes de producción. Con
+la anotación sólo se borra lo que esta misma base firmó, y no se gasta el
+tope por hora de la Admin API.
+
+**Detalles.**
+
+- El storage puede guardar el archivo con la carpeta adelante o sin ella,
+  según la cuenta: a la cola entran las dos formas, y la que no existe
+  contesta «no existe», que cuenta como borrada.
+- Antes de soltar un archivo, la pasada mira si alguna evidencia guardada lo
+  apunta. Si es así, sólo deja de seguirlo.
+- La hora de margen entre «ya no se acepta» (23 h) y «se borra» (24 h) evita
+  que un envío sobre la hora quede apuntando a un archivo borrado.
+- Si no se puede anotar, la firma no sale: no hay subidas de documento sin
+  seguir.
+- Código: `backend/app/modules/verification/domain/unsent_uploads.py`,
+  `infrastructure/unsent_uploads.py`, `UnsentUploadCleaner`
+  (`application/services.py`) y la migración 0092.
+
+**Queda abierto:** el CV y las fotos de perfil, logo y portada que se suben y
+no se guardan (se pueden sumar a la misma anotación); y lo subido antes de
+este cambio, que se limpia corriendo una vez más el script a mano.
