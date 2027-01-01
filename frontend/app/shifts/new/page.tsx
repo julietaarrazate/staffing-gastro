@@ -224,6 +224,9 @@ function NewShiftWizard({ empezarDeNuevo }: { empezarDeNuevo: () => void }) {
   // viene como el último publicado.
   const [deCero, setDeCero] = useState(false);
   const [puestoDeLaUltima, setPuestoDeLaUltima] = useState(false);
+  // Qué quedó puesto «como la última vez»: si el asistente no lo trae, el
+  // chequeo lo dice.
+  const deLaUltima = useRef<Set<CampoTurno>>(new Set());
   // Hay algo propio que guardar: lo que trajo la última vez, sin tocar nada,
   // no es un turno «a medio cargar».
   const propio = useRef(false);
@@ -375,12 +378,18 @@ function NewShiftWizard({ empezarDeNuevo }: { empezarDeNuevo: () => void }) {
     setDeCero(false);
     if (chequeo !== null) return;
     const libre = (c: CampoTurno) => !tocados.current.has(c);
+    const antes = partesDelTurno(ultimoPublicado);
     if (libre("position") && position === null) {
+      deLaUltima.current.add("position");
       setPosition(ultimoPublicado.position);
       setPuestoDeLaUltima(true);
     }
-    if (libre("payAmount") && payAmount === "") setPayAmount(pesosDesdeApi(ultimoPublicado.pay_amount));
-    const antes = partesDelTurno(ultimoPublicado);
+    if (libre("payAmount") && payAmount === "") {
+      deLaUltima.current.add("payAmount");
+      setPayAmount(pesosDesdeApi(ultimoPublicado.pay_amount));
+    }
+    if (libre("startAt") && !cuando.entra) deLaUltima.current.add("startAt");
+    if (libre("endAt") && !cuando.sale) deLaUltima.current.add("endAt");
     setCuando((c) => ({
       dia: c.dia,
       entra: libre("startAt") && !c.entra ? antes.entra : c.entra,
@@ -430,6 +439,7 @@ function NewShiftWizard({ empezarDeNuevo }: { empezarDeNuevo: () => void }) {
 
   function tocar(campo: CampoTurno) {
     tocados.current.add(campo);
+    deLaUltima.current.delete(campo);
     propio.current = true;
   }
 
@@ -563,7 +573,17 @@ function NewShiftWizard({ empezarDeNuevo }: { empezarDeNuevo: () => void }) {
     setMeal(v.meal);
     setUrgent(v.urgent);
     setDressCode(v.dressCode);
-    setChequeo({ supuestos: parsed.assumptions ?? [], aviso: parsed.aviso ?? null });
+    const trajo: [CampoTurno, string, boolean][] = [
+      ["position", "El puesto", parsed.position !== null],
+      ["payAmount", "El pago", Boolean(parsed.pay_amount)],
+      ["startAt", "La hora de entrada", Boolean(de.entra)],
+      ["endAt", "La hora de salida", Boolean(de.sale)],
+    ];
+    const heredados = trajo
+      .filter(([campo, , vino]) => !vino && deLaUltima.current.has(campo))
+      .map(([, que]) => `${que}: como la última vez.`);
+    trajo.forEach(([campo, , vino]) => vino && deLaUltima.current.delete(campo));
+    setChequeo({ supuestos: [...(parsed.assumptions ?? []), ...heredados], aviso: parsed.aviso ?? null });
     setConfirmado(false);
     setHoja(null);
 

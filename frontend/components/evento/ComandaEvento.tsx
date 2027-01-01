@@ -12,6 +12,7 @@ import { resolverHorario } from "@/lib/turno-horario";
 import { diaCompleto, diaDeSemana, sumarDias } from "@/lib/cuando";
 import { CuadroOficio } from "@/components/ui";
 import HojitaFecha from "@/components/turno/HojitaFecha";
+import { CuadroDelPuesto } from "@/components/turno/HojasDelTurno";
 
 const hora = (local: string) => formatShiftTime(localInputToArgentinaISO(local));
 
@@ -83,7 +84,7 @@ export default function ComandaEvento({
             const aviso = r.propio ? avisoDelPuesto(r.startAt, r.endAt, startAt, endAt) : null;
             return (
               <li key={r.key} className="flex flex-wrap items-center gap-x-2.5 py-1.5">
-                <CuadroOficio position={r.position} />
+                {unSoloTurno ? <CuadroDelPuesto puesto={r.position} /> : <CuadroOficio position={r.position} />}
                 <span className="min-w-[min(7rem,100%)] flex-1">
                   <span className="block break-words text-body-strong font-extrabold text-ink">
                     {unSoloTurno ? SKILL_LABELS[r.position] : `${r.count} × ${SKILL_LABELS[r.position]}`}
