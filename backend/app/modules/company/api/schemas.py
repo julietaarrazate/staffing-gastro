@@ -112,6 +112,10 @@ class PendingLocationsResponse(BaseModel):
     items: list[PendingLocationResponse]
 
 
+class PendingLocationsSummary(BaseModel):
+    total: int
+
+
 class ReviewedPlace(BaseModel):
     """Lo que quien revisa tenía a la vista. Si el comercio cambió el lugar
     mientras tanto, no se decide nada: se vuelve a mirar."""

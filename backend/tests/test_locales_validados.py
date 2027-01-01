@@ -354,6 +354,13 @@ async def test_la_cola_muestra_de_quien_es_y_si_el_negocio_esta_verificado(
     por_barrio = {item["city"]: item for item in cola["items"]}
     assert por_barrio["San Telmo"]["company_validated_locations"] == 1
 
+    # El número para el menú de administración, sin traer la cola.
+    resumen = await client.get(f"{API}/admin/locations/pending/summary", headers=admin)
+    assert resumen.status_code == 200, resumen.text
+    assert resumen.json() == {"total": 2}
+    de_comercio = await client.get(f"{API}/admin/locations/pending/summary", headers=verificado)
+    assert de_comercio.status_code == 403
+
 
 async def test_solo_la_administracion_ve_la_cola_y_decide(client: AsyncClient, session_factory):
     headers = await _comercio(client, session_factory, "no_admin@staffya.com")

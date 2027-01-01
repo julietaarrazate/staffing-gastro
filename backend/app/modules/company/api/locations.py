@@ -17,6 +17,7 @@ from app.modules.company.api.schemas import (
     CompanyLocationResponse,
     PendingLocationResponse,
     PendingLocationsResponse,
+    PendingLocationsSummary,
     RejectLocationInput,
     ReviewedPlace,
 )
@@ -213,6 +214,16 @@ async def list_pending_locations(
         total=await service.pending_count(),
         items=[_pending_response(item, verified) for item in items],
     )
+
+
+@admin_router.get(
+    "/pending/summary",
+    response_model=PendingLocationsSummary,
+    summary="Cuántos locales esperan validación (admin)",
+)
+async def pending_locations_summary(_admin: AdminDep, service: ServiceDep):
+    """El número para el menú y la portada de administración, sin traer la cola."""
+    return PendingLocationsSummary(total=await service.pending_count())
 
 
 @admin_router.post(
