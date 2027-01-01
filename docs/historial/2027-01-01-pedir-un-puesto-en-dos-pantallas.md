@@ -1,0 +1,9 @@
+# Pedir un puesto en dos pantallas, con el local elegido de la lista (#PR)
+
+**Pedido:** Abril (29/12/2026 y 1/1/2027; Julieta pidió lo mismo el 27/12): una sola forma de pedir, igual a la del evento.
+
+**Qué cambió:** «Publicar un turno» pasa de cuatro pantallas a dos, «El turno» y «Publicar». El día se toca en el almanaque (o «Hoy» y «Mañana»), con los días ya pedidos marcados por sector. Puesto, pago, horario y local son renglones que abren su hoja. Lo último que publicó viene puesto; si nunca publicó, los renglones invitan. «Seguir» dice qué falta y tocarlo lleva ahí. El lugar es un local del comercio (`location_id`, [ADR-0063](../adr/ADR-0063-locales-validados.md)): se elige entre los suyos o se carga ahí mismo. «Duplicar» con un turno a medio cargar pregunta antes de reemplazarlo. Código: `frontend/app/shifts/new/page.tsx`, `frontend/components/turno/`, `frontend/lib/pedir-turno.ts`, `AlmanaqueEvento` y `ComandaEvento` generalizados. Servidor: `GET /api/v1/shifts/publish-rules` (`backend/app/modules/shift/api/`), de sólo lectura, dice si se exige un local validado. Se borraron `PedidoTarjeta` y `ShiftDayHint`, que sólo usaba la pantalla anterior. La forma de publicar (borrador, reintento, no publicar dos veces) no cambió.
+
+**Por qué así:** las piezas son las del evento, para no tener dos formas de pedir. Si el pedido de la regla falla, la pantalla la da por apagada y decide el servidor al publicar. El rechazo del lugar se reconoce por el texto del mensaje, porque el servidor no manda un código. La pregunta de «Duplicar» usa `Modal` y no `ConfirmOverlay`, que es sólo el aviso de éxito.
+
+**Queda abierto:** prender la regla de locales validados y la parte C (evento en otro lugar). Llegar desde el asistente (`?ai=1`) sigue reemplazando un turno a medio cargar, como antes.

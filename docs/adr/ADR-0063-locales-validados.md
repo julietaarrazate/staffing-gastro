@@ -109,5 +109,5 @@ dirección libre sin pasar por un lugar guardado.
 | Parte | Qué trae | Estado |
 |---|---|---|
 | A | Locales (servidor), «Tus locales» en el perfil, «Para validar» en administración, la regla del turno detrás del interruptor | en construcción |
-| B | Pedir un puesto en dos pantallas, con el local elegido de la lista (dibujo 15) | pendiente |
+| B | Pedir un puesto en dos pantallas, con el local elegido de la lista (dibujo 15) | hecha (2027-01-01) |
 | C | Evento en otro lugar: nombre, revisión antes de salir y dirección exacta sólo para quien queda elegido (dibujo 16) | pendiente |
