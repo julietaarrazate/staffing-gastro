@@ -1,4 +1,4 @@
-# Locales validados: el servidor y las pantallas del perfil y de administración (sin PR todavía)
+# Locales validados: el servidor y las pantallas del perfil y de administración (PR #999)
 
 **Pedido:** Abril, auditoría antes de la beta (2026-12-29): «el comercio tiene que tener la
 dirección del comercio, no puede estar cambiando de dirección», «que cargue las diferentes
