@@ -152,3 +152,9 @@ class CompanyLocationRepository(ABC):
     @abstractmethod
     async def count_by_status(self, status: LocationStatus) -> int:
         """Cuántos locales hay en un estado (el número de la cola)."""
+
+    @abstractmethod
+    async def validated_count_by_company(self, company_ids: list[UUID]) -> dict[UUID, int]:
+        """Cuántos locales validados tiene cada comercio, en una consulta. El
+        que no tiene ninguno no viene. Lo mira quien revisa un local nuevo:
+        no es lo mismo el primero de un comercio que el tercero."""

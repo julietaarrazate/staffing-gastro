@@ -55,6 +55,8 @@ def upgrade() -> None:
         sa.Column(
             "updated_at", sa.DateTime(timezone=True), server_default=sa.func.now(), nullable=False
         ),
+        # Bloqueo optimista, como en `shifts` (ADR-0016).
+        sa.Column("version", sa.Integer(), server_default="1", nullable=False),
         sa.ForeignKeyConstraint(["company_id"], ["company_profiles.id"], ondelete="CASCADE"),
     )
     op.create_index("ix_company_locations_company_id", "company_locations", ["company_id"])
@@ -69,9 +71,7 @@ def upgrade() -> None:
         postgresql_where=sa.text("is_main"),
     )
 
-    op.add_column(
-        "shifts", sa.Column("location_id", postgresql.UUID(as_uuid=True), nullable=True)
-    )
+    op.add_column("shifts", sa.Column("location_id", postgresql.UUID(as_uuid=True), nullable=True))
     op.create_foreign_key(
         "fk_shifts_location_id_company_locations",
         "shifts",

@@ -7,12 +7,24 @@ podía citar a alguien en cualquier lugar.
 """
 
 from datetime import datetime, timedelta, timezone
-from uuid import uuid4
+from uuid import UUID, uuid4
 
 import pytest
 from httpx import AsyncClient
+from sqlalchemy import event
+from sqlalchemy.util import await_only
 
 from app.core.config import settings
+from app.modules.company.application.locations import sincronizar_local_principal
+from app.modules.company.domain.locations import (
+    CompanyLocation,
+    CompanyLocationChangedError,
+    LocationStatus,
+)
+from app.modules.company.infrastructure.location_repository import (
+    SqlAlchemyCompanyLocationRepository,
+)
+from app.modules.company.infrastructure.repositories import SqlAlchemyCompanyProfileRepository
 from app.modules.shift.domain.exceptions import ShiftPlaceNotAllowedError
 from app.modules.shift.domain.lugar import LocalDelComercio, Lugar, resolver_lugar
 from tests.conftest import auth_headers, confirm_email, make_admin, verificar_comercio
@@ -208,9 +220,7 @@ async def test_la_direccion_del_perfil_es_el_local_principal_en_revision(
 async def test_un_perfil_sin_direccion_completa_no_tiene_local(
     client: AsyncClient, session_factory
 ):
-    headers = await _comercio(
-        client, session_factory, "sin_direccion@staffya.com", city="Palermo"
-    )
+    headers = await _comercio(client, session_factory, "sin_direccion@staffya.com", city="Palermo")
     assert await _locales(client, headers) == []
 
 
@@ -278,9 +288,7 @@ async def test_sucursales_alta_edicion_y_borrado(client: AsyncClient, session_fa
         f"{API}/companies/me/locations/{principal['id']}", headers=headers
     )
     assert no_se_borra.status_code == 422
-    borrada = await client.delete(
-        f"{API}/companies/me/locations/{sucursal['id']}", headers=headers
-    )
+    borrada = await client.delete(f"{API}/companies/me/locations/{sucursal['id']}", headers=headers)
     assert borrada.status_code == 204
     assert [x["id"] for x in await _locales(client, headers)] == [principal["id"]]
 
@@ -321,7 +329,7 @@ async def test_el_local_de_otro_comercio_no_existe(client: AsyncClient, session_
 async def test_la_cola_muestra_de_quien_es_y_si_el_negocio_esta_verificado(
     client: AsyncClient, session_factory
 ):
-    await _comercio(client, session_factory, "verificado_cola@staffya.com")
+    verificado = await _comercio(client, session_factory, "verificado_cola@staffya.com")
     await _comercio(client, session_factory, "sin_verificar_cola@staffya.com", **CHACARITA)
     await verificar_comercio(session_factory, "verificado_cola@staffya.com")
     admin = await make_admin(client, session_factory, "admin_cola@staffya.com")
@@ -334,6 +342,17 @@ async def test_la_cola_muestra_de_quien_es_y_si_el_negocio_esta_verificado(
     assert por_barrio["Palermo"]["business_verified"] is True
     assert por_barrio["Chacarita"]["business_verified"] is False
     assert por_barrio["Palermo"]["company_name"] == "Bar Palermo"
+    assert por_barrio["Palermo"]["company_validated_locations"] == 0
+
+    # Con su primer local validado, la sucursal que carga después lo dice.
+    await _validar(client, admin, por_barrio["Palermo"])
+    sucursal = await client.post(
+        f"{API}/companies/me/locations", headers=verificado, json={"name": "Sur", **OTRO_LADO}
+    )
+    assert sucursal.status_code == 201, sucursal.text
+    cola = (await client.get(f"{API}/admin/locations/pending", headers=admin)).json()
+    por_barrio = {item["city"]: item for item in cola["items"]}
+    assert por_barrio["San Telmo"]["company_validated_locations"] == 1
 
 
 async def test_solo_la_administracion_ve_la_cola_y_decide(client: AsyncClient, session_factory):
@@ -430,6 +449,295 @@ async def test_si_el_comercio_cambio_el_lugar_mientras_se_revisaba_no_se_decide(
 
 
 # --- El turno ---
+
+
+# --- Lo que encontró la revisión: un local validado no se corre de a poco ----
+
+# Unos 28 metros hacia el sur por paso: menos que la tolerancia de «el mismo
+# lugar» (30 m).
+_PASO = 0.00025
+
+
+async def test_un_local_validado_no_se_corre_de_a_treinta_metros(
+    client: AsyncClient, session_factory, regla_prendida
+):
+    """Con el punto nuevo guardado en cada paso, la tolerancia se medía contra
+    el último y, de a 28 metros, el local validado terminaba a kilómetros sin
+    que nadie lo volviera a mirar. Ahora el punto validado no se mueve, y
+    apenas lo que llega deja de ser «el mismo lugar», el local vuelve a
+    revisión."""
+    headers = await _comercio(client, session_factory, "deriva@staffya.com")
+    admin = await make_admin(client, session_factory, "admin_deriva@staffya.com")
+    [local] = await _locales(client, headers)
+    await _validar(client, admin, local)
+
+    for paso in range(1, 41):
+        corrido = {**PALERMO, "latitude": PALERMO["latitude"] - _PASO * paso}
+        resp = await client.put(
+            f"{API}/companies/me/locations/{local['id']}",
+            headers=headers,
+            json={"name": local["name"], **corrido},
+        )
+        assert resp.status_code == 200, resp.text
+        guardado = resp.json()
+        # En ningún momento queda validado un punto que no es el que se validó.
+        if guardado["status"] == "validado":
+            assert guardado["latitude"] == PALERMO["latitude"], paso
+            assert guardado["longitude"] == PALERMO["longitude"], paso
+
+    [final] = await _locales(client, headers)
+    assert final["status"] == "en_revision"
+    # Y un turno no sale ahí hasta que alguien lo mire de nuevo.
+    turno = await client.post(
+        f"{API}/shifts", headers=headers, json=_turno(location_id=local["id"])
+    )
+    assert turno.status_code == 400, turno.text
+
+
+async def test_tampoco_se_corre_guardando_el_perfil(client: AsyncClient, session_factory):
+    headers = await _comercio(client, session_factory, "deriva_perfil@staffya.com")
+    admin = await make_admin(client, session_factory, "admin_deriva_perfil@staffya.com")
+    [local] = await _locales(client, headers)
+    await _validar(client, admin, local)
+
+    # Un paso: sigue validado, con el punto que se validó.
+    corrido = {**PALERMO, "latitude": PALERMO["latitude"] - _PASO}
+    resp = await client.put(
+        f"{API}/companies/me/profile", headers=headers, json={"name": "Bar Palermo", **corrido}
+    )
+    assert resp.status_code == 200, resp.text
+    [despues] = await _locales(client, headers)
+    assert despues["status"] == "validado"
+    assert despues["latitude"] == PALERMO["latitude"]
+
+    # Dos pasos ya no es «el mismo lugar»: vuelve a revisión.
+    corrido = {**PALERMO, "latitude": PALERMO["latitude"] - 2 * _PASO}
+    resp = await client.put(
+        f"{API}/companies/me/profile", headers=headers, json={"name": "Bar Palermo", **corrido}
+    )
+    assert resp.status_code == 200, resp.text
+    [despues] = await _locales(client, headers)
+    assert despues["status"] == "en_revision"
+
+
+async def test_un_rechazado_no_vuelve_solo_a_la_cola_por_guardar_el_perfil(
+    client: AsyncClient, session_factory
+):
+    headers = await _comercio(client, session_factory, "rechazado_quieto@staffya.com")
+    admin = await make_admin(client, session_factory, "admin_rechazado_quieto@staffya.com")
+    [local] = await _locales(client, headers)
+    rechazo = await client.post(
+        f"{API}/admin/locations/{local['id']}/reject",
+        headers=admin,
+        json={**_lugar(local), "reason": "No encontramos ese local en esa dirección."},
+    )
+    assert rechazo.status_code == 200, rechazo.text
+
+    # Cambia la descripción, no la dirección.
+    resp = await client.put(
+        f"{API}/companies/me/profile",
+        headers=headers,
+        json={"name": "Bar Palermo", "description": "Vermut y picadas.", **PALERMO},
+    )
+    assert resp.status_code == 200, resp.text
+    [despues] = await _locales(client, headers)
+    assert despues["status"] == "rechazado"
+
+
+# --- Lo que encontró la revisión: validar y mudar a la vez -------------------
+
+
+async def _local_principal(session_factory, email: str) -> tuple[UUID, UUID]:
+    """(id del comercio, id de su local principal)."""
+    from app.modules.identity.infrastructure.repositories import SqlAlchemyUserRepository
+
+    async with session_factory() as session:
+        user = await SqlAlchemyUserRepository(session).get_by_email(email)
+        perfil = await SqlAlchemyCompanyProfileRepository(session).get_by_user_id(user.id)
+        [local] = await SqlAlchemyCompanyLocationRepository(session).list_by_company(perfil.id)
+        return perfil.id, local.id
+
+
+def _justo_antes_de_escribir(session, otro_pedido) -> None:
+    """Mete otro pedido entre la lectura y la escritura de un guardado: la
+    ventana que sólo se abre con dos pedidos de verdad a la vez."""
+    pendiente = [otro_pedido]
+
+    @event.listens_for(session.sync_session, "before_flush")
+    def _meter(_session, _flush_context, _instances) -> None:
+        if pendiente:
+            await_only(pendiente.pop()())
+
+
+async def test_si_el_comercio_muda_el_local_mientras_lo_validan_no_queda_validado(
+    client: AsyncClient, session_factory
+):
+    """La administración ya leyó «Honduras 5000» y va a guardar «validado»;
+    en ese instante el comercio guarda «Defensa 900». El UPDATE de la
+    validación sólo escribe el estado (lo único que cambió para ella): sin la
+    versión, quedaba validada una dirección que nadie miró."""
+    headers = await _comercio(client, session_factory, "carrera_a@staffya.com")
+    _, local_id = await _local_principal(session_factory, "carrera_a@staffya.com")
+
+    async def el_comercio_se_muda() -> None:
+        async with session_factory() as otra:
+            repo = SqlAlchemyCompanyLocationRepository(otra)
+            local = await repo.get(local_id)
+            local.mudar(**OTRO_LADO)
+            await repo.update(local)
+
+    async with session_factory() as s_admin:
+        de_admin = SqlAlchemyCompanyLocationRepository(s_admin)
+        visto_por_admin = await de_admin.get(local_id)
+        visto_por_admin.validar(admin_id=uuid4(), now=datetime.now(timezone.utc))
+        _justo_antes_de_escribir(s_admin, el_comercio_se_muda)
+        with pytest.raises(CompanyLocationChangedError):
+            await de_admin.update(visto_por_admin)
+
+    [final] = await _locales(client, headers)
+    assert (final["status"], final["address"]) == ("en_revision", OTRO_LADO["address"])
+
+
+async def test_si_lo_validan_mientras_el_comercio_lo_edita_no_queda_validado_lo_nuevo(
+    client: AsyncClient, session_factory
+):
+    """Al revés: el comercio ya leyó su local en revisión y va a guardar la
+    mudanza; en ese instante la administración lo valida. Para el guardado del
+    comercio el estado «no cambió» (era y sigue «en revisión») y no lo manda:
+    sin la versión, quedaba la dirección nueva como validada."""
+    headers = await _comercio(client, session_factory, "carrera_b@staffya.com")
+    _, local_id = await _local_principal(session_factory, "carrera_b@staffya.com")
+
+    async def la_administracion_valida() -> None:
+        async with session_factory() as otra:
+            repo = SqlAlchemyCompanyLocationRepository(otra)
+            local = await repo.get(local_id)
+            local.validar(admin_id=uuid4(), now=datetime.now(timezone.utc))
+            await repo.update(local)
+
+    async with session_factory() as s_comercio:
+        del_comercio = SqlAlchemyCompanyLocationRepository(s_comercio)
+        el_del_comercio = await del_comercio.get(local_id)
+        el_del_comercio.mudar(**OTRO_LADO)
+        _justo_antes_de_escribir(s_comercio, la_administracion_valida)
+        with pytest.raises(CompanyLocationChangedError):
+            await del_comercio.update(el_del_comercio)
+
+    [final] = await _locales(client, headers)
+    assert (final["status"], final["address"]) == ("validado", PALERMO["address"])
+
+
+async def test_una_validacion_con_una_lectura_vieja_no_pisa_la_mudanza(
+    client: AsyncClient, session_factory
+):
+    """La ventana grande: la administración leyó, el comercio mudó el local y
+    recién después ella guardó. Antes se guardaba lo que ella había leído y
+    la mudanza se perdía sin aviso."""
+    headers = await _comercio(client, session_factory, "carrera_c@staffya.com")
+    _, local_id = await _local_principal(session_factory, "carrera_c@staffya.com")
+
+    async with session_factory() as s_admin, session_factory() as s_comercio:
+        de_admin = SqlAlchemyCompanyLocationRepository(s_admin)
+        del_comercio = SqlAlchemyCompanyLocationRepository(s_comercio)
+        visto_por_admin = await de_admin.get(local_id)
+        el_del_comercio = await del_comercio.get(local_id)
+
+        el_del_comercio.mudar(**OTRO_LADO)
+        await del_comercio.update(el_del_comercio)
+
+        visto_por_admin.validar(admin_id=uuid4(), now=datetime.now(timezone.utc))
+        with pytest.raises(CompanyLocationChangedError):
+            await de_admin.update(visto_por_admin)
+
+    [final] = await _locales(client, headers)
+    assert (final["status"], final["address"]) == ("en_revision", OTRO_LADO["address"])
+
+
+class _RepoConAlguienEnElMedio(SqlAlchemyCompanyLocationRepository):
+    """Justo antes del primer guardado, otro pedido hace lo suyo."""
+
+    def __init__(self, session, en_el_medio) -> None:
+        super().__init__(session)
+        self._en_el_medio = en_el_medio
+
+    async def _una_vez(self) -> None:
+        if self._en_el_medio is not None:
+            en_el_medio, self._en_el_medio = self._en_el_medio, None
+            await en_el_medio()
+
+    async def add(self, location: CompanyLocation) -> CompanyLocation:
+        await self._una_vez()
+        return await super().add(location)
+
+    async def update(self, location: CompanyLocation) -> CompanyLocation:
+        await self._una_vez()
+        return await super().update(location)
+
+
+async def test_guardar_el_perfil_justo_cuando_lo_validan_vuelve_a_mirar_y_no_pisa(
+    client: AsyncClient, session_factory
+):
+    """El comercio guarda el perfil con otra dirección en el mismo momento en
+    que la administración valida la anterior. El guardado vuelve a leer: el
+    local queda con la dirección nueva y en revisión, nunca validado."""
+    headers = await _comercio(client, session_factory, "carrera_perfil@staffya.com")
+    comercio_id, local_id = await _local_principal(session_factory, "carrera_perfil@staffya.com")
+
+    async def la_administracion_valida() -> None:
+        async with session_factory() as otra:
+            repo = SqlAlchemyCompanyLocationRepository(otra)
+            local = await repo.get(local_id)
+            local.validar(admin_id=uuid4(), now=datetime.now(timezone.utc))
+            await repo.update(local)
+
+    async with session_factory() as session:
+        perfil = await SqlAlchemyCompanyProfileRepository(session).get_by_id(comercio_id)
+        perfil.address, perfil.city = OTRO_LADO["address"], OTRO_LADO["city"]
+        perfil.latitude, perfil.longitude = OTRO_LADO["latitude"], OTRO_LADO["longitude"]
+        await sincronizar_local_principal(
+            _RepoConAlguienEnElMedio(session, la_administracion_valida), perfil
+        )
+
+    [final] = await _locales(client, headers)
+    assert final["status"] == "en_revision"
+    assert final["address"] == OTRO_LADO["address"]
+
+
+async def test_dos_guardados_a_la_vez_no_rompen_ni_dejan_dos_principales(
+    client: AsyncClient, session_factory
+):
+    """Un comercio que todavía no tenía local principal y dos «Guardar» a la
+    vez: los dos leen que no hay principal y el segundo chocaba con el índice
+    único (un error de la base, sin atajar). Ahora vuelve a leer y usa el que
+    ya está."""
+    headers = await auth_headers(client, "employer", "doble_guardar@staffya.com")
+    creado = await client.post(
+        f"{API}/companies/me/profile", headers=headers, json={"name": "Bar sin dirección"}
+    )
+    assert creado.status_code == 201, creado.text
+    assert await _locales(client, headers) == []
+    comercio_id = UUID(creado.json()["id"])
+
+    async def el_otro_guardar() -> None:
+        async with session_factory() as otra:
+            await SqlAlchemyCompanyLocationRepository(otra).add(
+                CompanyLocation(company_id=comercio_id, name="Palermo", is_main=True, **PALERMO)
+            )
+
+    async with session_factory() as session:
+        perfil = await SqlAlchemyCompanyProfileRepository(session).get_by_id(comercio_id)
+        perfil.address, perfil.city = PALERMO["address"], PALERMO["city"]
+        perfil.latitude, perfil.longitude = PALERMO["latitude"], PALERMO["longitude"]
+        local = await sincronizar_local_principal(
+            _RepoConAlguienEnElMedio(session, el_otro_guardar), perfil
+        )
+    assert local is not None and local.status is LocationStatus.EN_REVISION
+
+    locales = await _locales(client, headers)
+    assert [(loc["is_main"], loc["address"]) for loc in locales] == [(True, PALERMO["address"])]
+
+
+# --- La regla del turno ------------------------------------------------------
 
 
 async def _comercio_validado(client: AsyncClient, session_factory, email: str) -> tuple:

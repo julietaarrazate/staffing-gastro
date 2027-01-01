@@ -33,6 +33,10 @@ class LocationData:
 # Dirección, barrio, latitud y longitud que quien revisa tenía a la vista.
 ReviewedPlace = tuple[str, str, float, float]
 
+# Cuántas veces se vuelve a leer y a decidir cuando otro pedido cambió el
+# local en el medio.
+_REINTENTOS = 3
+
 
 @dataclass(frozen=True)
 class PendingLocation:
@@ -42,6 +46,8 @@ class PendingLocation:
     location: CompanyLocation
     company_name: str
     company_user_id: UUID
+    # Cuántos locales ya tiene validados ese comercio (sin contar éste).
+    validated_locations: int = 0
 
 
 async def sincronizar_local_principal(
@@ -62,30 +68,46 @@ async def sincronizar_local_principal(
         and profile.longitude is not None
     ):
         return None
-    existentes = await locations.list_by_company(profile.id)
-    principal = next((local for local in existentes if local.is_main), None)
-    if principal is None:
-        return await locations.add(
-            CompanyLocation(
-                company_id=profile.id,
-                name=profile.city.strip()[:MAX_NOMBRE],
-                address=profile.address,
-                city=profile.city,
-                latitude=profile.latitude,
-                longitude=profile.longitude,
-                is_main=True,
-            )
-        )
-    antes = (principal.address, principal.city, principal.latitude, principal.longitude)
-    principal.mudar(
-        address=profile.address,
-        city=profile.city,
-        latitude=profile.latitude,
-        longitude=profile.longitude,
-    )
-    if antes == (principal.address, principal.city, principal.latitude, principal.longitude):
-        return principal
-    return await locations.update(principal)
+    # Si otro pedido tocó el principal en el medio (dos «Guardar» seguidos, o la
+    # administración que justo lo validó), se vuelve a leer y se decide de
+    # nuevo sobre lo que hay: no se pisa una validación ni se crea un segundo
+    # principal.
+    for _intento in range(_REINTENTOS):
+        existentes = await locations.list_by_company(profile.id)
+        principal = next((local for local in existentes if local.is_main), None)
+        try:
+            if principal is None:
+                return await locations.add(
+                    CompanyLocation(
+                        company_id=profile.id,
+                        name=profile.city.strip()[:MAX_NOMBRE],
+                        address=profile.address,
+                        city=profile.city,
+                        latitude=profile.latitude,
+                        longitude=profile.longitude,
+                        is_main=True,
+                    )
+                )
+            lugar = {
+                "address": profile.address,
+                "city": profile.city,
+                "latitude": profile.latitude,
+                "longitude": profile.longitude,
+            }
+            # Guardar el perfil sin tocar la dirección no mueve el local: uno
+            # rechazado no vuelve solo a la cola por cambiar la descripción.
+            if principal.esta_exactamente_en(**lugar):
+                return principal
+            antes = (principal.latitude, principal.longitude, principal.status)
+            principal.mudar(**lugar)
+            # Un local validado al que le corrieron el punto unos metros queda
+            # como se validó: no hay nada que guardar.
+            if antes == (principal.latitude, principal.longitude, principal.status):
+                return principal
+            return await locations.update(principal)
+        except CompanyLocationChangedError:
+            continue
+    raise CompanyLocationChangedError(str(profile.id))
 
 
 class CompanyLocationService:
@@ -124,35 +146,43 @@ class CompanyLocationService:
 
     async def add(self, user_id: UUID, data: LocationData) -> CompanyLocation:
         profile = await self._profile(user_id)
-        existentes = await self._locations.list_by_company(profile.id)
-        if len(existentes) >= MAX_LOCALES_POR_COMERCIO:
-            raise CompanyLocationNotAllowedError(
-                f"Podés cargar hasta {MAX_LOCALES_POR_COMERCIO} locales. "
-                "Si necesitás más, escribinos desde Soporte."
-            )
-        for otro in existentes:
-            if otro.es_el_mismo_lugar(
+        # Dos pedidos a la vez cargando el primer local: el segundo choca con
+        # «un solo principal por comercio», vuelve a leer y entra como sucursal
+        # (o se rechaza por repetido, si era el mismo lugar).
+        for _intento in range(_REINTENTOS):
+            existentes = await self._locations.list_by_company(profile.id)
+            if len(existentes) >= MAX_LOCALES_POR_COMERCIO:
+                raise CompanyLocationNotAllowedError(
+                    f"Podés cargar hasta {MAX_LOCALES_POR_COMERCIO} locales. "
+                    "Si necesitás más, escribinos desde Soporte."
+                )
+            for otro in existentes:
+                if otro.es_el_mismo_lugar(
+                    address=data.address,
+                    city=data.city,
+                    latitude=data.latitude,
+                    longitude=data.longitude,
+                ):
+                    raise CompanyLocationNotAllowedError(
+                        f"Ya tenés cargado ese lugar: es «{otro.name}»."
+                    )
+            location = CompanyLocation(
+                company_id=profile.id,
+                name=data.name,
                 address=data.address,
                 city=data.city,
                 latitude=data.latitude,
                 longitude=data.longitude,
-            ):
-                raise CompanyLocationNotAllowedError(
-                    f"Ya tenés cargado ese lugar: es «{otro.name}»."
-                )
-        location = CompanyLocation(
-            company_id=profile.id,
-            name=data.name,
-            address=data.address,
-            city=data.city,
-            latitude=data.latitude,
-            longitude=data.longitude,
-            # El primero que se carga es el principal.
-            is_main=not any(otro.is_main for otro in existentes),
-        )
-        saved = await self._locations.add(location)
-        await self._llevar_al_perfil(profile, saved)
-        return saved
+                # El primero que se carga es el principal.
+                is_main=not any(otro.is_main for otro in existentes),
+            )
+            try:
+                saved = await self._locations.add(location)
+            except CompanyLocationChangedError:
+                continue
+            await self._llevar_al_perfil(profile, saved)
+            return saved
+        raise CompanyLocationChangedError(str(profile.id))
 
     async def edit(self, user_id: UUID, location_id: UUID, data: LocationData) -> CompanyLocation:
         profile = await self._profile(user_id)
@@ -181,14 +211,15 @@ class CompanyLocationService:
 
     async def pending(self, *, limit: int = 200) -> list[PendingLocation]:
         en_revision = await self._locations.list_by_status(LocationStatus.EN_REVISION, limit=limit)
-        perfiles = await self._profiles.list_by_ids(
-            list({local.company_id for local in en_revision})
-        )
+        comercios = list({local.company_id for local in en_revision})
+        perfiles = await self._profiles.list_by_ids(comercios)
+        validados = await self._locations.validated_count_by_company(comercios)
         return [
             PendingLocation(
                 location=local,
                 company_name=perfiles[local.company_id].name,
                 company_user_id=perfiles[local.company_id].user_id,
+                validated_locations=validados.get(local.company_id, 0),
             )
             for local in en_revision
             if local.company_id in perfiles

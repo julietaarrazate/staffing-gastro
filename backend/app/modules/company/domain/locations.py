@@ -48,8 +48,9 @@ class CompanyLocationNotAllowedError(CompanyLocationError):
 
 
 class CompanyLocationChangedError(CompanyLocationError):
-    """El comercio cambió el lugar mientras alguien lo revisaba: lo que se
-    iba a decidir era sobre otra dirección."""
+    """El local cambió desde que se leyó: el comercio lo mudó mientras alguien
+    lo revisaba (lo que se iba a decidir era sobre otra dirección), o la
+    administración lo decidió mientras el comercio lo editaba. No se pisa."""
 
 
 def _texto(valor: str) -> str:
@@ -78,6 +79,10 @@ class CompanyLocation:
     id: UUID = field(default_factory=uuid4)
     created_at: datetime | None = None
     updated_at: datetime | None = None
+    # Con qué versión se leyó. El guardado la compara con la de la base: si
+    # alguien lo cambió en el medio (el comercio lo mudó mientras lo
+    # validaban, o al revés), no se pisa (como en los turnos, ADR-0016).
+    version: int = 1
 
     def __post_init__(self) -> None:
         self.name = _limpio(self.name)
@@ -100,6 +105,17 @@ class CompanyLocation:
             return False
         return haversine_km(self.latitude, self.longitude, latitude, longitude) <= _MISMO_PUNTO_KM
 
+    def esta_exactamente_en(
+        self, *, address: str, city: str, latitude: float, longitude: float
+    ) -> bool:
+        """El lugar guardado es ése, sin ninguna diferencia (ni de metros)."""
+        return (_limpio(address), _limpio(city), latitude, longitude) == (
+            self.address,
+            self.city,
+            self.latitude,
+            self.longitude,
+        )
+
     def renombrar(self, name: str) -> None:
         name = _limpio(name)
         if not name:
@@ -110,16 +126,25 @@ class CompanyLocation:
         """Cambia el lugar. Devuelve si volvió a revisión (o sea, si era otro
         lugar). Un local rechazado que se corrige también vuelve a revisión,
         aunque sólo le hayan movido el punto unos metros: alguien tiene que
-        mirarlo de nuevo."""
+        mirarlo de nuevo.
+
+        **Un local validado no se corre de a poco.** Si lo que llega es «el
+        mismo lugar» (misma dirección y el punto a metros), queda guardado lo
+        que se validó, letra por letra y con su punto. Si se guardara el punto
+        nuevo, la tolerancia se mediría cada vez contra el último y, de a
+        treinta metros, un local validado terminaría a kilómetros sin que
+        nadie lo volviera a mirar."""
         address, city = _limpio(address), _limpio(city)
         if not address or not city:
             raise CompanyLocationNotAllowedError("Al local le falta la dirección o el barrio.")
         mismo = self.es_el_mismo_lugar(
             address=address, city=city, latitude=latitude, longitude=longitude
         )
+        if mismo and self.status == LocationStatus.VALIDADO:
+            return False
         self.address, self.city = address, city
         self.latitude, self.longitude = latitude, longitude
-        if mismo and self.status != LocationStatus.RECHAZADO:
+        if mismo and self.status == LocationStatus.EN_REVISION:
             return False
         self.status = LocationStatus.EN_REVISION
         self.rejection_reason = None

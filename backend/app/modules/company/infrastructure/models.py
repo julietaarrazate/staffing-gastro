@@ -86,6 +86,12 @@ class CompanyLocationModel(Base):
     updated_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), server_default=func.now(), onupdate=func.now(), nullable=False
     )
+    # Bloqueo optimista, como en `shifts` (ADR-0016): SQLAlchemy la sube en
+    # cada UPDATE y lo condiciona a la versión cargada (`WHERE version = n`).
+    # Sin esto, validar y mudar a la vez dejaba validado un lugar que nadie vio.
+    version: Mapped[int] = mapped_column(Integer, nullable=False, server_default="1")
+
+    __mapper_args__ = {"version_id_col": version}
 
     __table_args__ = (
         Index("ix_company_locations_company_id", "company_id"),

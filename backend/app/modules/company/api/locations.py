@@ -57,6 +57,12 @@ _NO_PROFILE = HTTPException(
     status_code=status.HTTP_404_NOT_FOUND, detail="Todavía no creaste tu perfil de comercio"
 )
 LOCATION_CHANGED_DETAIL = "El comercio cambió el lugar mientras revisabas. Miralo de nuevo."
+# Lo mismo, del lado del comercio: alguien (otra pestaña, o la revisión de
+# Oído) tocó el local mientras lo guardaba. No se pisa; se vuelve a abrir.
+_CAMBIO_MIENTRAS_TANTO = HTTPException(
+    status_code=status.HTTP_409_CONFLICT,
+    detail="Tu local cambió mientras lo guardabas. Volvé a abrirlo y probá de nuevo.",
+)
 
 
 def _to_data(payload: CompanyLocationInput) -> LocationData:
@@ -97,6 +103,8 @@ async def add_my_location(
         return await service.add(current_user.id, _to_data(payload))
     except CompanyProfileNotFoundError as exc:
         raise _NO_PROFILE from exc
+    except CompanyLocationChangedError as exc:
+        raise _CAMBIO_MIENTRAS_TANTO from exc
     except CompanyLocationNotAllowedError as exc:
         raise _unprocessable(exc) from exc
 
@@ -118,6 +126,8 @@ async def edit_my_location(
         raise _NO_PROFILE from exc
     except CompanyLocationNotFoundError as exc:
         raise _NOT_FOUND from exc
+    except CompanyLocationChangedError as exc:
+        raise _CAMBIO_MIENTRAS_TANTO from exc
     except CompanyLocationNotAllowedError as exc:
         raise _unprocessable(exc) from exc
 
@@ -150,6 +160,7 @@ def _pending_response(item: PendingLocation, verified: set[UUID]) -> PendingLoca
         company_user_id=item.company_user_id,
         company_name=item.company_name,
         business_verified=item.company_user_id in verified,
+        company_validated_locations=item.validated_locations,
         name=local.name,
         address=local.address,
         city=local.city,

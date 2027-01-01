@@ -24,6 +24,7 @@ from app.modules.company.domain.exceptions import (
     CompanyProfileNotFoundError,
     ImageNotAcceptedError,
 )
+from app.modules.company.domain.locations import CompanyLocationChangedError
 from app.modules.identity.api.dependencies import get_current_user, require_roles
 from app.modules.identity.domain.entities import User
 from app.modules.identity.domain.repositories import UserRepository
@@ -31,6 +32,12 @@ from app.modules.identity.domain.value_objects import UserRole
 
 _IMAGE_NOT_ACCEPTED = HTTPException(
     status_code=422, detail=MENSAJE_IMAGEN_NO_ACEPTADA
+)
+# El perfil se guardó, pero su local principal cambió en el mismo momento
+# (otra pestaña, o la revisión de Oído) y no se pisa (ADR-0063).
+_LOCAL_CAMBIO = HTTPException(
+    status_code=409,
+    detail="Tu local cambió mientras guardabas. Volvé a abrir tu perfil y probá de nuevo.",
 )
 
 router = APIRouter(prefix="/companies", tags=["companies"])
@@ -95,6 +102,8 @@ async def create_my_profile(
         profile = await service.create_profile(current_user.id, _to_data(payload))
     except ImageNotAcceptedError as exc:
         raise _IMAGE_NOT_ACCEPTED from exc
+    except CompanyLocationChangedError as exc:
+        raise _LOCAL_CAMBIO from exc
     except CompanyProfileAlreadyExistsError as exc:
         raise HTTPException(
             status_code=status.HTTP_409_CONFLICT,
@@ -131,6 +140,8 @@ async def update_my_profile(
         profile = await service.update_profile(current_user.id, _to_data(payload))
     except ImageNotAcceptedError as exc:
         raise _IMAGE_NOT_ACCEPTED from exc
+    except CompanyLocationChangedError as exc:
+        raise _LOCAL_CAMBIO from exc
     except CompanyProfileNotFoundError as exc:
         raise HTTPException(
             status_code=status.HTTP_404_NOT_FOUND,

@@ -3,9 +3,16 @@
 from uuid import UUID
 
 from sqlalchemy import delete, func, select
+from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
+from sqlalchemy.orm.exc import StaleDataError
 
-from app.modules.company.domain.locations import CompanyLocation, LocationStatus
+from app.modules.company.domain.locations import (
+    CompanyLocation,
+    CompanyLocationChangedError,
+    CompanyLocationNotFoundError,
+    LocationStatus,
+)
 from app.modules.company.domain.repositories import CompanyLocationRepository
 from app.modules.company.infrastructure.models import CompanyLocationModel
 
@@ -26,6 +33,7 @@ def _to_entity(model: CompanyLocationModel) -> CompanyLocation:
         reviewed_by=model.reviewed_by,
         created_at=model.created_at,
         updated_at=model.updated_at,
+        version=model.version,
     )
 
 
@@ -47,20 +55,40 @@ class SqlAlchemyCompanyLocationRepository(CompanyLocationRepository):
         self._session = session
 
     async def add(self, location: CompanyLocation) -> CompanyLocation:
+        """Guarda un local nuevo. Si choca con lo que ya hay (dos pedidos a la
+        vez creando el principal del mismo comercio: el índice único deja
+        pasar uno solo), avisa con `CompanyLocationChangedError` para que quien
+        llama vuelva a leer, en vez de romper con un error de la base."""
         model = CompanyLocationModel(id=location.id, company_id=location.company_id)
         _apply(model, location)
         self._session.add(model)
-        await self._session.commit()
+        try:
+            await self._session.commit()
+        except IntegrityError as exc:
+            await self._session.rollback()
+            raise CompanyLocationChangedError(str(location.id)) from exc
         await self._session.refresh(model)
         return _to_entity(model)
 
     async def update(self, location: CompanyLocation) -> CompanyLocation:
-        model = await self._session.get(CompanyLocationModel, location.id)
+        """Guarda el local sólo si nadie lo cambió desde que se leyó. Dos
+        chequeos, como en los turnos (ADR-0016): la versión leída ahora contra
+        la que trae la entidad, y el `WHERE version = n` del UPDATE para la
+        ventana chica que queda hasta el commit. Sin esto, validar y mudar a
+        la vez dejaba como validado un lugar que nadie había mirado."""
+        model = await self._session.get(CompanyLocationModel, location.id, populate_existing=True)
         if model is None:
-            raise ValueError("El local no existe")
+            raise CompanyLocationNotFoundError(str(location.id))
+        if model.version != location.version:
+            raise CompanyLocationChangedError(str(location.id))
         _apply(model, location)
-        await self._session.commit()
+        try:
+            await self._session.commit()
+        except StaleDataError as exc:
+            await self._session.rollback()
+            raise CompanyLocationChangedError(str(location.id)) from exc
         await self._session.refresh(model)
+        location.version = model.version
         return _to_entity(model)
 
     async def delete(self, location_id: UUID) -> None:
@@ -104,3 +132,17 @@ class SqlAlchemyCompanyLocationRepository(CompanyLocationRepository):
         )
         result = await self._session.execute(stmt)
         return int(result.scalar_one())
+
+    async def validated_count_by_company(self, company_ids: list[UUID]) -> dict[UUID, int]:
+        if not company_ids:
+            return {}
+        stmt = (
+            select(CompanyLocationModel.company_id, func.count(CompanyLocationModel.id))
+            .where(
+                CompanyLocationModel.company_id.in_(company_ids),
+                CompanyLocationModel.status == LocationStatus.VALIDADO.value,
+            )
+            .group_by(CompanyLocationModel.company_id)
+        )
+        result = await self._session.execute(stmt)
+        return {company_id: int(total) for company_id, total in result.all()}

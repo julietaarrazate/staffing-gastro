@@ -103,9 +103,7 @@ def _reconocer(locales: list[LocalDelComercio], pedido: Lugar) -> LocalDelComerc
     return None
 
 
-def resolver_lugar(
-    locales: list[LocalDelComercio], pedido: Lugar, *, obligatorio: bool
-) -> Lugar:
+def resolver_lugar(locales: list[LocalDelComercio], pedido: Lugar, *, obligatorio: bool) -> Lugar:
     """Dónde se hace el turno, según lo que pidió el comercio.
 
     - Con `location_id`: tiene que ser un local suyo (ajeno o inexistente es

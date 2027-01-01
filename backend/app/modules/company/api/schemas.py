@@ -94,6 +94,9 @@ class PendingLocationResponse(BaseModel):
     # Negocio verificado (constancia revisada, ADR-0013). Un local de un
     # negocio sin verificar se mira con más cuidado.
     business_verified: bool
+    # Cuántos locales ya tiene validados ese comercio: el primero se mira con
+    # más cuidado que el tercero.
+    company_validated_locations: int = 0
     name: str
     address: str
     city: str
