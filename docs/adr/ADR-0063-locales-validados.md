@@ -43,8 +43,10 @@ dirección libre sin pasar por un lugar guardado.
    documentos nuevos. Puede rechazar, con un motivo que el comercio lee; al corregirlo, el
    local vuelve a la cola. **Se decide sobre lo que se vio:** el pedido de validar o rechazar
    lleva la dirección y el punto que quien revisa tenía a la vista, y si el comercio los
-   cambió mientras tanto no se decide nada. *(Decisión de quien coordina.)* La decisión se le
-   avisa al comercio en la app.
+   cambió mientras tanto no se decide nada. Y el local lleva un número de versión, como los
+   turnos ([ADR-0016](./ADR-0016-bloqueo-optimista-del-turno.md)): si el comercio lo muda en el
+   mismo instante en que lo validan (o al revés), el segundo guardado no pisa al primero.
+   *(Decisión de quien coordina.)* La decisión se le avisa al comercio en la app.
 3. **Un local nuevo, o uno al que le cambian la dirección o el punto, queda en revisión.**
    Cambiarle el nombre no. Los turnos ya publicados no cambian: llevan copiada la dirección
    con la que salieron.
@@ -54,8 +56,11 @@ dirección libre sin pasar por un lugar guardado.
 5. **El local principal es la dirección del perfil.** Para que todo lo que hoy lee la
    dirección del comercio siga andando (mapa, «cerca», ficha pública), el primer local y la
    dirección del perfil son el mismo dato: cambiar uno cambia el otro, y manda a revisión.
-   El principal no se borra (se muda). Hay un tope técnico de 20 locales por comercio, para
-   que una cuenta no llene la cola; no es un tope comercial. *(Decisión de quien coordina.)*
+   El principal no se borra (se muda). **Un local validado no se corre de a poco:** si lo
+   que llega es el mismo lugar con el punto a metros (hasta 30), queda guardado el punto que
+   se validó; más lejos, es otro lugar y vuelve a revisión. Hay un tope técnico de 20
+   locales por comercio, para que una cuenta no llene la cola; no es un tope comercial.
+   *(Decisión de quien coordina.)*
 6. **El evento puede ser en otro lugar**, con tres condiciones: negocio verificado, al menos
    un local validado, y nombre del lugar. Durante la beta cada uno se revisa antes de salir,
    y la dirección exacta la ve sólo quien queda elegido; antes, el barrio. *(Esta parte llega

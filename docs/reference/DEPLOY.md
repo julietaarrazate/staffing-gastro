@@ -404,6 +404,26 @@ El default del código (`gemini_model` en `app/core/config.py`) sigue siendo
 la referencia cuando la variable está vacía; conviene actualizarlo en el
 repo después de un cambio de modelo así el próximo entorno arranca bien.
 
+## Runbook: interruptor `LOCALES_VALIDADOS_OBLIGATORIO` (locales validados, ADR-0063)
+
+Apagado por defecto en el código y **apagado en producción**. Apagado, el servidor
+guarda el local del turno si viene, pero no rechaza nada.
+
+**Antes de prenderlo** (`LOCALES_VALIDADOS_OBLIGATORIO=true` en Render, servicio
+`staffya-backend`; con el «sí» de quien autoriza):
+
+1. Vaciar la cola «Para validar» de administración: la migración 0093 dejó **en
+   revisión** el local principal de cada comercio que ya tenía dirección. Con la
+   regla prendida, un comercio sin local validado no publica.
+2. Que la pantalla que manda el local esté desplegada. Una app de antes sigue
+   andando si publica en la dirección de un local validado (se reconoce por la
+   dirección o por el punto, a 100 m); «en otra zona» en un turno normal deja de
+   andar, a propósito.
+
+**Apagarlo** (`false`, o borrar la variable) vuelve todo a como estaba: Render
+despliega solo y en un par de minutos se puede publicar en cualquier dirección
+otra vez. No hay nada que limpiar en la base.
+
 ## Runbook: interruptor `URGENTE_DIRECTO` (carril urgente, ADR-0034)
 
 Apagado por defecto en el código. **En producción está prendido desde el

@@ -106,8 +106,21 @@ campos, estados o transiciones. Se documenta la realidad y se marca cada caso.
 - **Invariantes:** un `User` `employer` tiene a lo sumo un `CompanyProfile`; debe
   existir para publicar turnos.
 
-> **Nota:** "Organization" del plan **no existe** como entidad separada. Si en el
-> futuro un employer administra varios locales, será un ADR nuevo (Fase 10).
+### Locales — `CompanyLocation` ([ADR-0063](../adr/ADR-0063-locales-validados.md))
+
+- **Propósito:** el lugar donde el comercio pide personal. Un comercio tiene uno o
+  varios (sucursales).
+- **Datos:** nombre corto, dirección, barrio, lat/lng, si es el principal, y el
+  estado: `en_revision`, `validado` o `rechazado` (con motivo).
+- **Invariantes:** nace en revisión; lo valida la administración; si cambia la
+  dirección o el punto, vuelve a revisión (cambiar el nombre no). El **principal**
+  es la dirección del `CompanyProfile`: son el mismo dato, y no se borra.
+- **Con el turno:** un `Shift` normal lleva su local (`location_id`) y copia de ahí
+  la dirección. Con `LOCALES_VALIDADOS_OBLIGATORIO` prendido, el local tiene que
+  estar validado. Un turno ya publicado no cambia si después cambia su local.
+
+> **Nota:** "Organization" del plan **no existe** como entidad separada: las
+> sucursales son locales del mismo `CompanyProfile`.
 
 ## Shift — `Shift`
 
