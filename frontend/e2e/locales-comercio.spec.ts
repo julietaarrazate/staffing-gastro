@@ -194,6 +194,13 @@ test("un nombre, una dirección o un motivo larguísimos y sin espacios no ensan
   [contenido, ventana] = await ancho();
   expect(caja.x).toBeGreaterThanOrEqual(0);
   expect(caja.x + caja.width).toBeLessThanOrEqual(ventana);
+  // El cartel tiene ancho fijo: una palabra que no corta no lo ensancha, se
+  // desplaza adentro. Se mide que nada de adentro sea más ancho que él.
+  const [deAdentro, delCartel] = await cartel.evaluate((el) => {
+    const todos = [el, ...el.querySelectorAll("*")];
+    return [Math.max(...todos.map((e) => e.scrollWidth)), el.clientWidth];
+  });
+  expect(deAdentro).toBeLessThanOrEqual(delCartel);
 });
 
 test("409: avisa con el mensaje del servidor y vuelve a pedir la lista", async ({ page }) => {

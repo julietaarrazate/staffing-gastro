@@ -11,7 +11,7 @@ import { getErrorMessage } from "@/lib/errors";
 import { useAuth } from "@/lib/auth-context";
 import { useEsCompu } from "@/lib/use-es-compu";
 import { TAP_SETTLE_MS, useTapGuard } from "@/lib/use-tap-guard";
-import { cambioElLugar, cuantosEsperan, lugarRevisado, type LocalPendiente } from "@/lib/locales";
+import { cuantosEsperan, lugarRevisado, type LocalPendiente, type Lugar } from "@/lib/locales";
 import { useAdminInbox } from "@/components/admin/AdminInbox";
 import { AdminHeading } from "@/components/admin/AdminStats";
 import BloqueAdmin, { TarjetaPapel } from "@/components/admin/BloqueAdmin";
@@ -21,6 +21,14 @@ import { CardSkeletons, CuadroPapel, EmptyState, ErrorBanner, Renglon, useToast 
 import { ChevronRightIcon, MapPinIcon } from "@/components/icons";
 
 type Cola = { total: number; items: LocalPendiente[] };
+
+/** ¿Lo que se ve es, letra por letra y punto por punto, lo que se mandaría? Es
+ *  la misma comparación del servidor al decidir (contesta 409 por cualquier
+ *  diferencia), más estricta que `cambioElLugar`, que perdona mayúsculas y
+ *  corrimientos chicos del pin. */
+function seVeIgual(a: Lugar, b: Lugar): boolean {
+  return a.address === b.address && a.city === b.city && a.latitude === b.latitude && a.longitude === b.longitude;
+}
 
 const CAMBIO_MIENTRAS_MIRABAS = "El comercio cambió este local mientras lo mirabas. Miralo de nuevo antes de decidir.";
 const YA_NO_ESPERA = "El local que estabas mirando ya no espera: lo resolvió otra persona o el comercio lo sacó. Este es otro.";
@@ -85,7 +93,7 @@ export default function AdminLocalesPage() {
           // le cambió el lugar, se avisa y los botones esperan un instante:
           // el toque que venía bajando no decide sobre lo que no se leyó.
           setAbiertoId(antes.id);
-          if (cambioElLugar(antes, ahora)) {
+          if (!seVeIgual(antes, ahora)) {
             setAviso(CAMBIO_MIENTRAS_MIRABAS);
             frenar();
           }
@@ -129,6 +137,8 @@ export default function AdminLocalesPage() {
     void guarda.run(() => {
       traerALaVista.current = true;
       mostrado.current = items.find((l) => l.id === id) ?? null;
+      // El aviso era del local que estaba abierto, no del que se elige ahora.
+      setAviso(null);
       setAbiertoId(id);
     });
 

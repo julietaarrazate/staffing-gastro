@@ -169,6 +169,17 @@ test("409 al validar: sigue abierto el MISMO local, con lo nuevo, aunque la cola
   await expect(abierto(page)).toContainText("Conde 1500");
   await expect(page.getByTestId("local-cerrado")).toContainText("Thames 1810");
 
+  // El aviso es de ese local: al abrir otro renglón se va. (Los renglones
+  // comparten la guarda de los toques: se espera a que la pantalla se asiente.)
+  const validar = abierto(page).getByRole("button", { name: "Validar" });
+  await expect(validar).toBeEnabled();
+  await page.getByRole("button", { name: /Thames 1810/ }).click();
+  await expect(abierto(page)).toContainText("La Esquina · Palermo");
+  await expect(page.getByText(CAMBIO)).toHaveCount(0);
+  await expect(validar).toBeEnabled();
+  await page.getByRole("button", { name: /Conde 1500/ }).click();
+  await expect(abierto(page)).toContainText("La Esquina · Colegiales");
+
   // Lo que se valida después es lo que quedó a la vista.
   await expect(abierto(page).getByRole("button", { name: "Validar" })).toBeEnabled();
   await abierto(page).getByRole("button", { name: "Validar" }).click();
@@ -197,6 +208,21 @@ test("una recarga que llega tarde no cambia la tarjeta por otra: avisa y frena l
   await expect(abierto(page)).toContainText("Thames 1900");
   await expect(abierto(page).getByRole("button", { name: "Validar" })).toBeEnabled();
   expect(servidor.mandado).toHaveLength(1);
+});
+
+test("un cambio chico (el pin corrido unos metros) también avisa y frena", async ({ page }) => {
+  const servidor = await preparar(page, tres());
+  await page.goto("/admin/locales");
+
+  servidor.demoraDeLaCola = 1600;
+  await abierto(page).getByRole("button", { name: "Validar" }).click();
+  await expect(abierto(page)).toContainText("Thames 1810");
+  // Unos 10 metros: para el dominio es el mismo lugar, pero no es lo que se vio.
+  servidor.cola = servidor.cola.map((l) => (l.id === "b" ? { ...l, latitude: l.latitude + 0.0001 } : l));
+
+  await expect(page.getByText(CAMBIO)).toBeVisible();
+  await expect(abierto(page).getByRole("button", { name: "Validar" })).toBeDisabled();
+  await expect(abierto(page)).toContainText("La Esquina · Palermo");
 });
 
 test("si el local abierto ya no espera, se abre otro avisando y con los botones frenados", async ({ page }) => {
