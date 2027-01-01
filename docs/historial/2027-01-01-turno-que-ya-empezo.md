@@ -22,7 +22,8 @@ sistema»); se aplicó lo que la auditoría recomendaba.
   partes) y las pantallas dejan de repetir la cuenta.
 - **Tampoco «llegó 45 min tarde».** A quien eligieron con el turno empezado, el comercio la
   lee «llegó al local», sin minutos: esos minutos se contaban contra un inicio que ya había
-  pasado cuando la eligió. Al cerrar tampoco se le pregunta «¿Llegó a horario?».
+  pasado cuando la eligió. Al cerrar tampoco se le pregunta «¿Llegó a horario?», y si el
+  comercio toca «Ya llegó» sólo confirma la llegada, sin elegir «a horario» o «tarde».
 - **Invitar con el turno ya empezado.** Ya no se puede: la invitación nacía vencida y al
   rato el comercio recibía «nadie aceptó» por una invitación que nadie llegó a ver. El
   servidor contesta «Este turno ya empezó: ya no se puede invitar. Podés elegir entre quienes
@@ -31,7 +32,8 @@ sistema»); se aplicó lo que la auditoría recomendaba.
   inicio: la misma regla que ver y postularse (antes se cortaba justo en el inicio).
 
 **Dónde:** `shift/domain/entities.py` (`is_open_for_applications`, `taken_after_start`,
-`no_show`, `arrival_late_minutes`), `shift/infrastructure/repositories.py` (`list_open`),
+`no_show`, `arrival_late_minutes`, `company_check_in`), `shift/application/services.py` (el
+aviso de «Ya llegó»), `shift/infrastructure/repositories.py` (`list_open`),
 `application/application/services.py` (`apply`, `_ahora`), `application/api/routes.py`
 (409 `turno_ya_empezo`), `shift/api/schemas.py` (`expected_from`),
 `shift/domain/invitacion.py` (`sigue_buscando`, `TurnoEmpezadoNoInvitableError`),
@@ -100,3 +102,13 @@ y un caso en `lib/shift-next-step.test.ts`; las tres fallan sin el arreglo. Dej�
 nota que es decisión de producto y queda anotada en el ADR-0008: a quien eligen dos minutos
 antes del inicio se la espera desde el inicio, aunque confirme dentro de su plazo con el
 turno ya empezado.
+
+La tercera vuelta lo aprobó con una nota, también arreglada: el «Ya llegó» del comercio
+seguía preguntando «¿Llegó a horario?» por alguien a quien había elegido tarde, la hoja decía
+«queda registrado en su puntualidad» (no era cierto) y, si elegía «Llegó tarde», a la persona
+le llegaba «el comercio indicó que llegaste tarde». Ahora esa hoja sólo confirma («¿Ya
+llegó?» → «Sí, ya llegó»), el servidor no guarda «a horario» ni «tarde» para quien tomó el
+turno empezado y el aviso no lo dice. Le pasaba desde antes al reemplazo de un turno
+reofrecido; queda arreglado para los dos. Pruebas: dos del servidor en
+`test_turno_empezado.py` (ya son diecisiete) y una en `components/ShiftActions.test.tsx`;
+fallan sin el arreglo.

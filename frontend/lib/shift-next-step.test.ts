@@ -138,6 +138,18 @@ describe("nextStepFor con nombre y cantidad", () => {
         }),
       ).hint,
     ).toBe("Ana llegó al local.");
+    // Ni aunque un registro viejo del comercio diga «tarde».
+    expect(
+      nextStepFor(
+        shift({
+          ...base,
+          check_in_at: "2026-11-27T23:45:00Z",
+          confirmed_at: "2026-11-27T23:33:00Z",
+          expected_from: "2026-11-27T23:33:00Z",
+          arrival_on_time: false,
+        }),
+      ).hint,
+    ).toBe("Ana llegó al local.");
     // Elegida antes del inicio y confirmó tarde: se la mide contra el inicio.
     expect(
       nextStepFor(

@@ -259,6 +259,58 @@ def test_a_quien_eligen_tarde_no_se_le_cuentan_minutos_tarde_contra_un_inicio_qu
     assert antes.arrival_late_minutes == int((llegada - INICIO).total_seconds() // 60)
 
 
+def test_ya_llego_del_comercio_no_guarda_a_horario_ni_tarde_de_quien_eligio_tarde():
+    """«Ya llegó» marca la llegada; lo de «tarde» no se guarda ni cuenta."""
+    ahora = CONFIRMO_TARDE + timedelta(minutes=12)
+    tarde = _confirmado(elegida=ELEGIDA_TARDE, confirmo=CONFIRMO_TARDE)
+    tarde.company_check_in(False, now=ahora)
+    assert tarde.status is ShiftStatus.CHECK_IN
+    assert tarde.arrival_marked_by_company_at == ahora
+    assert tarde.arrival_on_time is None
+    assert tarde.counted_punctuality is None
+
+    # A quien eligieron antes del inicio, lo que diga el comercio vale.
+    antes = _confirmado(elegida=INICIO - timedelta(minutes=10), confirmo=CONFIRMO_TARDE)
+    antes.company_check_in(False, now=ahora)
+    assert antes.arrival_on_time is False
+    assert antes.counted_punctuality is False
+
+
+async def test_ya_llego_a_quien_eligieron_tarde_no_le_avisa_que_llego_tarde(client: AsyncClient):
+    """El comercio elige a alguien con el turno ya empezado y después toca
+    «Ya llegó». Aunque una pantalla vieja mande «tarde», a la persona no le
+    llega «el comercio indicó que llegaste tarde» ni queda anotado."""
+    comercio = await _comercio(client, "bar_ya_llego_tarde@staffya.com")
+    trabajador = await _trabajador(client, "mozo_ya_llego_tarde@staffya.com")
+    inicio = datetime.now(timezone.utc) - timedelta(minutes=2)
+    turno_id = await _turno_publicado(client, comercio, inicio)
+    postulado = await client.post(f"{API}/applications/shifts/{turno_id}", headers=trabajador)
+    assert postulado.status_code == 201, postulado.text
+    elegido = await client.post(
+        f"{API}/shifts/{turno_id}/assign",
+        headers=comercio,
+        json={"worker_profile_id": postulado.json()["worker_profile_id"]},
+    )
+    assert elegido.status_code == 200, elegido.text
+    confirmado = await client.post(f"{API}/shifts/{turno_id}/confirm", headers=trabajador)
+    assert confirmado.status_code == 200, confirmado.text
+
+    marcada = await client.post(
+        f"{API}/shifts/{turno_id}/company-check-in", headers=comercio, json={"on_time": False}
+    )
+
+    assert marcada.status_code == 200, marcada.text
+    cuerpo = marcada.json()
+    assert cuerpo["status"] == "check_in"
+    assert cuerpo["arrival_marked_by_company_at"] is not None
+    assert cuerpo["arrival_on_time"] is None
+    avisos = (await client.get(f"{API}/notifications", headers=trabajador)).json()
+    [aviso] = [a for a in avisos if a["type"] == "arrival_marked_by_company"]
+    assert "el comercio indicó que llegaste." in aviso["message"]
+    assert "tarde" not in aviso["message"]
+    assert "a horario" not in aviso["message"]
+
+
 async def test_elegida_tarde_de_punta_a_punta_ni_minutos_tarde_ni_pregunta_ni_puntualidad(
     client: AsyncClient,
 ):

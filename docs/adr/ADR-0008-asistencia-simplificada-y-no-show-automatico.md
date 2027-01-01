@@ -310,7 +310,11 @@ figura «tarde» aunque llegue a los diez minutos de confirmar, y el comercio le
   automática, «No se presentó» (el mensaje dice «después de que confirmó») y «Ya llegó». No
   se les mide la puntualidad, y al comercio tampoco se le dice «llegó N min tarde»
   (`Shift.arrival_late_minutes` devuelve `None`; en las pantallas, `llegadaDe`): no hay una
-  hora pactada contra la cual contarlo.
+  hora pactada contra la cual contarlo. Por lo mismo, el «Ya llegó» del comercio marca la
+  llegada pero no pregunta «a horario o tarde» ni lo guarda (`Shift.company_check_in` deja
+  `arrival_on_time` en `None` aunque una pantalla vieja mande otra cosa), y el aviso a la
+  persona dice «el comercio indicó que llegaste», sin más. Vale también para el reemplazo
+  de un turno reofrecido, al que hasta ahora sí se le preguntaba.
 - **Lo decide la hora en que eligió el comercio, no la hora en que confirmó la persona.** A
   quien eligieron **antes** del inicio y confirmó tarde se la sigue esperando desde el
   inicio, como hasta ahora: el horario ya estaba pactado y confirmar tarde no lo corre.

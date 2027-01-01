@@ -130,11 +130,12 @@ export function llegadaDe(
     | "arrival_marked_by_company_at"
   >,
 ): string | null {
+  // Primero esto: quien tomó el turno empezado no tiene hora pactada, diga lo
+  // que diga un registro viejo del comercio.
+  if (shift.reoffered_at || tomoElTurnoEmpezado(shift)) return null;
   if (shift.arrival_on_time === true) return "llegó a horario";
   if (shift.arrival_on_time === false) return "llegó tarde";
-  if (!shift.check_in_at || shift.reoffered_at || tomoElTurnoEmpezado(shift) || llegadaConfirmadaDeUnAviso(shift)) {
-    return null;
-  }
+  if (!shift.check_in_at || llegadaConfirmadaDeUnAviso(shift)) return null;
   const demora = new Date(shift.check_in_at).getTime() - new Date(shift.start_at).getTime();
   if (!Number.isFinite(demora)) return null;
   if (demora <= MARGEN_PARA_MARCAR_MS) return "llegó a horario";

@@ -1325,13 +1325,20 @@ class ShiftService(
         shift.company_check_in(on_time)
         updated = await self._shifts.update(shift)
         if worker_profile_id is not None:
+            # A quien tomó el turno ya empezado no se le mide la puntualidad:
+            # el aviso no le dice «a horario» ni «tarde».
+            como = (
+                ""
+                if updated.arrival_on_time is None
+                else f" {'a horario' if updated.arrival_on_time else 'tarde'}"
+            )
             await self._notify_worker(
                 worker_profile_id,
                 NotificationType.ARRIVAL_MARKED_BY_COMPANY,
                 "El comercio marcó tu llegada",
                 (
                     f"{await self._shift_name_with_company(updated)}: el comercio indicó que "
-                    f"llegaste {'a horario' if on_time else 'tarde'}. Tu llegada ya quedó "
+                    f"llegaste{como}. Tu llegada ya quedó "
                     "marcada: no hace falta que la marques. Si no fue así, escribinos "
                     "desde Soporte."
                 ),

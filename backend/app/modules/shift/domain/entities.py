@@ -1414,7 +1414,11 @@ class Shift:
         Sólo desde la hora en que se la espera: antes, todavía la puede marcar
         ella. Sin ubicación: el comercio da fe. `check_in_at` es cuándo lo
         marcó el comercio, no cuándo llegó la persona; para la puntualidad
-        vale `arrival_on_time`."""
+        vale `arrival_on_time`.
+
+        A quien tomó el turno ya empezado (`taken_after_start`) no se le mide
+        la puntualidad: la llegada queda marcada y lo de «a horario» o «tarde»
+        no se guarda, venga lo que venga."""
         if self.status not in (ShiftStatus.CONFIRMADO, ShiftStatus.EN_CAMINO):
             raise InvalidShiftTransitionError(no_se_puede("llegada", self.status))
         now = now or datetime.now(timezone.utc)
@@ -1429,7 +1433,7 @@ class Shift:
         self.status = ShiftStatus.CHECK_IN
         self.check_in_at = now
         self.arrival_marked_by_company_at = now
-        self.arrival_on_time = on_time
+        self.arrival_on_time = None if self.taken_after_start else on_time
         if self.is_reoffered:
             self.prorated_pay_amount = self._prorated_from(now)
         self._clear_en_route()
