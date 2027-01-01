@@ -150,6 +150,34 @@ describe("ShiftActions", () => {
     expect(onYaLlego).toHaveBeenCalledExactlyOnceWith(false);
   });
 
+  it("a quien se eligió con el turno ya empezado, «Ya llegó» sólo confirma: no pregunta «a horario o tarde»", () => {
+    const onYaLlego = vi.fn();
+    // Empezó hace 40 minutos; la eligieron después y confirmó hace 5.
+    const confirmo = new Date(Date.now() - 5 * MIN).toISOString();
+    const elegidaTarde = { ...shift("confirmado", 40), confirmed_at: confirmo, expected_from: confirmo } as Shift;
+    render(
+      <ShiftActions
+        shift={elegidaTarde}
+        busy={null}
+        locked={false}
+        onRun={vi.fn()}
+        onMarkPaid={vi.fn()}
+        onNoShow={vi.fn()}
+        onCancel={vi.fn()}
+        onYaLlego={onYaLlego}
+      />,
+    );
+
+    fireEvent.click(screen.getByRole("button", { name: "Ya llegó" }));
+    expect(onYaLlego).not.toHaveBeenCalled(); // igual confirma antes de anotar
+    expect(screen.getByRole("dialog", { name: "¿Ya llegó?" })).toBeInTheDocument();
+    expect(screen.getByText(/no cuenta para su puntualidad/)).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Llegó tarde" })).toBeNull();
+    expect(screen.queryByRole("button", { name: "Sí, llegó a horario" })).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: "Sí, ya llegó" }));
+    expect(onYaLlego).toHaveBeenCalledExactlyOnceWith(true);
+  });
+
   it("avisó que llegó sin ubicación: «Sí, llegó» con un toque y «Todavía no llegó» en «Más» (ADR-0061)", () => {
     const onLlegadaAvisada = vi.fn();
     const onYaLlego = vi.fn();

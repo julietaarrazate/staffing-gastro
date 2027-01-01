@@ -284,3 +284,24 @@ El punto 2 dice que `mark_not_covered()` le avisa al comercio. Hay una excepció
 ## Actualización 2026-12-23 ([ADR-0053](./ADR-0053-ningun-turno-queda-trabado.md))
 
 El hueco 1 (un turno asignado que nadie confirma) ahora se resuelve antes: la persona elegida tiene un plazo y, si no contesta, el turno vuelve a buscar personal con tiempo para cubrirse. Lo que dice este ADR sigue valiendo para los que se asignaron sin plazo y para los que nadie tomó. No confirmar sigue sin tener impacto en la reputación.
+
+## Actualización 2027-01-01 (auditoría antes de la beta, A1): cinco minutos de margen, y nadie se postula después
+
+El punto 4 decía que el Inicio no ofrece nada que ya empezó. Quedaban dos huecos:
+
+- **Postularse no miraba la hora** (salvo en los turnos reofrecidos). Quien tenía el turno
+  guardado, o abierto de antes, se podía postular horas después del inicio, hasta que esta
+  pasada lo cerraba: la persona se ilusionaba y el comercio recibía a alguien que ya no
+  llegaba. Ahora `ApplicationService.apply` usa la misma regla que el Inicio
+  (`Shift.is_open_for_applications`) y contesta 409 `turno_ya_empezo`, «Este turno ya
+  empezó: ya no se puede postular». El chequeo va después de los que esconden el turno
+  (comercio suspendido, cuentas de prueba): a quien no lo puede ver se le sigue contestando
+  lo mismo que si no existiera.
+- **Un turno se puede publicar hasta cinco minutos después de empezar**
+  (`TOLERANCIA_INICIO`, `shift/domain/schedule.py`), pero publicado así no lo veía nadie.
+  Ahora la regla es una sola: el turno se ofrece y acepta postulaciones **hasta cinco
+  minutos después del inicio**. El índice público (`list_public_index`) sigue listando sólo
+  lo que todavía no empezó.
+
+Pedido: Abril («lo que sea mejor para el sistema», 2027-01-01), con la recomendación que
+había quedado escrita en la auditoría.

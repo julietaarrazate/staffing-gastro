@@ -5,6 +5,7 @@ import { useEffect, useState } from "react";
 import { api, ApiError } from "@/lib/api";
 import { useAuth } from "@/lib/auth-context";
 import type { CompanyProfile } from "@/lib/types";
+import { resumenDeLocales, type Local } from "@/lib/locales";
 import { formatPunctuality, hasPaymentRate, hasRating } from "@/lib/reputation";
 import { useEsCompu } from "@/lib/use-es-compu";
 import { ErrorBanner, NubesCielo, SinFoto, Skeleton } from "@/components/ui";
@@ -19,10 +20,14 @@ import { CheckIcon, PencilIcon } from "@/components/icons";
 
 /** Los accesos del perfil: los mismos enlaces en el celular (filas suaves) y en
  *  la compu (las filas dentro de una tarjeta, ADR-0033). */
-function Accesos({ enTarjeta = false }: { enTarjeta?: boolean }) {
+function Accesos({ enTarjeta = false, locales }: { enTarjeta?: boolean; locales: string | null }) {
   return (
     <FilasSuaves enTarjeta={enTarjeta}>
       <FilaSuave href="/profile/edit">Datos del comercio</FilaSuave>
+      <FilaSuave href="/profile/locales">
+        Tus locales
+        {locales && <span className="block text-caption font-normal text-ink-soft">{locales}</span>}
+      </FilaSuave>
       <FilaSuave href="/subscription">Mi plan</FilaSuave>
       <FilaSuave href="/favorites">Trabajadores favoritos</FilaSuave>
       <FilaSuave href="/profile/settings">Ajustes</FilaSuave>
@@ -66,6 +71,16 @@ export default function PerfilComercio() {
   const [verificado, setVerificado] = useState(false);
   // Un logo que no carga (archivo borrado, sin red) vuelve a la inicial.
   const [logoRoto, setLogoRoto] = useState(false);
+  // El resumen de «Tus locales». Si no carga, la fila queda sin resumen.
+  const [locales, setLocales] = useState<string | null>(null);
+
+  useEffect(() => {
+    if (!token) return;
+    api
+      .get<Local[]>("/companies/me/locations", token)
+      .then((lista) => setLocales(Array.isArray(lista) && lista.length > 0 ? resumenDeLocales(lista) : null))
+      .catch(() => {});
+  }, [token]);
 
   useEffect(() => {
     if (!token) return;
@@ -206,7 +221,7 @@ export default function PerfilComercio() {
 
           <div className="col-span-4 flex min-w-0 flex-col gap-5">
             <div className="tarjeta-compu tarjeta-compu-filas">
-              <Accesos enTarjeta />
+              <Accesos enTarjeta locales={locales} />
             </div>
 
             {/* Quién está a cargo: el nombre de la cuenta (se edita acá) y su mail. */}
@@ -350,7 +365,7 @@ export default function PerfilComercio() {
           </div>
 
           <div className="mt-5 flex flex-col gap-5 lg:col-span-4 lg:mt-0">
-            <Accesos />
+            <Accesos locales={locales} />
 
             {/* Quién está a cargo: el nombre de la cuenta (se edita acá) y su
                 mail. Como «A cargo de …» lo ve sólo quien trabaja y está asignado

@@ -479,6 +479,18 @@ def _reloj_de_la_regla_de_horario(request, monkeypatch):
 
 
 @pytest.fixture(autouse=True)
+def _reloj_de_postularse(monkeypatch):
+    """Nadie se postula a un turno que empezó hace más de cinco minutos
+    (`ApplicationService.apply`). Muchas pruebas arman turnos con fechas fijas
+    que el reloj ya dejó atrás y no prueban eso: su reloj queda en el año
+    2000. Las de la regla (`tests/test_turno_empezado.py`) lo mueven ellas."""
+    monkeypatch.setattr(
+        "app.modules.application.application.services._ahora",
+        lambda: datetime(2000, 1, 1, tzinfo=timezone.utc),
+    )
+
+
+@pytest.fixture(autouse=True)
 def _reloj_del_cierre_del_chat(monkeypatch):
     """El chat de un turno deja de admitir mensajes 30 días después de que
     terminó. Muchas pruebas arman turnos con fechas fijas que el reloj ya dejó

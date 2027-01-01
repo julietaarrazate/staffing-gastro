@@ -1,5 +1,6 @@
 import { llegadaConfirmadaDeUnAviso, lineaParaElComercio } from "@/lib/llegada-avisada";
 import { lineaDeAlcance } from "@/lib/alcance";
+import { tomoElTurnoEmpezado } from "@/lib/turno-reofrecido";
 import { formatShiftStartPhrase } from "@/lib/datetime";
 import {
   canceladoTrasLaLlegada,
@@ -111,19 +112,30 @@ const MARGEN_PARA_MARCAR_MS = 5 * 60_000;
  * Cómo llegó la persona, para decírselo al comercio (puntualidad real,
  * ADR-0008 act. 2026-11-26): «llegó a horario», «llegó 8 min tarde», o lo que
  * dijo el propio comercio si la llegada la marcó él. `null` si no hay dato,
- * si es el reemplazo de un turno ya empezado (no tiene hora pactada) o si la
- * llegada fue un aviso sin ubicación que alguien confirmó (ADR-0061: esa hora
- * la declaró la persona y no entra en la puntualidad).
+ * si tomó el turno ya empezado (el reemplazo de un turno reofrecido, o alguien
+ * a quien el comercio eligió tarde: no tiene hora pactada) o si la llegada fue
+ * un aviso sin ubicación que alguien confirmó (ADR-0061: esa hora la declaró
+ * la persona y no entra en la puntualidad).
  */
 export function llegadaDe(
   shift: Pick<
     Shift,
-    "start_at" | "check_in_at" | "arrival_on_time" | "reoffered_at" | "arrival_reported_at" | "arrival_marked_by_company_at"
+    | "start_at"
+    | "check_in_at"
+    | "arrival_on_time"
+    | "reoffered_at"
+    | "confirmed_at"
+    | "expected_from"
+    | "arrival_reported_at"
+    | "arrival_marked_by_company_at"
   >,
 ): string | null {
+  // Primero esto: quien tomó el turno empezado no tiene hora pactada, diga lo
+  // que diga un registro viejo del comercio.
+  if (shift.reoffered_at || tomoElTurnoEmpezado(shift)) return null;
   if (shift.arrival_on_time === true) return "llegó a horario";
   if (shift.arrival_on_time === false) return "llegó tarde";
-  if (!shift.check_in_at || shift.reoffered_at || llegadaConfirmadaDeUnAviso(shift)) return null;
+  if (!shift.check_in_at || llegadaConfirmadaDeUnAviso(shift)) return null;
   const demora = new Date(shift.check_in_at).getTime() - new Date(shift.start_at).getTime();
   if (!Number.isFinite(demora)) return null;
   if (demora <= MARGEN_PARA_MARCAR_MS) return "llegó a horario";

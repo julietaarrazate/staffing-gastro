@@ -255,7 +255,7 @@ test.describe("la compu, con el mismo estilo claro", () => {
       const caja = tarjeta.locator(".rec-compu").first();
       await expect(caja).toHaveCSS("background-color", "rgba(0, 0, 0, 0)");
       await expect(caja).toHaveCSS("border-top-width", "0px");
-      await expect(page.locator("a.rec-compu svg")).toHaveCount(5);
+      await expect(page.locator("a.rec-compu svg")).toHaveCount(6);
     });
 
   test("los filtros llevan la esquina de los botones y el prendido, un borde", async ({ page }) => {

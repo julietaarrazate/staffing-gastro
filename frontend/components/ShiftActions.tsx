@@ -1,6 +1,6 @@
 "use client";
 
-import { puedeMarcarAusencia, puedeMarcarLlegada } from "@/lib/turno-reofrecido";
+import { puedeMarcarAusencia, puedeMarcarLlegada, tomoElTurnoEmpezado } from "@/lib/turno-reofrecido";
 import { useState } from "react";
 import { useNow } from "@/lib/use-now";
 import Link from "next/link";
@@ -194,6 +194,9 @@ export default function ShiftActions({
   const conAviso = Boolean(onLlegadaAvisada) && llegadaAvisada(shift);
   const canYaLlego =
     !conAviso && Boolean(onYaLlego) && NO_SHOW_ELIGIBLE.includes(shift.status) && puedeMarcarLlegada(shift, now);
+  // Tomó el turno ya empezado (el reemplazo, o alguien a quien se eligió
+  // tarde): no hay hora pactada, así que «Ya llegó» sólo confirma la llegada.
+  const sinHoraPactada = tomoElTurnoEmpezado(shift);
   // En pausa, la línea la reemplaza la caja de `EstadoDelProblema`.
   const hint = compacta || enPausa(shift) ? "" : pistaDelTurno(shift, now, Boolean(onYaLlego));
   const canReportProblem = shift.can_report_problem === true && Boolean(onChanged);
@@ -331,9 +334,18 @@ export default function ShiftActions({
           2026-07-31). `Sheet` es `position: fixed` a toda la pantalla — nunca
           se puede recortar ni desalinear, y es el mismo patrón que ya usan
           `/map` y `/shifts/new` para acciones desde una tarjeta. */}
-      <Sheet open={llegadaOpen} onClose={() => setLlegadaOpen(false)} title="¿Llegó a horario?">
+      {/* A quien tomó el turno ya empezado no se le mide la puntualidad: no se
+          pregunta «a horario o tarde», sólo se confirma que llegó (el servidor
+          tampoco guarda esa respuesta). */}
+      <Sheet
+        open={llegadaOpen}
+        onClose={() => setLlegadaOpen(false)}
+        title={sinHoraPactada ? "¿Ya llegó?" : "¿Llegó a horario?"}
+      >
         <p className="px-3.5 pb-2 text-sm text-ink-soft">
-          Todavía no marcó la llegada en la app. Lo que indiques queda registrado en su puntualidad, y le avisamos.
+          {sinHoraPactada
+            ? "Todavía no marcó la llegada en la app. La anotamos y le avisamos. Como tomó el turno ya empezado, no cuenta para su puntualidad."
+            : "Todavía no marcó la llegada en la app. Lo que indiques queda registrado en su puntualidad, y le avisamos."}
         </p>
         <div className="flex flex-col gap-1 pb-2">
           <MenuButton
@@ -343,17 +355,19 @@ export default function ShiftActions({
               onYaLlego?.(true);
             }}
           >
-            Sí, llegó a horario
+            {sinHoraPactada ? "Sí, ya llegó" : "Sí, llegó a horario"}
           </MenuButton>
-          <MenuButton
-            disabled={locked}
-            onClick={() => {
-              setLlegadaOpen(false);
-              onYaLlego?.(false);
-            }}
-          >
-            Llegó tarde
-          </MenuButton>
+          {!sinHoraPactada && (
+            <MenuButton
+              disabled={locked}
+              onClick={() => {
+                setLlegadaOpen(false);
+                onYaLlego?.(false);
+              }}
+            >
+              Llegó tarde
+            </MenuButton>
+          )}
         </div>
       </Sheet>
 

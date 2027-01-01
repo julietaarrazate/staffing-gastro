@@ -31,6 +31,9 @@ from app.modules.company.application.dtos import CompanyProfileData
 from app.modules.company.application.services import CompanyProfileService
 from app.modules.company.domain.exceptions import CompanyProfileAlreadyExistsError
 from app.modules.company.domain.value_objects import CompanyCategory
+from app.modules.company.infrastructure.location_repository import (
+    SqlAlchemyCompanyLocationRepository,
+)
 from app.modules.company.infrastructure.models import CompanyProfileModel
 from app.modules.company.infrastructure.repositories import (
     SqlAlchemyCompanyProfileRepository,
@@ -419,7 +422,9 @@ async def _seed_companies(session) -> set[str]:
         NullEmailSender(),
         GoogleTokenInfoVerifier(settings),
     )
-    company_service = CompanyProfileService(companies)
+    company_service = CompanyProfileService(
+        companies, SqlAlchemyCompanyLocationRepository(session)
+    )
     created: set[str] = set()
 
     already_registered = await _existing_emails(

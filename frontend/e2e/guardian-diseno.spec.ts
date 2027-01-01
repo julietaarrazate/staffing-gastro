@@ -1,6 +1,6 @@
 import { test, expect, type Page } from "@playwright/test";
 import AxeBuilder from "@axe-core/playwright";
-import { ID_TURNO as ID_TURNO_SERVIDOR, PUERTO_TURNO } from "./turno-api-simulada";
+import { ANTES_DEL_TURNO, ID_TURNO as ID_TURNO_SERVIDOR, PUERTO_TURNO } from "./turno-api-simulada";
 import { ID_POR_CONFIRMAR, ID_TURNO, prepararGuardian, type Rol } from "./guardian-mocks";
 import { enDias, pasarApertura, elegirPuesto } from "./mocks";
 import { elegirBarrio, ponerHorario, seguir, sumarPuesto } from "./evento-pasos";
@@ -179,6 +179,33 @@ export const PANTALLAS: Pantalla[] = [
   { ruta: "/subscription", rol: "comercio", tomates: 1, espera: "Mejorá tu plan" },
   { ruta: "/profile", rol: "comercio", espera: "Tu reputación arranca" },
   { ruta: "/companies/c-1", rol: "trabajador", espera: "Bar Lavalle" },
+  { ruta: "/profile/locales", rol: "comercio", tomates: 0, porqueTomates: "La lista de locales: cada renglón abre el suyo y «Sumar otro local» es un renglón.", espera: "Thames 1810" },
+  {
+    ruta: "/profile/locales",
+    rol: "comercio",
+    nombre: "· sumar un local",
+    tomates: 0,
+    porqueTomates: "«Guardar» está apagado (con su motivo) hasta elegir la dirección.",
+    espera: "Thames 1810",
+    antes: async (page) => {
+      await page.getByRole("button", { name: /Sumar otro local/ }).click();
+      await expect(page.getByText("Buscá la dirección y elegila")).toBeVisible();
+      await quieta(page);
+    },
+  },
+  {
+    ruta: "/profile/locales",
+    rol: "comercio",
+    nombre: "· editar un local",
+    tomates: 1,
+    espera: "Thames 1810",
+    antes: async (page) => {
+      await page.getByRole("button", { name: /Thames 1810/ }).click();
+      await expect(page.getByRole("dialog", { name: "Editar local" })).toBeVisible();
+      await quieta(page);
+    },
+  },
+  { ruta: "/profile/locales", rol: "comercio", vacio: true, tomates: 1, espera: "Todavía no cargaste ningún local" },
   { ruta: "/chats", rol: "comercio", tomates: 0, espera: "Un chat por cada turno" },
   { ruta: "/favorites", rol: "comercio", tomates: 0, espera: "Juana Pérez" },
   // --- Administración ---
@@ -193,6 +220,22 @@ export const PANTALLAS: Pantalla[] = [
   { ruta: "/admin/personas", rol: "admin", espera: "Ana Mozo" },
   { ruta: "/admin/personas/u0", rol: "admin", espera: "ana@mail.com" },
   { ruta: "/admin/verificacion", rol: "admin", espera: "Ana Prueba" },
+  { ruta: "/admin/locales", rol: "admin", tomates: 1, espera: /Conde 1002/ },
+  {
+    ruta: "/admin/locales",
+    rol: "admin",
+    nombre: "· rechazar",
+    tomates: 1,
+    porqueTomates: "Detrás de la hoja sigue «Validar»; «Rechazar local» va en rojo.",
+    espera: /Conde 1002/,
+    antes: async (page) => {
+      await page.getByRole("button", { name: "Rechazar", exact: true }).click();
+      await page.getByRole("button", { name: "La dirección está incompleta" }).click();
+      await expect(page.getByRole("button", { name: "Rechazar local" })).toBeEnabled();
+      await quieta(page);
+    },
+  },
+  { ruta: "/admin/locales", rol: "admin", vacio: true, tomates: 0, espera: "No hay locales para validar" },
   { ruta: "/admin/support", rol: "admin", espera: "No puedo subir mi CV" },
   { ruta: "/admin/leads", rol: "admin", tomates: 1, espera: "Bar 1" },
   { ruta: "/admin/metricas", rol: "admin", espera: /Período:|contra los 7 días anteriores/ },
@@ -315,6 +358,8 @@ for (const p of PANTALLAS) {
         page.on("pageerror", (e) => errores.push(e.message));
         await page.setViewportSize({ width: vp.ancho, height: vp.alto });
         await prepararGuardian(page, p.rol, tema, { vacio: p.vacio });
+        // El turno simulado tiene fecha fija: se lo mira antes de que empiece.
+        if (p.necesitaApiTurno) await page.clock.setFixedTime(ANTES_DEL_TURNO);
         await page.goto(p.ruta);
         await expect(page.locator("html")).toHaveAttribute("data-theme", tema);
         // La pantalla real, ya cargada: su propio texto (no el esqueleto) y las animaciones finitas terminadas.

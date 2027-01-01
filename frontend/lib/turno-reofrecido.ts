@@ -24,7 +24,30 @@ export const REOFFER_MIN_OFFER_WINDOW_MS = 15 * 60_000;
  *  15). Espejo de `NO_SHOW_EARLIEST_AFTER_START`. */
 export const NO_SHOW_AFTER_MS = 10 * 60_000;
 
+/** Hasta cuánto después del inicio un turno se ofrece y acepta
+ *  postulaciones. Espejo de `TOLERANCIA_INICIO` (`shift/domain/schedule.py`). */
+export const TOLERANCIA_INICIO_MS = 5 * 60_000;
+
 type Reofrecible = Pick<Shift, "start_at" | "end_at">;
+
+/**
+ * ¿Este turno ya empezó y por eso no acepta postulaciones? Espejo de
+ * `Shift.is_open_for_applications` en lo que toca a la hora: se puede hasta
+ * cinco minutos después del inicio. El turno reofrecido (se reabrió ya
+ * empezado) se ofrece hasta que le quedan menos de 2 horas.
+ *
+ * Es para no ofrecer un botón que el servidor va a rechazar con «Este turno
+ * ya empezó»: un turno guardado, o un detalle abierto de antes, siguen en
+ * pantalla después de la hora.
+ */
+export function yaEmpezo(
+  shift: Pick<Shift, "start_at" | "end_at" | "reoffered_at">,
+  now: number = Date.now(),
+): boolean {
+  if (now < new Date(shift.start_at).getTime() + TOLERANCIA_INICIO_MS) return false;
+  if (!shift.reoffered_at) return true;
+  return now >= new Date(shift.end_at).getTime() - REOFFER_MIN_REMAINING_MS;
+}
 
 /** ¿Se reofrecería si se reabre ahora? Sólo tiene sentido con el turno ya
  *  empezado: antes vuelve a buscar personal como siempre. */
@@ -44,18 +67,32 @@ function ofrecidoHasta(shift: Pick<Shift, "end_at">): string {
 
 /**
  * Desde cuándo se espera a la persona, en milisegundos: el inicio del turno
- * o, si es el reemplazo de un turno reofrecido (confirmó con el turno ya
- * empezado), el momento en que confirmó. En un turno común se cuenta desde el
- * inicio aunque haya confirmado tarde. Mismo criterio que
- * `Shift.expected_from` / `taken_after_start` en el backend.
+ * o, si lo tomó con el turno ya empezado (el reemplazo de un turno
+ * reofrecido, o alguien a quien el comercio eligió tarde), el momento en que
+ * confirmó. Lo decide el servidor y lo manda en `expected_from`
+ * (`Shift.expected_from` / `taken_after_start` en el backend).
+ *
+ * Si no viene (un servidor anterior, unos minutos durante un despliegue) se
+ * calcula con la regla de antes, que sólo conoce al reemplazo.
  */
-type Esperable = Pick<Shift, "start_at" | "confirmed_at" | "reoffered_at">;
+type Esperable = Pick<Shift, "start_at" | "confirmed_at" | "reoffered_at" | "expected_from">;
 
 export function esperadoDesde(shift: Esperable): number {
+  const delServidor = shift.expected_from ? new Date(shift.expected_from).getTime() : NaN;
+  if (Number.isFinite(delServidor)) return delServidor;
   const inicio = new Date(shift.start_at).getTime();
   if (!shift.reoffered_at) return inicio;
   const confirmo = shift.confirmed_at ? new Date(shift.confirmed_at).getTime() : NaN;
   return Number.isFinite(confirmo) && confirmo > inicio ? confirmo : inicio;
+}
+
+/**
+ * ¿La persona tomó el turno con el horario ya empezado? Entonces no tiene una
+ * hora pactada: no se le dice «llegó tarde» ni se le mueve la puntualidad
+ * (espejo de `Shift.taken_after_start`).
+ */
+export function tomoElTurnoEmpezado(shift: Esperable): boolean {
+  return esperadoDesde(shift) > new Date(shift.start_at).getTime();
 }
 
 /** ¿Ya se puede marcar «No se presentó»? El servidor aplica la misma regla. */

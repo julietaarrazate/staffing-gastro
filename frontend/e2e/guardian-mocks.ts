@@ -267,6 +267,24 @@ const VACIABLES: RegExp[] = [
   /^\/identity\/claims\/pending$/,
 ];
 
+/** Los locales del comercio (ADR-0063): uno en cada estado. */
+const local = (id: string, name: string, address: string, status: string, extra: Record<string, unknown> = {}) => ({
+  id, name, address, city: `${name}, CABA`, latitude: -34.587, longitude: -58.43, is_main: false,
+  status, rejection_reason: null, reviewed_at: null, created_at: haceMin(900), updated_at: haceMin(60), ...extra,
+});
+const LOCALES = () => [
+  local("l1", "Palermo", "Thames 1810", "validado", { is_main: true }),
+  local("l2", "Colegiales", "Conde 1002", "en_revision"),
+  local("l3", "Chacarita", "Av. Corrientes 6271", "rechazado", { rejection_reason: "La dirección está incompleta" }),
+];
+const LOCALES_PENDIENTES = () => ({
+  total: 2,
+  items: ["Colegiales", "Chacarita"].map((name, i) => ({
+    ...local(`lp${i}`, name, i ? "Av. Corrientes 6271" : "Conde 1002", "en_revision"),
+    company_id: `c-${i}`, company_user_id: "u1", company_name: "La Esquina", business_verified: i === 1, company_validated_locations: i,
+  })),
+});
+
 /** Quién llama: decide qué contesta cada endpoint (`/shifts/me`, el panel, etc.). */
 function contestar(rol: Rol, route: Route, vacio = false) {
   const req = route.request();
@@ -310,6 +328,9 @@ function contestar(rol: Rol, route: Route, vacio = false) {
   if (ruta === "/workers/me/profile") return ok(TRABAJADORA);
   if (ruta === "/workers/me/available-now") return ok({ is_available_now: false });
   if (/^\/workers\/[^/]+$/.test(ruta)) return ok(TRABAJADORA);
+  if (ruta === "/companies/me/locations") return ok(vacio ? [] : LOCALES());
+  if (ruta === "/admin/locations/pending/summary") return ok({ total: vacio ? 0 : 2 });
+  if (ruta === "/admin/locations/pending") return ok(vacio ? { total: 0, items: [] } : LOCALES_PENDIENTES());
   if (ruta === "/companies/me/profile") return ok(deContrato("perfil_comercio", { name: "Bar Lavalle" }));
   if (/^\/companies\/[^/]+$/.test(ruta)) return ok(COMERCIO);
   if (/^\/reviews\//.test(ruta)) return ok([]);

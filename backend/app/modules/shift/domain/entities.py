@@ -81,7 +81,7 @@ from app.modules.shift.domain.punctuality import (
     punctuality_of,
 )
 from app.modules.shift.domain.salida import SALIDA_SOLA, SalidaMarcadaPor
-from app.modules.shift.domain.schedule import mismo_instante
+from app.modules.shift.domain.schedule import TOLERANCIA_INICIO, mismo_instante
 from app.modules.shift.domain.tandas_de_avisos import proxima_tanda
 from app.modules.shift.domain.urgente import VENTANA_URGENTE, empieza_pronto
 from app.modules.shift.domain.value_objects import (
@@ -194,6 +194,11 @@ class Shift:
     city: str | None = None
     latitude: float | None = None
     longitude: float | None = None
+    # El local del comercio donde se hace (ADR-0063). La dirección de arriba
+    # es una copia de la del local al momento de crear o publicar: si el local
+    # cambia después, el turno ya publicado no. `None` en los turnos de antes,
+    # en los eventos y si el local se borró.
+    location_id: UUID | None = None
     title: str | None = None
     description: str | None = None
 
@@ -509,17 +514,21 @@ class Shift:
 
     def is_open_for_applications(self, now: datetime) -> bool:
         """¿Se puede ofrecer para postularse en `now`? Es la regla del Inicio
-        (`ShiftRepository.list_open`): estado abierto y hora de inicio todavía
-        por delante. Un turno que ya empezó sigue en PUBLICADO o
-        BUSCANDO_PERSONAL hasta que el scheduler lo resuelve como «no
-        cubierto» (ADR-0015), pero nadie puede llegar a tiempo.
+        (`ShiftRepository.list_open`) **y la de postularse**
+        (`ApplicationService.apply`): estado abierto y hora de inicio todavía
+        por delante, o pasada hace menos de `TOLERANCIA_INICIO`. Es el mismo
+        margen con el que se deja publicar un turno que acaba de empezar
+        (`schedule.py`): si se puede publicar, se tiene que poder ver y tomar.
+        Pasado ese rato el turno sigue en PUBLICADO o BUSCANDO_PERSONAL hasta
+        que el scheduler lo resuelve como «no cubierto» (ADR-0015), pero nadie
+        puede llegar a tiempo: ni se ofrece ni acepta postulaciones.
 
         La excepción es el turno reofrecido (U080): se reabrió con el horario
         ya empezado, así que se ofrece hasta `offered_until` (mientras le
         quede al menos `REOFFER_MIN_REMAINING` de horario)."""
         if self.status not in OPEN_STATUSES:
             return False
-        if _naive(self.start_at) > _naive(now):
+        if _naive(self.start_at) + TOLERANCIA_INICIO > _naive(now):
             return True
         return self.is_reoffered and _naive(self.offered_until) > _naive(now)
 
@@ -538,25 +547,34 @@ class Shift:
 
     @property
     def taken_after_start(self) -> bool:
-        """¿Quien lo tiene ahora es el reemplazo de un turno reofrecido, que
-        confirmó con el turno ya empezado?
+        """¿Quien lo tiene ahora lo tomó con el turno ya empezado? Dos casos:
 
-        Sólo en un turno **reofrecido** (U080). En un turno común, confirmar
-        después del inicio (lo asignaron antes de empezar o durante la gracia
-        de «no cubierto» y confirmó tarde) no cambia nada: se lo espera desde
-        el inicio, su puntualidad se mide contra el inicio y la ausencia corre
-        desde ahí, como antes de U080."""
-        return (
-            self.is_reoffered
-            and self.confirmed_at is not None
-            and _naive(self.confirmed_at) > _naive(self.start_at)
-        )
+        - el reemplazo de un turno **reofrecido** (U080), que confirmó con el
+          turno ya empezado;
+        - en un turno común, la persona a la que el comercio **eligió** con el
+          turno ya empezado (hallazgo A2 de la auditoría antes de la beta).
+          Antes figuraba «tarde» aunque llegara a los diez minutos de
+          confirmar, y el comercio le podía marcar «No se presentó» enseguida.
+
+        A las dos se las espera desde que confirmaron (`expected_from`), no se
+        les mide la puntualidad y la ausencia corre desde ahí. Lo que se paga
+        no depende de esto (`amount_due`).
+
+        En un turno común en el que la eligieron **antes** de empezar y
+        confirmó tarde no cambia nada: se la espera desde el inicio, su
+        puntualidad se mide contra el inicio y la ausencia corre desde ahí."""
+        if self.confirmed_at is None or _naive(self.confirmed_at) <= _naive(self.start_at):
+            return False
+        if self.is_reoffered:
+            return True
+        return self.assigned_at is not None and _naive(self.assigned_at) > _naive(self.start_at)
 
     @property
     def expected_from(self) -> datetime:
-        """Desde cuándo se espera a la persona: el inicio del turno o, si es
-        el reemplazo de un turno reofrecido (`taken_after_start`), el momento
-        en que confirmó. Es la
+        """Desde cuándo se espera a la persona: el inicio del turno o, si lo
+        tomó con el turno ya empezado (`taken_after_start`: el reemplazo de un
+        reofrecido, o alguien a quien eligieron tarde), el momento en que
+        confirmó. Es la
         referencia del recordatorio de llegada y de la ausencia (ADR-0008,
         actualización 2026-11-18): a quien toma un turno a las 21:10 no se le
         puede contar la ausencia desde las 20:00."""
@@ -990,9 +1008,9 @@ class Shift:
         el propio turno.
 
         Sólo desde `NO_SHOW_EARLIEST_AFTER_START` después del inicio: antes,
-        el trabajador todavía puede llegar. Si la persona confirmó con el
-        turno ya empezado (un reemplazo, U080), la tolerancia se cuenta desde
-        que confirmó (`expected_from`).
+        el trabajador todavía puede llegar. Si la persona tomó el turno ya
+        empezado (un reemplazo, U080, o alguien a quien eligieron tarde), la
+        tolerancia se cuenta desde que confirmó (`expected_from`).
 
         Una ausencia siempre cae con el turno empezado: cómo sigue (se
         reofrece o queda sin cubrir) lo decide `_reopen`."""
@@ -1017,11 +1035,12 @@ class Shift:
             )
         habilitado = _naive(self.expected_from) + NO_SHOW_EARLIEST_AFTER_START
         if _naive(now) < habilitado:
-            desde = (
-                "que confirmó el reemplazo"
-                if self.taken_after_start
-                else "que empieza el turno"
-            )
+            if not self.taken_after_start:
+                desde = "que empieza el turno"
+            elif self.is_reoffered:
+                desde = "que confirmó el reemplazo"
+            else:
+                desde = "que confirmó"
             raise InvalidShiftTransitionError(
                 "Todavía no podés marcar que no se presentó: se habilita "
                 f"{format_desde_art(habilitado, now)}, "
@@ -1395,7 +1414,11 @@ class Shift:
         Sólo desde la hora en que se la espera: antes, todavía la puede marcar
         ella. Sin ubicación: el comercio da fe. `check_in_at` es cuándo lo
         marcó el comercio, no cuándo llegó la persona; para la puntualidad
-        vale `arrival_on_time`."""
+        vale `arrival_on_time`.
+
+        A quien tomó el turno ya empezado (`taken_after_start`) no se le mide
+        la puntualidad: la llegada queda marcada y lo de «a horario» o «tarde»
+        no se guarda, venga lo que venga."""
         if self.status not in (ShiftStatus.CONFIRMADO, ShiftStatus.EN_CAMINO):
             raise InvalidShiftTransitionError(no_se_puede("llegada", self.status))
         now = now or datetime.now(timezone.utc)
@@ -1410,7 +1433,7 @@ class Shift:
         self.status = ShiftStatus.CHECK_IN
         self.check_in_at = now
         self.arrival_marked_by_company_at = now
-        self.arrival_on_time = on_time
+        self.arrival_on_time = None if self.taken_after_start else on_time
         if self.is_reoffered:
             self.prorated_pay_amount = self._prorated_from(now)
         self._clear_en_route()
@@ -1446,8 +1469,13 @@ class Shift:
         """Minutos tarde de la llegada que marcó la persona con ubicación (no
         el comercio: su «Ya llegó» dice a horario o tarde, no cuándo; ni un
         aviso sin ubicación confirmado: esa hora la declaró ella, ADR-0061).
-        `None` si no quedó tarde."""
+        `None` si no quedó tarde, y también si tomó el turno ya empezado
+        (`taken_after_start`): no tiene una hora pactada contra la cual
+        medirla, así que al comercio no se le dice «llegó 45 min tarde» por
+        un inicio que ya había pasado cuando la eligió."""
         if self.arrival_on_time is not None or self.arrival_confirmed_from_report:
+            return None
+        if self.taken_after_start:
             return None
         return minutes_late(self.check_in_at, self.start_at)
 

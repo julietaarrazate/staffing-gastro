@@ -37,6 +37,7 @@ from app.modules.shift.infrastructure.repositories import SqlAlchemyShiftReposit
 from app.modules.worker.domain.value_objects import WorkerSkill
 from app.modules.worker.infrastructure.models import WorkerProfileModel
 from tests.test_cuentas_suspendidas import _notices
+from tests._turno_empezado import elegida_antes
 from tests.test_scheduler import _confirmed_shift_starting_ago
 
 pytestmark = pytest.mark.asyncio
@@ -73,6 +74,7 @@ async def _checked_out_shift(
         model.status = ShiftStatus.CHECK_OUT.value
         model.check_in_at = start + (timedelta(minutes=30) if late else -timedelta(minutes=5))
         model.check_out_at = checked_out
+        elegida_antes(model)
         await session.commit()
     return shift_id, employer, worker, checked_out
 

@@ -46,7 +46,8 @@ bidireccional: comercio y trabajador se califican mutuamente.
   tarde (`Shift.arrival_on_time`). La regla es la
   función pura `punctuality_of` en
   `backend/app/modules/shift/domain/punctuality.py`. **Quien tomó un turno ya
-  empezado** (el reemplazo de un turno reofrecido, U080: `Shift.taken_after_start`)
+  empezado** (el reemplazo de un turno reofrecido, U080, o alguien a quien el comercio eligió
+  después del inicio: `Shift.taken_after_start`)
   no tiene una hora pactada contra la cual medirlo: el
   turno le suma en `events_completed` y **su puntualidad no se mueve, ni a
   favor ni en contra** (`punctuality_of`, mismo archivo; sin ningún turno que

@@ -35,6 +35,8 @@ from app.modules.admin.bootstrap import promote_configured_admins
 from app.modules.application.api.routes import router as application_router
 from app.modules.assistant.api.routes import router as assistant_router
 from app.modules.chat.api.routes import router as chat_router
+from app.modules.company.api.locations import admin_router as company_locations_admin_router
+from app.modules.company.api.locations import router as company_locations_router
 from app.modules.company.api.routes import router as company_router
 from app.modules.favorite.api.routes import router as favorite_router
 from app.modules.encuesta.api.routes import admin_router as encuesta_admin_router
@@ -378,6 +380,8 @@ app.include_router(identity_account_router, prefix="/api/v1")
 app.include_router(identity_session_router, prefix="/api/v1")
 app.include_router(worker_router, prefix="/api/v1")
 app.include_router(verification_router, prefix="/api/v1")
+app.include_router(company_locations_router, prefix="/api/v1")
+app.include_router(company_locations_admin_router, prefix="/api/v1")
 app.include_router(company_router, prefix="/api/v1")
 app.include_router(shift_router, prefix="/api/v1")
 app.include_router(shift_problem_router, prefix="/api/v1")

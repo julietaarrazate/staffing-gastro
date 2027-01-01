@@ -6,6 +6,7 @@ from uuid import UUID
 from pydantic import BaseModel, ConfigDict, Field
 
 from app.core.url import HttpsUrl
+from app.modules.company.domain.locations import MAX_MOTIVO, MAX_NOMBRE, LocationStatus
 from app.modules.company.domain.value_objects import CompanyCategory
 
 
@@ -53,3 +54,77 @@ class CompanyProfileResponse(BaseModel):
     payments_recorded: int = 0
     late_cancellations: int
     created_at: datetime | None = None
+
+
+class CompanyLocationInput(BaseModel):
+    """Alta o edición de un local del comercio (ADR-0063)."""
+
+    name: str = Field(min_length=1, max_length=MAX_NOMBRE)
+    address: str = Field(min_length=1, max_length=255)
+    city: str = Field(min_length=1, max_length=120)
+    latitude: float = Field(ge=-90, le=90)
+    longitude: float = Field(ge=-180, le=180)
+
+
+class CompanyLocationResponse(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
+    id: UUID
+    name: str
+    address: str
+    city: str
+    latitude: float
+    longitude: float
+    is_main: bool
+    status: LocationStatus
+    # Sólo cuando está rechazado: qué tiene que corregir el comercio.
+    rejection_reason: str | None = None
+    reviewed_at: datetime | None = None
+    created_at: datetime | None = None
+    updated_at: datetime | None = None
+
+
+class PendingLocationResponse(BaseModel):
+    """Un local de la cola «Para validar» de administración."""
+
+    id: UUID
+    company_id: UUID
+    company_user_id: UUID
+    company_name: str
+    # Negocio verificado (constancia revisada, ADR-0013). Un local de un
+    # negocio sin verificar se mira con más cuidado.
+    business_verified: bool
+    # Cuántos locales ya tiene validados ese comercio: el primero se mira con
+    # más cuidado que el tercero.
+    company_validated_locations: int = 0
+    name: str
+    address: str
+    city: str
+    latitude: float
+    longitude: float
+    is_main: bool
+    status: LocationStatus
+    updated_at: datetime | None = None
+
+
+class PendingLocationsResponse(BaseModel):
+    total: int
+    items: list[PendingLocationResponse]
+
+
+class PendingLocationsSummary(BaseModel):
+    total: int
+
+
+class ReviewedPlace(BaseModel):
+    """Lo que quien revisa tenía a la vista. Si el comercio cambió el lugar
+    mientras tanto, no se decide nada: se vuelve a mirar."""
+
+    address: str
+    city: str
+    latitude: float
+    longitude: float
+
+
+class RejectLocationInput(ReviewedPlace):
+    reason: str = Field(min_length=3, max_length=MAX_MOTIVO)

@@ -569,7 +569,15 @@ function WorkerFeedPanel() {
         toast(fallo.mensaje);
         return true;
       }
-      if (fallo.tipo === "error") toast(fallo.mensaje, "error");
+      if (fallo.tipo === "error") {
+        toast(fallo.mensaje, "error");
+        if (fallo.yaNoSeOfrece) {
+          // El turno ya empezó: la carta no vuelve, igual que un descarte.
+          clearIdempotencyKey(shift.id);
+          dropFromCache(shift.id);
+          return true;
+        }
+      }
       return false;
     }
   }

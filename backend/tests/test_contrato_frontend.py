@@ -20,7 +20,7 @@ no puede quedar ninguno en el JSON.
 import json
 import os
 import re
-from datetime import timedelta
+from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
 import pytest
@@ -102,7 +102,15 @@ class Normalizador:
     def valor(self, v, clave: str = ""):
         if isinstance(v, dict):
             self._por_forma(v)
-            return {k: self.valor(x, k) for k, x in v.items()}
+            fijo = {k: self.valor(x, k) for k, x in v.items()}
+            # `expected_from` (desde cuándo se espera a la persona) es el
+            # inicio del turno o, si lo tomó ya empezado, el momento en que
+            # confirmó: en el archivo queda con el valor fijo de uno u otro.
+            desde = v.get("expected_from")
+            if isinstance(desde, str) and _FECHA.match(desde):
+                es_el_inicio = desde == v.get("start_at")
+                fijo["expected_from"] = _HORARIO_FIJO["start_at"] if es_el_inicio else _FECHA_FIJA
+            return fijo
         if isinstance(v, list):
             return [self.valor(x, clave) for x in v]
         if isinstance(v, float) and clave in _AL_AZAR:
@@ -404,7 +412,10 @@ async def test_contrato_frontend(client: AsyncClient, session_factory):
     cap.guardar("turnos_del_comercio_con_asignado", await client.get("/api/v1/shifts/me", headers=emp))
 
     # --- Turno en camino (el comercio ve la posición) -----------------------
-    ahora = now_art().replace(tzinfo=None, microsecond=0)
+    # En UTC: un horario sin zona se toma como UTC (`app.core.dt.naive`). Con
+    # la hora argentina sin zona el turno quedaba empezado hacía dos horas, y
+    # la persona figuraba elegida con el turno ya empezado.
+    ahora = datetime.now(timezone.utc).replace(tzinfo=None, microsecond=0)
     e = await client.post("/api/v1/shifts", headers=emp, json=_payload(
         start_at=(ahora + timedelta(hours=1)).isoformat(),
         end_at=(ahora + timedelta(hours=8)).isoformat()))

@@ -161,6 +161,11 @@ listados más abajo.
   Los turnos ocultos de un comercio suspendido (ADR-0024) vencen igual, pero
   sin aviso a esa cuenta y fuera de las métricas de cobertura (decisión 22,
   2026-11-18).
+- **Turno que ya empezó** (2027-01-01): se ofrece y acepta postulaciones hasta cinco
+  minutos después del inicio; después, a quien lo tenía guardado o abierto le dice «Este
+  turno ya empezó» y le saca el botón. Si el comercio elige a alguien con el turno empezado,
+  se la espera desde que confirmó: no figura tarde ni se le puede marcar «No se presentó»
+  antes de los diez minutos.
 - **Turno reofrecido** (U080, 2026-11-18): si la persona confirmada falta,
   cancela o rechaza con el turno ya empezado, el turno se vuelve a ofrecer
   como urgente si le quedan más de 2 horas y 15 minutos (con menos, queda «no cubierto»
@@ -500,6 +505,16 @@ listados más abajo.
   validación automática contra AFIP; acá mira una persona), **no se guarda el
   número de CUIT** (la constancia se purga al decidir, como el DNI), y un
   comercio verificado **no** sube el nivel de garantía personal de su dueño.
+- **Locales del comercio** ([ADR-0063](../adr/ADR-0063-locales-validados.md),
+  2027-01-01): el comercio tiene uno o varios locales (sucursales), cada uno **en
+  revisión, validado o rechazado**; los valida la administración desde una cola.
+  La dirección del perfil es el local principal. Un turno normal lleva su local y
+  copia de ahí la dirección. **La regla dura está apagada**
+  (`LOCALES_VALIDADOS_OBLIGATORIO`): prendida, un turno normal sólo sale en un
+  local validado y un evento lo pide un comercio con algún local validado. No
+  prenderla sin validar antes los locales que ya existen: nadie podría publicar.
+  Lo ya publicado no cambia cuando cambia el local. El evento en otro lugar
+  todavía no tiene revisión previa (parte C del ADR).
 - **Documentos de identidad privados y borrados al decidir** (ADR-0021): DNI,
   selfie y constancia suben a Cloudinary como `authenticated` (desde el
   2026-11-19; antes `private`, que dejaba ver sin firma las versiones

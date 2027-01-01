@@ -106,8 +106,21 @@ campos, estados o transiciones. Se documenta la realidad y se marca cada caso.
 - **Invariantes:** un `User` `employer` tiene a lo sumo un `CompanyProfile`; debe
   existir para publicar turnos.
 
-> **Nota:** "Organization" del plan **no existe** como entidad separada. Si en el
-> futuro un employer administra varios locales, será un ADR nuevo (Fase 10).
+### Locales — `CompanyLocation` ([ADR-0063](../adr/ADR-0063-locales-validados.md))
+
+- **Propósito:** el lugar donde el comercio pide personal. Un comercio tiene uno o
+  varios (sucursales).
+- **Datos:** nombre corto, dirección, barrio, lat/lng, si es el principal, y el
+  estado: `en_revision`, `validado` o `rechazado` (con motivo).
+- **Invariantes:** nace en revisión; lo valida la administración; si cambia la
+  dirección o el punto, vuelve a revisión (cambiar el nombre no). El **principal**
+  es la dirección del `CompanyProfile`: son el mismo dato, y no se borra.
+- **Con el turno:** un `Shift` normal lleva su local (`location_id`) y copia de ahí
+  la dirección. Con `LOCALES_VALIDADOS_OBLIGATORIO` prendido, el local tiene que
+  estar validado. Un turno ya publicado no cambia si después cambia su local.
+
+> **Nota:** "Organization" del plan **no existe** como entidad separada: las
+> sucursales son locales del mismo `CompanyProfile`.
 
 ## Shift — `Shift`
 
@@ -190,6 +203,15 @@ campos, estados o transiciones. Se documenta la realidad y se marca cada caso.
     `prorated_pay_amount` (`Shift.amount_due` decide qué se paga). A esa
     persona el recordatorio y la ausencia se le cuentan desde que confirmó
     (`confirmed_at`, `Shift.expected_from`, [ADR-0008](../adr/ADR-0008-asistencia-simplificada-y-no-show-automatico.md)).
+  - **Turno que ya empezó (2027-01-01):** un turno se ofrece y acepta
+    postulaciones hasta cinco minutos después del inicio (`TOLERANCIA_INICIO`,
+    el mismo margen con el que se deja publicar); después, postularse contesta
+    «ya empezó» (`Shift.is_open_for_applications`,
+    [ADR-0015](../adr/ADR-0015-turno-no-cubierto.md)). El comercio puede elegir
+    entre quienes ya se postularon mientras dure la gracia de «no cubierto»: a
+    quien elige con el turno empezado se la espera desde que confirmó y no se
+    le mide la puntualidad (`Shift.taken_after_start`, ADR-0008). Lo que se
+    paga no cambia.
   - **Cuenta suspendida ([ADR-0024](../adr/ADR-0024-efectos-de-una-suspension.md)):**
     los turnos abiertos de un comercio suspendido no aparecen en el feed, en la
     página pública ni aceptan postulaciones (no cambian de estado: vuelven a

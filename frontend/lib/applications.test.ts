@@ -229,6 +229,17 @@ describe("falloDePostulacion", () => {
     });
   });
 
+  it("el turno ya empezó: es un error, y se avisa que deje de ofrecerse", () => {
+    const fallo = falloDePostulacion(
+      new ApiError(409, "Este turno ya empezó: ya no se puede postular.", "turno_ya_empezo"),
+    );
+    expect(fallo).toEqual({
+      tipo: "error",
+      mensaje: "Este turno ya empezó: ya no se puede postular.",
+      yaNoSeOfrece: true,
+    });
+  });
+
   it("un 409 con otro código tampoco lo es", () => {
     expect(falloDePostulacion(new ApiError(409, "El turno cambió.", "turno_cambio")).tipo).toBe("error");
   });

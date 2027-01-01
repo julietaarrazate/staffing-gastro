@@ -46,7 +46,7 @@ from app.modules.shift.domain.problema import (
     ResultadoDeProblema,
 )
 from app.modules.shift.domain.salida import SalidaMarcadaPor
-from app.modules.shift.domain.schedule import mismo_instante
+from app.modules.shift.domain.schedule import TOLERANCIA_INICIO, mismo_instante
 from app.modules.shift.domain.urgente import VENTANA_URGENTE
 from app.modules.shift.domain.value_objects import (
     COMMITTED_STATUSES,
@@ -77,6 +77,7 @@ _EDITABLE_FIELDS = (
     "city",
     "latitude",
     "longitude",
+    "location_id",
     "title",
     "description",
     # Sólo los completa la publicación masiva de un evento (`create_event`):
@@ -141,6 +142,7 @@ def _to_entity(model: ShiftModel) -> Shift:
         city=model.city,
         latitude=model.latitude,
         longitude=model.longitude,
+        location_id=model.location_id,
         title=model.title,
         description=model.description,
         status=ShiftStatus(model.status),
@@ -1147,15 +1149,14 @@ class SqlAlchemyShiftRepository(ShiftRepository):
             # gracia— tampoco debería aparecer como disponible: nadie puede
             # llegar a tiempo a algo que ya empezó.
             #
-            # `func.now()` en vez de comparar contra un `datetime.now()` de
-            # Python a propósito: el resto del repo compara en Python
-            # (`_naive`, ver `domain/repositories.py`) porque esos chequeos
-            # del scheduler traen TODAS las filas sin paginar y deciden
-            # después. Acá no se puede: `list_open` pagina con LIMIT/OFFSET,
-            # así que el filtro tiene que ir en el WHERE para que la página
-            # sea correcta. Dejar que cada motor calcule su propio "ahora"
-            # evita el mismatch naive/aware entre SQLite (tests) y Postgres
-            # (producción) que la comparación en Python evita de otra forma.
+            # El filtro va en el WHERE a propósito: el resto del repo compara
+            # en Python (`_naive`, ver `domain/repositories.py`) porque esos
+            # chequeos del scheduler traen TODAS las filas sin paginar y
+            # deciden después. Acá no se puede: `list_open` pagina con
+            # LIMIT/OFFSET, así que el filtro tiene que estar en la consulta
+            # para que la página sea correcta. (`list_public_index` compara
+            # contra `func.now()`: cada motor calcula su propio «ahora» y no
+            # hay cruce naive/aware entre SQLite, en las pruebas, y Postgres.)
             #
             # La excepción es el turno reofrecido (U080): se reabrió con el
             # horario ya empezado y se ofrece mientras le queden al menos
@@ -1163,8 +1164,14 @@ class SqlAlchemyShiftRepository(ShiftRepository):
             # `Shift.is_open_for_applications` (`offered_until`). El límite va
             # como parámetro en UTC (la suma de un intervalo a `now()` es
             # distinta en cada motor), igual que los de `sum_worker_earnings`.
+            #
+            # Desde el hallazgo A1 de la auditoría se ofrece hasta
+            # `TOLERANCIA_INICIO` después del inicio: es el margen con el que
+            # se deja publicar un turno que acaba de empezar, y un turno que
+            # se puede publicar se tiene que poder ver. El límite va como
+            # parámetro en UTC, igual que el de los reofrecidos.
             or_(
-                ShiftModel.start_at > func.now(),
+                ShiftModel.start_at > datetime.now(timezone.utc) - TOLERANCIA_INICIO,
                 ShiftModel.reoffered_at.is_not(None)
                 & (ShiftModel.end_at > datetime.now(timezone.utc) + REOFFER_MIN_REMAINING),
             ),

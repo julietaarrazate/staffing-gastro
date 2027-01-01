@@ -181,6 +181,15 @@ class Settings(BaseSettings):
     # cuando los Términos lo digan.
     urgente_directo: bool = False
 
+    # Locales validados (ADR-0063, pedido de Abril, 2026-12-29): un turno
+    # normal sólo se crea, se edita de lugar o se publica en un local del
+    # comercio que la administración validó, y un evento lo pide un comercio
+    # con al menos un local validado. Default OFF: con esto apagado el
+    # servidor guarda el local si viene, pero no rechaza nada. Se prende
+    # cuando los locales que ya existen estén revisados y la pantalla nueva
+    # esté en todos los teléfonos. Apagarlo vuelve todo a como estaba.
+    locales_validados_obligatorio: bool = False
+
     # --- Email transaccional (Resend) ---
     # Sin `resend_api_key` configurada se inyecta un `NullEmailSender` que sólo
     # loguea y nunca falla (mismo patrón "flag por ausencia" que

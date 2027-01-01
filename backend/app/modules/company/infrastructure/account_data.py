@@ -6,14 +6,17 @@ comercio (`shifts.company_id`, con borrado en cascada), y los que alguien
 trabajó siguen siendo historia de esa persona. Queda a nombre de «Cuenta
 eliminada», sin ningún otro dato, y su logo y la foto del local entran a la
 cola de borrado de archivos del ADR-0021 en la misma transacción.
+
+Los locales del comercio (ADR-0063) sí se borran: son direcciones. Los turnos
+que salieron de ahí conservan la suya, como cualquier turno.
 """
 
 from typing import Any
 
-from sqlalchemy import select, update
+from sqlalchemy import delete, select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.modules.company.infrastructure.models import CompanyProfileModel
+from app.modules.company.infrastructure.models import CompanyLocationModel, CompanyProfileModel
 from app.modules.identity.application.account_data import (
     AccountDataEraser,
     AccountDataSection,
@@ -35,6 +38,14 @@ class CompanyAccountData(AccountDataSection, AccountDataEraser):
                 select(CompanyProfileModel).where(CompanyProfileModel.user_id == user.id)
             )
         ).scalar_one_or_none()
+
+    async def _locations(self, company_id: Any) -> list[CompanyLocationModel]:
+        result = await self._session.execute(
+            select(CompanyLocationModel)
+            .where(CompanyLocationModel.company_id == company_id)
+            .order_by(CompanyLocationModel.is_main.desc(), CompanyLocationModel.created_at)
+        )
+        return list(result.scalars().all())
 
     async def export(self, user: User) -> dict[str, Any]:
         p = await self._profile(user)
@@ -65,7 +76,22 @@ class CompanyAccountData(AccountDataSection, AccountDataEraser):
                 },
                 "creado_el": iso(p.created_at),
                 "ultimo_cambio_el": iso(p.updated_at),
-            }
+            },
+            "locales_del_comercio": [
+                {
+                    "nombre": local.name,
+                    "direccion": local.address,
+                    "ciudad": local.city,
+                    "ubicacion": {"latitud": local.latitude, "longitud": local.longitude},
+                    "principal": local.is_main,
+                    "estado": local.status,
+                    "motivo_del_rechazo": local.rejection_reason,
+                    "revisado_el": iso(local.reviewed_at),
+                    "creado_el": iso(local.created_at),
+                    "ultimo_cambio_el": iso(local.updated_at),
+                }
+                for local in await self._locations(p.id)
+            ],
         }
 
     async def erase(self, user: User) -> None:
@@ -73,6 +99,11 @@ class CompanyAccountData(AccountDataSection, AccountDataEraser):
         if p is None:
             return
         await queue_image_url_deletions(self._session, user.id, [p.logo_url, p.cover_photo_url])
+        await self._session.execute(
+            delete(CompanyLocationModel)
+            .where(CompanyLocationModel.company_id == p.id)
+            .execution_options(synchronize_session=False)
+        )
         await self._session.execute(
             update(CompanyProfileModel)
             .where(CompanyProfileModel.id == p.id)

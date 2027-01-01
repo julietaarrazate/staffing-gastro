@@ -66,6 +66,12 @@ class TurnoNoInvitableError(ShiftError):
     """El turno ya no está buscando a nadie (cubierto, cancelado o empezado)."""
 
 
+class TurnoEmpezadoNoInvitableError(TurnoNoInvitableError):
+    """El turno todavía busca a alguien, pero ya empezó (los minutos de margen
+    después del inicio, o un turno reofrecido): se sigue pudiendo elegir entre
+    quienes se postulen, no invitar."""
+
+
 class EstadoInvitacion(str, Enum):
     """Lo que se guarda: lo que hizo la persona."""
 
@@ -96,10 +102,24 @@ def vencimiento_para(start_at: datetime, ahora: datetime) -> datetime:
     return min(hasta, _utc(start_at))
 
 
-def esta_vigente_para_el_turno(shift: Shift, ahora: datetime) -> bool:
+def sigue_buscando(shift: Shift, ahora: datetime) -> bool:
     """¿El turno sigue buscando a alguien? Las mismas dos condiciones que
     exige asignar y que mira el Inicio."""
     return shift.admits_assignment and shift.is_open_for_applications(ahora)
+
+
+def esta_vigente_para_el_turno(shift: Shift, ahora: datetime) -> bool:
+    """¿Vale invitar, o aceptar una invitación, a este turno? Tiene que seguir
+    buscando a alguien **y no haber empezado**.
+
+    Un turno se sigue ofreciendo unos minutos después de su inicio
+    (`TOLERANCIA_INICIO`) y, si se reofreció, con el horario en curso. Invitar
+    ahí no sirve: una invitación vale como mucho hasta el inicio
+    (`vencimiento_para`), así que nacería vencida, gastaría el cupo del día del
+    comercio y, como hay una sola por persona y turno, no dejaría volver a
+    invitarla. Y la ronda cerrada a la hora del turno avisaría «nadie aceptó»
+    cuando ya no hay a quién invitar."""
+    return sigue_buscando(shift, ahora) and _utc(shift.start_at) > _utc(ahora)
 
 
 @dataclass

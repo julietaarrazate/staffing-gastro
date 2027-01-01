@@ -273,6 +273,7 @@ class ShiftAccountData(AccountDataSection, AccountDataEraser, AccountDeletionBlo
                 address=None,
                 latitude=None,
                 longitude=None,
+                location_id=None,
                 event_name=None,
             )
             .execution_options(synchronize_session=False)

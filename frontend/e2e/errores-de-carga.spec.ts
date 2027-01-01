@@ -144,6 +144,7 @@ test("Hoy del admin (celular): un contador que no cargó no dice «Al día»; Re
   await page.route("**/api/v1/identity/claims/pending", (r) => r.fulfill(json([])));
   await page.route("**/api/v1/identity/claims/pending/summary", (r) => r.fulfill(json({ total: 0, waiting_application: 0, oldest_submitted_at: null })));
   await page.route("**/api/v1/admin/leads/summary**", (r) => r.fulfill(json({ counts: { nuevo: 4 }, total: 4 })));
+  await page.route("**/api/v1/admin/locations/pending/summary", (r) => r.fulfill(json({ total: 0 })));
   const tickets = await fallaUnaVez(page, "**/api/v1/support/tickets?**", [{ id: "t1" }, { id: "t2" }]);
   await page.goto("/admin");
 
@@ -171,6 +172,7 @@ test("Hoy del admin (compu): un contador que no cargó no dice «Al día»; Rein
   await page.route("**/api/v1/identity/claims/pending", (r) => r.fulfill(json([])));
   await page.route("**/api/v1/identity/claims/pending/summary", (r) => r.fulfill(json({ total: 0, waiting_application: 0, oldest_submitted_at: null })));
   await page.route("**/api/v1/admin/leads/summary**", (r) => r.fulfill(json({ counts: { nuevo: 4 }, total: 4 })));
+  await page.route("**/api/v1/admin/locations/pending/summary", (r) => r.fulfill(json({ total: 0 })));
   const tickets = await fallaUnaVez(page, "**/api/v1/support/tickets?**", [{ id: "t1" }, { id: "t2" }]);
   await page.goto("/admin");
 

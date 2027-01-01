@@ -25,6 +25,7 @@ from app.modules.application.domain.exceptions import (
     ApplicationNotFoundError,
     InvalidApplicationTransitionError,
     PuedoIrYaRequeridoError,
+    ShiftAlreadyStartedError,
     ShiftNotApplicableError,
 )
 from app.modules.identity.api.dependencies import (
@@ -103,6 +104,16 @@ async def apply_to_shift(
         )
     except TurnoCambioError as exc:
         raise turno_cambio(exc) from exc
+    except ShiftAlreadyStartedError as exc:
+        # Va antes que su clase madre. Con código, para que la pantalla saque
+        # el botón; el texto lo lee tal cual una pantalla anterior.
+        raise HTTPException(
+            status_code=status.HTTP_409_CONFLICT,
+            detail={
+                "code": "turno_ya_empezo",
+                "message": "Este turno ya empezó: ya no se puede postular.",
+            },
+        ) from exc
     except ShiftNotApplicableError as exc:
         raise _SHIFT_NOT_FOUND from exc
     except PuedoIrYaRequeridoError as exc:

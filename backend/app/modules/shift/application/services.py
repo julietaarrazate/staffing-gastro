@@ -2,6 +2,7 @@
 
 import logging
 from collections.abc import Awaitable, Callable
+from dataclasses import replace
 from datetime import datetime, timedelta, timezone
 from uuid import UUID, uuid4
 
@@ -73,6 +74,13 @@ from app.modules.shift.domain.exceptions import (
     ShiftNotEditableError,
 )
 from app.modules.shift.domain.lo_acordado import LoQueVio, con_gente_no_se_cambia
+from app.modules.shift.domain.lugar import (
+    LocalDelComercio,
+    LocalesDelComercio,
+    Lugar,
+    exigir_un_local_validado,
+    resolver_lugar,
+)
 from app.modules.shift.domain.nearby import FeedOrigin, closest_first, is_nearby, urgent_first
 from app.modules.shift.domain.mensajes import no_se_puede
 from app.modules.shift.domain.problema import SIGUE_EN_PAUSA_AL_COMERCIO
@@ -275,7 +283,16 @@ class ShiftService(
         # Le avisa a la administración lo que no puede esperar: alguien no
         # cobró, o se publicó donde no hay gente (ADR-0054).
         admin_alerts: AdminAlerts | None = None,
+        # Los locales del comercio (ADR-0063), por puerto. Sin él (scheduler,
+        # tests de servicio) el comercio no tiene locales a la vista. Con
+        # `locales_obligatorios` (`settings.locales_validados_obligatorio`) un
+        # turno normal sólo se hace en un local validado; apagado, se guarda
+        # el local si viene y no se rechaza nada.
+        locales: LocalesDelComercio | None = None,
+        locales_obligatorios: bool = False,
     ) -> None:
+        self._locales_del_comercio = locales
+        self._locales_obligatorios = locales_obligatorios
         self._admin_alerts = admin_alerts
         self._payment_reports = payment_reports
         self._invitaciones = invitaciones
@@ -295,12 +312,90 @@ class ShiftService(
         self._urgente_directo = urgente_directo
         self._identity_verified = identity_verified
 
+    async def _locales(self, company_id: UUID) -> list[LocalDelComercio]:
+        if self._locales_del_comercio is None:
+            return []
+        return await self._locales_del_comercio.del_comercio(company_id)
+
+    async def _en_su_lugar(
+        self, company_id: UUID, data: ShiftData, actual: Shift | None = None
+    ) -> ShiftData:
+        """Los datos del turno con el lugar ya resuelto (ADR-0063): si el
+        pedido trae un local, la dirección sale de ahí; con la regla prendida,
+        el local tiene que estar validado.
+
+        Al editar (`actual`), si el lugar no cambia no se vuelve a discutir:
+        corregir el horario o el pago de un turno publicado no depende de que
+        su local siga validado hoy. Los puestos de un evento no llevan local."""
+        if data.event_id is not None or (actual is not None and actual.event_id is not None):
+            return replace(data, location_id=None)
+        pedido = Lugar(data.location_id, data.address, data.city, data.latitude, data.longitude)
+        if actual is not None:
+            guardado = Lugar(
+                actual.location_id,
+                actual.address,
+                actual.city,
+                actual.latitude,
+                actual.longitude,
+            )
+            mismo_local = data.location_id is not None and data.location_id == actual.location_id
+            misma_direccion = data.location_id is None and pedido.mismo_sitio(guardado)
+            if mismo_local or misma_direccion:
+                return replace(
+                    data,
+                    location_id=guardado.location_id,
+                    address=guardado.address,
+                    city=guardado.city,
+                    latitude=guardado.latitude,
+                    longitude=guardado.longitude,
+                )
+        lugar = resolver_lugar(
+            await self._locales(company_id), pedido, obligatorio=self._locales_obligatorios
+        )
+        return replace(
+            data,
+            location_id=lugar.location_id,
+            address=lugar.address,
+            city=lugar.city,
+            latitude=lugar.latitude,
+            longitude=lugar.longitude,
+        )
+
+    async def _fijar_lugar_al_publicar(self, company_id: UUID, shift: Shift) -> None:
+        """Un borrador sale con el lugar de su local **como está ahora**: si
+        el local se mudó desde que se armó el borrador, sale con la dirección
+        nueva (y, con la regla prendida, sólo si ya está validada). Un puesto
+        de evento no lleva local; con la regla prendida lo publica un comercio
+        con algún local validado."""
+        if shift.event_id is not None:
+            if self._locales_obligatorios:
+                exigir_un_local_validado(await self._locales(company_id))
+            return
+        if shift.location_id is None and not self._locales_obligatorios:
+            return
+        locales = await self._locales(company_id)
+        if not self._locales_obligatorios and not any(x.id == shift.location_id for x in locales):
+            # El local se borró: el borrador sale con la dirección que tenía.
+            shift.location_id = None
+            return
+        lugar = resolver_lugar(
+            locales,
+            Lugar(shift.location_id, shift.address, shift.city, shift.latitude, shift.longitude),
+            obligatorio=self._locales_obligatorios,
+        )
+        shift.location_id = lugar.location_id
+        shift.address = lugar.address
+        shift.city = lugar.city
+        shift.latitude = lugar.latitude
+        shift.longitude = lugar.longitude
+
     async def create_shift(self, company_id: UUID, data: ShiftData) -> Shift:
         """Crea un turno en estado BORRADOR para el comercio dado."""
         validar_horario_nuevo(data.start_at, data.end_at)
         verificar_textos_del_turno(
             vestimenta=data.dress_code, nombre=data.title, descripcion=data.description
         )
+        data = await self._en_su_lugar(company_id, data)
         shift = Shift(
             company_id=company_id,
             position=data.position,
@@ -317,6 +412,7 @@ class ShiftService(
             city=data.city,
             latitude=data.latitude,
             longitude=data.longitude,
+            location_id=data.location_id,
             title=data.title,
             description=data.description,
             event_id=data.event_id,
@@ -360,6 +456,10 @@ class ShiftService(
         # Sin plan pago vigente (ADR-0022) o con el tope ya alcanzado: el 402
         # con su mensaje, sin crear nada.
         await self._ensure_publication_allowed(company_id)
+        # Un evento puede ser en otro lugar, pero lo pide un comercio al que
+        # ya se le validó un local (ADR-0063, punto 6).
+        if self._locales_obligatorios:
+            exigir_un_local_validado(await self._locales(company_id))
         event_id = uuid4()
         puestos: list[Shift] = []
         for role in data.roles:
@@ -418,6 +518,9 @@ class ShiftService(
         shift = await self._get_owned(company_id, shift_id)
         shift.ensure_editable()
         shift.ensure_offer_kept(pay_amount=data.pay_amount, tips=data.tips, meal=data.meal)
+        # El lugar, resuelto contra los locales del comercio (ADR-0063). Todo
+        # lo que sigue (si cambió el lugar, a quién avisar) mira el resuelto.
+        data = await self._en_su_lugar(company_id, data, shift)
         # La vestimenta se mira siempre: está en la pantalla de editar y se
         # puede corregir. El nombre y la descripción no tienen campo ahí (la
         # pantalla los reenvía como vinieron), así que sólo se miran si
@@ -477,6 +580,7 @@ class ShiftService(
         shift.city = data.city
         shift.latitude = data.latitude
         shift.longitude = data.longitude
+        shift.location_id = data.location_id
         shift.title = data.title
         shift.description = data.description
 
@@ -550,6 +654,7 @@ class ShiftService(
             verificar_textos_del_turno(
                 vestimenta=shift.dress_code, nombre=shift.title, descripcion=shift.description
             )
+            await self._fijar_lugar_al_publicar(company_id, shift)
         # El plan sólo se consulta: publicar no gasta un turno del plan. El
         # uso se suma cuando el turno se cierra con alguien que lo trabajó
         # (`_register_plan_usage`, ADR-0048).
@@ -1220,13 +1325,20 @@ class ShiftService(
         shift.company_check_in(on_time)
         updated = await self._shifts.update(shift)
         if worker_profile_id is not None:
+            # A quien tomó el turno ya empezado no se le mide la puntualidad:
+            # el aviso no le dice «a horario» ni «tarde».
+            como = (
+                ""
+                if updated.arrival_on_time is None
+                else f" {'a horario' if updated.arrival_on_time else 'tarde'}"
+            )
             await self._notify_worker(
                 worker_profile_id,
                 NotificationType.ARRIVAL_MARKED_BY_COMPANY,
                 "El comercio marcó tu llegada",
                 (
                     f"{await self._shift_name_with_company(updated)}: el comercio indicó que "
-                    f"llegaste {'a horario' if on_time else 'tarde'}. Tu llegada ya quedó "
+                    f"llegaste{como}. Tu llegada ya quedó "
                     "marcada: no hace falta que la marques. Si no fue así, escribinos "
                     "desde Soporte."
                 ),

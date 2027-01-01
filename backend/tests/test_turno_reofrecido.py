@@ -29,6 +29,7 @@ from app.modules.shift.domain.punctuality import RECORDATORIO_AL_REEMPLAZO, punc
 from app.modules.shift.domain.value_objects import ShiftStatus
 from app.modules.shift.infrastructure.models import ShiftModel
 from app.modules.worker.domain.value_objects import WorkerSkill
+from tests._turno_empezado import elegida_antes_de_empezar
 from tests.conftest import auth_headers
 
 PALERMO = {"latitude": -34.58, "longitude": -58.43}
@@ -444,8 +445,10 @@ async def _turno_confirmado_y_empezado(
 ) -> tuple[str, dict, dict, str]:
     """A tiene confirmado un turno común que empezó hace `empezo_hace`.
 
-    Lo confirma ahora, con el turno ya empezado: en un turno común eso no
-    cambia nada (se lo espera desde el inicio, como a quien confirmó antes)."""
+    La eligieron antes del inicio y lo confirma ahora, con el turno ya
+    empezado: en un turno común eso no cambia nada (se la espera desde el
+    inicio, como a quien confirmó antes). Distinto es que la **elijan** con el
+    turno empezado: eso está en `test_turno_empezado.py`."""
     comercio = await _comercio(client, f"reof_emp_{tag}@staffya.com")
     a, a_id = await _trabajador(client, f"reof_a_{tag}@staffya.com", "Ana Ausente")
     created = await client.post(
@@ -464,6 +467,7 @@ async def _turno_confirmado_y_empezado(
     assert (
         await client.post(f"/api/v1/shifts/{shift_id}/confirm", headers=a)
     ).status_code == 200
+    await elegida_antes_de_empezar(shift_id)
     return shift_id, comercio, a, a_id
 
 
@@ -612,9 +616,11 @@ async def test_la_puntualidad_que_ya_tenia_no_se_mueve(client: AsyncClient, sess
 async def test_turno_comun_confirmado_tarde_se_mide_desde_el_inicio(
     client: AsyncClient, session_factory, monkeypatch
 ):
-    """Un turno común confirmado con el horario ya empezado sigue las reglas
-    de antes de U080: recordatorio, «No se presentó» y ausencia automática
-    desde el inicio, y la puntualidad medida contra el inicio."""
+    """Un turno común cuya persona fue elegida antes del inicio y lo confirma
+    con el horario ya empezado sigue las reglas de antes de U080:
+    recordatorio, «No se presentó» y ausencia automática desde el inicio, y la
+    puntualidad medida contra el inicio. (Si la **eligen** con el turno ya
+    empezado se la espera desde que confirmó: `test_turno_empezado.py`.)"""
     from app.modules.worker.infrastructure.models import WorkerProfileModel
 
     monkeypatch.setattr(scheduler, "AsyncSessionLocal", session_factory)

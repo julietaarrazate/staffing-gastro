@@ -22,6 +22,7 @@
 import { useCallback, useEffect, useRef, useState, type KeyboardEvent } from "react";
 import { Marker, type MapRef, type MarkerDragEvent } from "@vis.gl/react-maplibre";
 import MapView from "@/components/map/MapView";
+import PinDeLocal from "@/components/map/PinDeLocal";
 import { flyToPoint } from "@/lib/map/camera";
 import { getCurrentPosition } from "@/lib/geolocation";
 import { searchAddress, type GeocodeResult } from "@/lib/geocoder";
@@ -315,18 +316,7 @@ export default function MapAddressPicker({
                   dragging ? "-translate-y-1.5 scale-110" : "scale-100"
                 )}
               >
-                <svg
-                  width="34"
-                  height="44"
-                  viewBox="0 0 34 44"
-                  className="drop-shadow-[0_6px_10px_rgba(17,17,17,0.35)]"
-                >
-                  <path
-                    d="M17 0C7.6 0 0 7.6 0 17c0 12.2 17 27 17 27s17-14.8 17-27C34 7.6 26.4 0 17 0z"
-                    fill="var(--color-primary)"
-                  />
-                  <circle cx="17" cy="17" r="6.5" fill="white" />
-                </svg>
+                <PinDeLocal />
               </div>
             </Marker>
           )}

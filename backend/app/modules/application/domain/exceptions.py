@@ -13,6 +13,16 @@ class ShiftNotApplicableError(ApplicationError):
     """
 
 
+class ShiftAlreadyStartedError(ShiftNotApplicableError):
+    """El turno está abierto y a la vista de quien se postula, pero ya empezó
+    (pasó el margen de `TOLERANCIA_INICIO`): no acepta postulaciones.
+
+    Se levanta **después** de los chequeos que esconden el turno (comercio
+    suspendido, arenero), así que decir «ya empezó» no revela nada que la
+    persona no esté viendo. Hereda de `ShiftNotApplicableError`: quien no lo
+    distingue lo sigue tratando como «no disponible»."""
+
+
 class AlreadyAppliedError(ApplicationError):
     """El trabajador ya tiene una postulación a ese turno que no puede volver
     a presentar: está activa (PENDIENTE o ACEPTADA) o la rechazó el comercio.

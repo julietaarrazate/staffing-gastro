@@ -147,6 +147,9 @@ const YA_TUVO_EL_TURNO = "ya_tuvo_el_turno";
  *  si hubo que volver a una versión anterior) sólo manda el texto. */
 const TEXTO_YA_POSTULADO = "Ya te postulaste";
 const TEXTO_YA_TUVO_EL_TURNO = "Ya tuviste este turno asignado";
+/** El 409 de un turno que empezó hace más de cinco minutos: ya no acepta
+ *  postulaciones (`ShiftAlreadyStartedError`). */
+const TURNO_YA_EMPEZO = "turno_ya_empezo";
 
 /**
  * Por qué no salió una postulación, igual en las cinco pantallas donde se
@@ -161,12 +164,16 @@ const TEXTO_YA_TUVO_EL_TURNO = "Ya tuviste este turno asignado";
  * - `error`: todo lo demás, con el motivo del servidor. Entra acá el 409 «Esta
  *   operación ya está en curso»: el primer pedido sigue viajando y todavía no
  *   es una postulación hecha, así que el turno queda donde está y la key del
- *   intento se conserva para el reintento.
+ *   intento se conserva para el reintento. Con `yaNoSeOfrece` el turno ya
+ *   empezó: reintentar no sirve, así que la pantalla deja de ofrecerlo
+ *   (Inicio, Buscar y el mapa lo sacan; Guardados y el detalle cambian el
+ *   botón por «ya empezó») en lugar de dejar un botón que va a volver con el
+ *   mismo aviso.
  */
 export type FalloDePostulacion =
   | { tipo: "ya_estaba"; tuvoElTurno: boolean; mensaje: string }
   | { tipo: "avisado" }
-  | { tipo: "error"; mensaje: string };
+  | { tipo: "error"; mensaje: string; yaNoSeOfrece?: true };
 
 export function falloDePostulacion(err: unknown): FalloDePostulacion {
   if (err instanceof ApiError && err.status === 409) {
@@ -174,6 +181,7 @@ export function falloDePostulacion(err: unknown): FalloDePostulacion {
       err.code === YA_TUVO_EL_TURNO || (!err.code && err.message.startsWith(TEXTO_YA_TUVO_EL_TURNO));
     const yaPostulado = err.code === YA_POSTULADO || (!err.code && err.message.startsWith(TEXTO_YA_POSTULADO));
     if (tuvoElTurno || yaPostulado) return { tipo: "ya_estaba", tuvoElTurno, mensaje: err.message };
+    if (err.code === TURNO_YA_EMPEZO) return { tipo: "error", mensaje: err.message, yaNoSeOfrece: true };
   }
   if (isEmailNotConfirmed(err)) return { tipo: "avisado" };
   return { tipo: "error", mensaje: getErrorMessage(err, "No se pudo enviar tu postulación") };
