@@ -35,7 +35,7 @@ import {
   formatShiftTime,
   localInputToArgentinaISO,
 } from "@/lib/datetime";
-import { armarCuando, partesDe, sumarDias, type Cuando } from "@/lib/cuando";
+import { armarCuando, hoyEnArgentina, partesDe, sumarDias, type Cuando } from "@/lib/cuando";
 import { useEsCompu } from "@/lib/use-es-compu";
 import { useHoy } from "@/lib/use-hoy";
 import { diasParaDuplicar, resolverHorario } from "@/lib/turno-horario";
@@ -208,7 +208,8 @@ function NewShiftWizard({ empezarDeNuevo }: { empezarDeNuevo: () => void }) {
   // backend y el asistente (recorrida previa a la beta, 2026-12-19).
   const [tips, setTips] = useState(false);
   const [meal, setMeal] = useState(false);
-  const [urgent, setUrgent] = useState(false);
+  // Lo marcado; lo que vale es `urgent` (ver `urgenteDe`).
+  const [urgentePuesto, setUrgent] = useState(false);
   const [dressCode, setDressCode] = useState("");
   // El local elegido (ADR-0063). `null` = el que corresponde por defecto.
   const [locationId, setLocationId] = useState<string | null>(null);
@@ -250,6 +251,9 @@ function NewShiftWizard({ empezarDeNuevo }: { empezarDeNuevo: () => void }) {
   // publica sin «Está todo bien» y sin la confirmación final. `chequeo` va
   // en el borrador: una recarga no lo saltea.
   const [chequeo, setChequeo] = useState<ChequeoAsistente | null>(null);
+  const urgenteDe = chequeo?.urgenteDe;
+  const urgenteDeOtroDia = Boolean(urgenteDe && cuando.dia && cuando.dia !== urgenteDe.dia);
+  const urgent = urgenteDe && urgenteDeOtroDia ? urgenteDe.antes : urgentePuesto;
   const [confirmado, setConfirmado] = useState(false);
   const [confirmando, setConfirmando] = useState(false);
   // «Editar» desde el chequeo: el paso corregido vuelve directo al chequeo.
@@ -460,6 +464,7 @@ function NewShiftWizard({ empezarDeNuevo }: { empezarDeNuevo: () => void }) {
     tocados.current.add(campo);
     deLaUltima.current.delete(campo);
     propio.current = true;
+    if (campo === "urgent") setChequeo((c) => c && { ...c, urgenteDe: null });
     setChequeo((c) => {
       if (!c) return c;
       const conflictos = (c.conflictos ?? []).filter((x) => x.campo !== campo);
@@ -520,7 +525,7 @@ function NewShiftWizard({ empezarDeNuevo }: { empezarDeNuevo: () => void }) {
       payAmount,
       tips,
       meal,
-      urgent,
+      urgent: urgentePuesto,
       dressCode,
       locationId: locationId ?? local?.id ?? null,
       city: local?.city ?? "",
@@ -614,18 +619,10 @@ function NewShiftWizard({ empezarDeNuevo }: { empezarDeNuevo: () => void }) {
     const distinto = (c: CampoTurno) =>
       conflictos.some((x) => x.campo === c) ||
       (c === "dia" && !libre("dia") && Boolean(diaDicho) && diaDicho !== actual.cuando.dia);
-    // Lo urgente va con el día dicho: con el día a resolver no se aplica ni se
-    // cuenta hasta que se elija.
-    const delDia = conflictos.find((c) => c.campo === "dia");
-    if (delDia && libre("urgent") && parsed.urgent) {
-      delDia.urgente = supuestos.filter((s) => camposDelSupuesto(s).includes("urgent"));
-      v.urgent = actual.valores.urgent;
-    }
-    const sueltos = supuestos.filter(
-      (s) =>
-        !camposDelSupuesto(s).some(distinto) &&
-        !(camposDelSupuesto(s).includes("urgent") && distinto("dia"))
-    );
+    // Lo urgente del texto vale para el día en que pensó el servidor: el dicho
+    // o, si no hay ninguno, hoy.
+    const urgenteDelTexto = libre("urgent") && parsed.urgent ? diaDicho || hoyEnArgentina() : null;
+    const sueltos = supuestos.filter((s) => !camposDelSupuesto(s).some(distinto));
     const nuevo: Cuando = {
       dia: (libre("dia") && diaDicho) || actual.cuando.dia,
       entra: (libre("startAt") && de.entra) || actual.cuando.entra,
@@ -655,6 +652,11 @@ function NewShiftWizard({ empezarDeNuevo }: { empezarDeNuevo: () => void }) {
       const dichos = { position: parsed.position, dia: diaDicho, startAt: de.entra, endAt: de.sale, payAmount: parsed.pay_amount };
       const pendientes = (antes?.conflictos ?? []).filter((c) => !dichos[c.campo]);
       return {
+        urgenteDe: urgenteDelTexto
+          ? { dia: urgenteDelTexto, antes: antes?.urgenteDe?.antes ?? actual.valores.urgent }
+          : libre("urgent")
+            ? null
+            : antes?.urgenteDe,
         supuestos: [...sueltos, ...heredados],
         aviso: parsed.aviso ?? null,
         conflictos: [...pendientes, ...conflictos],
@@ -1045,14 +1047,10 @@ function NewShiftWizard({ empezarDeNuevo }: { empezarDeNuevo: () => void }) {
   };
   const quedarse = (campo: ConflictoTurno["campo"]) =>
     setChequeo((c) => c && { ...c, conflictos: (c.conflictos ?? []).filter((x) => x.campo !== campo) });
-  const cambiarPor = ({ campo, nuevo, urgente }: ConflictoTurno) => {
+  const cambiarPor = ({ campo, nuevo }: ConflictoTurno) => {
     if (campo === "position") elegirPuesto(nuevo as WorkerSkill);
     else if (campo === "payAmount") elegirPago(nuevo);
     else cambiarCuando({ ...cuando, [campo === "dia" ? "dia" : campo === "startAt" ? "entra" : "sale"]: nuevo });
-    if (urgente) {
-      setUrgent(true);
-      setChequeo((c) => c && { ...c, supuestos: [...c.supuestos, ...urgente] });
-    }
   };
   const campoDelRenglon = { puesto: "position", dia: "dia", desde: "startAt", hasta: "endAt", pago: "payAmount" } as const;
   for (const r of renglonesChequeo) {
@@ -1739,7 +1737,10 @@ function NewShiftWizard({ empezarDeNuevo }: { empezarDeNuevo: () => void }) {
                       <PreChequeoAsistente
                         aviso={chequeo.aviso}
                         renglones={renglonesChequeo}
-                        supuestos={chequeo.supuestos}
+                        // La nota de lo urgente no se muestra para un día que no es ése.
+                        supuestos={chequeo.supuestos.filter(
+                          (s) => !(urgenteDeOtroDia && camposDelSupuesto(s).includes("urgent"))
+                        )}
                         confirmado={confirmado}
                         onConfirmar={setConfirmado}
                       />

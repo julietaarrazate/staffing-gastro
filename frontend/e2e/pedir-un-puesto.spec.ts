@@ -500,3 +500,60 @@ test("una respuesta tardía con un conflicto no se publica desde la confirmació
   expect(creados).toHaveLength(0);
   await expect(page.getByTestId("motivo-publicar")).toContainText("A resolver");
 });
+
+const NOTA_URGENTE = "Lo tomé como urgente porque es para hoy";
+const deHoy = () => sinHora({ start_at: isoEnDias(0, "23:58"), end_at: isoEnDias(1, "04:00"), urgent: true, missing: [], assumptions: [NOTA_URGENTE] });
+
+async function publicarConfirmando(page: Page, creados: Record<string, unknown>[]) {
+  await page.getByRole("switch", { name: "Está todo bien" }).click();
+  await page.getByRole("button", { name: "Publicar turno" }).click();
+  await page.getByRole("button", { name: "Sí, publicar" }).click();
+  await expect.poll(() => creados.length).toBe(1);
+  return creados[0];
+}
+
+test("el servidor supuso hoy y marcó urgente, pero el día elegido es otro: no sale urgente", async ({ page }) => {
+  const creados = await preparar(page);
+  await page.route("**/api/v1/shifts/parse-text", (r) =>
+    r.fulfill(json({ ...deHoy(), assumptions: ["No dijiste el día: lo tomé para hoy", NOTA_URGENTE] }))
+  );
+  await page.goto("/shifts/new");
+  const dia = enDias(10).slice(0, 10);
+  await elegirDia(page, dia);
+  await contarlo(page, "un mozo de 21 a 2, 45000");
+  await expect(page.getByTestId("pre-chequeo")).toBeVisible();
+  await expect(page.getByText(NOTA_URGENTE)).toHaveCount(0);
+  const cuerpo = await publicarConfirmando(page, creados);
+  expect(String(cuerpo.start_at).slice(0, 10)).toBe(dia);
+  expect(cuerpo.urgent).toBe(false);
+});
+
+test("lo urgente «para hoy» se cae si después se cambia el día a mano", async ({ page }) => {
+  const creados = await preparar(page);
+  await page.route("**/api/v1/shifts/parse-text", (r) => r.fulfill(json(deHoy())));
+  await page.goto("/shifts/new");
+  await contarlo(page, "un mozo hoy de 23.58 a 4, 45000");
+  await expect(page.getByTestId("pre-chequeo")).toContainText("Urgente");
+  await page.getByRole("button", { name: "Atrás" }).click();
+  const dia = enDias(10).slice(0, 10);
+  await elegirDia(page, dia);
+  await seguir(page);
+  await expect(page.getByRole("switch", { name: "Urgente" })).not.toBeChecked();
+  await expect(page.getByText(NOTA_URGENTE)).toHaveCount(0);
+  const cuerpo = await publicarConfirmando(page, creados);
+  expect(cuerpo.urgent).toBe(false);
+});
+
+test("«Cambiar a» no vuelve a prender lo urgente si la persona lo apagó", async ({ page }) => {
+  await preparar(page);
+  await page.route("**/api/v1/shifts/parse-text", (r) => r.fulfill(json(deHoy())));
+  await page.goto("/shifts/new");
+  await elegirDia(page, enDias(10).slice(0, 10));
+  await contarlo(page, "un mozo hoy de 23.58 a 4, 45000");
+  const urgente = page.getByRole("switch", { name: "Urgente" });
+  await urgente.click();
+  await urgente.click();
+  await expect(urgente).not.toBeChecked();
+  await page.getByRole("button", { name: /^Cambiar a / }).click();
+  await expect(urgente).not.toBeChecked();
+});

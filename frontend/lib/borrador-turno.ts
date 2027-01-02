@@ -74,6 +74,9 @@ export interface ChequeoAsistente {
   supuestos: string[];
   aviso: string | null;
   conflictos?: ConflictoTurno[];
+  /** El texto lo marcó urgente pensando en este día: en otro no vale, y queda
+   *  lo que había antes. Se olvida si la persona toca «Urgente». */
+  urgenteDe?: { dia: string; antes: boolean } | null;
 }
 
 /** El texto trae otra cosa para un dato que la persona ya había puesto: no se
@@ -82,9 +85,6 @@ export interface ConflictoTurno {
   campo: "position" | "dia" | "startAt" | "endAt" | "payAmount";
   nuevo: string;
   notas: string[];
-  /** Sólo en el día: el texto además lo marcaba urgente. Va con «Cambiar»
-   *  (estas son sus notas) y se descarta con «Dejar». */
-  urgente?: string[];
 }
 
 const esTexto = (v: unknown): v is string => typeof v === "string";
@@ -243,6 +243,10 @@ export function leerBorradorTurno(
               ? b.asistente.supuestos.filter(esTexto)
               : [],
             aviso: esTexto(b.asistente.aviso) ? b.asistente.aviso : null,
+            urgenteDe:
+              b.asistente.urgenteDe && esTexto(b.asistente.urgenteDe.dia) && esBool(b.asistente.urgenteDe.antes)
+                ? b.asistente.urgenteDe
+                : null,
             conflictos: Array.isArray(b.asistente.conflictos)
               ? b.asistente.conflictos.filter(
                   (c) => c && esTexto(c.campo) && esTexto(c.nuevo) && Array.isArray(c.notas)
