@@ -28,14 +28,21 @@ cambios en el servidor.
 repetía por persona; los cancelados, tarjetas enteras con rojo, eran lo único
 que se veía en una semana sin otra cosa.
 
-**Decisiones de la programación:** en cada puesto, las acciones son las del
-primero de esos turnos que sigue buscando (o el del aviso o enlace por el que se
-llegó). En «Más adelante», si el evento ya tiene gente elegida, «Ver esa semana»
-reemplaza al toque sobre la fila. Un puesto cambiado a otra semana queda como
-tarjeta suelta en la suya.
+**Decisiones de la programación:** ningún turno queda representado por una
+tarjeta que no está donde se lo habría visto: la tarjeta del evento está el día
+(y en la semana) de cada turno que representa, y en «Más adelante» si alguno es
+posterior y no está ya arriba; con turnos en días distintos dice el rango y cada
+puesto su día y horario. Con varios turnos buscando en un puesto, abierto va un
+bloque por turno («Lugar 1», «Lugar 2»…) con sus propias acciones; el diálogo de
+cancelar dice cuál es, y el renglón se cierra después. Un cancelado marcado como
+pagado con un «no cobré» sin resolver no baja a «Cancelados». En «Más adelante»,
+si el evento ya tiene gente elegida, «Ver esa semana» reemplaza al toque sobre
+la fila. Un puesto cambiado a otra semana queda como tarjeta suelta en la suya.
 
 **El domingo a la noche** (Panel y «Mis turnos»): si alguien ya salió para allá
 o ya llegó, el turno se muestra hoy aunque empiece pasadas las 12
 (`enCaminoOLlego`, `frontend/lib/semana.ts`), y no se repite en «Más adelante».
 
-**Queda abierto:** nada.
+**Queda abierto:** los cancelados de semanas que vienen siguen como filas en «Más
+adelante». Un cancelado con «no cobré» sin resolver queda con su tarjeta en su
+semana: pasada esa semana no se trae a hoy.
