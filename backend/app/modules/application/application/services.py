@@ -120,9 +120,10 @@ class ApplicationService:
             raise self._why_closed(shift)(str(shift_id))
         if any(
             s.worker_profile_id == worker_profile_id and s.status != ShiftStatus.CANCELADO
-            for s in otros
+            for s in [shift, *otros]
         ):
-            # Ya tiene uno de los lugares: no vuelve a figurar en los otros.
+            # Ya tiene uno de los lugares (también el que pide, desde una
+            # pantalla vieja): no vuelve a figurar en los otros.
             raise AlreadyAppliedError(str(shift_id))
 
         # Carril urgente (ADR-0034): postularse a un turno que empieza pronto

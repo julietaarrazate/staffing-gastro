@@ -499,3 +499,28 @@ async def test_los_lugares_del_listado_salen_de_una_sola_consulta(
         assert sorted((await _feed(client, ana)).values()) == [2, 2, 3, 3, 3, 3, 3, 3]
 
     assert tres["n"] == uno["n"]
+
+
+@pytest.mark.parametrize("confirma", [True, False])
+async def test_pedir_el_lugar_que_ya_es_suyo_no_la_vuelve_a_anotar(
+    client: AsyncClient, confirma: bool
+):
+    """Pantalla vieja: «Postularme» sobre el mismo lugar que ya tiene."""
+    comercio = await _comercio(client)
+    ana, ana_id = await _persona(client, "lug_ana@staffya.com")
+    _, lugares = await _evento(client, comercio)
+    if confirma:
+        await _postular(client, ana, lugares[0])
+        await _confirmado(client, comercio, lugares[0], ana, ana_id)
+    else:
+        # Elegida sin haberse postulado y todavía sin contestar.
+        assert (await _elegir(client, comercio, lugares[0], ana_id)).status_code == 200
+    antes = await _filas(client, ana)
+    avisos = len(await _avisos(client, comercio, "new_applicant"))
+
+    response = await _postular(client, ana, lugares[0])
+
+    assert response.status_code == 409, response.text
+    assert response.json()["detail"]["code"] == "ya_postulado"
+    assert await _filas(client, ana) == antes
+    assert len(await _avisos(client, comercio, "new_applicant")) == avisos
