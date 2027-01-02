@@ -39,6 +39,8 @@ fecha de esta auditoría (2026-07-02).
 
 ## Producto / negocio incompleto
 
+- 🟡 **Fecha lejana dicha con hora** (en producción desde antes del 2027-01-01): «el sábado 9 de enero de 20 a 2» se lleva al sábado más cercano cuando la fecha cae más allá de esta semana. El día se ve en el chequeo. Queda para un cambio propio (`backend/app/core/gemini_texto.py`, `_leer_dia`).
+
 ### P1 — `quantity` del turno no soporta asignación múltiple ✅ Resuelto (decisión permanente)
 
 > **Actualización 2026-07-02 ([ADR-0003](./adr/ADR-0003-quantity-single-assignment.md)):**

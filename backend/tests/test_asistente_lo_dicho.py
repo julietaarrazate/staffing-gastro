@@ -388,3 +388,33 @@ async def test_el_dia_nombrado_se_devuelve_aunque_no_haya_hora(configured_gemini
     _FakeAsyncClient.next_gemini_text = _gemini_json(start_at=None, end_at=None, pay_amount=None)
     draft = await parse_shift_text(texto)
     assert draft.dia_nombrado == dia
+
+
+@pytest.mark.parametrize(
+    ("texto", "inicio", "fin"),
+    [
+        # Lo que da `origin/main` con el modelo puesto en otro día: con hora,
+        # el filtro de fechas de `dia_nombrado` no cambia nada.
+        ("el viernes a las 21 en Plaza de Mayo", "2026-12-25T21:00:00-03:00", None),
+        ("mañana a las 21 en Av de Mayo 500", "2026-12-21T21:00:00-03:00", None),
+        ("el viernes a las 21 en 25 de mayo 300", "2026-12-25T21:00:00-03:00", None),
+        ("el viernes a las 21 en Avenida 9 de julio", "2026-12-25T21:00:00-03:00", None),
+        ("el viernes 2 puestos a las 21", "2026-12-25T21:00:00-03:00", None),
+        ("el viernes 8 30", "2026-12-25T20:00:00-03:00", None),
+        ("el viernes 21,30", "2026-12-25T20:00:00-03:00", None),
+        ("el viernes 21hrs", "2026-12-25T20:00:00-03:00", None),
+        ("viernes 8 y 30 de la noche", "2026-12-25T20:00:00-03:00", None),
+        ("hoy a las 12 de la noche en Av de Mayo", "2026-12-21T00:00:00-03:00", None),
+        ("el sábado a las 12 de la noche, 2 puestos", "2026-12-26T00:00:00-03:00", None),
+        ("el sábado 9 de enero a las 20", "2026-12-26T20:00:00-03:00", None),
+        ("el viernes 15 de enero de 20 a 2", "2026-12-25T20:00:00-03:00", "2026-12-26T02:00:00-03:00"),
+        ("el lunes 11 a las 20", "2026-12-21T20:00:00-03:00", None),
+        ("el viernes de la semana que viene a las 20", "2026-12-25T20:00:00-03:00", None),
+        ("el sábado en quince días a las 20", "2026-12-26T20:00:00-03:00", None),
+        ("el sábado 2 mozos a las 20", "2026-12-26T20:00:00-03:00", None),
+        ("el sábado 21 hs", "2026-12-26T20:00:00-03:00", None),
+    ],
+)
+def test_con_hora_el_dia_se_corrige_igual_que_antes(texto, inicio, fin):
+    start, end, _p, _n = _resuelto(texto, start_at="2026-12-23T20:00:00-03:00")
+    assert (start, end) == (inicio, fin)

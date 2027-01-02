@@ -45,7 +45,7 @@ from app.core.gemini_horarios import (
     pistas_desde,
     resolver_horario,
 )
-from app.core.gemini_texto import aplicar_lo_dicho, leer_lo_dicho
+from app.core.gemini_texto import aplicar_lo_dicho, leer_lo_dicho, parece_una_fecha
 from app.core.tz import _DIAS, now_art
 from app.modules.worker.domain.value_objects import WorkerSkill
 
@@ -900,7 +900,9 @@ async def parse_shift_text(text: str) -> ParsedShiftDraft:
     # Lo que el texto dice con todas las letras (día, hora, duración, monto)
     # se lee en código y manda sobre lo que devolvió el modelo.
     data = aplicar_lo_dicho(data, text, ahora)
-    dia = dia_de_referencia(leer_lo_dicho(text).dia, ahora.date())
+    dia = None
+    if not parece_una_fecha(text):
+        dia = dia_de_referencia(leer_lo_dicho(text).dia, ahora.date())
     urgent = bool(data.get("urgent", False))
     horario = resolver_horario(
         _texto_o_nada(data.get("start_at")),

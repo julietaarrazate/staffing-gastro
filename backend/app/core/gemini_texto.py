@@ -158,9 +158,12 @@ def _hora_de(match: re.Match, desde: int, t: str) -> HoraDicha | None:
     return _hora(*(match.group(desde + i) for i in range(_GRUPOS_DE_HORA)))
 
 
-# Dicen que el día es otro que el de esta semana («9 de enero», «la semana que
-# viene», «en quince días»): esas fechas no se calculan acá.
-_FECHA_LEJANA = re.compile(
+# Para `dia_nombrado` (el día dicho sin hora): si el texto parece traer una
+# fecha o un calificador («9 de enero», «de mayo», «la semana que viene», «en
+# quince días», «sábado 9»), no se calcula y el chequeo pide el día. Acá un
+# falso positivo sólo hace preguntar, por eso es generoso. No toca `_leer_dia`:
+# con hora, el día se corrige igual que siempre.
+_FECHA_O_CALIFICADOR = re.compile(
     r"\bde (?:enero|febrero|marzo|abril|mayo|junio|julio|agosto|sep?tiembre|setiembre|"
     r"octubre|noviembre|diciembre)\b"
     r"|\bque viene\b|\bdentro de\b|\b(?:otra|proxima) semana\b|\bsemana (?:proxima|siguiente)\b"
@@ -178,9 +181,12 @@ _DIA_Y_NUMERO = re.compile(
 )
 
 
+def parece_una_fecha(texto: str) -> bool:
+    t = _normalizar(texto)
+    return bool(_FECHA_O_CALIFICADOR.search(t) or _DIA_Y_NUMERO.search(t))
+
+
 def _leer_dia(t: str) -> str | None:
-    if _FECHA_LEJANA.search(t) or _DIA_Y_NUMERO.search(t):
-        return "fecha"
     encontrados: set[str] = set()
     if re.search(r"\b(?:hoy|esta noche|esta tarde|ahora|ya mismo)\b", t):
         encontrados.add("hoy")
