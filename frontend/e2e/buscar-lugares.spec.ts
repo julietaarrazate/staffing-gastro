@@ -132,6 +132,30 @@ test("compu: la tarjeta agrupada queda en su lugar al postularse", async ({ page
   await expect(tarjetas).toHaveCount(3);
 });
 
+for (const theme of ["light", "dark"] as const) {
+  test(`${theme}: en la compu, con la primera ya postulada el tomate pasa a la que sigue`, async ({ page }) => {
+    await page.setViewportSize({ width: 1280, height: 800 });
+    await preparar(page, theme);
+    await page.goto("/buscar");
+    const tarjetas = page.getByTestId("buscar-card");
+    await tarjetas.first().getByRole("button", { name: "Postularme" }).click();
+    await expect(tarjetas.first().getByTestId("buscar-postulado")).toBeVisible();
+    const tomates = () =>
+      page.evaluate(() =>
+        [...document.querySelectorAll("main .fila-buscar-celda button")].map((b) =>
+          getComputedStyle(b).backgroundImage.includes("rgb(184, 50, 28)") ? b.closest("[data-turno-id]")!.getAttribute("data-turno-id") : null
+        ).filter(Boolean)
+      );
+    await expect.poll(tomates).toEqual(["b1"]);
+    // Con el mouse sobre la postulada (queda «elegida») el tomate no se pierde.
+    await tarjetas.first().hover();
+    await expect.poll(tomates).toEqual(["b1"]);
+    // Y sobre otra, pasa a ésa: sigue habiendo uno solo.
+    await tarjetas.nth(2).hover();
+    await expect.poll(tomates).toEqual(["s1"]);
+  });
+}
+
 for (const ancho of [390, 1280]) {
   test(`${ancho}px: «Mis turnos» muestra una sola postulación por grupo`, async ({ page }) => {
     await page.setViewportSize({ width: ancho, height: 844 });

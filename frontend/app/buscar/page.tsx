@@ -483,6 +483,7 @@ export default function BuscarPage() {
           <div
             key={shift.id}
             data-turno-id={shift.id}
+            data-destacado={shift.id === destacadoId ? "" : undefined}
             onMouseEnter={esCompu ? () => resaltarFila(shift.id) : undefined}
             onFocusCapture={esCompu ? () => resaltarFila(shift.id) : undefined}
             className="fila-buscar-celda"

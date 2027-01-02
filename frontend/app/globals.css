@@ -4603,18 +4603,19 @@ body:has([data-landing]) main {
   }
   /* El único ámbar fuerte de la pantalla: la acción principal del encabezado.
      La letra es la noche azul (el blanco sobre ámbar da 2,4). */
-  /* También lo lleva el «Postularme» de la fila resaltada de Buscar (o el de la
-     primera, sin resaltar): la misma regla, con su selector. */
+  /* También lo lleva el «Postularme» de la fila resaltada de Buscar (o, sin una
+     resaltada que lo ofrezca, el de la primera que lo ofrece, `data-destacado`):
+     la misma regla, con su selector. */
   :root .boton-compu-ambar,
   :root .lista-buscar-compu .fila-buscar-celda[data-elegido] .boton-hondo:not(:disabled),
-  :root .lista-buscar-compu:not(:has([data-elegido])) .fila-buscar-celda:first-child .boton-hondo:not(:disabled) {
+  :root .lista-buscar-compu:not(:has([data-elegido] .boton-hondo:not(:disabled))) .fila-buscar-celda[data-destacado] .boton-hondo:not(:disabled) {
     background: var(--barra-ambar);
     color: #0d131a;
     box-shadow: 0 6px 14px rgb(217 119 6 / 0.28);
   }
   :root .boton-compu-ambar:hover,
   :root .lista-buscar-compu .fila-buscar-celda[data-elegido] .boton-hondo:not(:disabled):hover,
-  :root .lista-buscar-compu:not(:has([data-elegido])) .fila-buscar-celda:first-child .boton-hondo:not(:disabled):hover {
+  :root .lista-buscar-compu:not(:has([data-elegido] .boton-hondo:not(:disabled))) .fila-buscar-celda[data-destacado] .boton-hondo:not(:disabled):hover {
     filter: brightness(1.05);
   }
   /* Encima del cielo difuminado: blanco con un borde de 1 px (de noche, la
@@ -12234,11 +12235,11 @@ button.pase-mosaico-tarjeta {
   box-shadow: none;
 }
 /* En Buscar de la compu, el «Postularme» de la fila resaltada (o el de la
-   primera) es la acción principal: tomate con letra blanca (la letra oscura
+   primera que lo ofrece) es la acción principal: tomate con letra blanca (la letra oscura
    de cuando era ámbar daba 3,1:1). */
 @media screen and (min-width: 1024px) {
   :root:root .lista-buscar-compu .fila-buscar-celda[data-elegido] .boton-hondo:not(:disabled),
-  :root:root .lista-buscar-compu:not(:has([data-elegido])) .fila-buscar-celda:first-child .boton-hondo:not(:disabled) {
+  :root:root .lista-buscar-compu:not(:has([data-elegido] .boton-hondo:not(:disabled))) .fila-buscar-celda[data-destacado] .boton-hondo:not(:disabled) {
     background: var(--barra-ambar);
     color: #ffffff;
     box-shadow: none;
