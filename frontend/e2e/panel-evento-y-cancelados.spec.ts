@@ -279,3 +279,33 @@ for (const theme of ["light", "dark"] as const) {
     }
   });
 }
+
+const DOS_DIAS = [delEvento("j1", "buscando_personal", "mozo", "2026-12-26"), delEvento("v1", "buscando_personal", "mozo", "2026-12-27")];
+
+for (const ancho of [390, 1280]) {
+  test(`${ancho}: evento en dos días, la tarjeta está al mirar cualquiera de los dos`, async ({ page }) => {
+    await page.setViewportSize({ width: ancho, height: 900 });
+    await abrir(page, () => DOS_DIAS);
+    await expect(cabeza(page)).toContainText("sáb 26 – dom 27");
+    for (const dia of [/^sábado 26/, /^domingo 27/]) {
+      await page.getByRole("button", { name: dia }).click();
+      await expect(evento(page)).toHaveCount(1);
+      await expect(page.getByText(/^Nada el/)).toHaveCount(0);
+    }
+    await cabeza(page).click();
+    await expect(puesto(page, "mozo")).toContainText("sáb 26 · 20:00 → 23:30 y dom 27 · 20:00 → 23:30");
+  });
+}
+
+test("domingo a la noche con alguien en camino: la semana que viene no queda vacía", async ({ page }) => {
+  const lunes = { start_at: "2026-12-28T00:30:00-03:00", end_at: "2026-12-28T04:00:00-03:00" };
+  await abrir(page, () => [
+    delEvento("c1", "en_camino", "mozo", "2026-12-28", "Ana Soto", lunes),
+    delEvento("b1", "buscando_personal", "bartender", "2026-12-28", undefined, lunes),
+  ]);
+  await page.clock.setFixedTime(new Date("2026-12-27T23:30:00-03:00"));
+  await page.reload();
+  await expect(evento(page)).toHaveCount(1);
+  await page.getByRole("button", { name: /^Semana siguiente/ }).click();
+  await expect(evento(page)).toHaveCount(1);
+});

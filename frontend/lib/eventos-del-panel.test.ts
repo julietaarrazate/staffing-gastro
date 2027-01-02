@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { estadoDelEvento, eventosDelPanel } from "./eventos-del-panel";
+import { estadoDelEvento, eventoEnVista, eventosDelPanel } from "./eventos-del-panel";
 import type { Shift } from "./types";
 
 // Domingo 27/12/2026 al mediodía de Argentina: la semana va del 21 al 27.
@@ -85,5 +85,37 @@ describe("eventosDelPanel", () => {
       AHORA,
     );
     expect(e.paraPostulantes?.id).toBe("b1");
+  });
+});
+
+describe("la tarjeta está donde estén los turnos que representa", () => {
+  const dias = (...c: string[]) => new Set(c);
+  const jueves = turno("j", { start_at: "2026-12-24T20:00:00-03:00", end_at: "2026-12-24T23:00:00-03:00" });
+  const viernes = turno("v", { start_at: "2026-12-25T00:30:00-03:00", end_at: "2026-12-25T04:00:00-03:00" });
+
+  it("evento en dos días: se ve en los dos, dice el rango y cada puesto su día", () => {
+    const [e] = eventosDelPanel([jueves, viernes], new Date("2026-12-23T12:00:00-03:00"));
+    expect(eventoEnVista(e, dias("2026-12-24"))).toBe(true);
+    expect(eventoEnVista(e, dias("2026-12-25"))).toBe(true);
+    expect(eventoEnVista(e, dias("2026-12-26"))).toBe(false);
+    expect(e.rango).toBe("jue 24 – vie 25");
+    expect(e.puestos[0].cuando).toBe("jue 24 · 20:00 → 23:00 y vie 25 · 00:30 → 04:00");
+  });
+
+  it("todos a la misma hora: sin rango ni día por puesto", () => {
+    const [e] = eventosDelPanel([turno("a"), turno("b")], AHORA);
+    expect(e.rango).toBeNull();
+    expect(e.puestos[0].cuando).toBeNull();
+  });
+
+  it("domingo a la noche con alguien en camino: también está en la semana de los que buscan", () => {
+    const lunes = { start_at: "2026-12-28T00:30:00-03:00", end_at: "2026-12-28T04:00:00-03:00" };
+    const [e] = eventosDelPanel(
+      [turno("c", { ...lunes, status: "en_camino", worker_name: "Ana" }), turno("b", lunes)],
+      new Date("2026-12-27T23:30:00-03:00"),
+    );
+    expect(e.absorbidos.has("b")).toBe(true);
+    expect(eventoEnVista(e, dias("2026-12-27"))).toBe(true);
+    expect(eventoEnVista(e, dias("2026-12-28"))).toBe(true);
   });
 });

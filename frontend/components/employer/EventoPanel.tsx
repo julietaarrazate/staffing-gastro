@@ -82,7 +82,11 @@ export default function EventoPanel({
             <span className="min-w-0 flex-1">
               <span className="block text-body font-extrabold text-ink [overflow-wrap:anywhere]">{evento.nombre}</span>
               <span className="block text-caption font-normal text-ink">
-                {diaEnPalabras(evento.dia)} · {formatShiftTime(evento.inicio)} → {formatShiftTime(evento.fin)}
+                {evento.rango ?? (
+                  <>
+                    {diaEnPalabras(evento.dia)} · {formatShiftTime(evento.inicio)} → {formatShiftTime(evento.fin)}
+                  </>
+                )}
               </span>
               <span
                 data-testid="evento-estado"
@@ -208,6 +212,7 @@ function Puesto({
             {SKILL_LABELS[p.puesto]}
             {p.urgente && <span className="ml-2 text-xs font-bold text-danger-text">Urgente</span>}
           </span>
+          {p.cuando && <span className="block text-caption font-normal text-ink">{p.cuando}</span>}
           <span className="block text-caption font-normal text-ink-soft">
             {p.pago}
             {extras.length > 0 && ` + ${extras.join(" + ")}`}

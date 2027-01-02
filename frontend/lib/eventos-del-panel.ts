@@ -1,7 +1,8 @@
 import { isCancellable } from "@/lib/cancelar-turno";
 import { coberturaPorEvento, esCubierto, CERRADOS } from "@/lib/evento-cobertura";
+import { formatShiftTime } from "@/lib/datetime";
 import { formatMoney, formatPayCompact } from "@/lib/pay";
-import { claveDeVista, claveDiaArgentina, semanasHasta } from "@/lib/semana";
+import { claveDeVista, claveDiaArgentina, diaCortoArgentina, semanasHasta } from "@/lib/semana";
 import type { Shift, WorkerSkill } from "@/lib/types";
 
 /**
@@ -23,6 +24,8 @@ export interface PuestoDelEvento {
   propinas: boolean;
   comida: boolean;
   urgente: boolean;
+  /** Día y horario del puesto, si en el evento no son todos iguales. */
+  cuando: string | null;
 }
 
 export interface EventoDelPanel {
@@ -30,6 +33,14 @@ export interface EventoDelPanel {
   nombre: string;
   /** El día en que se muestra («YYYY-MM-DD»): define en qué semana va. */
   clave: string;
+  /**
+   * Los días en los que la tarjeta tiene que estar: el suyo y el de cada turno
+   * que representa. Ningún turno queda sacado de la lista por una tarjeta que
+   * no se ve donde ese turno se habría visto.
+   */
+  claves: ReadonlySet<string>;
+  /** «jue 7 – vie 8» si los turnos no son todos del mismo día; si no, `null`. */
+  rango: string | null;
   /** El día en que empieza de verdad. */
   dia: string;
   inicio: string;
@@ -50,6 +61,18 @@ export interface EventoDelPanel {
 
 const BUSCANDO = new Set(["publicado", "buscando_personal"]);
 const porInicio = (a: Shift, b: Shift) => new Date(a.start_at).getTime() - new Date(b.start_at).getTime();
+
+const diaCorto = (s: Shift) => {
+  const d = diaCortoArgentina(s.start_at);
+  return `${d.corto} ${d.numero}`;
+};
+const horario = (s: Shift) => `${formatShiftTime(s.start_at)} → ${formatShiftTime(s.end_at)}`;
+const cuandoEs = (s: Shift) => `${diaCorto(s)} · ${horario(s)}`;
+
+/** ¿La tarjeta del evento va en esta vista (los días de una semana, o uno)? */
+export function eventoEnVista(e: Pick<EventoDelPanel, "claves">, dias: ReadonlySet<string>): boolean {
+  return [...e.claves].some((c) => dias.has(c));
+}
 
 function pagoDelPuesto(turnos: Shift[]): string {
   const montos = turnos.map((t) => formatPayCompact(t));
@@ -74,6 +97,7 @@ export function eventosDelPanel(shifts: Shift[], ahora: Date = new Date()): Even
       return w === semana || w === semanaDeInicio;
     };
     const representados = vigentes.filter((s) => BUSCANDO.has(s.status) && enSuSemana(s));
+    const mezclado = new Set(vigentes.map((s) => `${claveDiaArgentina(s.start_at)} ${horario(s)}`)).size > 1;
     const posiciones = [...new Set(vigentes.map((s) => s.position))];
     const puestos = posiciones.map((puesto): PuestoDelEvento => {
       const del = vigentes.filter((s) => s.position === puesto);
@@ -88,6 +112,7 @@ export function eventosDelPanel(shifts: Shift[], ahora: Date = new Date()): Even
         propinas: del.some((s) => s.tips),
         comida: del.some((s) => s.meal),
         urgente: representados.some((s) => s.position === puesto && s.urgent),
+        cuando: mezclado ? [...new Set(del.map(cuandoEs))].join(" y ") : null,
       };
     });
     const conPostulantes = [...representados].sort(
@@ -100,6 +125,11 @@ export function eventosDelPanel(shifts: Shift[], ahora: Date = new Date()): Even
       id: eventId,
       nombre: name,
       clave,
+      claves: new Set([clave, ...representados.map((s) => claveDeVista(s, ahora))]),
+      rango:
+        new Set(vigentes.map((s) => claveDiaArgentina(s.start_at))).size > 1
+          ? `${diaCorto(primero)} – ${diaCorto(vigentes[vigentes.length - 1])}`
+          : null,
       dia: claveDiaArgentina(primero.start_at),
       inicio: primero.start_at,
       fin: vigentes.map((s) => s.end_at).sort((a, b) => new Date(b).getTime() - new Date(a).getTime())[0],

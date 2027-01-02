@@ -11,7 +11,7 @@ import { useRequireAuth } from "@/lib/use-require-auth";
 import { useIdempotencyKeys } from "@/lib/idempotency";
 import { TAP_SETTLE_MS, useTapGuard } from "@/lib/use-tap-guard";
 import { useLiveRefresh } from "@/lib/live-refresh";
-import { eventosDelPanel, type EventoDelPanel } from "@/lib/eventos-del-panel";
+import { eventoEnVista, eventosDelPanel, type EventoDelPanel } from "@/lib/eventos-del-panel";
 import EventoPanel from "@/components/employer/EventoPanel";
 import CanceladosPanel from "@/components/employer/CanceladosPanel";
 import { SIN_TURNOS, conCarga, type TurnosDelPanel } from "@/lib/historial-del-panel";
@@ -677,7 +677,8 @@ function MyShiftsPanel() {
   // puestos que siguen buscando: esos no se repiten en la lista.
   const eventos = useMemo(() => eventosDelPanel(shifts, now), [shifts, now]);
   const enLaSemana = new Set(semana.map((d) => d.clave));
-  const eventosEnVista = eventos.filter((e) => (dia ? e.clave === dia : enLaSemana.has(e.clave)));
+  const diasEnVista = new Set(dia ? [dia] : enLaSemana);
+  const eventosEnVista = eventos.filter((e) => eventoEnVista(e, diasEnVista));
   const absorbidos = new Set(eventos.flatMap((e) => [...e.absorbidos]));
   // Los cancelados que ya no piden nada van a su renglón, al final.
   const cancelados = vistos
@@ -705,7 +706,10 @@ function MyShiftsPanel() {
   const conteoPorDia = useMemo(() => turnosPorDia(shifts.map((s) => claveDeVista(s, now))), [shifts, now]);
   // «Más adelante»: lo de semanas que vienen, los que buscan personal primero.
   // Los eventos van arriba como tarjeta y sus puestos no se repiten en filas.
-  const eventosDespues = eventos.filter((e) => e.clave > claveFin);
+  // El que ya está arriba, en lo que se ve, no se repite abajo.
+  const eventosDespues = eventos.filter(
+    (e) => !eventosEnVista.includes(e) && [...e.claves].some((c) => c > claveFin),
+  );
   const deEventoDespues = new Set(eventosDespues.flatMap((e) => [...e.deSuSemana]));
   const despues = ordenMasAdelante(shifts, claveFin, now);
   // El día del más cercano de todo lo que viene (para «Ver el próximo turno»).
@@ -741,7 +745,7 @@ function MyShiftsPanel() {
         setCanceladosAbiertos(true);
         setCanceladoAbierto(shift.id);
       }
-      const clave = evento ? evento.clave : claveDeVista(shift, now);
+      const clave = claveDeVista(shift, now);
       setSemanaOffset(semanasHasta(clave, now));
       setDiaElegido(clave);
       setFilaPendiente(shift.id);
@@ -824,7 +828,7 @@ function MyShiftsPanel() {
     if (grupoPendiente === "cancelado") setCanceladosAbiertos(true);
     const evento =
       grupoPendiente === "buscando"
-        ? eventos.find((e) => e.absorbidos.size > 0 && semana.some((d) => d.clave === e.clave))
+        ? eventos.find((e) => e.absorbidos.size > 0 && eventoEnVista(e, new Set(semana.map((d) => d.clave))))
         : undefined;
     if (evento) setEventosAbiertos((a) => ({ ...a, [evento.id]: true }));
     const el = evento
@@ -933,7 +937,11 @@ function MyShiftsPanel() {
       acciones={(shift) => accionesDe(shift, compu)}
       puedeCancelar={busy === null && !tapGuard.locked}
       onCancelar={() => void askCancelEvent(evento.id)}
-      onVerSemana={despuesDeLaSemana ? () => irADia(evento.clave) : undefined}
+      onVerSemana={
+        despuesDeLaSemana
+          ? () => irADia([...evento.claves].sort().find((c) => c > semana[6].clave) ?? evento.clave)
+          : undefined
+      }
     />
   );
   // La semana sin otra cosa que lo cancelado cuenta como vacía. Se dice en una
