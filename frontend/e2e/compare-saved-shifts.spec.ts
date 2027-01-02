@@ -98,7 +98,7 @@ test("con 2+ turnos guardados, comparar muestra pago, pago por hora y distancia"
   await page.route("**/api/v1/shifts/mine", (route) =>
     route.fulfill({ status: 200, contentType: "application/json", body: "[]" })
   );
-  await page.route("**/api/v1/applications/mine", (route) =>
+  await page.route("**/api/v1/applications/mine*", (route) =>
     route.fulfill({ status: 200, contentType: "application/json", body: "[]" })
   );
   await page.route("**/api/v1/workers/me/profile", (route) =>
@@ -171,7 +171,7 @@ test("un cuarto turno no se puede agregar: el tope de comparación es 3", async 
   await page.route("**/api/v1/shifts/mine", (route) =>
     route.fulfill({ status: 200, contentType: "application/json", body: "[]" })
   );
-  await page.route("**/api/v1/applications/mine", (route) =>
+  await page.route("**/api/v1/applications/mine*", (route) =>
     route.fulfill({ status: 200, contentType: "application/json", body: "[]" })
   );
   await page.route("**/api/v1/workers/me/profile", (route) =>

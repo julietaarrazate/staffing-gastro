@@ -73,7 +73,7 @@ async function preparar(
   await mockEmptyNotifications(page);
   await page.route("**/api/v1/auth/me", (r) => r.fulfill(json(sesion(role))));
   await page.route("**/api/v1/shifts/feed**", (r) => r.fulfill(json(opciones.turnos ?? TURNOS)));
-  await page.route("**/api/v1/applications/mine", (r) => r.fulfill(json([])));
+  await page.route("**/api/v1/applications/mine*", (r) => r.fulfill(json([])));
   await page.route("**/api/v1/workers/me/available-now", (r) => r.fulfill(json({ active: false, until: null })));
   await page.route("**/api/v1/workers/me/profile", (r) =>
     role === "worker"

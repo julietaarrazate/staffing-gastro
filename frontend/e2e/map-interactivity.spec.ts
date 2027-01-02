@@ -84,7 +84,7 @@ async function mockWorkerRoutes(page: Page) {
   await page.route("**/api/v1/shifts/feed", (route) =>
     route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify([SHIFT_WITH_LOCATION]) })
   );
-  await page.route("**/api/v1/applications/mine", (route) =>
+  await page.route("**/api/v1/applications/mine*", (route) =>
     route.fulfill({ status: 200, contentType: "application/json", body: "[]" })
   );
 }

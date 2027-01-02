@@ -96,7 +96,7 @@ test("guardar un turno desde el feed dispara el PUT y el ícono queda marcado", 
   await page.route("**/api/v1/shifts/feed", (route) =>
     route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify([shiftFixture()]) })
   );
-  await page.route("**/api/v1/applications/mine", (route) =>
+  await page.route("**/api/v1/applications/mine*", (route) =>
     route.fulfill({ status: 200, contentType: "application/json", body: "[]" })
   );
   await page.route("**/api/v1/workers/me/profile", (route) =>
@@ -151,7 +151,7 @@ test("tab Guardados: lista el turno, permite postularse y sacarlo", async ({ pag
   await page.route("**/api/v1/shifts/mine", (route) =>
     route.fulfill({ status: 200, contentType: "application/json", body: "[]" })
   );
-  await page.route("**/api/v1/applications/mine", (route) =>
+  await page.route("**/api/v1/applications/mine*", (route) =>
     route.fulfill({ status: 200, contentType: "application/json", body: "[]" })
   );
 
@@ -214,7 +214,7 @@ async function guardadosA(page: import("@playwright/test").Page, ahora: string) 
   const json = (body: unknown) => ({ status: 200, contentType: "application/json", body: JSON.stringify(body) });
   await page.route("**/api/v1/auth/me", (route) => route.fulfill(json(WORKER_SESSION)));
   await page.route("**/api/v1/shifts/mine", (route) => route.fulfill(json([])));
-  await page.route("**/api/v1/applications/mine", (route) => route.fulfill(json([])));
+  await page.route("**/api/v1/applications/mine*", (route) => route.fulfill(json([])));
   await page.route("**/api/v1/saved-shifts", (route) =>
     route.request().method() === "GET" ? route.fulfill(json([shiftFixture()])) : route.continue()
   );
@@ -276,7 +276,7 @@ test("tab Guardados: 'Quitar de guardados' saca el turno sin postularse", async 
   await page.route("**/api/v1/shifts/mine", (route) =>
     route.fulfill({ status: 200, contentType: "application/json", body: "[]" })
   );
-  await page.route("**/api/v1/applications/mine", (route) =>
+  await page.route("**/api/v1/applications/mine*", (route) =>
     route.fulfill({ status: 200, contentType: "application/json", body: "[]" })
   );
   await page.route("**/api/v1/saved-shifts", (route) => {

@@ -67,7 +67,7 @@ test("un worker ve un turno en el feed y se postula", async ({ page }) => {
     })
   );
 
-  await page.route("**/api/v1/applications/mine", (route) =>
+  await page.route("**/api/v1/applications/mine*", (route) =>
     route.fulfill({ status: 200, contentType: "application/json", body: "[]" })
   );
 

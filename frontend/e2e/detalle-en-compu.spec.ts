@@ -62,7 +62,7 @@ async function base(page: Page) {
   await mockEmptyNotifications(page);
   await page.route("**/api/v1/auth/me", (r) => r.fulfill(json(WORKER)));
   await page.route("**/api/v1/shifts/feed**", (r) => r.fulfill(json([shift("s1", "Bar Uno"), shift("s2", "Bar Dos")])));
-  await page.route("**/api/v1/applications/mine", (r) => r.fulfill(json([])));
+  await page.route("**/api/v1/applications/mine*", (r) => r.fulfill(json([])));
   await page.route("**/api/v1/saved-shifts/ids", (r) => r.fulfill(json({ shift_ids: [] })));
   await page.route("**/api/v1/workers/me/profile", (r) => r.fulfill(json({}, 404)));
   // `/turno/[id]` se arma en el servidor: sólo importa a dónde se navega.

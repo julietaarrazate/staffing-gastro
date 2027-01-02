@@ -403,6 +403,11 @@ class ShiftRepository(ABC):
         de otro comercio: quien llama no distingue los dos casos (U084)."""
 
     @abstractmethod
+    async def list_open_by_events(self, event_ids: Sequence[UUID]) -> list[Shift]:
+        """Los turnos en estado abierto de esos eventos, en una consulta (para
+        contar lugares iguales, ADR-0064)."""
+
+    @abstractmethod
     async def list_by_company_and_statuses(
         self, company_id: UUID, statuses: frozenset[ShiftStatus]
     ) -> list[Shift]:

@@ -48,7 +48,7 @@ test("el trabajador nuevo elige zona y oficio, y eso se guarda en su perfil", as
   await page.route("**/api/v1/shifts/feed", (route) =>
     route.fulfill({ status: 200, contentType: "application/json", body: "[]" })
   );
-  await page.route("**/api/v1/applications/mine", (route) =>
+  await page.route("**/api/v1/applications/mine*", (route) =>
     route.fulfill({ status: 200, contentType: "application/json", body: "[]" })
   );
 
@@ -118,7 +118,7 @@ test("el trabajador nuevo puede cargar años de experiencia en el paso opcional"
   await page.route("**/api/v1/shifts/feed", (route) =>
     route.fulfill({ status: 200, contentType: "application/json", body: "[]" })
   );
-  await page.route("**/api/v1/applications/mine", (route) =>
+  await page.route("**/api/v1/applications/mine*", (route) =>
     route.fulfill({ status: 200, contentType: "application/json", body: "[]" })
   );
 
@@ -170,7 +170,7 @@ test("el trabajador puede dejar el onboarding para después desde el paso 1", as
   await page.route("**/api/v1/shifts/feed", (route) =>
     route.fulfill({ status: 200, contentType: "application/json", body: "[]" })
   );
-  await page.route("**/api/v1/applications/mine", (route) =>
+  await page.route("**/api/v1/applications/mine*", (route) =>
     route.fulfill({ status: 200, contentType: "application/json", body: "[]" })
   );
 

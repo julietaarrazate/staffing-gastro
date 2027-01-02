@@ -436,7 +436,7 @@ test("en «Ver como» el dispositivo sigue siendo de la admin y Ajustes no deja 
     route.fulfill(json({ access_token: TOKEN_IMPERSONADO, token_type: "bearer", user: VISTA }))
   );
   await page.route("**/api/v1/shifts/feed", (route) => route.fulfill(json([])));
-  await page.route("**/api/v1/applications/mine", (route) => route.fulfill(json([])));
+  await page.route("**/api/v1/applications/mine*", (route) => route.fulfill(json([])));
   await navegadorConPushActivado(page);
   await registrarServiceWorker(page);
 

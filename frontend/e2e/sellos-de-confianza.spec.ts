@@ -91,7 +91,7 @@ test("el feed muestra «Comercio verificado» sólo en el turno del comercio ver
   await page.route("**/api/v1/shifts/feed", (r) =>
     r.fulfill(json([shift("s1", "Bar Verificado", true), shift("s2", "Bar Común", false)]))
   );
-  await page.route("**/api/v1/applications/mine", (r) => r.fulfill(json([])));
+  await page.route("**/api/v1/applications/mine*", (r) => r.fulfill(json([])));
   await page.route("**/api/v1/saved-shifts/ids", (r) => r.fulfill(json({ shift_ids: [] })));
   await page.route("**/api/v1/workers/me/profile", (r) => r.fulfill(json({}, 404)));
 
@@ -122,7 +122,7 @@ test("los postulantes muestran «Identidad verificada» sólo con el documento a
 async function feedMovil(page: Page, shifts: unknown[]) {
   await base(page, WORKER);
   await page.route("**/api/v1/shifts/feed", (r) => r.fulfill(json(shifts)));
-  await page.route("**/api/v1/applications/mine", (r) => r.fulfill(json([])));
+  await page.route("**/api/v1/applications/mine*", (r) => r.fulfill(json([])));
   await page.route("**/api/v1/saved-shifts/ids", (r) => r.fulfill(json({ shift_ids: [] })));
   await page.route("**/api/v1/workers/me/profile", (r) => r.fulfill(json({}, 404)));
   await page.goto("/feed");

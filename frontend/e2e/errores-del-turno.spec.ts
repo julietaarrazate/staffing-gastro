@@ -39,7 +39,7 @@ test("Trabajador: Confirmar falla porque el comercio canceló; muestra el motivo
     listados += 1;
     return r.fulfill(json([shift(server.status)]));
   });
-  await page.route("**/api/v1/applications/mine", (r) => r.fulfill(json([])));
+  await page.route("**/api/v1/applications/mine*", (r) => r.fulfill(json([])));
   await page.route("**/api/v1/saved-shifts", (r) => r.fulfill(json([])));
   await page.route("**/api/v1/workers/me/profile", (r) => r.fulfill({ status: 404, body: "{}" }));
   await page.route("**/api/v1/shifts/shift-1/confirm", (r) => {
@@ -65,7 +65,7 @@ test("Trabajador: el comercio cambió el turno mientras lo miraba; no confirma, 
   const ahora = { ...antes, pay_amount: "50000.00" };
   let actual = antes;
   await page.route("**/api/v1/shifts/mine", (r) => r.fulfill(json([actual])));
-  await page.route("**/api/v1/applications/mine", (r) => r.fulfill(json([])));
+  await page.route("**/api/v1/applications/mine*", (r) => r.fulfill(json([])));
   await page.route("**/api/v1/saved-shifts", (r) => r.fulfill(json([])));
   await page.route("**/api/v1/workers/me/profile", (r) => r.fulfill({ status: 404, body: "{}" }));
   const vistos: Record<string, unknown>[] = [];

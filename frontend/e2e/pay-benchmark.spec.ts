@@ -177,7 +177,7 @@ test("en el mapa, el turno que paga por encima se distingue del resto", async ({
       route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify(enElMapa) })
     );
   }
-  await page.route("**/api/v1/applications/mine", (route) =>
+  await page.route("**/api/v1/applications/mine*", (route) =>
     route.fulfill({ status: 200, contentType: "application/json", body: "[]" })
   );
 

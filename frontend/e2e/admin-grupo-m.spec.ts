@@ -52,7 +52,7 @@ async function base(page: Page) {
   await page.route("**/api/v1/workers/me/profile", (route) =>
     route.fulfill({ status: 404, contentType: "application/json", body: "{}" })
   );
-  await page.route("**/api/v1/applications/mine", (route) => route.fulfill(json([])));
+  await page.route("**/api/v1/applications/mine*", (route) => route.fulfill(json([])));
 }
 
 // «Hoy» dibuja estas tres cifras: con `[]` en su lugar la pantalla se rompía
@@ -100,7 +100,7 @@ test("«Ver como»: el cartel muestra el nombre en un celular y al recargar en u
       : route.fulfill(json(body));
   await page.route("**/api/v1/shifts/mine", asWorker([]));
   await page.route("**/api/v1/saved-shifts", asWorker([]));
-  await page.route("**/api/v1/applications/mine", asWorker([]));
+  await page.route("**/api/v1/applications/mine*", asWorker([]));
 
   // Pedidos con la sesión de la admin a algo que no sea sesión: no debería haber.
   const withAdminToken: string[] = [];

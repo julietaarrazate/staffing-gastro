@@ -295,6 +295,16 @@ fecha de esta auditoría (2026-07-02).
 
 ---
 
+### P6 — Postulaciones a lugares iguales cuentan por lugar en las métricas 🟢 Baja
+
+- Desde [ADR-0064](./adr/ADR-0064-postularse-vale-para-los-lugares-iguales.md) una persona que
+  se postula a un grupo de 3 lugares crea 3 filas, y los números de administración («Hoy en
+  números») las cuentan como 3 postulaciones.
+- Si el comercio cambia el horario de un evento lugar por lugar, quien está en los 3 recibe 3
+  avisos de cambio.
+
+---
+
 ## Frontend — presentación (deuda nueva, no capturada en la v1)
 
 ### F1 — Formularios con `<input>` crudo en vez de `TextField` del DS ✅ Resuelto (parcial, con criterio)

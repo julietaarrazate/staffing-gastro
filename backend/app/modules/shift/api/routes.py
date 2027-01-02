@@ -302,6 +302,17 @@ async def _with_pay_band(
     return responses
 
 
+async def _with_equal_places(
+    shifts: list[Shift], responses: list[ShiftResponse], service: ShiftService
+) -> list[ShiftResponse]:
+    """Anota cuántos lugares iguales abiertos hay (ADR-0064), con una sola
+    consulta para toda la página."""
+    places = await service.equal_places_open(shifts)
+    for response in responses:
+        response.equal_places_open = places.get(response.id)
+    return responses
+
+
 def _bad_request(detail: str) -> HTTPException:
     return HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=detail)
 
@@ -473,6 +484,7 @@ async def feed(
     )
     responses = await _with_company_info(shifts, companies, verification)
     responses = await _with_pay_band(shifts, responses, service)
+    responses = await _with_equal_places(shifts, responses, service)
     # Un turno reabierto por un no-show vuelve al feed con la marca de quién
     # faltó (`last_no_show_worker_profile_id`): otro trabajador no tiene por
     # qué verla.
@@ -891,6 +903,7 @@ async def get_shift(
         raise _not_found() from exc
     [response] = await _with_company_info([shift], companies, verification)
     [response] = await _with_pay_band([shift], [response], service)
+    [response] = await _with_equal_places([shift], [response], service)
     if await _is_party_to(shift, current_user, companies, workers):
         if current_user.role == UserRole.WORKER:
             # Parte, pero no de la ausencia de quien lo tuvo antes (PRI-01).

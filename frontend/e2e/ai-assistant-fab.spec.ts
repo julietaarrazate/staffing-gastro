@@ -426,7 +426,7 @@ test("en /feed (Inicio del trabajador) la barra prominente es el único punto de
   await page.route("**/api/v1/shifts**", (route) =>
     route.fulfill({ status: 200, contentType: "application/json", body: "[]" })
   );
-  await page.route("**/api/v1/applications/mine", (route) =>
+  await page.route("**/api/v1/applications/mine*", (route) =>
     route.fulfill({ status: 200, contentType: "application/json", body: "[]" })
   );
   await page.route("**/api/v1/workers/me/profile", (route) =>
@@ -523,7 +523,7 @@ test("buscar_turnos: el trabajador pide un turno por zona/radio/fecha y el asist
   await page.route("**/api/v1/shifts/feed**", (route) =>
     route.fulfill({ status: 200, contentType: "application/json", body: "[]" })
   );
-  await page.route("**/api/v1/applications/mine", (route) =>
+  await page.route("**/api/v1/applications/mine*", (route) =>
     route.fulfill({ status: 200, contentType: "application/json", body: "[]" })
   );
   await page.route("**/api/v1/workers/me/profile", (route) =>

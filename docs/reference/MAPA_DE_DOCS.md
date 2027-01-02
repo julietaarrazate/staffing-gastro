@@ -73,6 +73,8 @@ Antes de tocar algo, leé lo relevante. No dupliques info: referenciá.
   lo confirma; si no contesta, decide la administración ·
   0062 «Disponible ahora» dura dos horas y pregunta antes de apagarse
   (modifica el 0014) ·
+  0064 en un evento, postularse a un lugar vale para todos los lugares iguales (completa
+  el 0003) ·
   0063 locales validados: el comercio tiene locales que revisa la
   administración, y un turno normal se hace en uno validado (interruptor
   `LOCALES_VALIDADOS_OBLIGATORIO`, apagado por defecto) ·

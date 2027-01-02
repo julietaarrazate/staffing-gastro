@@ -80,7 +80,7 @@ async function comoTrabajador(page: Page) {
   await page.route("**/api/v1/auth/me", (r) =>
     r.fulfill(json({ id: "user-1", email: "demo@staffya.com", full_name: "Sofía Demo", role: "worker", status: "activo", is_active: true, is_verified: true }))
   );
-  await page.route("**/api/v1/applications/mine", (r) => r.fulfill(json([])));
+  await page.route("**/api/v1/applications/mine*", (r) => r.fulfill(json([])));
   await page.route("**/api/v1/saved-shifts", (r) => (r.request().method() === "GET" ? r.fulfill(json([])) : r.continue()));
   await page.route("**/api/v1/workers/me/profile", (r) =>
     r.fulfill(
