@@ -1,6 +1,7 @@
 import { test, expect, type Page } from "@playwright/test";
 import { deContrato, fulfillContrato } from "./contrato";
-import { blockExternalHosts, enDias, injectSession, mockEmptyNotifications, setTheme, skipSplash, elegirPuesto } from "./mocks";
+import { blockExternalHosts, enDias, injectSession, mockEmptyNotifications, setTheme, skipSplash } from "./mocks";
+import { hastaPublicarTurno, mockLocales } from "./turno-pasos";
 
 /**
  * Las hojas y ventanas compartidas con la dirección suave (ADR-0028,
@@ -63,14 +64,9 @@ async function publicarUnTurno(page: Page, theme: "light" | "dark") {
   );
   await page.route("**/api/v1/shifts/shift-new-1/publish", (r) => r.fulfill(json({})));
   await page.route("**/api/v1/shifts/me", (r) => r.fulfill(json([])));
+  await mockLocales(page);
   await page.goto("/shifts/new");
-  await elegirPuesto(page);
-  await page.locator('input[type="datetime-local"]').first().fill(enDias(30, "20:00"));
-  await page.locator('input[type="datetime-local"]').nth(1).fill(enDias(30, "23:00"));
-  await page.getByRole("button", { name: "Continuar" }).click();
-  await page.getByPlaceholder("48.000").fill("15000");
-  await page.getByRole("button", { name: "Continuar" }).click();
-  await page.locator("select").nth(1).selectOption("Palermo");
+  await hastaPublicarTurno(page, { inicio: enDias(30, "20:00"), fin: enDias(30, "23:00"), pago: "15000" });
   await page.getByRole("button", { name: "Publicar turno" }).click();
 }
 
