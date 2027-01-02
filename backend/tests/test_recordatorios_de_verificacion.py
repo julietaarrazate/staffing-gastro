@@ -10,7 +10,7 @@ import pytest
 from httpx import AsyncClient
 from sqlalchemy import select, update
 
-from app.core.config import settings
+from app.core.config import Settings, settings
 from app.core.tz import ARG_TZ
 from app.main import app
 from app.modules.company.infrastructure.models import CompanyProfileModel
@@ -36,6 +36,12 @@ API = "/api/v1"
 ASUNTO = "Subí tu constancia para verificar tu negocio"
 # Hoy a las 10 de Argentina: la pasada ya puede correr.
 HOY = datetime.now(ARG_TZ).replace(hour=10, minute=0, second=0, microsecond=0)
+
+
+@pytest.fixture(autouse=True)
+def _mails_prendidos(monkeypatch):
+    """Casi todo se prueba con los mails prendidos; nacen apagados (ver abajo)."""
+    monkeypatch.setattr(settings, "verification_reminder_emails_enabled", True, raising=False)
 
 
 @pytest.fixture
@@ -396,3 +402,38 @@ async def test_a_una_cuenta_compartida_no_se_le_recuerda(client, session_factory
     assert await _avisos(session_factory, email) == []
     ficha = (await client.get(f"{API}/admin/users/{user_id}", headers=admin)).json()
     assert ficha["shared_account"] is True
+
+
+# --- El interruptor de los mails (`VERIFICATION_REMINDER_EMAILS_ENABLED`) ---
+
+
+async def test_los_mails_nacen_apagados():
+    assert Settings.model_fields["verification_reminder_emails_enabled"].default is False
+
+
+async def test_apagado_el_comercio_recibe_solo_el_aviso_y_cuenta_como_hecho(
+    client, session_factory, mails, monkeypatch
+):
+    monkeypatch.setattr(settings, "verification_reminder_emails_enabled", False)
+    email = "apagado@cons.example.org"
+    await _comercio(client, session_factory, email)
+    antes = len(mails.sent)
+    await _pasada(session_factory, mails)
+    assert len(mails.sent) == antes
+    assert len(await _avisos(session_factory, email)) == 1
+    assert (await _usuario(session_factory, email)).verification_reminders == 1
+
+
+async def test_apagado_recordarle_deja_solo_el_aviso(
+    client, session_factory, mails, monkeypatch
+):
+    monkeypatch.setattr(settings, "verification_reminder_emails_enabled", False)
+    _, user_id = await _persona(client, session_factory, "apagado@rec.example.org")
+    admin = await make_admin(client, session_factory, "admin7@rec.example.org")
+    antes = len(mails.sent)
+    resp = await client.post(_url(user_id), headers=admin)
+    assert resp.status_code == 202, resp.text
+    assert (resp.json()["sent"], resp.json()["email"]) == (False, "apagado")
+    assert len(mails.sent) == antes
+    assert len(await _avisos(session_factory, "apagado@rec.example.org")) == 1
+    assert (await client.post(_url(user_id), headers=admin)).status_code == 409

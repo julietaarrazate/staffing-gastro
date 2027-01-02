@@ -327,8 +327,11 @@ def _subjects(fake_email_sender: FakeEmailSender) -> list[str]:
 
 @pytest.mark.asyncio
 async def test_admin_can_send_identity_verification_reminder(
-    client, session_factory, fake_email_sender: FakeEmailSender
+    client, session_factory, fake_email_sender: FakeEmailSender, monkeypatch
 ):
+    from app.core.config import settings
+
+    monkeypatch.setattr(settings, "verification_reminder_emails_enabled", True)
     worker = await auth_headers(client, "worker", "w-remind@test.com")
     admin = await _make_admin(client, session_factory, "admin-remind@test.com")
     user_id = await _worker_user_id(client, worker)
@@ -351,6 +354,7 @@ async def test_el_recordatorio_sigue_la_regla_de_verificacion_obligatoria(
     from app.core.config import settings
 
     monkeypatch.setattr(settings, "verificacion_obligatoria", True)
+    monkeypatch.setattr(settings, "verification_reminder_emails_enabled", True)
     worker = await auth_headers(client, "worker", "w-remind-regla@test.com")
     admin = await _make_admin(client, session_factory, "admin-remind-regla@test.com")
     user_id = await _worker_user_id(client, worker)

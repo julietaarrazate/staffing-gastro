@@ -1,6 +1,7 @@
 """Casos de uso de los recordatorios de verificación (ADR-0065).
 
-El aviso en la app sale siempre. El mail sólo si la cuenta tiene el suyo
+El aviso en la app sale siempre. El mail sólo si están prendidos
+(`VERIFICATION_REMINDER_EMAILS_ENABLED`), la cuenta tiene el suyo
 confirmado y queda lugar en el cupo del día, con la prioridad más baja
 (`EmailPriority.RECORDATORIO`, ADR-0030).
 """
@@ -57,12 +58,15 @@ class ReminderEmail(str, Enum):
     UNCONFIRMED = "sin_confirmar"
     NO_ROOM = "sin_cupo"
     NOT_SENT = "no_salio"
+    DISABLED = "apagado"
 
 
 async def _mail(
     email_sender: EmailSender, user: User, subject: str, html: str
 ) -> ReminderEmail:
     """Best-effort: un mail que falla no deshace el aviso que ya quedó."""
+    if not settings.verification_reminder_emails_enabled:
+        return ReminderEmail.DISABLED
     if not user.is_verified:
         return ReminderEmail.UNCONFIRMED
     try:

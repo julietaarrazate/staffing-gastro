@@ -11,7 +11,7 @@
 - **«Tus locales»** dice «Falta subir tu constancia» (con enlace) o «Estamos revisando tu
   constancia».
 - **Recordatorios:** el comercio sin constancia recibe aviso y mail a los 3 y a los 7 días,
-  dentro del tope diario. La ficha de quien trabaja sin identidad verificada tiene
+  dentro del tope diario (el mail, apagado por ahora). La ficha de quien trabaja sin identidad verificada tiene
   «Recordarle», como mucho una vez cada 3 días.
 
 Técnico: `company/application/locations.py`; `verification/domain/reminders.py`,
@@ -26,5 +26,6 @@ personas sin DNI, esconder de la cola a los que esperan y dejarlo a la memoria d
 
 **Queda abierto:**
 
-- Decidir si `/privacidad` tiene que nombrar los recordatorios antes de salir a producción.
+- Los mails de recordatorio entran **apagados** (`VERIFICATION_REMINDER_EMAILS_ENABLED`):
+  se prenden cuando `/privacidad` los nombre.
 - Con la cuenta de quien trabaja suspendida no se le puede recordar.

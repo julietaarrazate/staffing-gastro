@@ -22,7 +22,11 @@ recibe el pedido de verificar su identidad al postularse.
    administración, como mucho una vez cada 3 días. Aviso en la app y mail.
 6. **No hay recordatorio automático de DNI:** la app ya lo pide al postularse.
 
-Los mails usan la prioridad más baja del tope diario y nunca lo pasan. Sin cupo, o sin el mail
+**Los mails nacen apagados** (`VERIFICATION_REMINDER_EMAILS_ENABLED`): los mails se prenden
+cuando `/privacidad` los nombre. Apagado, los dos recordatorios dejan sólo el aviso en la app
+y cuentan como hechos (un comercio que ya recibió los suyos no recibe después el mail).
+
+Prendidos, los mails usan la prioridad más baja del tope diario y nunca lo pasan. Sin cupo, o sin el mail
 confirmado, queda el aviso en la app. En cada pasada, los recordatorios a comercios se llevan
 como mucho lo que dejaron libre las confirmaciones.
 
@@ -37,4 +41,5 @@ como mucho lo que dejaron libre las confirmaciones.
 - Dos columnas nuevas en `users` (migración `0094`) para no repetir.
 - Un comercio puede recibir como mucho dos recordatorios automáticos.
 - El texto de `/privacidad` enumera para qué se mandan mails y no nombra estos recordatorios:
-  queda por decidir antes de producción si hay que sumarlos.
+  por eso el interruptor está apagado. El texto lo deciden Abril y Julieta, con el resto de lo
+  legal.

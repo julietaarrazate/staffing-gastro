@@ -128,7 +128,8 @@ async function ficha(
 const boton = (page: Page) => page.getByRole("button", { name: "Recordarle" });
 
 for (const caso of [
-  { email: "enviado", dice: "Le mandamos el aviso y el mail" },
+  { email: "apagado", dice: "Le dejamos un aviso en la app" },
+  { email: "enviado", dice: "Le dejamos un aviso en la app y le mandamos un mail" },
   { email: "sin_confirmar", dice: "No tiene el mail confirmado: le quedó el aviso en la app" },
   { email: "sin_cupo", dice: "Hoy no hay cupo de mails: le quedó el aviso en la app" },
 ]) {
