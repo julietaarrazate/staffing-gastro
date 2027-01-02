@@ -46,10 +46,15 @@
     grid-template-rows: 0fr;
   }
 }
+/* Recorta para poder animar el alto, pero 8 px más afuera de lo que ocupa: el
+   aro del teclado y el del aviso de lo de adentro no se cortan. El margen
+   negativo compensa el relleno, así no cambia ninguna medida. */
 .adentro {
   min-height: 0;
   min-width: 0;
   overflow: hidden;
+  margin: -8px;
+  padding: 8px;
 }
 @media (prefers-reduced-motion: reduce) {
   .flecha,

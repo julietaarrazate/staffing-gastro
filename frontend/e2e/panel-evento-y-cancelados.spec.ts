@@ -387,3 +387,34 @@ test("la hoja abierta sobre un turno que deja de estar se cierra, y no pasa a ot
   await expect(hoja).toHaveCount(0);
   await expect(page.getByRole("dialog")).toHaveCount(0);
 });
+
+test("abierta, la fila no recorta el aro del teclado de lo que tiene adentro", async ({ page }) => {
+  await abrir(page, () => [...SIN_NADIE("2026-12-27"), ...CANCELADOS]);
+  const alto = async () => (await evento(page).boundingBox())!.height;
+  const cerrada = await alto();
+  await cabeza(page).click();
+  await cabeza(page).click();
+  // Cerrada de nuevo no le queda ni un píxel de más.
+  await expect.poll(alto).toBe(cerrada);
+  await cabeza(page).click();
+  await cancelados(page).getByRole("button", { name: /^Cancelados/ }).click();
+  await page.waitForTimeout(400);
+  for (const boton of [
+    evento(page).getByRole("link", { name: "Ver postulantes" }),
+    page.getByTestId("cancelado-renglon").first().getByRole("button"),
+  ]) {
+    // Cuánto puede sobresalir del botón antes de que algo de arriba lo corte.
+    const recortan = await boton.evaluate((el) => {
+      const b = el.getBoundingClientRect();
+      const cortan: string[] = [];
+      for (let n = el.parentElement; n && n !== document.body; n = n.parentElement) {
+        if (getComputedStyle(n).overflow === "visible") continue;
+        const r = n.getBoundingClientRect();
+        const aire = Math.min(b.left - r.left, r.right - b.right, b.top - r.top, r.bottom - b.bottom);
+        if (aire < 6) cortan.push(`${n.className}: ${aire}px`);
+      }
+      return cortan;
+    });
+    expect(recortan).toEqual([]);
+  }
+});
