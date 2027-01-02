@@ -289,12 +289,14 @@ test("el comercio ve 'va en camino' sólo mientras el trabajador comparte", asyn
  * sin recargar la página.
  */
 test("el panel se refresca solo mientras alguien puede venir en camino", async ({ page }) => {
-  await page.clock.install();
+  // Lunes al mediodía: el turno es de hoy corra el día que corra la prueba.
+  const ahora = Date.parse("2026-07-20T12:00:00-03:00");
+  await page.clock.install({ time: ahora });
   await injectSession(page);
   await blockExternalHosts(page);
   await mockEmptyNotifications(page);
 
-  const startSoon = new Date(Date.now() + 60 * 60 * 1000).toISOString();
+  const startSoon = new Date(ahora + 60 * 60 * 1000).toISOString();
   const base = {
     id: "shift-por-empezar",
     status: "confirmado",
@@ -319,7 +321,7 @@ test("el panel se refresca solo mientras alguien puede venir en camino", async (
                 ...base,
                 en_route_latitude: -34.5955,
                 en_route_longitude: -58.4257,
-                en_route_at: new Date().toISOString(),
+                en_route_at: new Date(ahora).toISOString(),
               }
             : base
         ),
