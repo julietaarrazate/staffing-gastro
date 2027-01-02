@@ -29,3 +29,6 @@ personas sin DNI, esconder de la cola a los que esperan y dejarlo a la memoria d
 - Los mails de recordatorio entran **apagados** (`VERIFICATION_REMINDER_EMAILS_ENABLED`):
   se prenden cuando `/privacidad` los nombre.
 - Con la cuenta de quien trabaja suspendida no se le puede recordar.
+- Cuando entre el cambio del Panel: la fila «Esperan la constancia» está armada a mano en
+  `frontend/app/admin/locales/page.tsx` y hay que pasarla a `components/ui/FilaQueSeAbre`,
+  que llega con ese cambio.
