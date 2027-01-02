@@ -1,5 +1,6 @@
-import { test, expect, type Page } from "@playwright/test";
-import { blockExternalHosts, injectSession, mockEmptyNotifications, setTheme, skipSplash } from "./mocks";
+import { test, expect, type Page, type WebSocketRoute } from "@playwright/test";
+import { deContrato } from "./contrato";
+import { blockExternalHosts, injectSession, mockEmptyNotifications, mockWsTicket, setTheme, skipSplash } from "./mocks";
 
 /**
  * El Panel del comercio: el evento es una sola tarjeta que se abre, y los
@@ -343,3 +344,46 @@ test("tres turnos del mismo puesto: un bloque por turno, cada uno con todas sus 
   }
 });
 
+test("cancelar desde un bloque: el diálogo dice cuál es y el renglón se cierra", async ({ page }) => {
+  let turnos = TRES_MOZOS();
+  const cancelados: string[] = [];
+  await abrir(page, () => turnos);
+  await page.route("**/api/v1/shifts/m3", (r) => r.fulfill(json(turnos[2])));
+  await page.route("**/api/v1/shifts/*/cancel", (r) => {
+    cancelados.push(r.request().url().split("/").at(-2)!);
+    turnos = turnos.map((t) => (t.id === "m3" ? { ...t, status: "cancelado" } : t));
+    return r.fulfill(json(turnos[2]));
+  });
+  await cabeza(page).click();
+  await puesto(page, "mozo").getByRole("button", { name: /Mozo\/a/ }).click();
+  await bloque(page, "m3").getByRole("button", { name: "Más acciones" }).click();
+  await page.getByRole("dialog").getByRole("button", { name: "Cancelar turno" }).click();
+  await expect(page.getByTestId("cancel-cual")).toHaveText("Mozo/a · domingo 27 · 20:00 → 23:30 · $70.000");
+  await page.getByRole("button", { name: "Sí, cancelar turno" }).click();
+  await expect(puesto(page, "mozo").getByRole("button", { name: /Mozo\/a/ })).toHaveAttribute("aria-expanded", "false");
+  expect(cancelados).toEqual(["m3"]);
+});
+
+test("la hoja abierta sobre un turno que deja de estar se cierra, y no pasa a otro", async ({ page }) => {
+  const sockets: WebSocketRoute[] = [];
+  let turnos = TRES_MOZOS().slice(0, 2);
+  await abrir(page, () => turnos);
+  await mockWsTicket(page);
+  await page.routeWebSocket(/\/notifications\/ws/, (ws) => {
+    sockets.push(ws);
+  });
+  await page.reload();
+  await cabeza(page).click();
+  await puesto(page, "mozo").getByRole("button", { name: /Mozo\/a/ }).click();
+  await bloque(page, "m1").getByRole("button", { name: "Más acciones" }).click();
+  const hoja = page.getByRole("dialog", { name: "Más acciones" });
+  await expect(hoja).toBeVisible();
+  // Alguien cubrió el primero: llega el aviso y el panel se pone al día.
+  turnos = [{ ...turnos[0], status: "confirmado", worker_profile_id: "w1" }, turnos[1]];
+  await expect.poll(() => sockets.length).toBeGreaterThan(0);
+  const [real] = deContrato("avisos_trabajador", [{ id: "n1", type: "shift_confirmed", title: "Novedad", message: "Algo cambió.", link: null }]);
+  sockets[0].send(JSON.stringify(real));
+  await expect(page.getByTestId("shift-card")).toHaveCount(1);
+  await expect(hoja).toHaveCount(0);
+  await expect(page.getByRole("dialog")).toHaveCount(0);
+});

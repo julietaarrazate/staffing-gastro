@@ -45,7 +45,7 @@ import {
 import { claveDeVista, claveDiaArgentina, diaEnPalabras, semanaArgentina, semanasHasta, turnosPorDia } from "@/lib/semana";
 import { useNow } from "@/lib/use-now";
 import { formatPayCompact } from "@/lib/pay";
-import { formatShiftStartPhrase } from "@/lib/datetime";
+import { formatShiftStartPhrase, formatShiftTime } from "@/lib/datetime";
 import { SKILL_LABELS, STATUS_LABELS, Shift, type MyReview, type WorkerSkill } from "@/lib/types";
 import SemanaTira from "@/components/SemanaTira";
 import MasAdelante, { type FilaFutura } from "@/components/MasAdelante";
@@ -605,6 +605,13 @@ function MyShiftsPanel() {
 
   async function confirmCancel(id: string) {
     closeCancel();
+    // Cancelado desde un renglón del evento: el renglón se cierra, para que no
+    // queden bajo el dedo las acciones de otro turno.
+    const s = shifts.find((t) => t.id === id);
+    if (s?.event_id && absorbidos.has(id)) {
+      setPuestosAbiertos((a) => ({ ...a, [`${s.event_id}:${s.position}`]: false }));
+      setEnfocado(null);
+    }
     await run(id, "cancel");
   }
 
@@ -843,9 +850,8 @@ function MyShiftsPanel() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [grupoPendiente, semanaOffset, dia]);
 
-  const cancelCopy = cancelConfirmCopy(
-    confirmCancelId ? shifts.find((s) => s.id === confirmCancelId) : undefined
-  );
+  const cancelShift = confirmCancelId ? shifts.find((s) => s.id === confirmCancelId) : undefined;
+  const cancelCopy = cancelConfirmCopy(cancelShift);
   const eventCopy = cancelEventConfirmCopy(
     confirmEventId ? shifts.filter((s) => s.event_id === confirmEventId) : []
   );
@@ -1394,6 +1400,14 @@ function MyShiftsPanel() {
           </div>
         ) : (
           <>
+            {/* Cuál es: en un evento puede haber varios iguales. */}
+            {cancelShift && (
+              <p data-testid="cancel-cual" className="mb-2 text-sm font-bold text-ink">
+                {SKILL_LABELS[cancelShift.position]} · {diaEnPalabras(claveDiaArgentina(cancelShift.start_at))} ·{" "}
+                {formatShiftTime(cancelShift.start_at)} → {formatShiftTime(cancelShift.end_at)} ·{" "}
+                {formatPayCompact(cancelShift)}
+              </p>
+            )}
             <p className="text-sm text-ink-soft">{cancelCopy.body}</p>
             {/* El costo va antes de confirmar y sólo cuando aplica (ADR-0007:
                 cancelar con el trabajador ya confirmado). */}
