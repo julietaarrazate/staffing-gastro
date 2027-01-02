@@ -8,6 +8,11 @@ from uuid import uuid4
 import pytest
 from httpx import AsyncClient
 
+from app.modules.application.domain.exceptions import AlreadyAppliedError
+from app.modules.application.domain.value_objects import ApplicationStatus
+from app.modules.application.infrastructure.repositories import (
+    SqlAlchemyShiftApplicationRepository,
+)
 from app.modules.shift.domain.entities import Shift
 from app.modules.shift.domain.lugares_iguales import lugares_iguales
 from app.modules.worker.domain.value_objects import WorkerSkill
@@ -524,3 +529,58 @@ async def test_pedir_el_lugar_que_ya_es_suyo_no_la_vuelve_a_anotar(
     assert response.json()["detail"]["code"] == "ya_postulado"
     assert await _filas(client, ana) == antes
     assert len(await _avisos(client, comercio, "new_applicant")) == avisos
+
+
+async def test_quien_ya_recibio_la_cancelacion_no_revive_en_otro_lugar(client: AsyncClient):
+    comercio = await _comercio(client)
+    ana, _ = await _persona(client, "lug_ana@staffya.com")
+    beto, beto_id = await _persona(client, "lug_beto@staffya.com")
+    _, lugares = await _evento(client, comercio, mozos=2)
+    assert (await _elegir(client, comercio, lugares[1], beto_id)).status_code == 200
+    await _postular(client, ana, lugares[0])
+    await _accion(client, comercio, lugares[0], "cancel")
+    assert len(await _avisos(client, ana, "applied_shift_cancelled")) == 1
+
+    await _accion(client, beto, lugares[1], "reject")
+
+    assert await _filas(client, ana) == {lugares[0]: "rechazada"}
+
+
+@pytest.mark.parametrize("error", [AlreadyAppliedError("x"), RuntimeError("base caída")])
+async def test_si_falla_al_anotar_a_alguien_la_reapertura_sigue_entera(
+    client: AsyncClient, monkeypatch: pytest.MonkeyPatch, error: Exception
+):
+    comercio = await _comercio(client)
+    beto, beto_id = await _persona(client, "lug_beto@staffya.com")
+    ana, _ = await _persona(client, "lug_ana@staffya.com")
+    carla, _ = await _persona(client, "lug_carla@staffya.com")
+    _, lugares = await _evento(client, comercio)
+    await _confirmado(client, comercio, lugares[0], beto, beto_id)
+    await _postular(client, ana, lugares[1])
+    await _postular(client, carla, lugares[1])
+    avisos = len((await client.get(f"{_API}/notifications", headers=comercio)).json())
+    anotar = SqlAlchemyShiftApplicationRepository.add
+    fallos = []
+
+    async def falla_la_primera(self, application):
+        # Sólo las altas pendientes: la marca «desasignada» de Beto pasa.
+        if application.status == ApplicationStatus.PENDIENTE and not fallos:
+            fallos.append(application)
+            raise error
+        return await anotar(self, application)
+
+    monkeypatch.setattr(SqlAlchemyShiftApplicationRepository, "add", falla_la_primera)
+    # Que esta cancelación pese: así se ve que el paso posterior se hizo.
+    monkeypatch.setattr(
+        "app.modules.shift.application.services.cancelacion_sin_peso", lambda *_: False
+    )
+
+    await _accion(client, beto, lugares[0], "worker-cancel")
+
+    assert len(fallos) == 1
+    anotadas = [lugares[0] in await _filas(client, p) for p in (ana, carla)]
+    assert sorted(anotadas) == [False, True]
+    # El aviso al comercio y la cancelación en la reputación no se saltean.
+    assert len((await client.get(f"{_API}/notifications", headers=comercio)).json()) > avisos
+    perfil = await client.get(f"{_API}/workers/me/profile", headers=beto)
+    assert perfil.json()["cancellations"] == 1

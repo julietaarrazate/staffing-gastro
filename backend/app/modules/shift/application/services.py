@@ -19,6 +19,7 @@ from app.core.tz import (
     format_turno_art,
     to_art,
 )
+from app.modules.application.domain.exceptions import AlreadyAppliedError
 from app.modules.application.domain.repositories import ShiftApplicationRepository
 from app.modules.application.domain.entities import ASSIGNABLE_FROM, ShiftApplication
 from app.modules.application.domain.value_objects import (
@@ -1914,8 +1915,14 @@ class ShiftService(
         """Al reabrirse un lugar, entra quien sigue en carrera: tiene una
         postulación pendiente o rechazada en un lugar igual y ninguno del
         grupo es suyo. Sin fila en éste se crea, y la retirada se reactiva;
-        donde figura como desasignada no se toca."""
-        otros = await self._equal_places(shift)
+        donde figura como desasignada no se toca. Un lugar cancelado no cuenta:
+        a quien estaba ahí ya se le avisó.
+
+        El turno ya se guardó reabierto: si falla con una persona se registra y
+        se sigue, para no cortar ni a las demás ni la reapertura."""
+        otros = [
+            s for s in await self._equal_places(shift) if s.status != ShiftStatus.CANCELADO
+        ]
         if not otros:
             return
         con_lugar = {s.worker_profile_id for s in otros if s.worker_profile_id}
@@ -1932,16 +1939,26 @@ class ShiftService(
         for worker_profile_id in en_carrera:
             if worker_profile_id in con_lugar:
                 continue
-            application = await self._applications.get_by_shift_and_worker(
-                shift.id, worker_profile_id
-            )
-            if application is None:
-                await self._applications.add(
-                    ShiftApplication(shift_id=shift.id, worker_profile_id=worker_profile_id)
+            try:
+                application = await self._applications.get_by_shift_and_worker(
+                    shift.id, worker_profile_id
                 )
-            elif application.status == ApplicationStatus.RETIRADA:
-                application.reapply()
-                await self._applications.update(application)
+                if application is None:
+                    await self._applications.add(
+                        ShiftApplication(shift_id=shift.id, worker_profile_id=worker_profile_id)
+                    )
+                elif application.status == ApplicationStatus.RETIRADA:
+                    application.reapply()
+                    await self._applications.update(application)
+            except AlreadyAppliedError:
+                # Tocó «Postularme» justo: ya quedó anotada.
+                continue
+            except Exception:
+                logger.exception(
+                    "No se pudo anotar en el lugar reabierto (shift_id=%s, worker_profile_id=%s)",
+                    shift.id,
+                    worker_profile_id,
+                )
 
     async def _without_open_equal_place(
         self, shift: Shift, worker_profile_ids: list[UUID]
