@@ -34,4 +34,8 @@ llegó). En «Más adelante», si el evento ya tiene gente elegida, «Ver esa se
 reemplaza al toque sobre la fila. Un puesto cambiado a otra semana queda como
 tarjeta suelta en la suya.
 
+**El domingo a la noche** (Panel y «Mis turnos»): si alguien ya salió para allá
+o ya llegó, el turno se muestra hoy aunque empiece pasadas las 12
+(`enCaminoOLlego`, `frontend/lib/semana.ts`), y no se repite en «Más adelante».
+
 **Queda abierto:** nada.

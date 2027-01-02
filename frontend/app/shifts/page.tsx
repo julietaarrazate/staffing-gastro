@@ -707,7 +707,7 @@ function MyShiftsPanel() {
   // Los eventos van arriba como tarjeta y sus puestos no se repiten en filas.
   const eventosDespues = eventos.filter((e) => e.clave > claveFin);
   const deEventoDespues = new Set(eventosDespues.flatMap((e) => [...e.deSuSemana]));
-  const despues = ordenMasAdelante(shifts, claveFin);
+  const despues = ordenMasAdelante(shifts, claveFin, now);
   // El día del más cercano de todo lo que viene (para «Ver el próximo turno»).
   const proximoDiaDespues = despues.map((s) => claveDiaArgentina(s.start_at)).sort()[0];
   const filasDespues = despues.filter((s) => !deEventoDespues.has(s.id) && !absorbidos.has(s.id));

@@ -444,3 +444,13 @@ describe("vaAlRenglonDeCancelados", () => {
     expect(vaAlRenglonDeCancelados(s(pagado), AHORA + 86_400_000)).toBe(true);
   });
 });
+
+describe("en camino antes de las 12 de la noche del domingo", () => {
+  const domingo = new Date("2026-11-22T23:30:00-03:00");
+  const s = turno("n1", "en_camino", { start_at: "2026-11-23T00:30:00-03:00", end_at: "2026-11-23T04:00:00-03:00" });
+
+  it("cuenta como de hoy y no se repite en «Más adelante»", () => {
+    expect(ordenMasAdelante([s], "2026-11-22", domingo)).toEqual([]);
+    expect(tituloDelDia([s], null, domingo).cuenta).toBe(1);
+  });
+});

@@ -66,7 +66,13 @@ export function eventosDelPanel(shifts: Shift[], ahora: Date = new Date()): Even
     const abiertos = vigentes.filter((s) => !CERRADOS.has(s.status));
     const clave = abiertos.map((s) => claveDeVista(s, ahora)).sort()[0];
     const semana = semanasHasta(clave, ahora);
-    const enSuSemana = (s: Shift) => semanasHasta(claveDiaArgentina(s.start_at), ahora) === semana;
+    // Con alguien ya en camino, la tarjeta se adelanta a hoy (domingo a la
+    // noche) y sigue representando a los de la semana en que empieza.
+    const semanaDeInicio = semanasHasta(claveDiaArgentina((abiertos[0] ?? vigentes[0]).start_at), ahora);
+    const enSuSemana = (s: Shift) => {
+      const w = semanasHasta(claveDiaArgentina(s.start_at), ahora);
+      return w === semana || w === semanaDeInicio;
+    };
     const representados = vigentes.filter((s) => BUSCANDO.has(s.status) && enSuSemana(s));
     const posiciones = [...new Set(vigentes.map((s) => s.position))];
     const puestos = posiciones.map((puesto): PuestoDelEvento => {

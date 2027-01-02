@@ -1,4 +1,4 @@
-import { claveDeVista, claveDiaArgentina, diaEnPalabras, type DiaSemana } from "@/lib/semana";
+import { claveDeVista, claveDiaArgentina, enCaminoOLlego, diaEnPalabras, type DiaSemana } from "@/lib/semana";
 import type { Shift, ShiftStatus } from "@/lib/types";
 import { esCubierto } from "@/lib/evento-cobertura";
 import { elegibles, pideInvitar, soloSinVerificar } from "@/lib/invitaciones";
@@ -144,7 +144,8 @@ export function tituloDelDia(shifts: Shift[], dia: string | null, ahora: Date = 
   const esHoy = clave === hoy;
   const contados = shifts.filter(cuentaParaElDia);
   const delDia = contados.filter((s) => {
-    if (claveDiaArgentina(s.start_at) === clave) return true;
+    // Con alguien en camino o ya ahí, es de hoy aunque empiece mañana.
+    if ((enCaminoOLlego(s, ahora) ? hoy : claveDiaArgentina(s.start_at)) === clave) return true;
     // Empezó antes de hoy y sigue en curso (anoche, pasada la medianoche).
     return (
       esHoy &&
@@ -190,8 +191,11 @@ export function turnosEnLaVista(shifts: Shift[], dias: DiaSemana[], dia: string 
  * «Más adelante»: los turnos de semanas que vienen (después de `ultimoDia`),
  * los que buscan personal primero y después los demás, cada grupo por fecha.
  */
-export function ordenMasAdelante(shifts: Shift[], ultimoDia: string): Shift[] {
-  const futuros = shifts.filter((s) => claveDiaArgentina(s.start_at) > ultimoDia).sort(porInicio);
+export function ordenMasAdelante(shifts: Shift[], ultimoDia: string, ahora: Date = new Date()): Shift[] {
+  // El que ya se muestra hoy (en camino o ya ahí) no se repite acá.
+  const futuros = shifts
+    .filter((s) => claveDiaArgentina(s.start_at) > ultimoDia && !enCaminoOLlego(s, ahora))
+    .sort(porInicio);
   const buscando = futuros.filter((s) => familyOf(s.status) === "buscando");
   return [...buscando, ...futuros.filter((s) => familyOf(s.status) !== "buscando")];
 }

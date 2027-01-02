@@ -884,7 +884,7 @@ export default function PanelCompu(p: PanelCompuProps) {
   const siguiente = cargado ? proximoTurno(shifts, now) : null;
   const ultimoDeLaSemana = p.semana[p.semana.length - 1].clave;
   const proximoDia =
-    ordenMasAdelante(shifts, ultimoDeLaSemana)
+    ordenMasAdelante(shifts, ultimoDeLaSemana, now)
       .map((s) => claveDiaArgentina(s.start_at))
       .sort()[0] ?? null;
   // Con algo para mirar abajo, la semana vacía se dice en una línea.
