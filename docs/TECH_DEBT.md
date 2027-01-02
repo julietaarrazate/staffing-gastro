@@ -40,6 +40,7 @@ fecha de esta auditoría (2026-07-02).
 ## Producto / negocio incompleto
 
 - 🟡 **Fecha lejana dicha con hora** (en producción desde antes del 2027-01-01): «el sábado 9 de enero de 20 a 2» se lleva al sábado más cercano cuando la fecha cae más allá de esta semana. El día se ve en el chequeo. Queda para un cambio propio (`backend/app/core/gemini_texto.py`, `_leer_dia`).
+- 🟢 **Borrador de «Nuevo turno» guardado sin cambios** (2027-01-02, de la revisión; ninguno pierde datos): (1) un borrador igual al formulario recién abierto (`sinCambios`) se retoma tal cual; si mientras tanto el comercio publicó un turno más nuevo desde otra pestaña, la pantalla muestra los valores viejos y el Panel dice «Dejaste un turno a medio cargar». Arreglo: que `retomar()` no lo tome (`frontend/app/shifts/new/page.tsx`). (2) Retomado con los turnos del comercio todavía sin cargar, queda marcado con cambios hasta que llegan. (3) Faltan pruebas que cambien sólo el pago, el horario, las propinas, la comida, la vestimenta o el local y esperen «Seguir con el que dejaste» (`frontend/e2e/panel-botones.spec.ts`).
 
 ### P1 — `quantity` del turno no soporta asignación múltiple ✅ Resuelto (decisión permanente)
 
