@@ -85,6 +85,7 @@ async function abrir(page: Page, turnos: () => unknown[], url = "/shifts") {
 const evento = (page: Page) => page.getByTestId("evento-panel");
 const cabeza = (page: Page) => evento(page).getByRole("button", { name: /^DIC|Aperol/ }).first();
 const puesto = (page: Page, cual: string) => evento(page).locator(`[data-puesto="${cual}"]`);
+const bloque = (page: Page, id: string) => page.locator(`[data-testid="evento-turno"][data-shift-id="${id}"]`);
 const tarjetas = (page: Page) => page.getByTestId("shift-card");
 const cancelados = (page: Page) => page.getByTestId("panel-cancelados");
 
@@ -114,8 +115,8 @@ test("el evento es una tarjeta cerrada; abierta muestra un renglón por puesto, 
 
   // Cada puesto se abre con las acciones de siempre, sobre el primero que busca.
   await puesto(page, "mozo").getByRole("button", { name: /Mozo\/a/ }).click();
-  await expect(puesto(page, "mozo").getByRole("link", { name: /Elegir a alguien/ })).toHaveAttribute("href", "/shifts/m1/candidates");
-  await puesto(page, "mozo").getByRole("button", { name: "Más acciones" }).click();
+  await expect(bloque(page, "m1").getByRole("link", { name: /Elegir a alguien/ })).toHaveAttribute("href", "/shifts/m1/candidates");
+  await bloque(page, "m1").getByRole("button", { name: "Más acciones" }).click();
   await expect(page.getByRole("dialog").getByRole("button", { name: /Cancelar/ })).toBeVisible();
 });
 
@@ -252,7 +253,7 @@ test("en la compu: la tarjeta del evento y los cancelados plegados al final de �
   await expect(semana.getByRole("button", { name: /^Cancelados/ })).toHaveAttribute("aria-expanded", "false");
   await cabeza(page).click();
   await puesto(page, "mozo").getByRole("button", { name: /Mozo\/a/ }).click();
-  await expect(puesto(page, "mozo").getByRole("link", { name: /Elegir a alguien/ })).toBeVisible();
+  await expect(bloque(page, "m1").getByRole("link", { name: /Elegir a alguien/ })).toBeVisible();
   await semana.getByRole("button", { name: /^Cancelados/ }).click();
   await semana.getByTestId("cancelado-renglon").first().getByRole("button").click();
   await expect(semana.getByTestId("shift-card")).toHaveCount(1);
@@ -309,3 +310,36 @@ test("domingo a la noche con alguien en camino: la semana que viene no queda vac
   await page.getByRole("button", { name: /^Semana siguiente/ }).click();
   await expect(evento(page)).toHaveCount(1);
 });
+
+const TRES_MOZOS = () => [
+  delEvento("m1", "publicado", "mozo", "2026-12-27", undefined, { is_editable: true }),
+  delEvento("m2", "publicado", "mozo", "2026-12-27", undefined, { is_editable: true, pending_applicants_count: 2, can_report_problem: true }),
+  delEvento("m3", "publicado", "mozo", "2026-12-27", undefined, { is_editable: true, pay_amount: "70000" }),
+];
+
+test("tres turnos del mismo puesto: un bloque por turno, cada uno con todas sus acciones", async ({ page }) => {
+  await abrir(page, TRES_MOZOS);
+  await cabeza(page).click();
+  await puesto(page, "mozo").getByRole("button", { name: /Mozo\/a/ }).click();
+  await expect(page.getByTestId("evento-turno")).toHaveCount(3);
+  await expect(bloque(page, "m1")).toContainText("Lugar 1");
+  await expect(bloque(page, "m1")).toContainText("dom 27 · 20:00 → 23:30 · $50.000");
+  await expect(bloque(page, "m2")).toContainText("Se postularon 2");
+  await expect(bloque(page, "m3")).toContainText("$70.000");
+  await expect(bloque(page, "m2").getByRole("link", { name: "Elegir a alguien (2)" })).toHaveAttribute("href", "/shifts/m2/candidates");
+  // Las de `ShiftActions` para un turno que busca gente, una por una y en cada
+  // turno. Las demás (chat, perfil, llegada, cierre y pago) piden a alguien.
+  for (const id of ["m1", "m2", "m3"]) {
+    await expect(bloque(page, id).getByRole("link", { name: /Elegir a alguien/ })).toHaveAttribute("href", `/shifts/${id}/candidates`);
+    await bloque(page, id).getByRole("button", { name: "Más acciones" }).click();
+    const hoja = page.getByRole("dialog", { name: "Más acciones" });
+    await expect(hoja.getByRole("button", { name: /Compartir/ })).toBeVisible();
+    await expect(hoja.getByRole("link", { name: "Editar turno" })).toHaveAttribute("href", `/shifts/${id}/edit`);
+    await expect(hoja.getByRole("link", { name: "Duplicar turno" })).toHaveAttribute("href", `/shifts/new?duplicate=${id}`);
+    await expect(hoja.getByRole("button", { name: "Hubo un problema" })).toHaveCount(id === "m2" ? 1 : 0);
+    await expect(hoja.getByRole("button", { name: "Cancelar turno" })).toBeVisible();
+    await page.keyboard.press("Escape");
+    await expect(hoja).toBeHidden();
+  }
+});
+

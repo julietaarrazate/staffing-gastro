@@ -9,9 +9,9 @@ import { AvisoPagoBajo, ARO_DEL_AVISO } from "@/components/employer/TurnoPanel";
 import { pistaDelTurno } from "@/components/ShiftActions";
 import { buscandoSinNadie } from "@/lib/alcance";
 import { elegibles, lineaDeInvitaciones, soloSinVerificar } from "@/lib/invitaciones";
-import { payView } from "@/lib/pay";
+import { formatPayCompact, payView } from "@/lib/pay";
 import { formatShiftTime } from "@/lib/datetime";
-import { diaEnPalabras } from "@/lib/semana";
+import { diaCortoArgentina, diaEnPalabras } from "@/lib/semana";
 import { sectorDelPuesto } from "@/lib/sector-del-puesto";
 import { SKILL_ACCENT } from "@/lib/skill-style";
 import { useNow } from "@/lib/use-now";
@@ -27,7 +27,7 @@ const CARAS_A_LA_VISTA = 3;
  * Un evento en el Panel del comercio: una sola tarjeta que se abre
  * (2027-01-01). Cerrada dice el día, el nombre, el horario y cuánto falta;
  * abierta, un renglón por puesto (el que sigue buscando gente se abre con las
- * acciones de siempre de uno de esos turnos), el lugar, el total, «Ver
+ * acciones de siempre de cada uno de esos turnos), el lugar, el total, «Ver
  * postulantes» y, abajo y discreto, «Cancelar evento».
  */
 export default function EventoPanel({
@@ -49,7 +49,7 @@ export default function EventoPanel({
   onAbierto: (abierto: boolean) => void;
   puestoAbierto: (puesto: WorkerSkill) => boolean;
   onPuesto: (puesto: WorkerSkill, abierto: boolean) => void;
-  /** El turno al que se llegó por un aviso o un enlace: su puesto actúa sobre él. */
+  /** El turno al que se llegó por un aviso o un enlace. */
   enfocado: string | null;
   resaltado: string | null;
   /** Las acciones de siempre de un turno (`ShiftActions`). */
@@ -189,8 +189,11 @@ function Puesto({
   const { Icon } = SKILL_ACCENT[p.puesto];
   const sector = sectorDelPuesto(p.puesto);
   const faltan = p.total - p.cubiertos;
-  // El turno sobre el que actúa el renglón.
+  // Con varios turnos buscando, abierto va un bloque por turno, cada uno con
+  // sus acciones; cerrado, el renglón lleva al que trajo hasta acá.
   const turno = p.buscando.find((s) => s.id === enfocado) ?? p.buscando[0] ?? null;
+  const varios = p.buscando.length > 1;
+  const marcado = p.buscando.find((s) => s.id === resaltado);
   const caras = p.confirmados.slice(0, CARAS_A_LA_VISTA);
   const masCaras = p.confirmados.length - caras.length;
   // Los huecos sólo al lado de alguien: sin nadie, «0 de 3» ya lo dice.
@@ -252,12 +255,26 @@ function Puesto({
     <li
       data-testid="evento-puesto"
       data-puesto={p.puesto}
-      data-shift-id={turno?.id}
-      className={`scroll-mt-24 border-b border-line ${turno && resaltado === turno.id ? `${ARO_DEL_AVISO} -outline-offset-2!` : ""}`}
+      data-shift-id={varios && abierto ? undefined : turno?.id}
+      className={`scroll-mt-24 border-b border-line ${marcado && !(varios && abierto) ? `${ARO_DEL_AVISO} -outline-offset-2!` : ""}`}
     >
       {turno ? (
         <FilaQueSeAbre abierta={abierto} onCambiar={onAbierto} cabecera={cabecera} flecha="chica" claseBoton="py-2.5">
-          <Acciones turno={turno} acciones={acciones} compu={compu} />
+          {/* `key` por turno: la hoja «Más» abierta sobre uno que deja de estar
+              se cierra, no pasa al siguiente. */}
+          {p.buscando.map((s, i) => (
+            <div
+              key={s.id}
+              data-testid="evento-turno"
+              data-shift-id={varios ? s.id : undefined}
+              className={`scroll-mt-24 ${varios ? "border-t border-line pt-2" : ""} ${
+                varios && resaltado === s.id ? `${ARO_DEL_AVISO} -outline-offset-2!` : ""
+              }`}
+            >
+              {varios && <QueTurnoEs turno={s} lugar={i + 1} />}
+              <Acciones turno={s} acciones={acciones} compu={compu} />
+            </div>
+          ))}
         </FilaQueSeAbre>
       ) : (
         <div className="flex min-h-[44px] items-center gap-3 py-2.5">
@@ -267,6 +284,24 @@ function Puesto({
         </div>
       )}
     </li>
+  );
+}
+
+/** El encabezado de cada bloque cuando el puesto tiene más de un turno buscando. */
+function QueTurnoEs({ turno, lugar }: { turno: Shift; lugar: number }) {
+  const dia = diaCortoArgentina(turno.start_at);
+  const n = turno.pending_applicants_count ?? 0;
+  return (
+    <div className="pb-1">
+      <h4 className="text-sm font-bold text-ink">Lugar {lugar}</h4>
+      <p className="text-caption text-ink">
+        {dia.corto} {dia.numero} · {formatShiftTime(turno.start_at)} → {formatShiftTime(turno.end_at)} ·{" "}
+        <span className="font-bold">{formatPayCompact(turno)}</span>
+      </p>
+      <p className="text-caption text-ink-soft">
+        {n === 0 ? "Sin postulantes todavía" : n === 1 ? "Se postuló 1" : `Se postularon ${n}`}
+      </p>
+    </div>
   );
 }
 
