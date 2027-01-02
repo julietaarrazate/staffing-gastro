@@ -235,6 +235,18 @@ export const PANTALLAS: Pantalla[] = [
       await quieta(page);
     },
   },
+  {
+    ruta: "/admin/locales",
+    rol: "admin",
+    nombre: "· esperan la constancia",
+    tomates: 1,
+    espera: /Conde 1002/,
+    antes: async (page) => {
+      await page.getByRole("button", { name: "Esperan la constancia · 1" }).click();
+      await expect(page.getByText("Negocio sin verificar")).toBeVisible();
+      await quieta(page);
+    },
+  },
   { ruta: "/admin/locales", rol: "admin", vacio: true, tomates: 0, espera: "No hay locales para validar" },
   { ruta: "/admin/support", rol: "admin", espera: "No puedo subir mi CV" },
   { ruta: "/admin/leads", rol: "admin", tomates: 1, espera: "Bar 1" },

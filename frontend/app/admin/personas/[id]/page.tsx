@@ -15,7 +15,7 @@ import { useAuth } from "@/lib/auth-context";
 import { STATUS_LABELS as SHIFT_STATUS_LABELS, SKILL_LABELS } from "@/lib/types";
 import type { AdminUserDetail, ShiftStatus, SuspensionPreview, WorkerSkill } from "@/lib/types";
 import { formatAmountDue } from "@/lib/pay";
-import { formatShiftDate } from "@/lib/datetime";
+import { formatDayMonth, formatShiftDate } from "@/lib/datetime";
 import { formatPunctuality, formatPunctualityOrNone, formatRatingOrNone, hasPaymentRate, levelLabel } from "@/lib/reputation";
 import { useTapGuard } from "@/lib/use-tap-guard";
 import {
@@ -41,6 +41,7 @@ import {
   TICKET_STATUS_LABELS,
   adminCloseHint,
   emailBadge,
+  resultadoDelRecordatorio,
   suspensionImpactLines,
 } from "@/components/admin/people";
 
@@ -62,6 +63,14 @@ function Fact({ label, value }: { label: string; value: ReactNode }) {
   );
 }
 
+/** «2/1», en hora de Argentina. */
+function diaYMes(iso: string): string {
+  return formatDayMonth(iso)
+    .split("/")
+    .map(Number)
+    .join("/");
+}
+
 function skillLabel(skill: string): string {
   return SKILL_LABELS[skill as WorkerSkill] ?? skill;
 }
@@ -74,6 +83,8 @@ export default function AdminPersonPage() {
   const [notFound, setNotFound] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState<string | null>(null);
+  // Qué pasó con «Recordarle».
+  const [recordatorio, setRecordatorio] = useState<string | null>(null);
   // Suspender y hacer admin piden confirmación: con la ficha a mano, un toque
   // de más le corta el acceso a alguien o le da el panel entero.
   // Marcar o desmarcar la cuenta de prueba (ADR-0049) también: cambia lo que
@@ -116,6 +127,27 @@ export default function AdminPersonPage() {
       load();
     } catch (err) {
       setError(getErrorMessage(err, "No se pudo completar la acción"));
+    } finally {
+      setBusy(null);
+    }
+  }
+
+  async function recordarle() {
+    if (!token || !detail) return;
+    setBusy("remind");
+    setRecordatorio(null);
+    try {
+      const r = await api.post<{ email?: string }>(
+        `/identity/claims/document/${detail.user.id}/remind`,
+        undefined,
+        token
+      );
+      setRecordatorio(resultadoDelRecordatorio(r?.email));
+      load();
+    } catch (err) {
+      setRecordatorio(getErrorMessage(err, "No pudimos recordarle"));
+      // Ya se le recordó, o cambió algo: la ficha se pone al día.
+      if (err instanceof ApiError && err.status === 409) load();
     } finally {
       setBusy(null);
     }
@@ -232,6 +264,23 @@ export default function AdminPersonPage() {
       </div>
     </div>
   );
+  // «Recordarle» que verifique su identidad: sólo a quien trabaja, con la
+  // cuenta activa y sin identidad verificada ni un documento esperando.
+  const seLePuedeRecordar =
+    u.role === "worker" &&
+    u.status === "active" &&
+    !!detail.identity_status &&
+    detail.identity_status !== "verificada" &&
+    detail.identity_status !== "pendiente";
+  const recordadoHacePoco =
+    !!detail.identity_remind_after && new Date(detail.identity_remind_after) > new Date();
+  const ultimoRecordatorio = seLePuedeRecordar && detail.identity_reminded_at;
+  const notaRecordatorio = (recordatorio || ultimoRecordatorio) && (
+    <div role="status" data-testid="nota-recordatorio" className="text-sm text-ink-soft">
+      {recordatorio && <p className="font-semibold text-ink">{recordatorio}</p>}
+      {ultimoRecordatorio && <p>Le recordaste el {diaYMes(ultimoRecordatorio)}</p>}
+    </div>
+  );
   const acciones = eliminada ? (
     <p data-testid="cuenta-eliminada" className="text-sm font-semibold text-ink-soft">
       Esta persona eliminó su cuenta. Ya no se puede reactivar ni cambiar.
@@ -264,6 +313,17 @@ export default function AdminPersonPage() {
         {detail.identity_status === "pendiente" && (
           <Button size="sm" variant="surface" disabled={busy !== null} onClick={() => router.push(`/admin/verificacion?persona=${u.id}`)}>
             Revisar identidad
+          </Button>
+        )}
+        {seLePuedeRecordar && (
+          <Button
+            size="sm"
+            variant="surface"
+            disabled={busy !== null || recordadoHacePoco}
+            loading={busy === "remind"}
+            onClick={() => void recordarle()}
+          >
+            Recordarle
           </Button>
         )}
         {u.status === "active" ? (
@@ -564,6 +624,7 @@ export default function AdminPersonPage() {
         <AdminCola>{acciones}</AdminCola>
         {dialogoConfirmar}
         {dialogoCerrar}
+        {notaRecordatorio && <div className="admin-c12">{notaRecordatorio}</div>}
         {error && (
           <div className="admin-c12">
             <ErrorBanner message={error} />
@@ -614,6 +675,7 @@ export default function AdminPersonPage() {
       )}
 
       <div className="mt-5 flex flex-wrap gap-2">{acciones}</div>
+      {notaRecordatorio && <div className="mt-2 px-1">{notaRecordatorio}</div>}
 
       {dialogoConfirmar}
 

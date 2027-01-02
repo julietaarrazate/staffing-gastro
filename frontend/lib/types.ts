@@ -720,6 +720,8 @@ export type NotificationType =
   // identidad o se publicó un turno donde no hay a quién avisarle (ADR-0054).
   | "admin_alert"
   | "verification_decided"
+  // «Subí tu constancia» al comercio, «Verificá tu identidad» a quien trabaja.
+  | "verification_reminder"
   | "subscription_paid"
   | "subscription_expiring"
   | "subscription_expired"
@@ -963,6 +965,10 @@ export interface AdminUserDetail {
    *  (`user.is_verified`): `verificada`, `pendiente`, `rechazada`, `expirada`
    *  o `no_presentada`. `null` en la ficha de una admin. */
   identity_status?: string | null;
+  /** Sólo de quien trabaja: el último «Recordarle» y desde cuándo se puede
+   *  volver a tocar. */
+  identity_reminded_at?: string | null;
+  identity_remind_after?: string | null;
 }
 
 /** Bloque «Plan» de la ficha de un comercio. */

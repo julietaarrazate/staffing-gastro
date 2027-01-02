@@ -123,6 +123,7 @@ const PS = (n: number) => ({ start: "2026-11-14", end: "2026-11-21", shifts_publ
 const WEEKS = Array.from({ length: 6 }, (_, i) => ({ start: `2026-10-${12 + i * 7}`, end: `2026-10-${18 + i * 7}`, in_progress: i === 5, shifts_published: 10 + i, shifts_covered: 8 + i, covered_pct: 80, fulfilled: 6, fulfilled_pct: 85, median_minutes_to_cover: 9, short_notice_covered: 3, short_notice_under_10_min_pct: 50, active_companies: 6, companies_with_covered: 5, signups_workers: 4 + i, signups_companies: 2, signups_by_origin: [] }));
 const DETALLE_USUARIO = {
   user: USERS[0],
+  identity_status: "no_presentada",
   worker: { city: "Palermo", skills: ["mozo", "bartender"], years_experience: 3, is_available: true, rating: 4.6, events_completed: 12, punctuality_rate: 0.92, cancellations: 1, no_shows: 0, level: "plata" },
   company: null,
   recent_shifts: [1, 2].map((k) => ({ id: `s${k}`, title: "Mozo para cena", position: "mozo", start_at: "2026-10-18T23:00:00Z", status: "finalizado", pay_amount: "25000.00" })),
@@ -277,11 +278,13 @@ const LOCALES = () => [
   local("l2", "Colegiales", "Conde 1002", "en_revision"),
   local("l3", "Chacarita", "Av. Corrientes 6271", "rechazado", { rejection_reason: "La dirección está incompleta" }),
 ];
+// Uno listo y uno esperando la constancia (los listos primero).
 const LOCALES_PENDIENTES = () => ({
-  total: 2,
+  total: 1,
+  waiting_verification: 1,
   items: ["Colegiales", "Chacarita"].map((name, i) => ({
     ...local(`lp${i}`, name, i ? "Av. Corrientes 6271" : "Conde 1002", "en_revision"),
-    company_id: `c-${i}`, company_user_id: "u1", company_name: "La Esquina", business_verified: i === 1, company_validated_locations: i,
+    company_id: `c-${i}`, company_user_id: "u1", company_name: "La Esquina", business_verified: i === 0, company_validated_locations: i,
   })),
 });
 
@@ -329,8 +332,8 @@ function contestar(rol: Rol, route: Route, vacio = false) {
   if (ruta === "/workers/me/available-now") return ok({ is_available_now: false });
   if (/^\/workers\/[^/]+$/.test(ruta)) return ok(TRABAJADORA);
   if (ruta === "/companies/me/locations") return ok(vacio ? [] : LOCALES());
-  if (ruta === "/admin/locations/pending/summary") return ok({ total: vacio ? 0 : 2 });
-  if (ruta === "/admin/locations/pending") return ok(vacio ? { total: 0, items: [] } : LOCALES_PENDIENTES());
+  if (ruta === "/admin/locations/pending/summary") return ok({ total: vacio ? 0 : 1, waiting_verification: vacio ? 0 : 1 });
+  if (ruta === "/admin/locations/pending") return ok(vacio ? { total: 0, waiting_verification: 0, items: [] } : LOCALES_PENDIENTES());
   if (ruta === "/companies/me/profile") return ok(deContrato("perfil_comercio", { name: "Bar Lavalle" }));
   if (/^\/companies\/[^/]+$/.test(ruta)) return ok(COMERCIO);
   if (/^\/reviews\//.test(ruta)) return ok([]);

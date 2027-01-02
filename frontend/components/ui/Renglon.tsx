@@ -27,6 +27,7 @@ export default function Renglon({
   pastilla,
   derecha,
   children,
+  debajo,
   onTocar,
   href,
   className,
@@ -40,6 +41,8 @@ export default function Renglon({
   derecha?: ReactNode;
   /** Un aviso, debajo del detalle. */
   children?: ReactNode;
+  /** Del mismo renglón pero fuera de lo que se toca: ahí puede ir un enlace. */
+  debajo?: ReactNode;
   onTocar?: () => void;
   href?: string;
   className?: string;
@@ -89,6 +92,7 @@ export default function Renglon({
           {adentro}
         </div>
       )}
+      {debajo}
     </li>
   );
 }

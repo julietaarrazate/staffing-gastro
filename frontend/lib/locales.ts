@@ -30,6 +30,8 @@ export interface LocalPendiente extends Lugar {
   company_validated_locations: number;
   name: string;
   is_main: boolean;
+  /** Desde cuándo está en revisión. */
+  updated_at?: string | null;
 }
 
 export const MAX_NOMBRE_LOCAL = 60;
@@ -117,4 +119,15 @@ export function localesValidadosDe(n: number): string {
 
 export function cuantosEsperan(total: number): string {
   return total === 1 ? "1 local espera" : `${total} locales esperan`;
+}
+
+export function cuantosEsperanLaConstancia(total: number): string {
+  return total === 1 ? "1 espera la constancia" : `${total} esperan la constancia`;
+}
+
+/** Qué le falta a un comercio para que le validen un local, según el estado de
+ *  su constancia (`negocio_verificado`). `null` = nada: ya está verificado. */
+export function loQueFaltaDeLaConstancia(estado: string | undefined): string | null {
+  if (estado === "verificada") return null;
+  return estado === "pendiente" ? "Estamos revisando tu constancia" : "Falta subir tu constancia";
 }
