@@ -8,6 +8,7 @@ import {
   setTheme,
   skipSplash,
 } from "./mocks";
+import { hoja, mockLocales, type LocalMock } from "./turno-pasos";
 
 /**
  * Caso real del 2026-12-20 (Julieta, comercio, por voz): «Necesito un mozo
@@ -82,7 +83,8 @@ const A_MEDIAS = {
   remaining_today: 59,
 };
 
-async function pedir(page: Page, body: Record<string, unknown>) {
+async function pedir(page: Page, body: Record<string, unknown>, locales?: LocalMock[]) {
+  await mockLocales(page, locales ? { locales } : {});
   await page.route("**/api/v1/assistant/query", (route) => route.fulfill(json(body)));
   await page.goto("/assistant");
   await page
@@ -93,13 +95,15 @@ async function pedir(page: Page, body: Record<string, unknown>) {
 
 const chequeo = (page: Page) => page.getByTestId("pre-chequeo");
 /** «Editar» pasa por la guarda de doble toque (un segundo tras cambiar de
- *  paso): se reintenta hasta que lleve al paso. */
-async function editar(page: Page, dato: string, paso: number) {
+ *  paso): se reintenta hasta que abra la hoja del dato. */
+async function editar(page: Page, dato: string, hojaDe: string) {
   await expect(async () => {
     await page.getByRole("button", { name: `Editar ${dato}` }).click({ timeout: 1000 });
-    await expect(page).toHaveURL(new RegExp(`paso=${paso}`), { timeout: 500 });
+    await expect(hoja(page, hojaDe)).toBeVisible({ timeout: 500 });
   }).toPass();
 }
+const listo = (page: Page) => page.getByRole("dialog").getByRole("button", { name: "Listo" }).click();
+const volver = (page: Page) => page.locator("[data-pie]").getByRole("button", { name: "Volver al chequeo" }).click();
 const renglon = (page: Page, etiqueta: string) =>
   chequeo(page).locator("dl > div").filter({ has: page.locator("dt", { hasText: new RegExp(`^${etiqueta}$`) }) });
 
@@ -118,57 +122,51 @@ test("lo cargado se ve, el recuadro coincide, y «Editar» vuelve al chequeo sin
     "Cuándo termina",
     "El pago",
   ]);
-  await expect(renglon(page, "Dónde")).toContainText("Gorriti 5000");
+  await expect(renglon(page, "Dónde")).toContainText("Thames 1810");
 
-  // «Editar» y la flecha de volver: al chequeo, no al primer paso.
-  await editar(page, "hasta", 1);
-  await expect(page).toHaveURL(/paso=1/);
+  // «Editar» y la flecha de volver: al chequeo.
+  await editar(page, "hasta", "Horario");
+  await expect(page).toHaveURL(/\/shifts\/new$/);
+  await listo(page);
   await page.getByRole("button", { name: "Atrás" }).click();
-  await expect(page).toHaveURL(/paso=3/);
+  await expect(page).toHaveURL(/paso=1/);
   await expect(renglon(page, "Desde")).toContainText("20:00");
   await expect(renglon(page, "Puesto")).toContainText("Mozo/a");
 
-  // «Volver al chequeo» anda aunque el paso quede a medias.
-  await editar(page, "hasta", 1);
-  await expect(page.getByTestId("motivo-continuar")).toHaveText("Elegí cuándo termina el turno.");
-  await page.locator("[data-pie]").getByRole("button", { name: "Volver al chequeo" }).click();
+  // «Volver al chequeo» anda aunque quede a medias.
+  await editar(page, "hasta", "Horario");
+  await listo(page);
+  await expect(page.locator("#turno-horario")).toContainText("Elegí el horario");
+  await volver(page);
   await expect(chequeo(page)).toBeVisible();
 
   // Completar el fin y el pago desde el chequeo.
-  await editar(page, "hasta", 1);
-  await page.getByLabel("Fin").fill(enDias(2, "02:00"));
-  await page.locator("[data-pie]").getByRole("button", { name: "Volver al chequeo" }).click();
+  await editar(page, "hasta", "Horario");
+  await hoja(page, "Horario").getByLabel("Sale", { exact: true }).fill("02:00");
+  await listo(page);
+  await volver(page);
   await expect(renglon(page, "Hasta")).toContainText("02:00 del día siguiente");
   await expect(page.getByTestId("pre-chequeo-faltan").getByRole("listitem")).toHaveText(["El pago"]);
 
-  await editar(page, "pago", 2);
+  await editar(page, "pago", "Pago por el turno");
   await page.getByPlaceholder("48.000").fill("70000");
-  await page.locator("[data-pie]").getByRole("button", { name: "Volver al chequeo" }).click();
+  await listo(page);
+  await volver(page);
   await expect(renglon(page, "Pago")).toContainText("$70.000");
   await expect(renglon(page, "Desde")).toContainText("20:00");
   await expect(page.getByTestId("pre-chequeo-faltan")).toHaveCount(0);
   await expect(page.getByRole("switch", { name: "Está todo bien" })).toBeEnabled();
 });
 
-test("el local sin dirección lo dice y pide la zona; con dirección la usa", async ({ page }) => {
+// Desde el ADR-0063 el lugar es un local del comercio, ya ubicado: el «local
+// con dirección pero sin ubicar» de antes dejó de existir.
+test("sin ningún local, el chequeo lo dice y pide cargarlo", async ({ page }) => {
   await comercio(page, SIN_DIRECCION);
-  await pedir(page, A_MEDIAS);
+  await pedir(page, A_MEDIAS, []);
   await expect(chequeo(page)).toBeVisible();
-  const aviso = page.getByTestId("local-sin-direccion");
-  await expect(aviso).toContainText("Tu local no tiene la dirección cargada");
-  await expect(aviso.getByRole("link", { name: "cargala en tu perfil" })).toHaveAttribute("href", "/profile/edit");
   await expect(renglon(page, "Dónde")).toContainText("Falta completar");
-  await expect(page.getByTestId("pre-chequeo-faltan").getByRole("listitem")).toContainText(["La zona"]);
-});
-
-test("el local con dirección pero sin ubicar lo dice así, no como dirección faltante", async ({ page }) => {
-  await comercio(page, { ...SIN_DIRECCION, address: "Gorriti 5000", city: "Palermo" });
-  await pedir(page, A_MEDIAS);
-  await expect(chequeo(page)).toBeVisible();
-  const aviso = page.getByTestId("local-sin-direccion");
-  await expect(aviso).toContainText("No pudimos ubicar la dirección de tu local (Gorriti 5000)");
-  await expect(aviso).not.toContainText("no tiene la dirección cargada");
-  await expect(aviso.getByRole("link", { name: "revisala en tu perfil" })).toHaveAttribute("href", "/profile/edit");
+  await expect(page.getByTestId("pre-chequeo-faltan").getByRole("listitem")).toContainText(["El local"]);
+  await editar(page, "dónde", "Sumar un local");
 });
 
 for (const tema of ["light", "dark"] as const) {
@@ -189,9 +187,9 @@ for (const tema of ["light", "dark"] as const) {
 
     await page.unrouteAll({ behavior: "ignoreErrors" });
     await comercio(page, SIN_DIRECCION, tema);
-    await pedir(page, A_MEDIAS);
+    await pedir(page, A_MEDIAS, []);
     await expect(chequeo(page)).toBeVisible();
     await page.waitForTimeout(600);
-    await page.screenshot({ path: `${CAPTURAS}/local-sin-direccion-${tema}.png`, fullPage: true });
+    await page.screenshot({ path: `${CAPTURAS}/sin-local-${tema}.png`, fullPage: true });
   });
 }

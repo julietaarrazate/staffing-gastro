@@ -1,5 +1,6 @@
 import { test, expect, type Page } from "@playwright/test";
 import { blockExternalHosts, injectSession, mockEmptyNotifications, isoEnDias } from "./mocks";
+import { mockLocales } from "./turno-pasos";
 
 /**
  * Asistente general del panel del comercio (pedido de Julieta: separado del
@@ -116,11 +117,12 @@ test("crear_turno: con datos completos, salta directo a revisar y publicar", asy
     })
   );
 
+  await mockLocales(page);
   await page.goto("/shifts");
   await openAssistantAndAsk(page, "necesito un mozo el sábado a la noche, se paga 45000");
 
   await expect(page).toHaveURL(/\/shifts\/new/);
-  await expect(page.getByRole("heading", { name: "¿Dónde es?" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "¿Publicamos?" })).toBeAttached();
   await expect(page.getByText("Mozo/a").first()).toBeVisible();
   await expect(page.getByRole("button", { name: "Publicar turno" })).toBeVisible();
 });
@@ -158,14 +160,17 @@ test("crear_turno: con datos parciales, cae en el chequeo previo, que dice qué 
     })
   );
 
+  await mockLocales(page);
   await page.goto("/shifts");
   await openAssistantAndAsk(page, "necesito un mozo el sábado a la noche");
 
   await expect(page).toHaveURL(/\/shifts\/new/);
   await expect(page.getByTestId("pre-chequeo-faltan")).toContainText("El pago");
   await expect(page.getByRole("button", { name: "Publicar turno" })).toBeDisabled();
+  // «Editar» espera el segundo que sigue a un cambio de paso (`useTapGuard`).
+  await expect(page.getByRole("button", { name: "Editar pago" })).toBeEnabled();
   await page.getByRole("button", { name: "Editar pago" }).click();
-  await expect(page.getByRole("heading", { name: "¿Cuánto pagás?" })).toBeVisible();
+  await expect(page.getByRole("dialog", { name: "Pago por el turno" })).toBeVisible();
 });
 
 test("crear_evento: llega al wizard de evento con los roles ya precargados", async ({ page }) => {

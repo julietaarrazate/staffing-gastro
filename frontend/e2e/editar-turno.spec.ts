@@ -1,6 +1,7 @@
 import { test, expect, type Page, type Route } from "@playwright/test";
 import { deContrato } from "./contrato";
 import { blockExternalHosts, injectSession, isoEnDias, mockEmptyNotifications, setTheme, skipSplash } from "./mocks";
+import { mockLocales } from "./turno-pasos";
 
 /**
  * Editar un turno mientras nadie esté asignado (2026-11-26): el horario, el
@@ -126,7 +127,7 @@ test("mientras se escribe un pago más alto no se marca un error que no es", asy
 /** El asistente de publicar: qué se canceló y qué se publicó. */
 async function conAsistente(page: Page, alCancelar?: (r: Route, vez: number) => Promise<void>) {
   const pedidos = { cancelados: 0, creados: [] as Record<string, unknown>[], publicados: 0 };
-  await page.route("**/api/v1/companies/me/profile", (r) => r.fulfill(json({ detail: "no" }, 404)));
+  await mockLocales(page);
   await page.route("**/api/v1/shifts/shift-1/cancel", (r) => {
     pedidos.cancelados += 1;
     return alCancelar ? alCancelar(r, pedidos.cancelados) : r.fulfill(json(turno({ status: "cancelado" })));
@@ -168,7 +169,7 @@ for (const theme of ["light", "dark"] as const) {
       await dialogo.getByRole("button", { name: "Cancelar este y rehacerlo" }).click();
 
       // Queda en el último paso, para revisar y publicar.
-      await expect(page).toHaveURL(/\/shifts\/new\?paso=3$/);
+      await expect(page).toHaveURL(/\/shifts\/new\?paso=1$/);
       const publicar = page.getByRole("button", { name: "Publicar turno" }).filter({ visible: true });
       await expect(publicar).toBeEnabled();
       if (CAPTURAS) {
@@ -216,7 +217,7 @@ test("«Rehacer»: si la cancelación falla lo dice ahí mismo, no deja nada a m
   expect(await page.evaluate(() => Object.keys(sessionStorage).filter((k) => k.includes("publicar-turno")))).toEqual([]);
 
   await dialogo.getByRole("button", { name: "Cancelar este y rehacerlo" }).click();
-  await expect(page).toHaveURL(/\/shifts\/new\?paso=3$/);
+  await expect(page).toHaveURL(/\/shifts\/new\?paso=1$/);
   expect(pedidos.cancelados).toBe(2);
 });
 
@@ -235,7 +236,7 @@ test("«Rehacer»: si se cortó internet justo después de cancelar, el segundo 
   await expect(dialogo.getByRole("alert")).toBeVisible();
 
   await dialogo.getByRole("button", { name: "Cancelar este y rehacerlo" }).click();
-  await expect(page).toHaveURL(/\/shifts\/new\?paso=3$/);
+  await expect(page).toHaveURL(/\/shifts\/new\?paso=1$/);
   await expect(page.getByRole("button", { name: "Publicar turno" }).filter({ visible: true })).toBeEnabled();
   expect(pedidos.cancelados).toBe(1);
 });

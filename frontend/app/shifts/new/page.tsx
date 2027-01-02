@@ -1360,10 +1360,11 @@ function NewShiftWizard({ empezarDeNuevo }: { empezarDeNuevo: () => void }) {
             «Tu turno» al costado. */}
         <div className="app-cielo cielo-franja cielo-compu -mx-4 -mt-4 px-4 pb-8 pt-4 md:mx-0 md:mt-0 md:pb-14 md:pt-5">
           <div className="flex items-center gap-3 lg:contents">
-            {step > 0 ? (
+            {/* Con «Editar» desde el chequeo, la flecha vuelve al chequeo. */}
+            {step > 0 || volverAlChequeo ? (
               <button
                 type="button"
-                onClick={() => goGuarded(0)}
+                onClick={() => goGuarded(step > 0 ? 0 : PASO_PUBLICAR)}
                 disabled={tapGuard.locked}
                 aria-label="Atrás"
                 className={claseVuelta}
