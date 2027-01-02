@@ -300,6 +300,8 @@ fecha de esta auditoría (2026-07-02).
 - Desde [ADR-0064](./adr/ADR-0064-postularse-vale-para-los-lugares-iguales.md) una persona que
   se postula a un grupo de 3 lugares crea 3 filas, y los números de administración («Hoy en
   números») las cuentan como 3 postulaciones.
+- Si el comercio cambia el horario de un evento lugar por lugar, quien está en los 3 recibe 3
+  avisos de cambio.
 
 ---
 

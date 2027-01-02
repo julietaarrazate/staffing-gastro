@@ -58,10 +58,8 @@ llegaba «Retiramos 2 postulaciones».
 
 Un turno sigue siendo para una persona (ADR-0003). El comercio ve y elige por lugar,
 como hoy: cada lugar tiene su lista y la persona figura en todas. No se esconden los pagos de los otros
-puestos del evento: cada turno tiene su página pública; «Buscar» ya arranca en los puestos de la persona.
-
-> Nota al programarlo: hoy «Buscar» arranca en **todos** los puestos, no en los de la persona.
-> Este cambio no lo toca.
+puestos del evento: cada turno tiene su página pública. «Buscar» muestra todos los puestos y no esconde los
+pagos, como hoy.
 
 ## Qué se descartó
 
@@ -72,7 +70,7 @@ postulación por turno y persona, y todo lo que se apoya en ella); un turno con 
 ## Consecuencias
 
 Una persona que se postula a un grupo de 3 cuenta como 3 postulaciones en las métricas
-de administración (anotalo en `docs/TECH_DEBT.md`). «Ver más» en Buscar (la lista trae 50) queda para
+de administración. «Ver más» en Buscar (la lista trae 50) queda para
 otro cambio.
 
 ## Al programarlo
@@ -86,4 +84,11 @@ Casos que la regla no nombraba, resueltos con el mismo criterio:
 - Se puede retirar desde un lugar donde la persona quedó rechazada si en otro igual sigue
   pendiente.
 - La clave de «lugar igual» incluye la moneda. No mira propinas, comida ni dirección.
-- «Cerca tuyo» de Inicio usa otras piezas y todavía muestra una tarjeta por turno.
+- Pedir el mismo lugar que ya es suyo (pantalla vieja) contesta lo mismo.
+- Al reabrirse un lugar, una fila rechazada de un lugar **cancelado** no cuenta como «en
+  carrera»: a esa persona ya se le avisó. Un fallo al anotar a alguien no corta a las demás ni
+  la reapertura.
+- El Inicio muestra una tarjeta por grupo (sin la pastilla «3 lugares») y, después de
+  postularse desde el Inicio o el Mapa, los iguales dejan de ofrecerse sin recargar.
+- `GET /applications/mine` se pide con el tope máximo (100), porque un evento gasta una fila por
+  lugar.
