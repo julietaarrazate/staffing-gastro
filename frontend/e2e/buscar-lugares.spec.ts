@@ -1,5 +1,5 @@
 import { test, expect, type Page } from "@playwright/test";
-import { blockExternalHosts, injectSession, isoEnDias, mockEmptyNotifications, setTheme, skipSplash } from "./mocks";
+import { AHORA_JUEVES, blockExternalHosts, injectSession, isoDesdeJueves, mockEmptyNotifications, setTheme, skipSplash } from "./mocks";
 
 /**
  * Buscar y «Mis turnos» con un evento (ADR-0064): «3 mozos» son tres turnos
@@ -10,7 +10,7 @@ const json = (body: unknown, status = 200) => ({ status, contentType: "applicati
 const WORKER = { id: "u", email: "w@oido.test", full_name: "Sofía Demo", role: "worker", status: "activo", is_active: true, is_verified: true };
 
 const turno = (id: string, position: string, pay: string, lugares: number | null, extra: Record<string, unknown> = {}) => ({
-  id, company_id: "c", position, quantity: 1, start_at: isoEnDias(2, "10:00"), end_at: isoEnDias(2, "17:00"), pay_amount: pay, currency: "ARS",
+  id, company_id: "c", position, quantity: 1, start_at: isoDesdeJueves(2, "10:00"), end_at: isoDesdeJueves(2, "17:00"), pay_amount: pay, currency: "ARS",
   tips: true, meal: false, dress_code: null, urgent: false, address: null, city: "Palermo, CABA", latitude: -34.585, longitude: -58.43,
   title: lugares === null ? null : "Aperol", description: null, event_id: lugares === null ? null : "ev", event_name: lugares === null ? null : "Aperol",
   equal_places_open: lugares, status: "publicado", worker_profile_id: null, created_at: "2026-11-01T12:00:00-03:00",
@@ -25,6 +25,10 @@ type Postulacion = { id: string; shift_id: string; worker_profile_id: string; st
 /** La API simulada con la regla del servidor: postularse a uno crea una fila
  *  por lugar igual y retirar las retira todas. */
 async function preparar(page: Page, theme: "light" | "dark", { turnos = [...MOZOS, ...BARRA, SUELTO], yaPostulado = false } = {}) {
+  // «Mis turnos» filtra por semana: con el reloj en un jueves, el turno del
+  // sábado cae siempre en la semana que se ve. Contando desde hoy, fallaba los
+  // sábados y domingos, cuando «en dos días» ya es la semana siguiente.
+  await page.clock.setFixedTime(AHORA_JUEVES);
   await setTheme(page, theme);
   await injectSession(page);
   await skipSplash(page);
@@ -35,7 +39,7 @@ async function preparar(page: Page, theme: "light" | "dark", { turnos = [...MOZO
   let filas: Postulacion[] = [];
   const postular = (id: string) => {
     for (const t of iguales(id)) {
-      filas.push({ id: `a-${t.id}`, shift_id: t.id, worker_profile_id: "w", status: "pendiente", created_at: isoEnDias(0, "09:00"), motivo: null, se_ofrecio_para_ya: false, shift: t });
+      filas.push({ id: `a-${t.id}`, shift_id: t.id, worker_profile_id: "w", status: "pendiente", created_at: isoDesdeJueves(0, "09:00"), motivo: null, se_ofrecio_para_ya: false, shift: t });
     }
   };
   if (yaPostulado) postular("m1");
