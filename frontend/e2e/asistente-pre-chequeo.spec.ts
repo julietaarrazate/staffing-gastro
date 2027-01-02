@@ -10,6 +10,7 @@ import {
 } from "./mocks";
 import { deContrato } from "./contrato";
 import { ponerHorario, seguir, sumarPuesto } from "./evento-pasos";
+import { LOCAL as DEL_COMERCIO, mockLocales } from "./turno-pasos";
 
 /**
  * El asistente como intérprete (2026-12-19): lo que carga el asistente cae en
@@ -86,6 +87,7 @@ async function comercio(page: Page, tema: "light" | "dark" = "light") {
   await page.route("**/api/v1/assistant/quota", (route) =>
     route.fulfill(json({ remaining_today: 60, daily_limit: 60 }))
   );
+  await mockLocales(page, { locales: [{ ...DEL_COMERCIO, address: "Gorriti 5000" }] });
 }
 
 /** Le pide algo al asistente en `/assistant`, con la respuesta ya simulada. */
@@ -97,6 +99,17 @@ async function pedir(page: Page, body: Record<string, unknown>) {
 }
 
 const chequeo = (page: Page) => page.getByTestId("pre-chequeo");
+/** «Editar» espera el segundo que sigue a un cambio de paso (`useTapGuard`). */
+async function editarPago(page: Page) {
+  await expect(async () => {
+    await page.getByRole("button", { name: "Editar pago" }).click({ timeout: 1000 });
+    await expect(page.getByRole("dialog", { name: "Pago por el turno" })).toBeVisible({ timeout: 500 });
+  }).toPass();
+}
+async function volverDelPago(page: Page) {
+  await page.getByRole("dialog").getByRole("button", { name: "Listo" }).click();
+  await page.getByRole("button", { name: "Volver al chequeo" }).click();
+}
 const estaTodoBien = (page: Page) => page.getByRole("switch", { name: "Está todo bien" });
 
 test("turno: chequeo previo con lo que se supuso, y no se publica sin las dos confirmaciones", async ({ page }) => {
@@ -128,7 +141,7 @@ test("turno: chequeo previo con lo que se supuso, y no se publica sin las dos co
     })
   );
 
-  await expect(page).toHaveURL(/\/shifts\/new\?paso=3/);
+  await expect(page).toHaveURL(/\/shifts\/new\?paso=1/);
   await expect(chequeo(page)).toBeVisible();
   await expect(chequeo(page)).toContainText("Mozo/a");
   await expect(chequeo(page)).toContainText("18:00");
@@ -193,10 +206,9 @@ test("turno con faltantes: no se puede confirmar hasta completarlos; «Editar» 
   await expect(page.getByRole("button", { name: "Publicar turno" })).toBeDisabled();
   await expect(page.getByTestId("motivo-publicar")).toHaveText("Completá lo que falta para publicar.");
 
-  await page.getByRole("button", { name: "Editar pago" }).click();
-  await expect(page.getByRole("heading", { name: "¿Cuánto pagás?" })).toBeVisible();
+  await editarPago(page);
   await page.getByPlaceholder("48.000").fill("50000");
-  await page.getByRole("button", { name: "Volver al chequeo" }).click();
+  await volverDelPago(page);
 
   await expect(chequeo(page)).toContainText("$50.000");
   await expect(page.getByTestId("pre-chequeo-faltan")).toHaveCount(0);
@@ -205,14 +217,23 @@ test("turno con faltantes: no se puede confirmar hasta completarlos; «Editar» 
   await expect(page.getByRole("button", { name: "Publicar turno" })).toBeEnabled();
 
   // Cambiar un dato después de confirmar pide confirmarlo de nuevo.
-  await page.getByRole("button", { name: "Editar pago" }).click();
+  await editarPago(page);
   await page.getByPlaceholder("48.000").fill("52000");
-  await page.getByRole("button", { name: "Volver al chequeo" }).click();
+  await volverDelPago(page);
   await expect(estaTodoBien(page)).toHaveAttribute("aria-checked", "false");
   await expect(page.getByRole("button", { name: "Publicar turno" })).toBeDisabled();
 
-  // Una recarga no saltea el chequeo.
+  // Una recarga no saltea el chequeo. La dirección cambia un instante después
+  // que la pantalla: se la espera, o la recarga cae en el primer paso.
+  await expect(page).toHaveURL(/\/shifts\/new\?paso=1$/);
   await page.reload();
+  await expect(chequeo(page)).toBeVisible();
+  await expect(page.getByRole("button", { name: "Publicar turno" })).toBeDisabled();
+
+  // Y si la recarga cae en el primer paso (la dirección todavía sin `?paso=`),
+  // «Seguir» lleva al chequeo: tampoco se saltea.
+  await page.goto("/shifts/new");
+  await page.getByRole("button", { name: "Seguir" }).click();
   await expect(chequeo(page)).toBeVisible();
   await expect(page.getByRole("button", { name: "Publicar turno" })).toBeDisabled();
 });
@@ -237,7 +258,7 @@ test("repetir_turno: abre el mismo borrador, con el aviso de qué turno se repit
       repeated_from_shift_id: "s-viejo",
     })
   );
-  await expect(page).toHaveURL(/\/shifts\/new\?paso=3/);
+  await expect(page).toHaveURL(/\/shifts\/new\?paso=1/);
   await expect(page.getByTestId("pre-chequeo-aviso")).toContainText("Armé un borrador igual a tu turno de Mozo/a");
   await expect(page.getByTestId("pre-chequeo-supuestos")).toContainText("Copié tu turno de Mozo/a del sábado 12/12");
   await expect(chequeo(page)).toContainText("$70.000");
@@ -383,9 +404,9 @@ for (const tema of ["light", "dark"] as const) {
     await expect(chequeo(page)).toBeVisible();
     await page.waitForTimeout(600);
     await page.screenshot({ path: `${CAPTURAS}/turno-chequeo-faltan-${tema}.png`, fullPage: true });
-    await page.getByRole("button", { name: "Editar pago" }).click();
+    await editarPago(page);
     await page.getByPlaceholder("48.000").fill("45000");
-    await page.getByRole("button", { name: "Volver al chequeo" }).click();
+    await volverDelPago(page);
     await estaTodoBien(page).click();
     await page.waitForTimeout(600);
     await page.screenshot({ path: `${CAPTURAS}/turno-chequeo-listo-${tema}.png`, fullPage: true });

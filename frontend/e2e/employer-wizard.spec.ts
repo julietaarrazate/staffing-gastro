@@ -1,10 +1,12 @@
 import { test, expect } from "@playwright/test";
-import { blockExternalHosts, injectSession, mockEmptyNotifications, enDias, elegirPuesto } from "./mocks";
+import { blockExternalHosts, injectSession, mockEmptyNotifications, elegirPuesto } from "./mocks";
+import { armarTurno, hoja, mockLocales, ponerHorario, ponerPago, seguir } from "./turno-pasos";
 
 type Pagina = import("@playwright/test").Page;
 
 /** Sesión employer y todas las rutas que usa el wizard y lo que sigue. */
 async function prepararPublicacion(page: Pagina) {
+  await mockLocales(page);
   await injectSession(page);
   await blockExternalHosts(page);
   await mockEmptyNotifications(page);
@@ -70,26 +72,11 @@ async function completarWizard(page: Pagina, opciones: { desdePanel?: boolean } 
     await page.goto("/shifts/new");
   }
 
-  // Paso 1: puesto (elegirlo avanza solo; ya no hay paso de cantidad).
-  await elegirPuesto(page);
-
-  // Paso 2: horario.
-  await page.locator('input[type="datetime-local"]').first().fill(enDias(30, "20:00"));
-  await page.locator('input[type="datetime-local"]').nth(1).fill(enDias(30, "23:00"));
-  await page.getByRole("button", { name: "Continuar" }).click();
-
-  // Paso 3: pago.
-  await page.getByPlaceholder("48.000").fill("15000");
-  await page.getByRole("button", { name: "Continuar" }).click();
-
-  // Paso 4: ubicación (obligatoria: sin perfil de local, se elige la zona). Los
-  // <select> de LocationPicker no tienen label asociado por htmlFor, así que
-  // se ubican por posición: 0 = provincia (CABA por defecto), 1 = barrio.
-  // Sin zona elegida no se puede publicar: el turno no aparecería en el
-  // mapa ni se podría avisar a gente cerca (auditoría de interfaz, B03).
-  await expect(page.getByRole("button", { name: "Publicar turno" })).toBeDisabled();
-  await expect(page.getByText("Elegí la zona para poder avisar a gente cerca.")).toBeVisible();
-  await page.locator("select").nth(1).selectOption("Palermo");
+  // «El turno»: puesto, pago, día y horas, cada uno desde su renglón. El
+  // lugar es el local del comercio, que ya viene (ADR-0063).
+  await armarTurno(page);
+  await expect(page.locator("#turno-lugar")).toContainText("Thames 1810");
+  await seguir(page);
   await expect(page.getByRole("button", { name: "Publicar turno" })).toBeEnabled();
 }
 
@@ -135,32 +122,31 @@ test("el pago con coma se redondea al peso, no se multiplica por 100", async ({ 
   await prepararPublicacion(page);
   await page.goto("/shifts/new");
   await elegirPuesto(page);
-  await page.locator('input[type="datetime-local"]').first().fill(enDias(30, "20:00"));
-  await page.locator('input[type="datetime-local"]').nth(1).fill(enDias(30, "23:00"));
-  await page.getByRole("button", { name: "Continuar" }).click();
+  await ponerHorario(page);
 
-  const pago = page.getByPlaceholder("48.000");
+  await page.locator("#turno-pago button").click();
+  const caja = hoja(page, "Pago por el turno");
+  const pago = caja.getByPlaceholder("48.000");
   await expect(pago).toHaveAttribute("type", "text");
   await expect(pago).toHaveAttribute("inputmode", "numeric");
   await pago.pressSequentially("15000,50");
   await expect(pago).toHaveValue("15000,50");
   await pago.blur();
   await expect(pago).toHaveValue("15.001");
-  await expect(page.getByText(/≈ \$5\.000 por hora/)).toBeVisible();
+  await expect(caja.getByText(/\$5\.000 la hora/)).toBeVisible();
 
   // Un punto que no separa miles no se adivina: no deja seguir.
   await pago.fill("15.00");
   await pago.blur();
   await expect(pago).toHaveValue("15.00");
   await expect(pago).toHaveAttribute("aria-invalid", "true");
-  await expect(page.getByRole("button", { name: "Continuar" })).toBeDisabled();
+  await caja.getByRole("button", { name: "Listo" }).click();
+  await expect(page.getByRole("button", { name: "Seguir", exact: true })).toHaveAttribute("aria-disabled", "true");
 
-  await pago.fill("15.000,50");
-  await pago.blur();
-  await expect(pago).toHaveValue("15.001");
-  await page.getByRole("button", { name: "Continuar" }).click();
-  await expect(page.getByText(/\$15\.001/).first()).toBeVisible();
-  await page.locator("select").nth(1).selectOption("Palermo");
+  await ponerPago(page, "15.000,50");
+  await expect(page.locator("#turno-pago")).toContainText("$15.001");
+  await seguir(page);
+  await expect(page.getByTestId("tu-turno")).toContainText("$15.001");
 
   const publishRequest = page.waitForRequest(
     (req) =>

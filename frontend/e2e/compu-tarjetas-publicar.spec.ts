@@ -1,6 +1,7 @@
 import { test, expect, type Page } from "@playwright/test";
-import { blockExternalHosts, injectSession, mockEmptyNotifications, setTheme, skipSplash, elegirPuesto } from "./mocks";
+import { blockExternalHosts, injectSession, mockEmptyNotifications, setTheme, skipSplash } from "./mocks";
 import { ponerHorario, seguir, sumarPuesto } from "./evento-pasos";
+import { armarTurno, mockLocales, seguir as seguirTurno } from "./turno-pasos";
 
 /**
  * ADR-0033 (2026-12-01): «Publicar turno» y «Publicar evento» en tarjetas
@@ -24,6 +25,7 @@ async function abrir(page: Page, ruta: string, ancho: number, tema: "light" | "d
   await mockEmptyNotifications(page);
   await page.route("**/api/v1/auth/me", (r) => r.fulfill(json(EMPLOYER)));
   await page.route("**/api/v1/companies/me/profile", (r) => r.fulfill(json(PERFIL)));
+  await mockLocales(page);
   await page.goto(ruta);
 }
 const box = async (page: Page, sel: string) => (await page.locator(sel).first().boundingBox())!;
@@ -56,7 +58,7 @@ for (const ancho of [1440, 1920]) {
     expect(vuelta.x + vuelta.width).toBeLessThanOrEqual(t.x);
     expect(pasos.x).toBeGreaterThan(t.x + t.width);
     expect(Math.abs(pasos.y + pasos.height - (bajada.y + bajada.height))).toBeLessThanOrEqual(8);
-    await expect(page.getByRole("listitem").filter({ hasText: "Puesto" }).first()).toHaveAttribute("aria-current", "step");
+    await expect(page.getByRole("listitem").filter({ hasText: "El turno" }).first()).toHaveAttribute("aria-current", "step");
 
     // La x del encabezado y de la primera tarjeta = la x del logo de la barra.
     const logo = await box(page, "header.barra-compu a");
@@ -86,35 +88,25 @@ for (const ancho of [1440, 1920]) {
     expect(costado.x - (primera.x + primera.width)).toBeCloseTo(20, 0);
     expect(Math.abs(primera.width / costado.width - 2)).toBeLessThan(0.1);
 
-    // Los puestos en 5 columnas.
-    // La primera fila son los cinco primeros de la lista (agrupada por salón, barra y cocina desde el
-    // 2026-12-11); el sexto ya baja a la fila siguiente.
-    const puestos = await page
-      .getByRole("button", { name: /^(Mozo\/a|Runner|Personal de salón|Encargado\/a de salón|Recepcionista)$/ })
-      .evaluateAll((els) => els.map((e) => Math.round(e.getBoundingClientRect().y)));
-    expect(puestos).toHaveLength(5);
-    expect(new Set(puestos).size).toBe(1);
-    const sexto = await page.getByRole("button", { name: /^Cajero\/a$/ }).boundingBox();
-    expect(sexto!.y).toBeGreaterThan(puestos[0]);
+    // Se usa el ancho: el almanaque a la izquierda y los renglones al lado.
+    const almanaqueCaja = await box(page, "#turno-dia");
+    const renglonPuesto = await box(page, "#turno-puesto");
+    expect(renglonPuesto.x).toBeGreaterThanOrEqual(almanaqueCaja.x + almanaqueCaja.width);
 
-    // «Tu turno»: la vista previa y los renglones con lo que falta dicho en palabras.
+    // «Tu turno», al costado: la comanda del turno, con lo que falta dicho.
     await expect(page.getByTestId("publicar-costado")).toContainText("Tu turno");
-    await expect(page.getByTestId("publicar-costado")).toContainText("Paso 1 de 4");
-    await expect(page.getByTestId("publicar-costado")).toContainText("En el paso 2");
-    await expect(page.getByTestId("publicar-costado")).not.toContainText("Quién lo ve");
-    await expect(page.getByLabel("Vista previa del turno")).toBeVisible();
+    await expect(page.getByTestId("publicar-costado")).toContainText("Paso 1 de 2");
+    await expect(page.getByTestId("publicar-costado")).toContainText("Sin definir");
 
-    // Un solo botón tomate (el principal, «Continuar», deshabilitado hasta elegir el puesto).
+    // Un solo botón tomate (el principal, «Seguir», apagado hasta tener todo).
     expect(await tomateVisibles(page)).toBe(0);
-    await elegirPuesto(page);
+    await armarTurno(page, { inicio: "2027-03-05T20:00", fin: "2027-03-06T01:00", pago: "48000" });
     await expect(page.getByTestId("publicar-costado")).toContainText("Mozo/a");
-    await page.locator("input[type=datetime-local]").nth(0).fill("2027-03-05T20:00");
-    await page.locator("input[type=datetime-local]").nth(1).fill("2027-03-06T01:00");
-    await expect(page.getByRole("button", { name: "Continuar" })).toBeEnabled();
+    await expect(page.getByTestId("publicar-costado")).toContainText("$48.000");
+    await expect(page.getByRole("button", { name: "Seguir", exact: true })).toBeEnabled();
     expect(await tomateVisibles(page)).toBe(1);
     // Sobre el tomate la letra va en blanco (5,9:1).
-    await expect(page.getByRole("button", { name: "Continuar" })).toHaveCSS("color", "rgb(255, 255, 255)");
-    await expect(page.getByTestId("publicar-costado")).toContainText("En el paso 3");
+    await expect(page.getByRole("button", { name: "Seguir", exact: true })).toHaveCSS("color", "rgb(255, 255, 255)");
     await sinScrollLateral(page);
   });
 
@@ -170,30 +162,27 @@ test("en el celular (390): el h1 es la pregunta del paso y no hay tarjetas ni pi
   await expect(page.getByRole("heading", { level: 1 })).toHaveText("¿Qué necesitás?");
   await expect(page.locator(".pie-compu")).toHaveCount(0);
   await expect(page.getByTestId("publicar-costado")).toBeHidden();
-  await elegirPuesto(page);
-  await expect(page.getByRole("heading", { level: 1 })).toHaveText("¿Cuándo?");
+  await armarTurno(page);
+  await seguirTurno(page);
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText("¿Publicamos?");
   await sinScrollLateral(page);
 });
 
 // Revisión del 2026-12-01: en la compu el pie vive adentro del paso (que se
 // desmonta al cambiar), así que el foco tiene que volver al botón del paso nuevo.
-test("a 1440: con el teclado, «Continuar» deja el foco en el botón del paso siguiente (no en el body)", async ({ page }) => {
+test("a 1440: con el teclado, «Seguir» deja el foco en el botón del paso siguiente (no en el body)", async ({ page }) => {
   await abrir(page, "/shifts/new", 1440);
-  await elegirPuesto(page);
-  await page.locator("input[type=datetime-local]").nth(0).fill("2027-03-05T20:00");
-  await page.locator("input[type=datetime-local]").nth(1).fill("2027-03-06T01:00");
-  await page.getByRole("button", { name: "Continuar" }).click();
-  await page.getByLabel("Pago por la jornada, en pesos").fill("48000");
-  // Recién cambiado el paso, «Continuar» queda apagado un segundo (`useTapGuard`): no es un bug.
-  await expect(page.getByRole("button", { name: "Continuar" })).toBeEnabled({ timeout: 3000 });
-  await page.getByLabel("Pago por la jornada, en pesos").focus();
+  await armarTurno(page, { inicio: "2027-03-05T20:00", fin: "2027-03-06T01:00", pago: "48000" });
+  const boton = page.getByRole("button", { name: "Seguir", exact: true });
+  await expect(boton).toBeEnabled({ timeout: 3000 });
+  await page.locator("#turno-horario button").focus();
   for (let i = 0; i < 30; i++) {
-    if (await page.evaluate(() => document.activeElement?.textContent?.trim() === "Continuar")) break;
+    if (await page.evaluate(() => document.activeElement?.textContent?.trim() === "Seguir")) break;
     await page.keyboard.press("Tab");
   }
-  await expect(page.locator(":focus")).toHaveText("Continuar");
+  await expect(page.locator(":focus")).toHaveText("Seguir");
   await page.keyboard.press("Enter");
-  await expect(page.getByRole("heading", { level: 2, name: "¿Dónde es?" })).toBeVisible();
+  await expect(page.getByRole("heading", { level: 2, name: "¿Publicamos?" })).toBeAttached();
   await expect.poll(() => page.evaluate(() => document.activeElement?.tagName)).toBe("BUTTON");
   await expect(page.locator(":focus")).toHaveText("Publicar turno");
 });
@@ -201,7 +190,7 @@ test("a 1440: con el teclado, «Continuar» deja el foco en el botón del paso s
 test("a 1440: el paso 1 tiene su h2 para el lector de pantalla y la caja del formulario no invade el costado", async ({ page }) => {
   await abrir(page, "/shifts/new", 1440);
   await expect(page.getByRole("heading", { level: 2, name: "¿Qué necesitás?" })).toBeAttached();
-  const caja = await page.getByTestId("publicar-formulario").locator("div.overflow-hidden").first().boundingBox();
+  const caja = await box(page, '[data-testid="publicar-formulario"]');
   const costado = await box(page, '[data-testid="publicar-costado"]');
-  expect(caja!.x + caja!.width).toBeLessThanOrEqual(costado.x);
+  expect(caja.x + caja.width).toBeLessThanOrEqual(costado.x);
 });

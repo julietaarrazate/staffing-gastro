@@ -7,11 +7,12 @@ import {
   type RolEvento,
 } from "@/lib/evento";
 import { SKILL_LABELS } from "@/lib/types";
-import { formatShiftTime, localInputToArgentinaISO } from "@/lib/datetime";
+import { formatDuration, formatShiftTime, localInputToArgentinaISO } from "@/lib/datetime";
 import { resolverHorario } from "@/lib/turno-horario";
 import { diaCompleto, diaDeSemana, sumarDias } from "@/lib/cuando";
 import { CuadroOficio } from "@/components/ui";
 import HojitaFecha from "@/components/turno/HojitaFecha";
+import { CuadroDelPuesto } from "@/components/turno/HojasDelTurno";
 
 const hora = (local: string) => formatShiftTime(localInputToArgentinaISO(local));
 
@@ -28,6 +29,7 @@ export default function ComandaEvento({
   roles,
   extras,
   conTotal = false,
+  unSoloTurno = false,
 }: {
   /** Sin nombre (`undefined`) no va su renglón. */
   nombre?: string;
@@ -38,6 +40,8 @@ export default function ComandaEvento({
   extras?: string[];
   /** El total al pie, aunque el nombre esté en otro lado. */
   conTotal?: boolean;
+  /** «Tu turno»: un solo puesto, sin cantidades, y abajo «Pago por el turno». */
+  unSoloTurno?: boolean;
 }) {
   const horario = resolverHorario(startAt, endAt);
   const dia = horario.valido ? startAt.slice(0, 10) : "";
@@ -80,26 +84,40 @@ export default function ComandaEvento({
             const aviso = r.propio ? avisoDelPuesto(r.startAt, r.endAt, startAt, endAt) : null;
             return (
               <li key={r.key} className="flex flex-wrap items-center gap-x-2.5 py-1.5">
-                <CuadroOficio position={r.position} />
+                {unSoloTurno ? <CuadroDelPuesto puesto={r.position} /> : <CuadroOficio position={r.position} />}
                 <span className="min-w-[min(7rem,100%)] flex-1">
                   <span className="block break-words text-body-strong font-extrabold text-ink">
-                    {r.count} × {SKILL_LABELS[r.position]}
+                    {unSoloTurno ? SKILL_LABELS[r.position] : `${r.count} × ${SKILL_LABELS[r.position]}`}
                   </span>
                   <span className="block text-xs text-ink-soft">
-                    {monto > 0 ? `${formatArs(monto)} por persona` : "Sin pago"}
+                    {unSoloTurno
+                      ? ["1 persona", horario.valido && horario.minutos != null ? formatDuration(horario.minutos) : null]
+                          .filter(Boolean)
+                          .join(" · ")
+                      : monto > 0
+                        ? `${formatArs(monto)} por persona`
+                        : "Sin pago"}
                   </span>
                   {propio?.valido && (
                     <span className="block text-xs font-bold text-ink">{horarioConDia(r.startAt, propio.fin)}</span>
                   )}
                   {aviso && <span className="block text-xs font-bold text-warning-text">{aviso}</span>}
                 </span>
-                {monto > 0 && (
+                {monto > 0 && !unSoloTurno && (
                   <span className="ml-auto text-base font-black tabular-nums text-ink">{formatArs(monto * r.count)}</span>
                 )}
               </li>
             );
           })}
         </ul>
+      )}
+      {unSoloTurno && (
+        <p className="mt-1.5 flex flex-wrap items-baseline justify-between gap-x-3 border-t-2 border-dashed border-line pt-2.5">
+          <span className="text-sm font-bold text-ink">Pago por el turno</span>
+          <span data-testid="comanda-total" className="text-2xl font-extrabold tabular-nums tracking-tight text-ink">
+            {roles[0] && Number(roles[0].payAmount) > 0 ? formatArs(Number(roles[0].payAmount)) : "Sin definir"}
+          </span>
+        </p>
       )}
       {(conTotal || nombre !== undefined) && (
         <p className="mt-1.5 flex flex-wrap items-baseline justify-between gap-x-3 border-t-2 border-dashed border-line pt-2.5">

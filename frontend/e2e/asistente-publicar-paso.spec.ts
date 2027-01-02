@@ -8,6 +8,7 @@ import {
   skipSplash,
   elegirPuesto,
 } from "./mocks";
+import { armarTurno, elegirDia, hastaPublicarTurno, mockLocales, ponerHoras, renglonDelDia, seguir } from "./turno-pasos";
 
 /**
  * G15 (U057, U135, BK-7DCC7E4AB945): el paso del asistente de publicar va en la
@@ -46,41 +47,45 @@ const botonPublicar = (page: Page) => page.getByRole("button", { name: "Publicar
 
 test("el paso va en la dirección: Atrás del navegador vuelve al paso anterior", async ({ page }) => {
   await preparar(page);
+  await mockLocales(page);
   await page.goto("/shifts/new");
-  // Elegir el puesto ya pasa a «Cuándo».
-  await elegirPuesto(page);
+  await armarTurno(page, { inicio: enDias(30, "20:00"), fin: enDias(30, "23:00") });
+  await seguir(page);
   await expect(page).toHaveURL(/paso=1/);
-  await expect(page.getByRole("heading", { name: "¿Cuándo?" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "¿Publicamos?" })).toBeVisible();
 
   await page.goBack();
   await expect(page.getByRole("heading", { name: "¿Qué necesitás?" })).toBeVisible();
   await expect(page).toHaveURL(/\/shifts\/new$/);
 
   await page.goForward();
-  await expect(page.getByRole("heading", { name: "¿Cuándo?" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "¿Publicamos?" })).toBeVisible();
 });
 
 test("recargar conserva el paso y lo cargado; una dirección vieja no saltea pasos", async ({ page }) => {
   await preparar(page);
+  await mockLocales(page);
   await page.goto("/shifts/new");
-  await elegirPuesto(page);
-  await page.locator('input[type="datetime-local"]').first().fill(enDias(30, "20:00"));
-  await page.locator('input[type="datetime-local"]').nth(1).fill(enDias(30, "23:00"));
-  await page.getByRole("button", { name: "Continuar" }).click();
-  await page.getByPlaceholder("48.000").fill("15000");
+  await armarTurno(page, { inicio: enDias(30, "20:00"), fin: enDias(30, "23:00"), pago: "15000" });
 
   await page.reload();
-  await expect(page.getByRole("heading", { name: "¿Cuánto pagás?" })).toBeVisible();
-  await expect(page.getByPlaceholder("48.000")).toHaveValue("15.000");
+  await expect(page.locator("#turno-pago")).toContainText("$15.000");
+  await expect(page.locator("#turno-horario")).toContainText("20:00 → 23:00");
+  await seguir(page);
+  await expect(page).toHaveURL(/paso=1/);
+  await page.reload();
+  await expect(page.getByRole("heading", { name: "¿Publicamos?" })).toBeVisible();
+  await expect(page.getByTestId("tu-turno")).toContainText("$15.000");
 
   // El botón «Atrás» de la pantalla vuelve por el historial.
   await page.getByRole("button", { name: "Atrás" }).click();
-  await expect(page.getByRole("heading", { name: "¿Cuándo?" })).toBeVisible();
-
-  // Sin borrador, ?paso=3 abierto en frío no se salta nada.
-  await page.evaluate(() => sessionStorage.clear());
-  await page.goto("/shifts/new?paso=3");
   await expect(page.getByRole("heading", { name: "¿Qué necesitás?" })).toBeVisible();
+
+  // Sin borrador, ?paso=1 abierto en frío no se salta nada.
+  await page.evaluate(() => sessionStorage.clear());
+  await page.goto("/shifts/new?paso=1");
+  await expect(page.getByRole("heading", { name: "¿Qué necesitás?" })).toBeVisible();
+  await expect(botonPublicar(page)).toHaveCount(0);
 });
 
 test("se pierde la respuesta de crear y se recarga: el reintento usa la misma clave y el mismo pedido", async ({
@@ -104,14 +109,9 @@ test("se pierde la respuesta de crear y se recarga: el reintento usa la misma cl
     route.fulfill(json({ id: "turno-1", status: "borrador" }))
   );
 
+  await mockLocales(page);
   await page.goto("/shifts/new");
-  await elegirPuesto(page);
-  await page.locator('input[type="datetime-local"]').first().fill(enDias(30, "20:00"));
-  await page.locator('input[type="datetime-local"]').nth(1).fill(enDias(30, "23:00"));
-  await page.getByRole("button", { name: "Continuar" }).click();
-  await page.getByPlaceholder("48.000").fill("15000");
-  await page.getByRole("button", { name: "Continuar" }).click();
-  await page.locator("select").nth(1).selectOption("Palermo");
+  await hastaPublicarTurno(page, { inicio: enDias(30, "20:00"), fin: enDias(30, "23:00"), pago: "15000" });
   await botonPublicar(page).click();
   await expect(page.getByText("No se pudo publicar").first()).toBeVisible();
 
@@ -152,14 +152,9 @@ test("borrador retomado cuyo turno ya no existe (404): el siguiente intento crea
     route.fulfill(json({ detail: "Turno no encontrado" }, 404))
   );
 
+  await mockLocales(page);
   await page.goto("/shifts/new");
-  await elegirPuesto(page);
-  await page.locator('input[type="datetime-local"]').first().fill(enDias(30, "20:00"));
-  await page.locator('input[type="datetime-local"]').nth(1).fill(enDias(30, "23:00"));
-  await page.getByRole("button", { name: "Continuar" }).click();
-  await page.getByPlaceholder("48.000").fill("15000");
-  await page.getByRole("button", { name: "Continuar" }).click();
-  await page.locator("select").nth(1).selectOption("Palermo");
+  await hastaPublicarTurno(page, { inicio: enDias(30, "20:00"), fin: enDias(30, "23:00"), pago: "15000" });
   await botonPublicar(page).click();
   await expect(page.getByText("No se pudo publicar").first()).toBeVisible();
 
@@ -196,39 +191,44 @@ test.describe("«Describí el turno» con una IA lenta", () => {
         })
       );
     });
+    await mockLocales(page);
     await page.goto("/shifts/new");
+    await page.locator("#turno-palabras button").click();
     await page.getByPlaceholder(/necesito un mozo/).fill("mozo el sábado, 45000");
     const pedido = page.waitForRequest("**/api/v1/shifts/parse-text");
     await page.getByRole("button", { name: "Completarlo por mí" }).click();
     await pedido;
+    // Se cierra la hoja y se sigue cargando a mano mientras la IA piensa.
+    await page.keyboard.press("Escape");
+    await expect(page.getByRole("dialog")).toHaveCount(0);
     return soltar;
   }
 
-  test("no pisa el puesto ni la saca del paso donde ya avanzó", async ({ page }) => {
+  test("no pisa el puesto que la persona ya eligió", async ({ page }) => {
     const soltar = await conIALenta(page);
-    // Elige el puesto y sigue a «Cuándo» mientras la IA todavía piensa.
     await elegirPuesto(page, "Cocinero/a");
-    await expect(page.getByRole("heading", { name: "¿Cuándo?" })).toBeVisible();
     soltar();
-    await expect(page.getByText(/Completamos lo que no habías cargado/)).toBeVisible();
-    await expect(page.getByRole("heading", { name: "¿Cuándo?" })).toBeVisible();
-    await expect(page.locator('input[type="datetime-local"]').first()).toHaveValue(enDias(30, "20:00"));
-    await page.getByRole("button", { name: "Continuar" }).click();
-    await expect(page.getByPlaceholder("48.000")).toHaveValue("45.000");
-    await page.getByRole("button", { name: "Continuar" }).click();
-    // El resumen sigue con el puesto de la persona, no el de la IA.
-    await expect(page.getByText("Cocinero/a").first()).toBeVisible();
-    await expect(page.getByText("Mozo/a")).toHaveCount(0);
+    // El texto dice otra cosa en algo ya tocado: se avisa y se elige después.
+    await expect(page.getByText(/Tu texto dice otra cosa/)).toBeVisible();
+    await expect(page.locator("#turno-puesto")).toContainText("Cocinero/a");
+    await expect(page.locator("#turno-puesto")).not.toContainText("Mozo/a");
+    await expect(page.locator("#turno-pago")).toContainText("$45.000");
+    await expect(page.locator("#turno-horario")).toContainText("20:00 → 02:00");
+    await seguir(page);
+    await expect(page.getByRole("group", { name: "Puesto: a resolver" })).toBeVisible();
+    await expect(page.getByRole("button", { name: "Publicar turno" })).toBeDisabled();
   });
 
-  test("no pisa el horario que la persona ya escribió", async ({ page }) => {
+  test("no pisa el día ni las horas que la persona ya puso", async ({ page }) => {
     const soltar = await conIALenta(page);
-    await elegirPuesto(page, "Cocinero/a");
-    await page.locator('input[type="datetime-local"]').first().fill(enDias(40, "18:00"));
+    await elegirDia(page, enDias(40).slice(0, 10));
+    await ponerHoras(page, "18:00", "22:00");
+    const dia = await renglonDelDia(page).innerText();
     soltar();
-    await expect(page.getByText(/Completamos lo que no habías cargado/)).toBeVisible();
-    await expect(page.locator('input[type="datetime-local"]').first()).toHaveValue(enDias(40, "18:00"));
-    await expect(page.locator('input[type="datetime-local"]').nth(1)).not.toHaveValue("");
+    // El texto dice otra cosa en algo ya tocado: se avisa y se elige después.
+    await expect(page.getByText(/Tu texto dice otra cosa/)).toBeVisible();
+    await expect(page.locator("#turno-horario")).toContainText("18:00 → 22:00");
+    await expect(renglonDelDia(page)).toHaveText(dia, { useInnerText: true });
   });
 });
 
@@ -257,14 +257,9 @@ async function publicarDesdeCero(page: Page) {
   await page.route("**/api/v1/shifts/turno-1/publish", (route) =>
     route.fulfill(json({ id: "turno-1", status: "publicado" }))
   );
+  await mockLocales(page);
   await page.goto("/shifts/new");
-  await elegirPuesto(page);
-  await page.locator('input[type="datetime-local"]').first().fill(enDias(30, "20:00"));
-  await page.locator('input[type="datetime-local"]').nth(1).fill(enDias(30, "23:00"));
-  await page.getByRole("button", { name: "Continuar" }).click();
-  await page.getByPlaceholder("48.000").fill("15000");
-  await page.getByRole("button", { name: "Continuar" }).click();
-  await page.locator("select").nth(1).selectOption("Palermo");
+  await hastaPublicarTurno(page, { inicio: enDias(30, "20:00"), fin: enDias(30, "23:00"), pago: "15000" });
   await botonPublicar(page).click();
   await expect(page.getByText("¡Turno publicado!")).toBeVisible();
 }
@@ -301,19 +296,14 @@ test("publicado desde un enlace directo (sin historial previo): «Atrás» sale 
     route.fulfill(json({ id: "turno-1", status: "publicado" }))
   );
 
+  await mockLocales(page);
   await page.goto("/shifts/new");
-  await elegirPuesto(page);
-  await page.locator('input[type="datetime-local"]').first().fill(enDias(30, "20:00"));
-  await page.locator('input[type="datetime-local"]').nth(1).fill(enDias(30, "23:00"));
-  await page.getByRole("button", { name: "Continuar" }).click();
-  await page.getByPlaceholder("48.000").fill("15000");
-  await page.getByRole("button", { name: "Continuar" }).click();
-  await page.locator("select").nth(1).selectOption("Palermo");
+  await hastaPublicarTurno(page, { inicio: enDias(30, "20:00"), fin: enDias(30, "23:00"), pago: "15000" });
   await botonPublicar(page).click();
   await expect(page.getByText("¡Turno publicado!")).toBeVisible();
 
   await page.goBack();
   await expect(page).toHaveURL(/\/shifts$/);
   await expect(page.getByText("¡Turno publicado!")).toHaveCount(0);
-  await expect(page.getByRole("heading", { name: /¿Cuánto pagás\?|¿Cuándo\?|¿Dónde es\?/ })).toHaveCount(0);
+  await expect(page.getByRole("heading", { name: /¿Publicamos\?|¿Qué necesitás\?/ })).toHaveCount(0);
 });

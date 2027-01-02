@@ -7,9 +7,13 @@ import { ChevronDownIcon } from "@/components/icons";
 import HojitaFecha from "@/components/turno/HojitaFecha";
 import { cn } from "@/lib/cn";
 import { cuantoFalta, diaCompleto } from "@/lib/cuando";
+import { SECTOR_LABELS, type Sector } from "@/lib/sector-del-puesto";
 import { grillaDelMes, mesDe, mesMas } from "@/lib/servicios";
 import estilos from "@/components/almanaque/almanaque.module.css";
 import propios from "./evento.module.css";
+
+/** Días que ya tienen un pedido y de qué sectores («AAAA-MM-DD»). */
+type Marcas = Record<string, readonly Sector[]>;
 
 /** Hasta cuándo se puede elegir: un año para adelante. */
 const MESES = 12;
@@ -21,6 +25,7 @@ function HojaDeDias({
   dia,
   alPasar,
   alElegir,
+  marcas,
 }: {
   mes: string;
   hoy: string;
@@ -28,6 +33,7 @@ function HojaDeDias({
   dia: string;
   alPasar?: (paso: 1 | -1) => void;
   alElegir?: (dia: string) => void;
+  marcas?: Marcas;
 }) {
   return (
     <>
@@ -50,18 +56,28 @@ function HojaDeDias({
               </div>
             );
           }
+          const sectores = marcas?.[celda.fecha];
+          const pedidos = sectores?.map((sector) => SECTOR_LABELS[sector]).join(", ");
           return (
             <button
               key={i}
               type="button"
-              className={clases}
+              className={cn(clases, sectores && propios.marcado)}
               data-fecha={celda.fecha}
+              data-sector={sectores?.[0]}
               aria-pressed={celda.fecha === dia}
-              aria-label={`${diaCompleto(celda.fecha)}${celda.fecha === hoy ? ", hoy" : ""}`}
+              aria-label={`${diaCompleto(celda.fecha)}${celda.fecha === hoy ? ", hoy" : ""}${pedidos ? `, ya pediste: ${pedidos}` : ""}`}
               aria-current={celda.fecha === hoy ? "date" : undefined}
               onClick={() => alElegir?.(celda.fecha)}
             >
               {numero}
+              {sectores && (
+                <span className={propios.puntos} aria-hidden="true">
+                  {sectores.map((sector) => (
+                    <i key={sector} data-sector={sector} />
+                  ))}
+                </span>
+              )}
             </button>
           );
         })}
@@ -71,13 +87,25 @@ function HojaDeDias({
 }
 
 /** El taco con sus días. Aparte, para que su hoja viva con él. */
-function TacoDeDias({ hoy, dia, onElegir }: { hoy: string; dia: string; onElegir: (dia: string) => void }) {
+function TacoDeDias({
+  hoy,
+  dia,
+  onElegir,
+  etiqueta,
+  marcas,
+}: {
+  hoy: string;
+  dia: string;
+  onElegir: (dia: string) => void;
+  etiqueta: string;
+  marcas?: Marcas;
+}) {
   const hasta = mesMas(mesDe(hoy), MESES);
   // Un día guardado que ya pasó se ve en rojo abajo; el almanaque abre en hoy.
   const taco = usePasarHoja({ inicial: dia > hoy ? mesDe(dia) : mesDe(hoy), desde: mesDe(hoy), hasta });
-  const comunes = { hoy, hasta, dia };
+  const comunes = { hoy, hasta, dia, marcas };
   return (
-    <Taco taco={taco} etiqueta="Día del evento" molde={(mes) => <HojaDeDias {...comunes} mes={mes} />}>
+    <Taco taco={taco} etiqueta={etiqueta} molde={(mes) => <HojaDeDias {...comunes} mes={mes} />}>
       {(mes) => (
         <HojaDeDias
           {...comunes}
@@ -93,8 +121,26 @@ function TacoDeDias({ hoy, dia, onElegir }: { hoy: string; dia: string; onElegir
   );
 }
 
+/** Qué color es cada sector, sólo con los que están marcados. */
+function Leyenda({ marcas }: { marcas: Marcas }) {
+  const hay = new Set(Object.values(marcas).flat());
+  return (
+    <p className={propios.leyenda} data-testid="leyenda-del-almanaque">
+      {(Object.keys(SECTOR_LABELS) as Sector[])
+        .filter((sector) => hay.has(sector))
+        .map((sector) => (
+          <span key={sector}>
+            <i data-sector={sector} aria-hidden="true" />
+            {SECTOR_LABELS[sector]}
+          </span>
+        ))}
+      <b>Lo que ya pediste</b>
+    </p>
+  );
+}
+
 /**
- * El día del evento, tocándolo en el almanaque: el mismo taco de
+ * El día del evento (o del turno), tocándolo en el almanaque: el mismo taco de
  * «Vencimientos», con su hoja que se pasa. Con el día ya elegido se achica a un
  * renglón, que lo vuelve a abrir. Arriba, el total de lo que se arma.
  */
@@ -104,6 +150,12 @@ export default function AlmanaqueEvento({
   dia,
   onElegir,
   total,
+  titulo = "Nuevo evento",
+  pregunta = "Tocá el día del evento",
+  etiqueta = "Día del evento",
+  testId = "almanaque-evento",
+  atajos,
+  marcas,
 }: {
   id: string;
   hoy: string;
@@ -112,6 +164,16 @@ export default function AlmanaqueEvento({
   onElegir: (dia: string) => void;
   /** Los montos de la derecha (`estilos.monto`). */
   total: ReactNode;
+  titulo?: string;
+  /** Lo que se pregunta mientras no hay día. */
+  pregunta?: string;
+  /** El nombre del almanaque para el lector de pantalla. */
+  etiqueta?: string;
+  testId?: string;
+  /** Botones de un toque al lado de la pregunta («Hoy», «Mañana»). */
+  atajos?: { texto: string; dia: string }[];
+  /** Los días que ya tienen un pedido, con el color de su sector. */
+  marcas?: Marcas;
 }) {
   // Sin día (o con uno que ya pasó) no hay nada que achicar.
   const sePuedeAchicar = dia !== "" && dia >= hoy;
@@ -137,7 +199,7 @@ export default function AlmanaqueEvento({
   const idTaco = `${id}-almanaque`;
   return (
     <div className={cn(estilos.negro, estilos.deEvento, !abierto && propios.achicado)} id={id}>
-      <h2 className={estilos.tiza}>Nuevo evento</h2>
+      <h2 className={estilos.tiza}>{titulo}</h2>
       <div aria-live="polite">
         {sePuedeAchicar ? (
           <button
@@ -163,21 +225,32 @@ export default function AlmanaqueEvento({
             <ChevronDownIcon size={20} aria-hidden="true" className={propios.flecha} />
           </button>
         ) : (
-          <p className={estilos.rotulo}>
-            {dia ? (
-              <>
-                <b className="inline-block first-letter:uppercase">{diaCompleto(dia)}</b> · {cuantoFalta(dia, hoy).toLowerCase()}
-              </>
-            ) : (
-              "Tocá el día del evento"
+          <div className={cn(atajos && propios.pregunta)}>
+            <p className={estilos.rotulo}>
+              {dia ? (
+                <>
+                  <b className="inline-block first-letter:uppercase">{diaCompleto(dia)}</b> · {cuantoFalta(dia, hoy).toLowerCase()}
+                </>
+              ) : (
+                pregunta
+              )}
+            </p>
+            {atajos && (
+              <span className={propios.atajos}>
+                {atajos.map((atajo) => (
+                  <button key={atajo.texto} type="button" onClick={() => elegir(atajo.dia)}>
+                    {atajo.texto}
+                  </button>
+                ))}
+              </span>
             )}
-          </p>
+          </div>
         )}
         <div className={estilos.montos}>{total}</div>
       </div>
       <motion.div
         id={idTaco}
-        data-testid="almanaque-evento"
+        data-testid={testId}
         inert={!abierto}
         initial={false}
         animate={
@@ -191,7 +264,8 @@ export default function AlmanaqueEvento({
       >
         {/* `flow-root`: el margen del taco queda adentro de lo que se mide. */}
         <div className="flow-root">
-          <TacoDeDias hoy={hoy} dia={dia} onElegir={elegir} />
+          <TacoDeDias hoy={hoy} dia={dia} onElegir={elegir} etiqueta={etiqueta} marcas={marcas} />
+          {marcas && Object.keys(marcas).length > 0 && <Leyenda marcas={marcas} />}
         </div>
       </motion.div>
     </div>

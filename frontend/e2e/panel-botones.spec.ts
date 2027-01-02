@@ -1,5 +1,5 @@
 import { test, expect, type Locator, type Page } from "@playwright/test";
-import { blockExternalHosts, injectSession, mockEmptyNotifications, setTheme, skipSplash } from "./mocks";
+import { blockExternalHosts, elegirPuesto, injectSession, mockEmptyNotifications, setTheme, skipSplash } from "./mocks";
 
 /**
  * Los botones y los efectos del Panel del comercio (Julieta, 2026-12-27,
@@ -22,8 +22,10 @@ function turno(id: string, status: string, dia: string, extra: Record<string, un
   };
 }
 
-async function abrir(page: Page, turnos: () => unknown[]) {
-  await page.clock.install({ time: AHORA });
+async function abrir(page: Page, turnos: () => unknown[], { relojQuieto = false } = {}) {
+  // Con hojas que se abren y cierran varias veces se fija la hora sin parar el reloj.
+  if (relojQuieto) await page.clock.setFixedTime(AHORA);
+  else await page.clock.install({ time: AHORA });
   await injectSession(page);
   await skipSplash(page);
   await blockExternalHosts(page);
@@ -128,20 +130,30 @@ test("sin ningún turno anterior no se ofrece repetir", async ({ page }) => {
   await expect(page.getByTestId("panel-repetir")).toHaveCount(0);
 });
 
-/** Carga puesto en «Publicar turno», como quien la deja a medias, y vuelve al Panel sin recargar la pestaña. */
-async function dejarTurnoAMedias(page: Page) {
+/** Abre «Publicar turno» desde el Panel, sin recargar la pestaña, y espera a que venga como la última vez. */
+async function abrirPublicar(page: Page) {
   await page.locator('a[href="/shifts/new"]:visible').first().click();
-  const puesto = page.getByRole("button", { name: "Bartender", exact: true });
-  await puesto.click();
-  await page.getByRole("button", { name: "Seguir con Bartender" }).click();
-  await expect(page).toHaveURL(/paso=1/);
-  await expect
-    .poll(() => page.evaluate(() => window.sessionStorage.getItem("staffya:borrador:publicar-turno")))
-    .toContain('"bartender"');
-  await page.goBack();
-  await expect(page).toHaveURL(/\/shifts\/new$/);
+  await expect(page.locator("#turno-puesto")).toContainText("Mozo/a");
+}
+
+const borrador = (page: Page) => page.evaluate(() => window.sessionStorage.getItem("staffya:borrador:publicar-turno"));
+
+async function volverAlPanel(page: Page) {
   await page.goBack();
   await expect(page).toHaveURL(/\/shifts$/);
+}
+
+/** Cambia el puesto, como quien deja el turno a medias, y vuelve al Panel. */
+async function dejarTurnoAMedias(page: Page) {
+  await abrirPublicar(page);
+  await elegirPuesto(page, "Bartender");
+  await expect.poll(() => borrador(page)).toContain('"bartender"');
+  await volverAlPanel(page);
+}
+
+async function seOfreceRepetir(page: Page) {
+  await expect(page.locator('a[href="/shifts/new?duplicate=viejo"]:visible')).toHaveCount(1);
+  await expect(page.getByText(/Dejaste un turno|Seguir con el que dejaste/)).toHaveCount(0);
 }
 
 for (const [ancho, alto] of [[390, 844], [1440, 900]]) {
@@ -162,20 +174,43 @@ for (const [ancho, alto] of [[390, 844], [1440, 900]]) {
     await expect(repetir).toHaveCount(0);
 
     await seguir.click();
-    await expect(page.getByRole("button", { name: "Bartender", exact: true })).toHaveAttribute("aria-pressed", "true");
+    await expect(page.locator("#turno-puesto")).toContainText("Bartender");
   });
 
   test(`${ancho}: con sólo haber abierto «Publicar turno» se sigue ofreciendo «Repetir»`, async ({ page }) => {
     await page.setViewportSize({ width: ancho, height: alto });
     await abrir(page, () => [turno("viejo", "pagado", "2026-11-05")]);
-    await page.locator('a[href="/shifts/new"]:visible').first().click();
-    await expect
-      .poll(() => page.evaluate(() => window.sessionStorage.getItem("staffya:borrador:publicar-turno")))
-      .not.toBeNull();
-    await page.goBack();
-    await expect(page).toHaveURL(/\/shifts$/);
-    await expect(page.locator('a[href="/shifts/new?duplicate=viejo"]:visible')).toHaveCount(1);
-    await expect(page.getByText(/Dejaste un turno|Seguir con el que dejaste/)).toHaveCount(0);
+    await abrirPublicar(page);
+    await volverAlPanel(page);
+    await seOfreceRepetir(page);
+  });
+
+  test(`${ancho}: abrir una hoja sin elegir, o deshacer lo tocado, no cuenta como a medio cargar`, async ({ page }) => {
+    await page.setViewportSize({ width: ancho, height: alto });
+    await abrir(page, () => [turno("viejo", "pagado", "2026-11-05")], { relojQuieto: true });
+    await abrirPublicar(page);
+    // Cada hoja se abre y se cierra sin elegir.
+    for (const id of ["puesto", "pago", "horario", "palabras"]) {
+      await page.locator(`#turno-${id} button`).first().click();
+      await expect(page.getByRole("dialog")).toBeVisible();
+      await page.keyboard.press("Escape");
+      await expect(page.getByRole("dialog")).toHaveCount(0);
+    }
+    await volverAlPanel(page);
+    await seOfreceRepetir(page);
+
+    // Se cambia el puesto y se vuelve al de antes; se escribe y se borra.
+    await abrirPublicar(page);
+    await elegirPuesto(page, "Bartender");
+    await elegirPuesto(page, "Mozo/a");
+    await page.locator("#turno-palabras button").click();
+    const texto = page.getByPlaceholder(/necesito un mozo/);
+    await texto.fill("un mozo");
+    await texto.fill("");
+    await page.keyboard.press("Escape");
+    await expect(page.getByRole("dialog")).toHaveCount(0);
+    await volverAlPanel(page);
+    await seOfreceRepetir(page);
   });
 }
 

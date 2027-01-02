@@ -321,6 +321,7 @@ function contestar(rol: Rol, route: Route, vacio = false) {
   if (ruta === "/auth/guest") return ok({ enabled: false });
   if (ruta === "/shifts/feed") return ok(FEED());
   if (ruta === "/shifts/mine") return ok(MIS_TURNOS_TRABAJADOR());
+  if (ruta === "/shifts/publish-rules") return ok({ locales_validados_obligatorio: false });
   if (ruta === "/shifts/me") return ok(PANEL_COMERCIO());
   if (ruta === "/shifts/invitations/mine") return ok([]);
   if (ruta === `/shifts/${ID_TURNO}` || /^\/shifts\/[a-z0-9-]+$/.test(ruta) && !["/shifts/events"].includes(ruta)) {
