@@ -22,6 +22,7 @@ import {
   type BorradorTurno,
   type CampoTurno,
   type ChequeoAsistente,
+  type ConflictoTurno,
 } from "@/lib/borrador-turno";
 import { EL_PAGO_SOLO_SUBE } from "@/lib/lo-acordado";
 import { getErrorMessage, isNotFound, isPlanLimitError } from "@/lib/errors";
@@ -53,6 +54,7 @@ import { mensajeDeErrorDeDictado, useVoiceDictation } from "@/lib/use-voice-dict
 import { AI_SHIFT_DRAFT_STORAGE_KEY } from "@/lib/use-ai-assistant";
 import PlanLimitModal from "@/components/subscription/PlanLimitModal";
 import ShiftPublishedNextSteps from "@/components/ShiftPublishedNextSteps";
+import { camposDelSupuesto, conflictosDelTexto } from "@/lib/conflictos-turno";
 import PreChequeoAsistente, {
   ConfirmarPublicacion,
   faltanDe,
@@ -445,6 +447,14 @@ function NewShiftWizard({ empezarDeNuevo }: { empezarDeNuevo: () => void }) {
     tocados.current.add(campo);
     deLaUltima.current.delete(campo);
     propio.current = true;
+    setChequeo((c) => {
+      if (!c) return c;
+      const conflictos = (c.conflictos ?? []).filter((x) => x.campo !== campo);
+      const supuestos = c.supuestos.filter((s) => !camposDelSupuesto(s).includes(campo));
+      return conflictos.length === (c.conflictos ?? []).length && supuestos.length === c.supuestos.length
+        ? c
+        : { ...c, conflictos, supuestos };
+    });
   }
 
   function cambiarCuando(nuevo: Cuando) {
@@ -543,6 +553,7 @@ function NewShiftWizard({ empezarDeNuevo }: { empezarDeNuevo: () => void }) {
     alChequeo = false
   ) {
     const actual = ultimo.current;
+    const supuestos = parsed.assumptions ?? [];
     const v = mezclarConIA(
       actual.valores,
       {
@@ -564,6 +575,31 @@ function NewShiftWizard({ empezarDeNuevo }: { empezarDeNuevo: () => void }) {
       parsed.end_at ? argentinaISOToLocalInput(parsed.end_at) : ""
     );
     const libre = (c: CampoTurno) => !tocados.current.has(c);
+    // Lo que la persona ya puso y el texto trae distinto: se elige en el chequeo.
+    const conflictos = conflictosDelTexto(
+      {
+        position: actual.valores.position ?? "",
+        dia: actual.cuando.dia,
+        startAt: actual.cuando.entra,
+        endAt: actual.cuando.sale,
+        payAmount: actual.valores.payAmount,
+      },
+      {
+        position: parsed.position ?? "",
+        dia: de.dia,
+        startAt: de.entra,
+        endAt: de.sale,
+        payAmount: pesosDesdeApi(parsed.pay_amount),
+      },
+      tocados.current,
+      supuestos
+    );
+    // Un «supuse» que habla de un dato que quedó distinto de lo que dice el
+    // texto no se muestra suelto (va en su renglón, si es un conflicto).
+    const distinto = (c: CampoTurno) =>
+      conflictos.some((x) => x.campo === c) ||
+      (c === "dia" && !libre("dia") && Boolean(de.dia) && de.dia !== actual.cuando.dia);
+    const sueltos = supuestos.filter((s) => !camposDelSupuesto(s).some(distinto));
     const nuevo: Cuando = {
       dia: (libre("dia") && de.dia) || actual.cuando.dia,
       entra: (libre("startAt") && de.entra) || actual.cuando.entra,
@@ -588,7 +624,16 @@ function NewShiftWizard({ empezarDeNuevo }: { empezarDeNuevo: () => void }) {
       .filter(([campo, , vino]) => !vino && deLaUltima.current.has(campo))
       .map(([, que]) => `${que}: como la última vez.`);
     trajo.forEach(([campo, , vino]) => vino && deLaUltima.current.delete(campo));
-    setChequeo({ supuestos: [...(parsed.assumptions ?? []), ...heredados], aviso: parsed.aviso ?? null });
+    setChequeo((antes) => {
+      // Un conflicto de antes sigue si este texto no vuelve a hablar del dato.
+      const dichos = { position: parsed.position, dia: de.dia, startAt: de.entra, endAt: de.sale, payAmount: parsed.pay_amount };
+      const pendientes = (antes?.conflictos ?? []).filter((c) => !dichos[c.campo]);
+      return {
+        supuestos: [...sueltos, ...heredados],
+        aviso: parsed.aviso ?? null,
+        conflictos: [...pendientes, ...conflictos],
+      };
+    });
     setConfirmado(false);
     // Sólo la hoja de «tus palabras»: si abrió otra mientras tanto, queda.
     setHoja((h) => (h === "palabras" ? null : h));
@@ -607,10 +652,14 @@ function NewShiftWizard({ empezarDeNuevo }: { empezarDeNuevo: () => void }) {
     const { inicio, fin } = armarCuando(nuevo);
     const todo = v.position !== null && resolverHorario(inicio, fin).valido && Number(v.payAmount) > 0;
     const sigueAhi = actual.step === pasoAlPedir && (aManoAlPedir === null || aMano.current === aManoAlPedir);
-    if (sigueAhi && todo && actual.step !== PASO_PUBLICAR) go(PASO_PUBLICAR, reemplazar);
+    const hayQueElegir = conflictos.length > 0;
+    // Con algo a resolver se va al chequeo, que es donde se elige.
+    if (sigueAhi && (todo || hayQueElegir) && actual.step !== PASO_PUBLICAR) go(PASO_PUBLICAR, reemplazar);
 
     toast(
-      !sigueAhi
+      hayQueElegir
+        ? "Tu texto dice otra cosa en algo que ya habías puesto: elegí cuál queda"
+        : !sigueAhi
         ? "Completamos lo que no habías cargado — revisá los datos"
         : todo
           ? "Completamos todo — revisalo y publicá"
@@ -960,6 +1009,43 @@ function NewShiftWizard({ empezarDeNuevo }: { empezarDeNuevo: () => void }) {
       onEditar: () => editarDesdeChequeo(local ? "lugar" : "local"),
     },
   ];
+  // A resolver: el renglón muestra lo que hay puesto y un toque para cada valor.
+  const conflictos = chequeo?.conflictos ?? [];
+  const hayConflicto = conflictos.length > 0;
+  const enPalabras = (campo: ConflictoTurno["campo"], valor: string) => {
+    if (campo === "position") return SKILL_LABELS[valor as WorkerSkill] ?? valor;
+    if (campo === "payAmount") return formatArs(Number(valor));
+    if (campo !== "dia") return valor;
+    const largo = formatShiftDayLong(localInputToArgentinaISO(`${valor}T12:00`));
+    return `${largo.split(/[ ,]/)[0]} ${Number(valor.slice(8))}`;
+  };
+  const quedarse = (campo: ConflictoTurno["campo"]) =>
+    setChequeo((c) => c && { ...c, conflictos: (c.conflictos ?? []).filter((x) => x.campo !== campo) });
+  const cambiarPor = ({ campo, nuevo }: ConflictoTurno) => {
+    if (campo === "position") elegirPuesto(nuevo as WorkerSkill);
+    else if (campo === "payAmount") elegirPago(nuevo);
+    else cambiarCuando({ ...cuando, [campo === "dia" ? "dia" : campo === "startAt" ? "entra" : "sale"]: nuevo });
+  };
+  const campoDelRenglon = { puesto: "position", dia: "dia", desde: "startAt", hasta: "endAt", pago: "payAmount" } as const;
+  for (const r of renglonesChequeo) {
+    const conflicto = conflictos.find((c) => c.campo === campoDelRenglon[r.clave as keyof typeof campoDelRenglon]);
+    if (!conflicto) continue;
+    const { campo, nuevo } = conflicto;
+    const actual = {
+      position: position ?? "",
+      dia: cuando.dia,
+      startAt: cuando.entra,
+      endAt: cuando.sale,
+      payAmount,
+    }[campo];
+    r.valor = enPalabras(campo, actual);
+    r.resolver = {
+      dejar: { texto: `Dejar ${enPalabras(campo, actual)}`, onElegir: () => quedarse(campo) },
+      cambiar: { texto: `Cambiar a ${enPalabras(campo, nuevo)}`, onElegir: () => cambiarPor(conflicto) },
+      notas: conflicto.notas,
+    };
+  }
+
   // Chequeo previo: lo que falta sale de los mismos renglones que se ven
   // (`faltanDe`), con lo cargado AHORA: se va apagando al completar.
   const faltan = faltanDe(renglonesChequeo);
@@ -970,7 +1056,9 @@ function NewShiftWizard({ empezarDeNuevo }: { empezarDeNuevo: () => void }) {
       : `${faltaLugar.texto} para publicar.`
     : !conChequeo
       ? null
-      : faltan.length > 0
+      : hayConflicto
+        ? "Elegí qué queda en lo marcado «A resolver»."
+        : faltan.length > 0
         ? "Completá lo que falta para publicar."
         : !confirmado
           ? "Marcá «Está todo bien» para publicar."

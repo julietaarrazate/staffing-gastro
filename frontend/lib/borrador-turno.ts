@@ -73,6 +73,15 @@ export interface BorradorTurno {
 export interface ChequeoAsistente {
   supuestos: string[];
   aviso: string | null;
+  conflictos?: ConflictoTurno[];
+}
+
+/** El texto trae otra cosa para un dato que la persona ya había puesto: no se
+ *  pisa, se elige. `notas` son los «supuse» de ese valor. */
+export interface ConflictoTurno {
+  campo: "position" | "dia" | "startAt" | "endAt" | "payAmount";
+  nuevo: string;
+  notas: string[];
 }
 
 const esTexto = (v: unknown): v is string => typeof v === "string";
@@ -231,6 +240,11 @@ export function leerBorradorTurno(
               ? b.asistente.supuestos.filter(esTexto)
               : [],
             aviso: esTexto(b.asistente.aviso) ? b.asistente.aviso : null,
+            conflictos: Array.isArray(b.asistente.conflictos)
+              ? b.asistente.conflictos.filter(
+                  (c) => c && esTexto(c.campo) && esTexto(c.nuevo) && Array.isArray(c.notas)
+                )
+              : [],
           }
         : null,
   };

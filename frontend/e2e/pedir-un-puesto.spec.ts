@@ -267,3 +267,71 @@ test.describe("«Duplicar» con un turno a medio cargar", () => {
     await expect(renglon(page, "pago")).toContainText("$70.000");
   });
 });
+
+const LO_QUE_DICE_EL_TEXTO = (dia: string) => ({
+  position: "mozo",
+  start_at: `${dia}T20:00:00-03:00`,
+  end_at: `${enDias(13, "02:00").slice(0, 10)}T02:00:00-03:00`,
+  pay_amount: "45000",
+  urgent: false,
+  meal: false,
+  tips: false,
+  dress_code: null,
+  missing: [],
+  assumptions: ["Supuse que es este sábado"],
+});
+
+test("lo tocado no se pisa ni se publica callado: si el texto dice otro día, se elige", async ({ page }) => {
+  const creados = await preparar(page);
+  const tocado = enDias(10, "20:00").slice(0, 10);
+  const dicho = enDias(12, "20:00").slice(0, 10);
+  await page.route("**/api/v1/shifts/parse-text", (r) => r.fulfill(json(LO_QUE_DICE_EL_TEXTO(dicho))));
+  await page.goto("/shifts/new");
+  await elegirDia(page, tocado);
+  await page.locator("#turno-palabras button").click();
+  await page.getByPlaceholder(/necesito un mozo/).fill("un mozo este sábado de 20 a 02, 45000");
+  await page.getByRole("button", { name: "Completarlo por mí" }).click();
+
+  await expect(page.getByText(/Tu texto dice otra cosa/)).toBeVisible();
+  await expect(page.getByText(/Completamos todo/)).toHaveCount(0);
+  const aResolver = page.getByRole("group", { name: "Día: a resolver" });
+  await expect(aResolver).toContainText("Supuse que es este sábado");
+  // El supuesto no queda suelto al lado de un día que no es ése.
+  await expect(page.getByTestId("pre-chequeo-supuestos")).toHaveCount(0);
+  const publicar = page.getByRole("button", { name: "Publicar turno" });
+  await expect(page.getByTestId("motivo-publicar")).toContainText("A resolver");
+  await expect(publicar).toBeDisabled();
+  await expect(page.getByRole("switch", { name: "Está todo bien" })).toBeDisabled();
+
+  // Sobrevive a una recarga.
+  await page.reload();
+  await expect(aResolver).toBeVisible();
+  const numero = Number(dicho.slice(8));
+  await aResolver.getByRole("button", { name: new RegExp(`^Cambiar a .+ ${numero}$`) }).click();
+  await expect(aResolver).toHaveCount(0);
+  await page.getByRole("switch", { name: "Está todo bien" }).click();
+  await publicar.click();
+  await page.getByRole("button", { name: "Sí, publicar" }).click();
+  await expect.poll(() => creados.length).toBe(1);
+  expect(String(creados[0].start_at).slice(0, 10)).toBe(dicho);
+});
+
+test("«Dejar» conserva lo que la persona había puesto", async ({ page }) => {
+  const creados = await preparar(page);
+  const tocado = enDias(10, "20:00").slice(0, 10);
+  await page.route("**/api/v1/shifts/parse-text", (r) => r.fulfill(json(LO_QUE_DICE_EL_TEXTO(enDias(12, "20:00").slice(0, 10)))));
+  await page.goto("/shifts/new");
+  await elegirDia(page, tocado);
+  await ponerPago(page, "30000");
+  await page.locator("#turno-palabras button").click();
+  await page.getByPlaceholder(/necesito un mozo/).fill("un mozo este sábado");
+  await page.getByRole("button", { name: "Completarlo por mí" }).click();
+  await page.getByRole("button", { name: new RegExp(`^Dejar .+ ${Number(tocado.slice(8))}$`) }).click();
+  await page.getByRole("button", { name: "Dejar $30.000" }).click();
+  await page.getByRole("switch", { name: "Está todo bien" }).click();
+  await page.getByRole("button", { name: "Publicar turno" }).click();
+  await page.getByRole("button", { name: "Sí, publicar" }).click();
+  await expect.poll(() => creados.length).toBe(1);
+  expect(String(creados[0].start_at).slice(0, 10)).toBe(tocado);
+  expect(creados[0].pay_amount).toBe("30000");
+});
