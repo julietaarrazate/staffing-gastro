@@ -16,6 +16,9 @@ FIRST_BUSINESS_REMINDER_AFTER = timedelta(days=3)
 SECOND_BUSINESS_REMINDER_AFTER = timedelta(days=7)
 MIN_BETWEEN_BUSINESS_REMINDERS = timedelta(days=4)
 
+# El aviso del rechazo ya le dijo qué hacer: tres días sin el genérico.
+QUIET_AFTER_BUSINESS_REJECTION = timedelta(days=3)
+
 # Persona: a mano, no más de uno cada 3 días.
 MANUAL_REMINDER_COOLDOWN = timedelta(days=3)
 

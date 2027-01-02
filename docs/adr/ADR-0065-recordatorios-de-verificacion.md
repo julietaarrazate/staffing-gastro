@@ -18,6 +18,8 @@ recibe el pedido de verificar su identidad al postularse.
    local en revisión y sin constancia enviada (o rechazada o vencida). Cada uno es un aviso en
    la app y un mail; entre uno y otro pasan al menos 4 días. Salen en la pasada diaria de las
    9:00, después de las confirmaciones de cuenta.
+   Si administración rechazó la constancia hace menos de 3 días no sale ninguno: el aviso
+   del rechazo ya le dijo qué hacer.
 5. **Persona sin identidad verificada: «Recordarle» a mano**, desde su ficha en
    administración, como mucho una vez cada 3 días. Aviso en la app y mail.
 6. **No hay recordatorio automático de DNI:** la app ya lo pide al postularse.

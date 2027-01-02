@@ -14,6 +14,7 @@ from app.modules.identity.infrastructure.models import UserModel
 from app.modules.verification.domain.reminders import (
     FIRST_BUSINESS_REMINDER_AFTER,
     MIN_BETWEEN_BUSINESS_REMINDERS,
+    QUIET_AFTER_BUSINESS_REJECTION,
     SECOND_BUSINESS_REMINDER_AFTER,
     DueBusinessReminder,
 )
@@ -37,6 +38,12 @@ class SqlAlchemyBusinessReminderQueue(BusinessReminderQueue):
                 (ClaimStatus.VERIFICADA.value, ClaimStatus.PENDIENTE.value)
             ),
         )
+        recien_rechazado = exists().where(
+            IdentityClaimModel.user_id == UserModel.id,
+            IdentityClaimModel.claim_type == ClaimType.NEGOCIO_VERIFICADO.value,
+            IdentityClaimModel.status == ClaimStatus.RECHAZADA.value,
+            IdentityClaimModel.decided_at > now - QUIET_AFTER_BUSINESS_REJECTION,
+        )
         primero = and_(
             UserModel.verification_reminders == 0,
             CompanyProfileModel.created_at <= now - FIRST_BUSINESS_REMINDER_AFTER,
@@ -54,6 +61,7 @@ class SqlAlchemyBusinessReminderQueue(BusinessReminderQueue):
                 UserModel.status == UserStatus.ACTIVE.value,
                 UserModel.email.not_in(self._excluded_emails),
                 ~verificado_o_en_revision,
+                ~recien_rechazado,
                 or_(primero, segundo),
             )
             .order_by(CompanyProfileModel.created_at, UserModel.id)

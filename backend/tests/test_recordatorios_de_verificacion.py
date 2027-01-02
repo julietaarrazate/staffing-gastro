@@ -27,6 +27,7 @@ from app.modules.notification.infrastructure.models import (
 from app.modules.verification.infrastructure.business_reminder_job import (
     run_daily_follow_ups,
 )
+from app.modules.verification.infrastructure.models import IdentityClaimModel
 from tests.conftest import auth_headers, confirm_email, make_admin, verificar_comercio
 from tests.test_tope_diario_de_mails import _sender, resend  # noqa: F401
 
@@ -437,3 +438,39 @@ async def test_apagado_recordarle_deja_solo_el_aviso(
     assert len(mails.sent) == antes
     assert len(await _avisos(session_factory, "apagado@rec.example.org")) == 1
     assert (await client.post(_url(user_id), headers=admin)).status_code == 409
+
+
+# --- Después de un rechazo ---
+
+
+async def test_tras_un_rechazo_de_la_constancia_hay_tres_dias_de_silencio(
+    client, session_factory, mails
+):
+    email = "rechazado@cons.example.org"
+    headers = await _comercio(client, session_factory, email, hace_dias=10)
+    resp = await client.post(
+        f"{API}/identity/me/business",
+        headers=headers,
+        json={"constancia": {"public_id": uuid4().hex, "format": "pdf"}},
+    )
+    assert resp.status_code == 200, resp.text
+    user = await _usuario(session_factory, email)
+    async with session_factory() as session:
+        await session.execute(
+            update(IdentityClaimModel)
+            .where(IdentityClaimModel.user_id == user.id)
+            .values(status="rechazada", decided_at=HOY.astimezone(UTC) - timedelta(hours=1))
+        )
+        await session.commit()
+
+    for dias in (0, 1, 2):
+        await _pasada(session_factory, mails, dias)
+    assert await _avisos(session_factory, email) == []
+    assert (await _usuario(session_factory, email)).verification_reminders == 0
+
+    await _pasada(session_factory, mails, 3)
+    assert len(await _avisos(session_factory, email)) == 1
+    # Sigue sin haber más de dos.
+    for dias in (7, 12, 30):
+        await _pasada(session_factory, mails, dias)
+    assert len(await _avisos(session_factory, email)) == 2
