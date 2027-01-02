@@ -46,6 +46,9 @@ export default function Renglon({
   "aria-label"?: string;
   "aria-haspopup"?: "dialog";
   "data-testid"?: string;
+  /** Para un renglón sin acción al que hay que poder llevar el foco. */
+  role?: "group";
+  tabIndex?: -1;
 }) {
   const clases = cn(propios.renglon, className);
   const adentro = (

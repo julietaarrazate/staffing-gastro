@@ -905,8 +905,10 @@ function NewShiftWizard({ empezarDeNuevo }: { empezarDeNuevo: () => void }) {
     boton?.scrollIntoView({ block: "center" });
     boton?.focus({ preventScroll: true });
   };
+  // Al renglón entero: el que no se toca (un local en revisión) igual recibe
+  // el foco, para que se lea por qué no se puede seguir.
   const enfocar = (id: string) => {
-    const boton = document.querySelector<HTMLElement>(`#${id} button`);
+    const boton = document.querySelector<HTMLElement>(`#${id} button, #${id} a[href], #${id} [tabindex]`);
     boton?.scrollIntoView({ block: "center" });
     boton?.focus({ preventScroll: true });
   };
@@ -1402,7 +1404,11 @@ function NewShiftWizard({ empezarDeNuevo }: { empezarDeNuevo: () => void }) {
         <Renglon id="turno-lugar" onTocar={cargarLocales} icono={iconoLugar} titulo="No pudimos cargar tus locales" detalle="Tocá para reintentar" />
       ) : (
         // Reserva el lugar para que nada salte cuando lleguen.
-        <li id="turno-lugar" className="min-h-[60px]" aria-hidden />
+        <li id="turno-lugar" className="min-h-[60px]">
+          <span tabIndex={-1} className="sr-only">
+            Estamos buscando tu local
+          </span>
+        </li>
       )
     ) : !local ? (
       <Renglon
@@ -1422,6 +1428,10 @@ function NewShiftWizard({ empezarDeNuevo }: { empezarDeNuevo: () => void }) {
         id="turno-lugar"
         aria-haspopup={locales.length > 1 ? "dialog" : undefined}
         onTocar={locales.length > 1 ? () => abrir("lugar") : undefined}
+        // Sin nada que tocar y sin poder seguir: el renglón se enfoca y se lee.
+        {...(locales.length === 1 && motivoLocal
+          ? { role: "group" as const, tabIndex: -1 as const, "aria-label": `Tu local · ${local.name}. ${motivoLocal}` }
+          : {})}
         icono={iconoLugar}
         titulo={`Tu local · ${local.name}`}
         detalle={local.address}

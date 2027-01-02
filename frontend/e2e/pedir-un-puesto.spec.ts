@@ -345,6 +345,7 @@ test("reemplazar por un duplicado que no se puede traer no borra lo que estaba a
   await page.getByRole("button", { name: "Reemplazarlo con el duplicado" }).click();
   await expect(page.getByText("Algo falló")).toBeVisible();
   await expect(renglon(page, "pago")).toContainText("$33.000");
+  await expect(page).toHaveURL(/\/shifts\/new$/);
   await page.reload();
   await expect(renglon(page, "pago")).toContainText("$33.000");
 });
@@ -369,3 +370,20 @@ test("el local por defecto no cambia solo cuando los turnos llegan después", as
   await expect(lugar).toContainText("Tu local · Chacarita");
   expect(Math.abs((await lugar.boundingBox())!.height - alto)).toBeLessThanOrEqual(2);
 });
+
+for (const [caso, opciones, dice] of [
+  ["el único local en revisión", { locales: [{ ...LOCAL, status: "en_revision" as const }], obligatorio: true }, "validando"],
+  ["sin comercio cargado", {}, "Cargá tu comercio"],
+] as const) {
+  test(`«Seguir» apagado lleva al renglón que dice por qué: ${caso}`, async ({ page }) => {
+    await preparar(page, { ...opciones, locales: "locales" in opciones ? [...opciones.locales] : [LOCAL] });
+    if (caso === "sin comercio cargado") {
+      await page.route("**/api/v1/companies/me/locations", (r) => r.fulfill(json({ detail: "no" }, 404)));
+    }
+    await page.goto("/shifts/new");
+    await armarTurno(page);
+    await page.getByRole("button", { name: "Seguir", exact: true }).click({ force: true });
+    const enfocado = page.locator("#turno-lugar :focus");
+    await expect(enfocado).toHaveAccessibleName(new RegExp(dice));
+  });
+}
