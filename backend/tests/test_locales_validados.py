@@ -6,12 +6,12 @@ turno aceptaba la dirección que le mandaran: cualquier cuenta de comercio
 podía citar a alguien en cualquier lugar.
 """
 
-from datetime import datetime, timedelta, timezone
+from datetime import UTC, datetime, timedelta, timezone
 from uuid import UUID, uuid4
 
 import pytest
 from httpx import AsyncClient
-from sqlalchemy import event
+from sqlalchemy import event, update
 from sqlalchemy.util import await_only
 
 from app.core.config import settings
@@ -25,6 +25,7 @@ from app.modules.company.domain.locations import (
 from app.modules.company.infrastructure.location_repository import (
     SqlAlchemyCompanyLocationRepository,
 )
+from app.modules.company.infrastructure.models import CompanyLocationModel
 from app.modules.company.infrastructure.repositories import SqlAlchemyCompanyProfileRepository
 from app.modules.shift.domain.exceptions import ShiftPlaceNotAllowedError
 from app.modules.shift.domain.lugar import LocalDelComercio, Lugar, resolver_lugar
@@ -384,6 +385,16 @@ async def test_la_cola_pone_primero_los_listos_y_cuenta_solo_esos(
         client, session_factory, "esperando_2@staffya.com", verificado=False, **OTRO_LADO
     )
     admin = await make_admin(client, session_factory, "admin_orden@staffya.com")
+    # La cola ordena por `updated_at` y SQLite lo guarda en segundos enteros:
+    # se fijan, para que el orden esperado no dependa del azar.
+    async with session_factory() as session:
+        for minuto, barrio in enumerate(("Palermo", "Chacarita", "San Telmo")):
+            await session.execute(
+                update(CompanyLocationModel)
+                .where(CompanyLocationModel.city == barrio)
+                .values(updated_at=datetime(2026, 12, 30, 12, minuto, tzinfo=UTC))
+            )
+        await session.commit()
 
     cola = (await client.get(f"{API}/admin/locations/pending", headers=admin)).json()
     assert [(i["city"], i["business_verified"]) for i in cola["items"]] == [
