@@ -142,6 +142,8 @@ def _to_entity(model: UserModel) -> User:
         confirmation_failed_attempts=model.confirmation_failed_attempts,
         email_version=model.email_version,
         is_test_account=model.is_test_account,
+        verification_reminders=model.verification_reminders,
+        verification_reminded_at=model.verification_reminded_at,
         created_at=model.created_at,
         updated_at=model.updated_at,
     )
@@ -417,6 +419,41 @@ class SqlAlchemyUserRepository(UserRepository):
         )
         await self._session.commit()
         user.confirmation_reminders = max(user.confirmation_reminders, number)
+
+    async def claim_automatic_verification_reminder(
+        self, user_id: UUID, *, number: int, when: datetime
+    ) -> bool:
+        result = await self._session.execute(
+            update(UserModel)
+            .where(UserModel.id == user_id)
+            .where(UserModel.verification_reminders == number - 1)
+            .values(verification_reminders=number, verification_reminded_at=when)
+            .execution_options(synchronize_session=False)
+        )
+        await self._session.commit()
+        return (result.rowcount or 0) == 1
+
+    async def claim_manual_verification_reminder(
+        self, user_id: UUID, *, when: datetime, not_since: datetime
+    ) -> bool:
+        # El `WHERE` es el que decide: dos toques a la vez no pasan los dos.
+        result = await self._session.execute(
+            update(UserModel)
+            .where(UserModel.id == user_id)
+            .where(
+                or_(
+                    UserModel.verification_reminded_at.is_(None),
+                    UserModel.verification_reminded_at <= not_since,
+                )
+            )
+            .values(
+                verification_reminders=UserModel.verification_reminders + 1,
+                verification_reminded_at=when,
+            )
+            .execution_options(synchronize_session=False)
+        )
+        await self._session.commit()
+        return (result.rowcount or 0) == 1
 
     async def mark_confirmation_attempt_failed(self, user: User, when: datetime) -> None:
         await self._session.execute(

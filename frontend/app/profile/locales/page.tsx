@@ -5,12 +5,14 @@
 // dirección, queda en revisión hasta que lo valida el equipo.
 
 import { useCallback, useEffect, useRef, useState } from "react";
+import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { api } from "@/lib/api";
 import { getErrorMessage, isNotFound } from "@/lib/errors";
 import { useRequireAuth } from "@/lib/use-require-auth";
 import { useEsCompu } from "@/lib/use-es-compu";
-import { cuentaPorEstado, ESTADOS, type Local } from "@/lib/locales";
+import { cuentaPorEstado, ESTADOS, loQueFaltaDeLaConstancia, type Local } from "@/lib/locales";
+import { businessClaim, type IdentitySummary } from "@/lib/identity";
 import HojaLocal from "@/components/company/HojaLocal";
 import { Pastilla } from "@/components/admin/PiezasPersonas";
 import { SubpaginaSuave } from "@/components/profile/ProfileParts";
@@ -58,6 +60,9 @@ export default function TusLocalesPage() {
     vez: 0,
     abierta: false,
   });
+  // El estado de la constancia, como lo lee la tarjeta del perfil. Sin
+  // saberlo (todavía, o no cargó) no se dice que falte nada.
+  const [identidad, setIdentidad] = useState<IdentitySummary | null>(null);
   const pedido = useRef(0);
 
   const cargar = useCallback(() => {
@@ -84,6 +89,15 @@ export default function TusLocalesPage() {
   useEffect(() => {
     cargar();
   }, [cargar]);
+
+  useEffect(() => {
+    if (!token) return;
+    api
+      .get<IdentitySummary>("/identity/me", token)
+      .then((d) => setIdentidad(Array.isArray(d?.claims) ? d : null))
+      .catch(() => {});
+  }, [token]);
+  const falta = identidad ? loQueFaltaDeLaConstancia(businessClaim(identidad)?.status) : null;
 
   const abrir = (local: Local | null) => {
     setAviso(null);
@@ -152,6 +166,19 @@ export default function TusLocalesPage() {
                   }
                   titulo={local.name}
                   detalle={local.address}
+                  debajo={
+                    local.status === "en_revision" &&
+                    falta && (
+                      <Link
+                        href="/profile#verificacion"
+                        data-testid="falta-constancia"
+                        className="flex min-h-11 items-center gap-1 pb-1 text-sm font-semibold text-ink underline underline-offset-2"
+                      >
+                        {falta}
+                        <ChevronRightIcon size={16} aria-hidden className="shrink-0" />
+                      </Link>
+                    )
+                  }
                   derecha={
                     <span className="flex items-center gap-1.5">
                       <Pastilla tono={ESTADOS[local.status].tono}>{ESTADOS[local.status].rotulo}</Pastilla>

@@ -127,6 +127,8 @@ class SqlAlchemyAccountCloser(AccountCloser):
                 confirmation_reminders=0,
                 confirmation_failed_attempts=0,
                 confirmation_last_attempt_at=None,
+                verification_reminders=0,
+                verification_reminded_at=None,
             )
             .execution_options(synchronize_session=False)
         )

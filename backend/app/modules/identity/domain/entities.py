@@ -61,6 +61,10 @@ class User:
     # confirma si es la de ahora: el que salió a la dirección equivocada no
     # confirma la corregida.
     email_version: int = 0
+    # Recordatorios de verificación (ADR-0065) ya mandados a esta cuenta y
+    # cuándo fue el último (UTC). Los escribe el repositorio.
+    verification_reminders: int = 0
+    verification_reminded_at: datetime | None = None
     # Cuenta de prueba (ADR-0049): la pone o la saca sólo la admin. Una
     # cuenta de prueba vive en el «arenero»: sólo se cruza con otras de
     # prueba y queda fuera de los números (`domain/cuentas_de_prueba.py`).

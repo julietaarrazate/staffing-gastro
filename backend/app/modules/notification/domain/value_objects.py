@@ -115,6 +115,9 @@ class NotificationType(str, Enum):
     # o constancia de AFIP del comercio). Antes la decisión no le llegaba a
     # nadie: la persona se enteraba sólo si volvía a mirar su perfil.
     VERIFICATION_DECIDED = "verification_decided"
+    # ADR-0065: «subí tu constancia» al comercio y «verificá tu identidad» a
+    # quien trabaja. Cada aviso trae su `link`.
+    VERIFICATION_REMINDER = "verification_reminder"
     # Cobro mensual del comercio (ADR-0022): pago acreditado, aviso de
     # vencimiento (3 días antes y el día que vence), plan vencido y
     # arrepentimiento con reembolso.
@@ -206,6 +209,7 @@ _DEEP_LINKS: dict[NotificationType, str] = {
     NotificationType.REVIEW_RECEIVED: "/profile",
     NotificationType.SUPPORT_REPLY: "/support",
     NotificationType.VERIFICATION_DECIDED: "/profile",
+    NotificationType.VERIFICATION_REMINDER: "/profile",
     # Comercio: todo lo del cobro mensual abre "Mi plan".
     NotificationType.SUBSCRIPTION_PAID: "/subscription",
     NotificationType.SUBSCRIPTION_EXPIRING: "/subscription",

@@ -515,6 +515,17 @@ listados más abajo.
   prenderla sin validar antes los locales que ya existen: nadie podría publicar.
   Lo ya publicado no cambia cuando cambia el local. El evento en otro lugar
   todavía no tiene revisión previa (parte C del ADR).
+  **No se valida el local de un negocio sin verificar** (409; rechazar sí se
+  puede): en la cola van aparte, en «Esperan la constancia», y «Tus locales» le
+  dice al comercio qué falta.
+- **Recordatorios de verificación** ([ADR-0065](../adr/ADR-0065-recordatorios-de-verificacion.md)):
+  el comercio con el perfil creado y sin negocio verificado ni constancia en
+  revisión recibe un aviso a los 3 y a los 7 días (no en los 3 días que siguen a
+  un rechazo) y, cuando se prendan los mails
+  (`VERIFICATION_REMINDER_EMAILS_ENABLED`, apagado), un mail dentro del tope
+  diario. Las cuentas de invitado y de prueba quedan afuera. A quien trabaja sin identidad
+  verificada se le recuerda sólo a mano («Recordarle» en su ficha, como mucho
+  una vez cada 3 días).
 - **Documentos de identidad privados y borrados al decidir** (ADR-0021): DNI,
   selfie y constancia suben a Cloudinary como `authenticated` (desde el
   2026-11-19; antes `private`, que dejaba ver sin firma las versiones

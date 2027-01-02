@@ -11,7 +11,7 @@ const pendiente = (id: string, name: string, address: string, extra: Record<stri
   company_id: `c-${id}`,
   company_user_id: `u-${id}`,
   company_name: "La Esquina",
-  business_verified: false,
+  business_verified: true,
   company_validated_locations: 0,
   name,
   address,
@@ -44,7 +44,7 @@ async function preparar(page: Page, colaInicial?: Pendiente[]): Promise<Servidor
   const servidor: Servidor = {
     cola: colaInicial ?? [
       pendiente("a", "Colegiales", "Conde 1002"),
-      pendiente("b", "Palermo", "Thames 1810", { business_verified: true, company_validated_locations: 2, is_main: false }),
+      pendiente("b", "Palermo", "Thames 1810", { company_validated_locations: 2, is_main: false }),
     ],
     mandado: [],
     demoraDeLaCola: 0,
@@ -65,10 +65,15 @@ async function preparar(page: Page, colaInicial?: Pendiente[]): Promise<Servidor
   await page.route("**/api/v1/admin/locations/**", async (r) => {
     const req = r.request();
     const ruta = new URL(req.url()).pathname.replace(/^.*\/api\/v1/, "");
-    if (ruta === "/admin/locations/pending/summary") return r.fulfill(json({ total: servidor.cola.length }));
+    // Como el servidor: primero los listos, y el número cuenta sólo esos. Se
+    // mira la cola al contestar, no al llegar el pedido.
+    const listos = () => servidor.cola.filter((l) => l.business_verified);
+    const cuentas = () => ({ total: listos().length, waiting_verification: servidor.cola.length - listos().length });
+    if (ruta === "/admin/locations/pending/summary") return r.fulfill(json(cuentas()));
     if (req.method() === "GET") {
       if (servidor.demoraDeLaCola) await new Promise((listo) => setTimeout(listo, servidor.demoraDeLaCola));
-      return r.fulfill(json({ total: servidor.cola.length, items: servidor.cola }));
+      const items = [...listos(), ...servidor.cola.filter((l) => !l.business_verified)];
+      return r.fulfill(json({ ...cuentas(), items }));
     }
     servidor.mandado.push({ ruta, cuerpo: req.postDataJSON() });
     if (servidor.proximaEscritura) {
@@ -101,7 +106,7 @@ test("muestra lo que hay para decidir y valida sobre lo que se vio", async ({ pa
   await expect(page.getByText("2 locales esperan")).toBeVisible();
   await expect(abierto(page)).toContainText("La Esquina · Colegiales");
   await expect(abierto(page)).toContainText("Local principal");
-  await expect(abierto(page)).toContainText("Negocio sin verificar");
+  await expect(abierto(page)).toContainText("Negocio verificado");
   await expect(abierto(page)).toContainText("Es su primer local");
   await expect(abierto(page).getByRole("link", { name: "Ver la ficha del comercio" })).toHaveAttribute("href", "/admin/personas/u-a");
   const mapa = abierto(page).getByRole("link", { name: "Buscar en el mapa" });
@@ -285,4 +290,79 @@ test("el menú muestra cuántos esperan; con un servidor de antes no se rompe na
   await page.route("**/api/v1/admin/locations/pending/summary", (r) => r.fulfill(json({ detail: "Not Found" }, 404)));
   await page.reload();
   await expect(menu.getByRole("link", { name: "Locales", exact: true })).toBeVisible();
+});
+
+// --- Los que esperan la constancia ---
+
+const unoYDos = () => [
+  pendiente("a", "Colegiales", "Conde 1002"),
+  pendiente("w1", "Palermo", "Thames 1810", { business_verified: false, company_name: "Bar Uno" }),
+  pendiente("w2", "Chacarita", "Av. Corrientes 6271", { business_verified: false, company_name: "Bar Dos" }),
+];
+const filaDeEspera = (page: Page) => page.getByRole("button", { name: "Esperan la constancia · 2" });
+const esperando = (page: Page) => page.getByTestId("local-esperando");
+
+test("los que esperan la constancia van aparte, cerrados y sin «Validar»", async ({ page }) => {
+  const { mandado } = await preparar(page, unoYDos());
+  await page.goto("/admin/locales");
+
+  await expect(page.getByText("1 local espera", { exact: true })).toBeVisible();
+  await expect(page.getByText("2 esperan la constancia", { exact: true })).toBeVisible();
+  await expect(abierto(page)).toContainText("La Esquina · Colegiales");
+  await expect(page.getByTestId("local-cerrado")).toHaveCount(0);
+  await expect(filaDeEspera(page)).toHaveAttribute("aria-expanded", "false");
+  await expect(esperando(page)).toHaveCount(0);
+
+  await filaDeEspera(page).click();
+  await expect(filaDeEspera(page)).toHaveAttribute("aria-expanded", "true");
+  await expect(esperando(page)).toHaveCount(2);
+  const uno = esperando(page).first();
+  await expect(uno).toContainText("Bar Uno · Palermo");
+  await expect(uno).toContainText("Thames 1810, Palermo, CABA");
+  await expect(uno).toContainText("Negocio sin verificar");
+  await expect(uno).toContainText("Espera desde el 30/12");
+  await expect(uno.getByRole("link", { name: "Ver la ficha del comercio" })).toHaveAttribute("href", "/admin/personas/u-w1");
+  await expect(uno.getByRole("button")).toHaveText(["Rechazar"]);
+  // El único «Validar» es el del listo.
+  await expect(page.getByRole("button", { name: "Validar", exact: true })).toHaveCount(1);
+
+  await uno.getByRole("button", { name: "Rechazar" }).click();
+  const hoja = page.getByRole("dialog", { name: "¿Por qué no se valida?" });
+  await hoja.getByRole("button", { name: "La dirección está incompleta" }).click();
+  await hoja.getByRole("button", { name: "Rechazar local" }).click();
+  await expect(hoja).toBeHidden();
+  await expect(page.getByRole("button", { name: "Esperan la constancia · 1" })).toBeVisible();
+  await expect(abierto(page)).toContainText("La Esquina · Colegiales");
+  await expect(page.getByText("1 local espera", { exact: true })).toBeVisible();
+  expect(mandado.map((m) => m.ruta)).toEqual(["/admin/locations/w1/reject"]);
+});
+
+test("sólo con esperando: «Nada para validar» y ningún «Validar»", async ({ page }) => {
+  await preparar(page, unoYDos().slice(1));
+  await page.goto("/admin/locales");
+
+  await expect(page.getByText("Nada para validar")).toBeVisible();
+  await expect(page.getByText("2 esperan la constancia", { exact: true })).toBeVisible();
+  await expect(abierto(page)).toHaveCount(0);
+  await expect(page.getByText("No hay locales para validar")).toHaveCount(0);
+  await filaDeEspera(page).click();
+  await expect(page.getByRole("button", { name: "Validar", exact: true })).toHaveCount(0);
+});
+
+test("409 porque el negocio no está verificado: el motivo se lee junto a su botón", async ({ page }) => {
+  const servidor = await preparar(page, tres());
+  await page.goto("/admin/locales");
+  await expect(abierto(page)).toContainText("Conde 1002");
+
+  // La pantalla quedó vieja: ese negocio ya no figura verificado.
+  servidor.cola = servidor.cola.map((l) => (l.id === "a" ? { ...l, business_verified: false } : l));
+  const motivo = "Este negocio todavía no está verificado. Falta su constancia.";
+  servidor.proximaEscritura = json({ detail: motivo }, 409);
+  await abierto(page).getByRole("button", { name: "Validar" }).click();
+
+  await expect(esperando(page)).toHaveCount(1);
+  await expect(esperando(page).getByRole("alert")).toHaveText(motivo);
+  await expect(page.getByText(motivo)).toHaveCount(1);
+  await expect(abierto(page)).toContainText("La Esquina · Palermo");
+  await expect(page.getByText(YA_NO_ESPERA)).toHaveCount(0);
 });

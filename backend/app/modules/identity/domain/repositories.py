@@ -150,6 +150,21 @@ class UserRepository(ABC):
         2 = el de los 7). Nunca baja la cuenta. Deja `user` al día."""
 
     @abstractmethod
+    async def claim_automatic_verification_reminder(
+        self, user_id: UUID, *, number: int, when: datetime
+    ) -> bool:
+        """Anota el recordatorio de verificación `number` (1 o 2) sólo si la
+        cuenta tiene exactamente el anterior. Devuelve si lo anotó: quien no
+        lo anotó no manda nada."""
+
+    @abstractmethod
+    async def claim_manual_verification_reminder(
+        self, user_id: UUID, *, when: datetime, not_since: datetime
+    ) -> bool:
+        """Anota un recordatorio pedido a mano sólo si el último fue hasta
+        `not_since` (o no hubo ninguno). Devuelve si lo anotó."""
+
+    @abstractmethod
     async def mark_confirmation_attempt_failed(self, user: User, when: datetime) -> None:
         """Anota que la pasada diaria intentó mandarle la confirmación a esta
         cuenta, había cupo y el proveedor no la aceptó: suma un fallo y deja

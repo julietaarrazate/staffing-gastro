@@ -73,6 +73,13 @@ export default function BusinessVerificationCard({
     void load();
   }, [load]);
 
+  // Quien llega por «Falta subir tu constancia» (o por el recordatorio) cae
+  // sobre esta tarjeta, que está más abajo en el perfil.
+  useEffect(() => {
+    if (loading || window.location.hash !== "#verificacion") return;
+    document.getElementById("verificacion")?.scrollIntoView({ block: "center" });
+  }, [loading]);
+
   useEffect(() => {
     if (!summary) return;
     onVerifiedChange?.(businessClaim(summary)?.status === "verificada");
@@ -129,7 +136,7 @@ export default function BusinessVerificationCard({
   // En la compu, cada estado va dentro de la tarjeta.
   const envolver = (hijos: React.ReactNode) =>
     enTarjeta ? (
-      <section aria-label="Verificación del comercio" className="tarjeta-compu">
+      <section id="verificacion" aria-label="Verificación del comercio" className="tarjeta-compu">
         {hijos}
       </section>
     ) : (
