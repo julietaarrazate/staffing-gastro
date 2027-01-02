@@ -1099,6 +1099,12 @@ function NewShiftWizard({ empezarDeNuevo }: { empezarDeNuevo: () => void }) {
 
   async function publish() {
     if (!token || position === null) return;
+    // Una respuesta lenta pudo cambiar el chequeo con la confirmación abierta:
+    // se vuelve a mirar antes de publicar.
+    if (chequeo && !puedePublicar) {
+      setConfirmando(false);
+      return;
+    }
     if (!local) {
       setConfirmando(false);
       go(0);

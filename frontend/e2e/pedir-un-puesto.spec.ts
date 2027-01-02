@@ -463,3 +463,40 @@ for (const eleccion of ["Dejar", "Cambiar a"] as const) {
     }
   });
 }
+
+test("una respuesta tardía con un conflicto no se publica desde la confirmación abierta", async ({ page }) => {
+  const creados = await preparar(page);
+  const base = { start_at: isoEnDias(10, "20:00"), end_at: isoEnDias(11, "02:00"), missing: [] };
+  let soltar = () => {};
+  const compuerta = new Promise<void>((ok) => (soltar = ok));
+  let vez = 0;
+  await page.route("**/api/v1/shifts/parse-text", async (r) => {
+    vez += 1;
+    if (vez === 1) return r.fulfill(json(sinHora(base)));
+    await compuerta;
+    return r.fulfill(json(sinHora({ ...base, pay_amount: "90000" })));
+  });
+  await page.goto("/shifts/new");
+  await ponerPago(page, "45000");
+  await contarlo(page, "un mozo, 45000");
+  await expect(page.getByTestId("pre-chequeo")).toBeVisible();
+
+  // Otro texto desde «El turno»; se cierra la hoja mientras la IA piensa.
+  await page.getByRole("button", { name: "Atrás" }).click();
+  const pedido = page.waitForRequest("**/api/v1/shifts/parse-text");
+  await contarlo(page, "un mozo, 90000");
+  await pedido;
+  await page.keyboard.press("Escape");
+  await seguir(page);
+  await page.getByRole("switch", { name: "Está todo bien" }).click();
+  await page.getByRole("button", { name: "Publicar turno" }).click();
+  await expect(page.getByRole("button", { name: "Sí, publicar" })).toBeVisible();
+
+  soltar();
+  await expect(page.getByRole("group", { name: "Pago: a resolver" })).toBeAttached();
+  await page.getByRole("button", { name: "Sí, publicar" }).click();
+  await expect(page.getByRole("dialog")).toHaveCount(0);
+  await page.waitForTimeout(500);
+  expect(creados).toHaveLength(0);
+  await expect(page.getByTestId("motivo-publicar")).toContainText("A resolver");
+});
