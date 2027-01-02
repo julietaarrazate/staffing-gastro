@@ -1049,7 +1049,7 @@ function NewShiftWizard({ empezarDeNuevo }: { empezarDeNuevo: () => void }) {
       endAt: cuando.sale,
       payAmount,
     }[campo];
-    r.valor = enPalabras(campo, actual);
+    r.valor = mayuscula(enPalabras(campo, actual));
     r.resolver = {
       dejar: { texto: `Dejar ${enPalabras(campo, actual)}`, onElegir: () => quedarse(campo) },
       cambiar: { texto: `Cambiar a ${enPalabras(campo, nuevo)}`, onElegir: () => cambiarPor(conflicto) },
