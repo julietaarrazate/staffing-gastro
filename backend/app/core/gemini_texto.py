@@ -163,17 +163,25 @@ def _hora_de(match: re.Match, desde: int, t: str) -> HoraDicha | None:
 # quince días», «sábado 9»), no se calcula y el chequeo pide el día. Acá un
 # falso positivo sólo hace preguntar, por eso es generoso. No toca `_leer_dia`:
 # con hora, el día se corrige igual que siempre.
+_UN_DIA = "(?:" + "|".join(_DIAS_NORMALIZADOS) + ")"
+# Un día del mes escrito con letras («viernes quince»).
+_EN_LETRAS = (
+    "(?:dos|tres|cuatro|cinco|seis|siete|ocho|nueve|diez|once|doce|trece|catorce|quince|"
+    "dieci[a-z]+|veint[a-z]+|treinta(?: y uno)?)"
+)
 _FECHA_O_CALIFICADOR = re.compile(
-    r"\bde (?:enero|febrero|marzo|abril|mayo|junio|julio|agosto|sep?tiembre|setiembre|"
+    r"\b(?:enero|febrero|marzo|abril|mayo|junio|julio|agosto|sep?tiembre|setiembre|"
     r"octubre|noviembre|diciembre)\b"
-    r"|\bque viene\b|\bdentro de\b|\b(?:otra|proxima) semana\b|\bsemana (?:proxima|siguiente)\b"
-    r"|\ben (?:\d+|un|una|dos|tres|cuatro|cinco|seis|siete|ocho|diez|quince|veinte) "
+    r"|\bque viene\b|\bdentro de\b|\bde aca a\b|\bentrante\b|\b(?:sub)?siguiente\b"
+    r"|\b(?:otra|proxima) semana\b|\bsemana proxima\b|\botro " + _UN_DIA + r"\b"
+    r"|\bdia (?:\d|" + _EN_LETRAS + r"\b)|\ben (?:8|15|ocho|quince)\b"
+    r"|\ben (?:\d+|un|una|dos|tres|cuatro|cinco|seis|siete|diez|veinte) "
     r"(?:dias?|semanas?|mes(?:es)?)\b"
 )
 # «sábado 9» es una fecha. No lo es si el número es una cantidad («2 mozos»),
 # una hora («21 hs», «20 a 02», «9 de la noche»), una duración o plata.
 _DIA_Y_NUMERO = re.compile(
-    r"\b(?:" + "|".join(_DIAS_NORMALIZADOS) + r")[\s,]+(?:primero\b|\d{1,2}(?!\d)[°º]?"
+    r"\b" + _UN_DIA + r"[\s,(:\-]+(?:primero\b|(?:\d{1,2}(?!\d)[°º]?|" + _EN_LETRAS + r"\b)"
     r"(?!\s*(?:hs?|horas?|am|pm|mil|lucas)\b|[:.]\d|\s+(?:a|hasta)\s+\d|\s+hasta\b"
     r"|\s+(?:de|a) la (?:manana|tarde|noche|madrugada)\b|\s+y (?:media|cuarto)\b|\s+en punto\b"
     r"|(?:\s+(?:o|y) \d+)?\s+(?:moz|camarer|bartender|barman|barista|bacher|cociner|cajer|runner|"
