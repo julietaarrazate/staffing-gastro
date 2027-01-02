@@ -61,15 +61,37 @@
   transform: scale(0.96);
 }
 
-/* El pago, enorme: se cambia con − y + o tocando el número. */
+/* El pago, enorme: se cambia con − y + o tocando el número. El tamaño sale del
+ * ancho que tiene y de cuántas cifras son, para que un importe largo entre. */
+.filaPago {
+  container-type: inline-size;
+}
+.filaPago > div {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+}
+.cajaMonto {
+  min-width: 0;
+  flex: 1;
+  container-type: inline-size;
+}
+/* Con la letra grande el número va arriba, a todo el ancho, y − y + abajo. */
+@container (max-width: 17rem) {
+  .cajaMonto {
+    order: -1;
+    flex-basis: 100%;
+  }
+}
 .monto {
   display: flex;
   min-width: 0;
-  flex: 1;
   align-items: baseline;
   justify-content: center;
   gap: 4px;
-  font-size: clamp(2rem, 11vw, 3rem);
+  font-size: min(clamp(2rem, 11vw, 3rem), 100cqi / (var(--largo) * 0.62 + 1));
   font-weight: 800;
   letter-spacing: -0.03em;
 }
@@ -80,7 +102,7 @@
   max-width: 7.5em;
   min-height: 56px;
   background: none;
-  font-size: clamp(2rem, 11vw, 3rem);
+  font-size: inherit;
   font-weight: inherit;
   letter-spacing: inherit;
   font-variant-numeric: tabular-nums;

@@ -4,12 +4,13 @@
 // horario usa `Horas` tal cual y va en la pantalla.
 
 import Link from "next/link";
-import { useId, useState } from "react";
+import { useId, useState, type CSSProperties } from "react";
 import estilos from "./pedir.module.css";
 import { Pastilla } from "@/components/admin/PiezasPersonas";
 import { BotonPaso, Button, CuadroMas, CuadroOficio, HojaDeCarga, PesosInput, Renglon, Renglones } from "@/components/ui";
 import { ChevronRightIcon } from "@/components/icons";
 import { cn } from "@/lib/cn";
+import { formatearPesos } from "@/lib/pesos";
 import { formatArs } from "@/lib/format";
 import { ESTADOS, type Local } from "@/lib/locales";
 import { NOMBRE_DEL_SECTOR, PUESTOS_A_LA_VISTA, puestosDelSector, SECTORES } from "@/lib/pedir-turno";
@@ -115,21 +116,29 @@ export function HojaPago({
   const porHora = minutos && monto > 0 ? Math.round(monto / (minutos / 60)) : null;
   return (
     <HojaDeCarga abierta={abierta} onCerrar={onCerrar} titulo="Pago por el turno" onGuardar={onCerrar} pie={LISTO}>
-      <div className="flex items-center gap-2">
+      <div className={estilos.filaPago}>
+        <div>
         <BotonPaso signo="menos" aria-label="Bajar el pago" aria-disabled={monto <= 0} onClick={() => monto > 0 && correr(-PASO_DEL_PAGO)} />
-        <label htmlFor={id} className={cn(estilos.monto, "foco-contenedor rounded-[var(--radius-input)]")}>
-          <span aria-hidden="true">$</span>
-          <PesosInput
-            key={vez}
-            id={id}
-            aria-label="Pago por la jornada, en pesos"
-            value={pago}
-            onChange={onPago}
-            placeholder="48.000"
-            focoContenedor
-          />
-        </label>
+        <div className={estilos.cajaMonto}>
+          <label
+            htmlFor={id}
+            className={cn(estilos.monto, "foco-contenedor rounded-[var(--radius-input)]")}
+            style={{ "--largo": Math.max(6, formatearPesos(pago).length) } as CSSProperties}
+          >
+            <span aria-hidden="true">$</span>
+            <PesosInput
+              key={vez}
+              id={id}
+              aria-label="Pago por la jornada, en pesos"
+              value={pago}
+              onChange={onPago}
+              placeholder="48.000"
+              focoContenedor
+            />
+          </label>
+        </div>
         <BotonPaso signo="mas" aria-label="Subir el pago" onClick={() => correr(PASO_DEL_PAGO)} />
+        </div>
       </div>
       <div className="text-center text-sm text-ink-soft" data-testid="pago-detalle">
         {porHora !== null && minutos !== null && (

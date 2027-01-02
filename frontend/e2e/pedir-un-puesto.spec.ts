@@ -219,6 +219,28 @@ test("el pago se corre con − y + y dice cuánto es por hora y cuánto pagó la
   await expect(caja.getByTestId("pago-detalle")).toContainText("La última vez pagaste $70.000");
 });
 
+test("el número del pago se ve tan grande como el «$» y un importe de siete cifras entra, también con la letra grande", async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await preparar(page);
+  await page.goto("/shifts/new");
+  await renglon(page, "pago").getByRole("button").click();
+  const campo = hoja(page, "Pago por el turno").getByLabel("Pago por la jornada, en pesos");
+  await campo.fill("1250000");
+  await campo.blur();
+  await expect(campo).toHaveValue("1.250.000");
+  for (const raiz of ["", "200%"]) {
+    await page.evaluate((r) => (document.documentElement.style.fontSize = r), raiz);
+    const m = await campo.evaluate((i: HTMLInputElement) => ({
+      numero: parseFloat(getComputedStyle(i).fontSize),
+      pesos: parseFloat(getComputedStyle(i.previousElementSibling!).fontSize),
+      cortado: i.scrollWidth - i.clientWidth,
+    }));
+    expect(m.numero, raiz).toBeGreaterThanOrEqual(m.pesos);
+    expect(m.numero, raiz).toBeGreaterThanOrEqual(32);
+    expect(m.cortado, raiz).toBeLessThanOrEqual(0);
+  }
+});
+
 test.describe("«Duplicar» con un turno a medio cargar", () => {
   async function conBorrador(page: Page) {
     await preparar(page);
