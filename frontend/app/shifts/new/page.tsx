@@ -667,13 +667,17 @@ function NewShiftWizard({ empezarDeNuevo }: { empezarDeNuevo: () => void }) {
       // Un conflicto de antes sigue si este texto no vuelve a hablar del dato.
       const dichos = { position: parsed.position, dia: diaDicho, startAt: de.entra, endAt: de.sale, payAmount: parsed.pay_amount };
       const pendientes = (antes?.conflictos ?? []).filter((c) => !dichos[c.campo]);
+      // Si este texto no habla del día y sigue el que puso el anterior (la
+      // persona no lo tocó), la nota que lo cuenta se queda.
+      const notaAnterior =
+        !diaDicho && libre("dia") ? antes?.supuestos.filter((s) => s.startsWith(NOTA_DEL_DIA)) ?? [] : [];
       return {
         urgenteDe: urgenteDelTexto
           ? { dia: urgenteDelTexto, antes: antes?.urgenteDe?.antes ?? actual.valores.urgent }
           : libre("urgent")
             ? null
             : antes?.urgenteDe,
-        supuestos: [...sueltos, ...heredados],
+        supuestos: [...sueltos, ...heredados, ...notaAnterior],
         aviso: parsed.aviso ?? null,
         conflictos: [...pendientes, ...conflictos],
       };

@@ -601,3 +601,28 @@ test("con la confirmación abierta y un horario que dejó de valer, «Sí, publi
   await expect(hoja(page, "Horario")).toBeVisible();
   expect(creados).toHaveLength(0);
 });
+
+test("la nota del día sigue si el texto siguiente no habla del día, y se va al cambiarlo a mano", async ({ page }) => {
+  await preparar(page);
+  const dia = enDias(12).slice(0, 10);
+  let vez = 0;
+  await page.route("**/api/v1/shifts/parse-text", (r) => {
+    vez += 1;
+    return r.fulfill(json(vez === 1 ? sinHora({ dia_nombrado: dia, pay_amount: null }) : sinHora({ position: null, pay_amount: "50000" })));
+  });
+  const nota = page.getByText(new RegExp(`Entendí que es el \\S+ ${Number(dia.slice(8))}`));
+  await page.goto("/shifts/new");
+  await contarlo(page, "un mozo el viernes");
+  await expect(page.getByRole("dialog")).toHaveCount(0);
+  await contarlo(page, "pago 50000");
+  await expect(page.getByRole("dialog")).toHaveCount(0);
+  await ponerHoras(page, "20:00", "02:00");
+  await seguir(page);
+  await expect(page.getByTestId("pre-chequeo")).toContainText("$50.000");
+  await expect(nota).toBeVisible();
+  await page.getByRole("button", { name: "Atrás" }).click();
+  await elegirDia(page, enDias(14).slice(0, 10));
+  await seguir(page);
+  await expect(page.getByTestId("pre-chequeo")).toBeVisible();
+  await expect(page.getByText(/Entendí que es el/)).toHaveCount(0);
+});
