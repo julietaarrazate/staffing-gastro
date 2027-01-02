@@ -571,3 +571,33 @@ test("un día puesto sin hora se dice en el chequeo, en el renglón del día", a
   await expect(renglonDia).toContainText(new RegExp(`Entendí que es el \\S+ ${Number(dia.slice(8))}`));
   await expect(renglonDia.getByRole("button", { name: "Editar día" })).toBeVisible();
 });
+
+test("con la confirmación abierta y un horario que dejó de valer, «Sí, publicar» lleva a corregirlo", async ({ page }) => {
+  const creados = await preparar(page);
+  let soltar = () => {};
+  const compuerta = new Promise<void>((ok) => (soltar = ok));
+  let vez = 0;
+  await page.route("**/api/v1/shifts/parse-text", async (r) => {
+    vez += 1;
+    if (vez === 1) return r.fulfill(json(sinHora({ start_at: isoEnDias(10, "20:00"), end_at: isoEnDias(11, "02:00"), missing: [] })));
+    await compuerta;
+    return r.fulfill(json(sinHora({ start_at: isoEnDias(-3, "20:00"), end_at: isoEnDias(-2, "02:00"), missing: [] })));
+  });
+  await page.goto("/shifts/new");
+  await contarlo(page, "un mozo, 45000");
+  await expect(page.getByTestId("pre-chequeo")).toBeVisible();
+  await page.getByRole("button", { name: "Atrás" }).click();
+  const pedido = page.waitForRequest("**/api/v1/shifts/parse-text");
+  await contarlo(page, "otra vez");
+  await pedido;
+  await page.keyboard.press("Escape");
+  await seguir(page);
+  await page.getByRole("switch", { name: "Está todo bien" }).click();
+  await page.getByRole("button", { name: "Publicar turno" }).click();
+  await expect(page.getByRole("button", { name: "Sí, publicar" })).toBeVisible();
+  soltar();
+  await expect(page.getByTestId("pre-chequeo-faltan")).toBeAttached();
+  await page.getByRole("button", { name: "Sí, publicar" }).click();
+  await expect(hoja(page, "Horario")).toBeVisible();
+  expect(creados).toHaveLength(0);
+});
