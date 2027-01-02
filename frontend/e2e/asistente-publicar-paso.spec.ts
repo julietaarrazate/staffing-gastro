@@ -208,11 +208,15 @@ test.describe("«Describí el turno» con una IA lenta", () => {
     const soltar = await conIALenta(page);
     await elegirPuesto(page, "Cocinero/a");
     soltar();
-    await expect(page.getByText(/Completamos lo que no habías cargado/)).toBeVisible();
+    // El texto dice otra cosa en algo ya tocado: se avisa y se elige después.
+    await expect(page.getByText(/Tu texto dice otra cosa/)).toBeVisible();
     await expect(page.locator("#turno-puesto")).toContainText("Cocinero/a");
     await expect(page.locator("#turno-puesto")).not.toContainText("Mozo/a");
     await expect(page.locator("#turno-pago")).toContainText("$45.000");
     await expect(page.locator("#turno-horario")).toContainText("20:00 → 02:00");
+    await seguir(page);
+    await expect(page.getByRole("group", { name: "Puesto: a resolver" })).toBeVisible();
+    await expect(page.getByRole("button", { name: "Publicar turno" })).toBeDisabled();
   });
 
   test("no pisa el día ni las horas que la persona ya puso", async ({ page }) => {
@@ -221,7 +225,8 @@ test.describe("«Describí el turno» con una IA lenta", () => {
     await ponerHoras(page, "18:00", "22:00");
     const dia = await renglonDelDia(page).innerText();
     soltar();
-    await expect(page.getByText(/Completamos lo que no habías cargado/)).toBeVisible();
+    // El texto dice otra cosa en algo ya tocado: se avisa y se elige después.
+    await expect(page.getByText(/Tu texto dice otra cosa/)).toBeVisible();
     await expect(page.locator("#turno-horario")).toContainText("18:00 → 22:00");
     await expect(renglonDelDia(page)).toHaveText(dia, { useInnerText: true });
   });
