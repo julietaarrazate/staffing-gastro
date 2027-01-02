@@ -54,14 +54,16 @@ test("en /shifts los estados se diferencian por color de marca y los cancelados 
   await mockEmployerShifts(page);
 
   await page.goto("/shifts");
-  await expect(page.getByText("Cancelado").first()).toBeVisible();
+  // Los cancelados están en un renglón cerrado al final (2027-01-01).
+  await page.getByTestId("panel-cancelados").getByRole("button", { name: /^Cancelados/ }).click();
+  await page.getByTestId("cancelado-renglon").getByRole("button").click();
 
   // "Cancelado" va en el rojo de marca (`danger-text`), no un rojo suelto, y
   // la fila que lo contiene queda apagada (dirección suave, 2026-11-20:
   // pierde la sombra, no la opacidad, que dejaba la letra sin contraste).
-  const canceladoChip = page.getByText("Cancelado", { exact: true }).first();
+  const canceladoChip = page.getByTestId("shift-card").getByText("Cancelado", { exact: true });
   await expect(canceladoChip.locator("..")).toHaveClass(/text-danger-text/);
-  const canceladoCard = page.locator(".no-select", { has: canceladoChip }).first();
+  const canceladoCard = page.getByTestId("shift-card").filter({ hasText: "Cancelado" });
   await expect(canceladoCard).toHaveClass(/turno-apagado/);
   await expect(canceladoCard).toHaveCSS("opacity", "1");
 

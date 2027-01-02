@@ -186,6 +186,19 @@ describe("claveDeVista", () => {
     const martes = { start_at: "2026-11-24T12:00:00-03:00", end_at: "2026-11-24T16:00:00-03:00", status: "finalizado" };
     expect(claveDeVista(martes, miercoles)).toBe("2026-11-24");
   });
+  it("domingo 23:30, el turno del lunes 00:30: con alguien en camino o ya ahí se muestra hoy", () => {
+    const domingo = new Date("2026-11-22T23:30:00-03:00");
+    const lunesTemprano = { start_at: "2026-11-23T00:30:00-03:00", end_at: "2026-11-23T04:00:00-03:00" };
+    expect(claveDeVista({ ...lunesTemprano, status: "confirmado" }, domingo)).toBe("2026-11-23");
+    for (const salio of [
+      { status: "en_camino" },
+      { status: "check_in" },
+      { status: "confirmado", en_route_at: "2026-11-22T23:10:00-03:00" },
+      { status: "confirmado", arrival_reported_at: "2026-11-22T23:20:00-03:00" },
+    ]) {
+      expect(claveDeVista({ ...lunesTemprano, ...salio }, domingo), JSON.stringify(salio)).toBe("2026-11-22");
+    }
+  });
   it("sin estado (un turno guardado o una postulación): el día de su inicio", () => {
     expect(claveDeVista(turno, lunes)).toBe("2026-11-22");
   });

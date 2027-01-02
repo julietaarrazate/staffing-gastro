@@ -7,6 +7,7 @@ import AIAssistantBar from "@/components/AIAssistantBar";
 import SemanaTira from "@/components/SemanaTira";
 import HistorialEnCamino, { type Historial } from "@/components/employer/HistorialEnCamino";
 import MasAdelante, { type FilaFutura } from "@/components/MasAdelante";
+import CanceladosPanel from "@/components/employer/CanceladosPanel";
 import { pistaDelTurno, CON_RELOJ } from "@/components/ShiftActions";
 import { reportShiftHref } from "@/lib/support-reference";
 import { ARO_DEL_AVISO, AvisoPagoBajo, ViajeDelTurno } from "@/components/employer/TurnoPanel";
@@ -48,6 +49,7 @@ import { claveDeVista, claveDiaArgentina, diaEnPalabras, type DiaSemana } from "
 import {
   enMarchaAhora,
   estaSemana,
+  ordenMasAdelante,
   proximoTurno,
   familyOf,
   pendientesDelComercio,
@@ -116,8 +118,20 @@ export interface PanelCompuProps {
   verTurno: (shift: Shift) => void;
   /** El turno del que habló un aviso: su fila queda marcada unos segundos. */
   resaltado: string | null;
-  /** Los eventos con su cobertura y «Cancelar» (los arma la página). */
+  /** Las tarjetas de los eventos de lo que se ve y de las semanas que vienen
+   *  (las arma la página), y cuántas son. */
   eventos: React.ReactNode;
+  cuantosEventos: number;
+  eventosDespues: React.ReactNode;
+  cuantosDespues: number;
+  /** ¿La flecha de «Semana siguiente» lleva a algo? */
+  hayDespues: boolean;
+  /** Los que van al renglón «Cancelados» (no vienen en `vistos`). */
+  cancelados: Shift[];
+  canceladosAbiertos: boolean;
+  onCancelados: (abierto: boolean) => void;
+  canceladoAbierto: string | null;
+  onCancelado: (id: string | null) => void;
   /** Las acciones de la fila (`ShiftActions compacta`). */
   acciones: (shift: Shift) => React.ReactNode;
   /** Lo que va debajo de una fila terminada: el cobro (`CobroEnElTurno`). */
@@ -870,7 +884,13 @@ export default function PanelCompu(p: PanelCompuProps) {
   // El próximo turno (el más cercano), para el vacío de la lista; y el día
   // del más cercano de las semanas que vienen, para la protagonista vacía.
   const siguiente = cargado ? proximoTurno(shifts, now) : null;
-  const proximoDia = p.futuros.length > 0 ? p.futuros.reduce((a, b) => (b.clave < a.clave ? b : a)).clave : null;
+  const ultimoDeLaSemana = p.semana[p.semana.length - 1].clave;
+  const proximoDia =
+    ordenMasAdelante(shifts, ultimoDeLaSemana, now)
+      .map((s) => claveDiaArgentina(s.start_at))
+      .sort()[0] ?? null;
+  // Con algo para mirar abajo, la semana vacía se dice en una línea.
+  const algoAbajo = p.cuantosDespues > 0 || p.futuros.length > 0 || p.cancelados.length > 0;
 
   return (
     <div className="app-ancho panel-compu" data-testid="panel-compu">
@@ -1056,27 +1076,46 @@ export default function PanelCompu(p: PanelCompuProps) {
                     onSemana={p.onSemana}
                     esActual={p.semanaOffset === 0}
                     hayAntes={p.hayAntes}
-                    hayDespues={p.futuros.length > 0}
+                    hayDespues={p.hayDespues}
                     onVolver={p.onVolver}
                   />
                 </div>
-                {p.eventos}
-                {ordenados.length === 0 && p.historial.falta ? null : ordenados.length === 0 ? (
-                  <div data-testid="dia-vacio" role="status" className="vacio-semana-compu-tarjeta">
-                    <p className="vacio-titulo text-fila font-bold text-ink">
-                      {p.dia === hoyClave
-                        ? "Hoy no tenés turnos"
-                        : p.dia
-                          ? `Nada el ${diaEnPalabras(p.dia)}`
-                          : "Nada en esta semana"}
-                    </p>
-                    {siguiente && (
-                      <p className="mt-1 max-w-[68ch] text-body text-ink-soft" data-testid="dia-vacio-proximo">
-                        Tu próximo turno es {formatShiftStartPhrase(siguiente.start_at, now)} · {SKILL_LABELS[siguiente.position]}.
+                {p.cuantosEventos > 0 && <div className="mb-4 flex flex-col gap-2.5">{p.eventos}</div>}
+                {ordenados.length === 0 && p.historial.falta ? null : ordenados.length === 0 && p.cuantosEventos === 0 ? (
+                  <div
+                    data-testid="dia-vacio"
+                    role="status"
+                    className={algoAbajo ? "flex flex-wrap items-center gap-x-4 gap-y-2" : "vacio-semana-compu-tarjeta"}
+                  >
+                    {algoAbajo ? (
+                      <p className="flex items-center gap-2 text-body text-ink-soft">
+                        <CalendarIcon size={18} aria-hidden className="shrink-0" />
+                        {p.dia === hoyClave
+                          ? "Hoy no hay turnos"
+                          : p.dia
+                            ? `Nada el ${diaEnPalabras(p.dia)}`
+                            : p.semanaOffset === 0
+                              ? "Esta semana no hay turnos"
+                              : "Esa semana no hay turnos"}
                       </p>
+                    ) : (
+                      <>
+                        <p className="vacio-titulo text-fila font-bold text-ink">
+                          {p.dia === hoyClave
+                            ? "Hoy no tenés turnos"
+                            : p.dia
+                              ? `Nada el ${diaEnPalabras(p.dia)}`
+                              : "Nada en esta semana"}
+                        </p>
+                        {siguiente && (
+                          <p className="mt-1 max-w-[68ch] text-body text-ink-soft" data-testid="dia-vacio-proximo">
+                            Tu próximo turno es {formatShiftStartPhrase(siguiente.start_at, now)} · {SKILL_LABELS[siguiente.position]}.
+                          </p>
+                        )}
+                      </>
                     )}
                     {siguiente && (
-                      <div className="mt-4 flex flex-wrap gap-3" data-testid="dia-vacio-acciones">
+                      <div className={algoAbajo ? "flex gap-3" : "mt-4 flex flex-wrap gap-3"} data-testid="dia-vacio-acciones">
                         <button
                           type="button"
                           onClick={() => verTurno(siguiente)}
@@ -1117,7 +1156,29 @@ export default function PanelCompu(p: PanelCompuProps) {
                   </div>
                 )}
                 <HistorialEnCamino historial={p.historial} />
-                <MasAdelante filas={p.futuros} onElegir={p.irADia} />
+                <CanceladosPanel
+                  turnos={p.cancelados}
+                  abierto={p.canceladosAbiertos}
+                  onAbierto={p.onCancelados}
+                  turnoAbierto={p.canceladoAbierto}
+                  onTurno={p.onCancelado}
+                  tarjeta={(s) => (
+                    <FilaTurnoCompu
+                      shift={s}
+                      ancla={false}
+                      resaltado={p.resaltado === s.id}
+                      acciones={p.acciones(s)}
+                      cobro={p.cobro(s)}
+                      calificar={p.calificar}
+                    />
+                  )}
+                />
+                <MasAdelante
+                  filas={p.futuros}
+                  onElegir={p.irADia}
+                  eventos={p.eventosDespues}
+                  cuantosEventos={p.cuantosDespues}
+                />
               </section>
 
               <div className="costado-compu col-span-4" data-testid="panel-costado">

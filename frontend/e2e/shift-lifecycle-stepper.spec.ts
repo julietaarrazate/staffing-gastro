@@ -67,6 +67,13 @@ async function mockEmployerShifts(page: Page, shifts: unknown[]) {
   );
 }
 
+/** Los cancelados están en un renglón cerrado al final (2027-01-01): se abre y, si se pide, uno. */
+async function abrirCancelado(page: Page, id?: string) {
+  const renglon = page.getByTestId("panel-cancelados").getByRole("button", { name: /^Cancelados/ });
+  if ((await renglon.getAttribute("aria-expanded")) !== "true") await renglon.click();
+  if (id) await page.locator(`[data-testid="cancelado-renglon"][data-shift-id="${id}"]`).getByRole("button").click();
+}
+
 test("el stepper resalta el hito real (asignado→paso2, en curso→paso3, finalizado→paso4)", async ({
   page,
 }) => {
@@ -117,7 +124,8 @@ test("turno cancelado: el stepper se corta con un marcador rojo en el paso donde
 
   await page.goto("/shifts");
 
-  const early = page.locator('[data-shift-id="shift-cancelado-temprano"]');
+  await abrirCancelado(page, "shift-cancelado-temprano");
+  const early = page.locator('[data-testid="shift-card"][data-shift-id="shift-cancelado-temprano"]');
   await expect(early.getByText("Cancelado en el paso 1 de 4 (Publicado)")).toBeVisible();
 
   const late = page.locator('[data-shift-id="shift-cancelado-en-curso"]');
@@ -166,12 +174,14 @@ test("turno no cubierto: se corta con un marcador neutro (no rojo), sin un 5º p
 
   await page.goto("/shifts");
 
-  const early = page.locator('[data-shift-id="shift-no-cubierto-temprano"]');
+  await abrirCancelado(page, "shift-no-cubierto-temprano");
+  const early = page.locator('[data-testid="shift-card"][data-shift-id="shift-no-cubierto-temprano"]');
   await expect(early.getByText("No se cubrió en el paso 1 de 4 (Publicado)")).toBeVisible();
   // Nunca un 5º paso.
   await expect(early.getByRole("listitem")).toHaveCount(4);
 
-  const asignado = page.locator('[data-shift-id="shift-no-cubierto-asignado"]');
+  await abrirCancelado(page, "shift-no-cubierto-asignado");
+  const asignado = page.locator('[data-testid="shift-card"][data-shift-id="shift-no-cubierto-asignado"]');
   await expect(asignado.getByText("No se cubrió en el paso 2 de 4 (Asignado)")).toBeVisible();
 
   // El caption NO usa el rojo de "cancelado" — sería decir que alguien
@@ -191,7 +201,8 @@ test("turno no cubierto se lee igual en claro y en oscuro", async ({ page }) => 
     await page.goto("/shifts");
     await page.evaluate((t) => document.documentElement.setAttribute("data-theme", t), tema);
 
-    const card = page.locator('[data-shift-id="shift-no-cubierto-tema"]');
+    await abrirCancelado(page, "shift-no-cubierto-tema");
+    const card = page.locator('[data-testid="shift-card"][data-shift-id="shift-no-cubierto-tema"]');
     const chip = card.getByText("No cubierto");
     await expect(chip).toBeVisible();
 
@@ -278,12 +289,14 @@ test("el comercio ve 'va en camino' sólo mientras el trabajador comparte", asyn
  * sin recargar la página.
  */
 test("el panel se refresca solo mientras alguien puede venir en camino", async ({ page }) => {
-  await page.clock.install();
+  // Lunes al mediodía: el turno es de hoy corra el día que corra la prueba.
+  const ahora = Date.parse("2026-07-20T12:00:00-03:00");
+  await page.clock.install({ time: ahora });
   await injectSession(page);
   await blockExternalHosts(page);
   await mockEmptyNotifications(page);
 
-  const startSoon = new Date(Date.now() + 60 * 60 * 1000).toISOString();
+  const startSoon = new Date(ahora + 60 * 60 * 1000).toISOString();
   const base = {
     id: "shift-por-empezar",
     status: "confirmado",
@@ -308,7 +321,7 @@ test("el panel se refresca solo mientras alguien puede venir en camino", async (
                 ...base,
                 en_route_latitude: -34.5955,
                 en_route_longitude: -58.4257,
-                en_route_at: new Date().toISOString(),
+                en_route_at: new Date(ahora).toISOString(),
               }
             : base
         ),

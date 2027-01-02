@@ -80,9 +80,11 @@ test("el cielo hondo dice cuántos turnos hay hoy; debajo, la hoja con las filas
   // La hoja sube sobre el cielo y lleva las familias, sin riel ni comandas.
   const lista = page.getByTestId("shifts-panel-list");
   await expect(page.locator(".hoja")).toBeVisible();
-  for (const familia of ["buscando", "en_marcha", "terminado", "cancelado"]) {
+  for (const familia of ["buscando", "en_marcha", "terminado"]) {
     await expect(lista.locator(`[data-family="${familia}"]`)).toBeVisible();
   }
+  // Los cancelados, en su renglón cerrado al final.
+  await expect(page.getByTestId("panel-cancelados").getByRole("button", { name: /^Cancelados/ })).toHaveAttribute("aria-expanded", "false");
   await expect(page.locator(".app-banda, .riel, .comanda, .sello-goma, .letra-cartel")).toHaveCount(0);
   const urgente = lista.locator('[data-shift-id="s1"]');
   await expect(urgente).toHaveClass(/turno-fila/);
