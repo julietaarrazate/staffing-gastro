@@ -1,4 +1,4 @@
-# Pedir un puesto en dos pantallas, con el local elegido de la lista (#PR)
+# Pedir un puesto en dos pantallas, con el local elegido de la lista (#1004)
 
 **Pedido:** Abril (29/12/2026 y 1/1/2027; Julieta pidió lo mismo el 27/12): una sola forma de pedir, igual a la del evento.
 
