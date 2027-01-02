@@ -18,6 +18,7 @@ mismo contrato: devuelve cuándo quiere volver a correr. Lo registra
 """
 
 import logging
+from collections.abc import Awaitable, Callable
 from datetime import UTC, date, datetime, time, timedelta
 
 from sqlalchemy.exc import IntegrityError
@@ -39,6 +40,10 @@ from app.modules.notification.domain.email_sender import EmailSender
 from app.modules.notification.infrastructure.models import DailyNoticeModel
 
 logger = logging.getLogger(__name__)
+
+# Lo que otro módulo suma al final de la pasada: recibe la sesión, el
+# proveedor de mails, la hora (UTC) y cuántos envíos quedan libres.
+AfterFollowUps = Callable[[AsyncSession, EmailSender, datetime, int], Awaitable[None]]
 
 NOTICE_NAME = "seguimiento_confirmacion_email"
 RUN_HOUR_ART = 9
@@ -64,6 +69,7 @@ async def run_confirmation_follow_ups(
     email_sender: EmailSender | None = None,
     sessions: async_sessionmaker[AsyncSession] | None = None,
     now: datetime | None = None,
+    then: AfterFollowUps | None = None,
 ) -> datetime | None:
     """Una pasada. Devuelve la próxima vez que hay que mirar (naive UTC): hoy
     a las 9 si todavía no es la hora, o mañana a las 9."""
@@ -76,7 +82,8 @@ async def run_confirmation_follow_ups(
         return _naive_utc(a_las_9)
     if _done_day == hoy:
         return manana
-    if email_sender is None and not settings.resend_api_key:
+    sin_proveedor = email_sender is None and not settings.resend_api_key
+    if sin_proveedor and then is None:
         # Sin proveedor de mails no hay nada que mandar: no se generan
         # enlaces que nadie va a recibir.
         _done_day = hoy
@@ -92,15 +99,20 @@ async def run_confirmation_follow_ups(
             _done_day = hoy
             return manana
         _done_day = hoy
-        mailer = ConfirmationMailer(
-            SqlAlchemyUserRepository(session),
-            SqlAlchemyEmailVerificationTokenRepository(session),
-            email_sender or get_email_sender(),
-        )
-        result: FollowUpResult = await mailer.run_follow_ups(
-            now=ahora.astimezone(UTC),
-            limit=settings.email_confirmation_followups_per_run,
-        )
+        sender = email_sender or get_email_sender()
+        limit = settings.email_confirmation_followups_per_run
+        result = FollowUpResult()
+        # Sin proveedor no se generan enlaces de confirmación, pero lo que va
+        # después deja sus avisos en la app igual.
+        if not sin_proveedor:
+            mailer = ConfirmationMailer(
+                SqlAlchemyUserRepository(session),
+                SqlAlchemyEmailVerificationTokenRepository(session),
+                sender,
+            )
+            result = await mailer.run_follow_ups(now=ahora.astimezone(UTC), limit=limit)
+        if then is not None:
+            await then(session, sender, ahora.astimezone(UTC), limit - result.attempts)
     if result.total:
         logger.info(
             "identidad.confirmacion.seguimiento",

@@ -10,6 +10,8 @@ import {
   lugarRevisado,
   motivoSirve,
   resumenDeLocales,
+  cuantosEsperanLaConstancia,
+  loQueFaltaDeLaConstancia,
 } from "./locales";
 
 const lugar = { address: "Thames 1810", city: "Palermo, CABA", latitude: -34.587, longitude: -58.43 };
@@ -65,5 +67,20 @@ describe("la cola de administración", () => {
     ]);
     expect([cuantosEsperan(1), cuantosEsperan(2)]).toEqual(["1 local espera", "2 locales esperan"]);
     expect([motivoSirve(" no "), motivoSirve("mal")]).toEqual([false, true]);
+  });
+});
+
+describe("lo que le falta al comercio", () => {
+  it("dice qué pasa con la constancia, y nada si ya está verificada", () => {
+    expect(loQueFaltaDeLaConstancia("verificada")).toBeNull();
+    expect(loQueFaltaDeLaConstancia("pendiente")).toBe("Estamos revisando tu constancia");
+    for (const estado of [undefined, "no_presentada", "rechazada", "expirada"]) {
+      expect(loQueFaltaDeLaConstancia(estado)).toBe("Falta subir tu constancia");
+    }
+  });
+
+  it("cuenta los que esperan en singular y plural", () => {
+    expect(cuantosEsperanLaConstancia(1)).toBe("1 espera la constancia");
+    expect(cuantosEsperanLaConstancia(2)).toBe("2 esperan la constancia");
   });
 });

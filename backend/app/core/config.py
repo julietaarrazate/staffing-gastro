@@ -197,6 +197,10 @@ class Settings(BaseSettings):
     # y jamás debe romper un flujo de negocio (registro, recuperación de
     # contraseña, asignación de turno).
     resend_api_key: str = ""
+    # Los mails de los recordatorios de verificación (ADR-0065). Default OFF:
+    # se prenden cuando `/privacidad` los nombre. Apagado, el recordatorio deja
+    # sólo el aviso en la app.
+    verification_reminder_emails_enabled: bool = False
     email_from: str = "Oído <onboarding@resend.dev>"
     # Tope propio de mails por día, por prioridad (ADR-0030; `notification/
     # infrastructure/email_quota.py`). El plan gratis de Resend da 100 por día

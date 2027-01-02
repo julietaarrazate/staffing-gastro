@@ -1,8 +1,8 @@
-import { claveDeVista, claveDiaArgentina, diaEnPalabras, type DiaSemana } from "@/lib/semana";
+import { claveDeVista, claveDiaArgentina, enCaminoOLlego, diaEnPalabras, type DiaSemana } from "@/lib/semana";
 import type { Shift, ShiftStatus } from "@/lib/types";
 import { esCubierto } from "@/lib/evento-cobertura";
 import { elegibles, pideInvitar, soloSinVerificar } from "@/lib/invitaciones";
-import { faltaLaSalida, faltaPagarLoTrabajado } from "@/lib/plazos-turno";
+import { canceladoTrasLaLlegada, faltaLaSalida, faltaPagarLoTrabajado } from "@/lib/plazos-turno";
 
 // Familias de estado del panel (bug de la operadora, docs/planning/PULIDO_ROADMAP.md
 // batch "panel-por-estados": "activos 2 pero abajo la lista completa con
@@ -144,7 +144,8 @@ export function tituloDelDia(shifts: Shift[], dia: string | null, ahora: Date = 
   const esHoy = clave === hoy;
   const contados = shifts.filter(cuentaParaElDia);
   const delDia = contados.filter((s) => {
-    if (claveDiaArgentina(s.start_at) === clave) return true;
+    // Con alguien en camino o ya ahí, es de hoy aunque empiece mañana.
+    if ((enCaminoOLlego(s, ahora) ? hoy : claveDiaArgentina(s.start_at)) === clave) return true;
     // Empezó antes de hoy y sigue en curso (anoche, pasada la medianoche).
     return (
       esHoy &&
@@ -190,8 +191,11 @@ export function turnosEnLaVista(shifts: Shift[], dias: DiaSemana[], dia: string 
  * «Más adelante»: los turnos de semanas que vienen (después de `ultimoDia`),
  * los que buscan personal primero y después los demás, cada grupo por fecha.
  */
-export function ordenMasAdelante(shifts: Shift[], ultimoDia: string): Shift[] {
-  const futuros = shifts.filter((s) => claveDiaArgentina(s.start_at) > ultimoDia).sort(porInicio);
+export function ordenMasAdelante(shifts: Shift[], ultimoDia: string, ahora: Date = new Date()): Shift[] {
+  // El que ya se muestra hoy (en camino o ya ahí) no se repite acá.
+  const futuros = shifts
+    .filter((s) => claveDiaArgentina(s.start_at) > ultimoDia && !enCaminoOLlego(s, ahora))
+    .sort(porInicio);
   const buscando = futuros.filter((s) => familyOf(s.status) === "buscando");
   return [...buscando, ...futuros.filter((s) => familyOf(s.status) !== "buscando")];
 }
@@ -349,4 +353,24 @@ export function pendientesDelComercio(shifts: Shift[], ahora: Date = new Date())
     else if (s.status === "borrador" && new Date(s.start_at).getTime() > t) otros.push({ shift: s, que: "publicar" });
   }
   return [...paraAtender(shifts).map((shift) => ({ shift, que: "elegir" as const })), ...otros];
+}
+
+/**
+ * ¿Este turno va al renglón «Cancelados · N» (2027-01-01) en vez de tener su
+ * tarjeta? Los cancelados y los que quedaron sin cubrir, salvo los que todavía
+ * piden algo: falta pagar lo trabajado (cancelado con la persona ya en el
+ * local) o hay un aviso de problema sin resolver. Lo que se pagó hoy sigue con
+ * su tarjeta hasta mañana: no desaparece debajo del dedo.
+ */
+export function vaAlRenglonDeCancelados(s: Shift, ahora: number = Date.now()): boolean {
+  if (familyOf(s.status) !== "cancelado" || s.problem_open === true) return false;
+  if (faltaPagarLoTrabajado(s, ahora)) return false;
+  // Marcado como pagado pero la persona avisó que no cobró: dos versiones, y
+  // mientras no se resuelva (ella confirma) queda a la vista.
+  if (s.worker_reported_unpaid_at && !s.worker_confirmed_paid_at) return false;
+  const hoy = claveDiaArgentina(new Date(ahora));
+  const resueltoHoy =
+    canceladoTrasLaLlegada(s) &&
+    [s.paid_at, s.worker_confirmed_paid_at].some((cuando) => cuando && claveDiaArgentina(cuando) === hoy);
+  return !resueltoHoy;
 }

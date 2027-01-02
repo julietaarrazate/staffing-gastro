@@ -95,18 +95,23 @@ test("la lista va agrupada por estado: el número de cada título es el largo re
   // "buscando 1" sin relación con la lista de abajo.
   await expect(page.getByRole("button", { name: /^(Todos|Buscando \(|En marcha \(|Terminados \(|Cancelados \()/ })).toHaveCount(0);
   const grupos = list.locator("[data-family]");
-  await expect(grupos).toHaveCount(4); // "borrador" no se muestra: no tiene turnos
+  await expect(grupos).toHaveCount(3); // "borrador" no se muestra: no tiene turnos
   const esperado: Record<string, [string, number]> = {
     buscando: ["Buscando personal", 2], // publicado + buscando_personal
     en_marcha: ["En marcha", 1],
     terminado: ["Terminados", 1],
-    cancelado: ["Cancelados", 1],
   };
   for (const [familia, [titulo, n]] of Object.entries(esperado)) {
     const grupo = list.locator(`[data-family="${familia}"]`);
     await expect(grupo.getByRole("heading", { level: 2 })).toHaveText(`${titulo}${n}`);
     await expect(grupo.locator("[data-shift-id]")).toHaveCount(n);
   }
+
+  // Los cancelados van en su renglón, cerrado, con el número de los que guarda.
+  const cancelados = page.getByTestId("panel-cancelados");
+  await expect(cancelados.getByRole("heading", { level: 2 })).toHaveText("Cancelados1");
+  await cancelados.getByRole("button", { name: /^Cancelados/ }).click();
+  await expect(cancelados.getByTestId("cancelado-renglon")).toHaveCount(1);
 
   // CERO azul: ningún elemento del panel usa los tokens de Tailwind
   // bg-blue-*/text-blue-* (el KPI "Buscando" viejo vivía en bg-blue-50

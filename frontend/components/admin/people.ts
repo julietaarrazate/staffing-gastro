@@ -153,3 +153,14 @@ export function adminCloseResult(result: AdminShiftClosure, hora: string | null)
         : "";
   return `${done}${notice}`;
 }
+
+/** Lo que se dice después de «Recordarle», según qué pasó con el mail. El
+ *  aviso en la app queda siempre. */
+export function resultadoDelRecordatorio(email: string | undefined): string {
+  if (email === "sin_confirmar") return "No tiene el mail confirmado: le quedó el aviso en la app";
+  if (email === "sin_cupo") return "Hoy no hay cupo de mails: le quedó el aviso en la app";
+  if (email === "enviado") return "Le dejamos un aviso en la app y le mandamos un mail";
+  // Los mails de recordatorio apagados: no hay nada que explicar.
+  if (email === "apagado") return "Le dejamos un aviso en la app";
+  return "No pudimos mandar el mail: le quedó el aviso en la app";
+}

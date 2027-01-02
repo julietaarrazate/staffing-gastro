@@ -533,6 +533,13 @@ declararlo (condición del ADR-0044). Hoy el texto legal no lo describe.
 Los nombres de los menús pueden haber cambiado; lo que importa es lo que queda prendido y
 apagado.
 
+### 🟡 Mails de los recordatorios de verificación (ADR-0065) — apagados
+
+`VERIFICATION_REMINDER_EMAILS_ENABLED` (Render, servicio de la API) está **apagado por
+defecto**: el recordatorio de la constancia y el botón «Recordarle» dejan sólo el aviso en la
+app. **Los mails se prenden cuando `/privacidad` los nombre** (texto legal: lo deciden Abril y
+Julieta). Para prenderlos: poner la variable en `true` y reiniciar el servicio.
+
 ## Convenciones de producto/diseño
 
 - Todo en **español**, incluido el texto de cara al usuario.

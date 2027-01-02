@@ -356,7 +356,7 @@ export default function PerfilComercio() {
                 nota baja al final de la columna. Es una sola tarjeta que
                 cambia de orden, no dos: montarla en dos lugares la hacía
                 saltar y pedir dos veces el estado (revisión del 2026-11-21). */}
-            <div className={`caja-suave perfil-verificacion ${verificado ? "order-last" : ""}`}>
+            <div id="verificacion" className={`caja-suave perfil-verificacion ${verificado ? "order-last" : ""}`}>
               <BusinessVerificationCard onVerifiedChange={setVerificado} />
             </div>
 

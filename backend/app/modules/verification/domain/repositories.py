@@ -11,6 +11,7 @@ from dataclasses import dataclass
 from datetime import datetime
 from uuid import UUID
 
+from app.modules.verification.domain.reminders import DueBusinessReminder
 from app.modules.verification.domain.entities import Claim, EvidenceFileDeletion
 from app.modules.verification.domain.unsent_uploads import PendingUpload
 from app.modules.verification.domain.value_objects import ClaimType, EvidenceFile
@@ -25,6 +26,16 @@ class PendingSummary:
     oldest_submitted_at: datetime | None
     # Cuántas pasaron el plazo de revisión (`domain/review_deadline.py`).
     overdue: int = 0
+
+
+class BusinessReminderQueue(ABC):
+    """A qué comercios les toca un recordatorio de la constancia (ADR-0065)."""
+
+    @abstractmethod
+    async def list_due(self, *, now: datetime, limit: int) -> list[DueBusinessReminder]:
+        """Cuentas de comercio activas, con el perfil creado, sin negocio
+        verificado y sin una constancia esperando revisión, a las que les
+        toca el primero o el segundo. Los perfiles más viejos primero."""
 
 
 class ClaimRepository(ABC):

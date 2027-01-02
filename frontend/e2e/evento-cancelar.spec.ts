@@ -2,7 +2,7 @@ import { test, expect, type Page } from "@playwright/test";
 import { blockExternalHosts, injectSession, mockEmptyNotifications, skipSplash } from "./mocks";
 
 /**
- * Cancelar un evento entero (U084): un botón en la fila del evento, con las
+ * Cancelar un evento entero (U084): un botón adentro de la tarjeta del evento, con las
  * mismas reglas que cancelar cada puesto. El diálogo dice cuántos puestos se
  * cancelan y cuántas cancelaciones tardías suma, antes de confirmar.
  */
@@ -54,6 +54,8 @@ const json = (body: unknown, status = 200) => ({
 });
 
 async function mockPanel(page: Page, getShifts: () => unknown[]) {
+  // El evento se muestra en su semana: el reloj queda en el día del evento.
+  await page.clock.setFixedTime(new Date("2026-12-20T12:00:00-03:00"));
   await injectSession(page);
   await skipSplash(page);
   await blockExternalHosts(page);
@@ -61,6 +63,9 @@ async function mockPanel(page: Page, getShifts: () => unknown[]) {
   await page.route("**/api/v1/auth/me", (route) => route.fulfill(json(EMPLOYER_SESSION)));
   await page.route("**/api/v1/shifts/me", (route) => route.fulfill(json(getShifts())));
 }
+
+/** El botón está adentro de la tarjeta del evento (2027-01-01). */
+const abrirEvento = (page: Page) => page.getByTestId("evento-panel").locator("button[aria-expanded]").first().click();
 
 test("cancelar el evento avisa la tardía antes y cancela todos los puestos", async ({ page }) => {
   let shifts = [
@@ -77,6 +82,7 @@ test("cancelar el evento avisa la tardía antes y cancela todos los puestos", as
   });
 
   await page.goto("/shifts");
+  await abrirEvento(page);
   await page.getByRole("button", { name: "Cancelar el evento Boda Martínez" }).click();
 
   const dialog = page.getByRole("dialog", { name: "¿Cancelar el evento entero?" });
@@ -88,13 +94,15 @@ test("cancelar el evento avisa la tardía antes y cancela todos los puestos", as
 
   await expect(page.getByText("Cancelaste el evento.")).toBeVisible();
   expect(cancelled).toBe(1);
-  // Con todo cancelado, la fila del evento (y su botón) desaparece.
+  // Con todo cancelado, la tarjeta del evento (y su botón) desaparece.
   await expect(page.getByRole("button", { name: "Cancelar el evento Boda Martínez" })).toHaveCount(0);
 });
 
 test("un evento ya terminado no ofrece cancelar", async ({ page }) => {
   await mockPanel(page, () => [puesto("s1", "pagado", true), puesto("s2", "finalizado", true)]);
   await page.goto("/shifts");
-  await expect(page.getByText("2/2 cubiertos")).toBeVisible();
+  await expect(page.getByTestId("evento-estado")).toHaveText("Completo");
+  await abrirEvento(page);
+  await expect(page.getByTestId("evento-total")).toBeVisible();
   await expect(page.getByRole("button", { name: "Cancelar el evento Boda Martínez" })).toHaveCount(0);
 });

@@ -78,6 +78,8 @@ Antes de tocar algo, leé lo relevante. No dupliques info: referenciá.
   0063 locales validados: el comercio tiene locales que revisa la
   administración, y un turno normal se hace en uno validado (interruptor
   `LOCALES_VALIDADOS_OBLIGATORIO`, apagado por defecto) ·
+  0065 recordatorios de verificación: al comercio sin constancia solo (3 y 7
+  días), a quien trabaja sin identidad verificada a mano ·
   0015 turno "no cubierto" (estado nuevo para un turno asignado que nadie
   confirma, o publicado que nadie toma, cuyo horario ya pasó — sin impacto
   de reputación, ventana de gracia según `urgent`) · 0016 bloqueo optimista

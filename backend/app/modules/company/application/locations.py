@@ -1,5 +1,6 @@
 """Casos de uso de los locales del comercio (ADR-0063)."""
 
+from collections.abc import Awaitable, Callable
 from dataclasses import dataclass
 from datetime import datetime, timezone
 from uuid import UUID
@@ -37,6 +38,15 @@ ReviewedPlace = tuple[str, str, float, float]
 # local en el medio.
 _REINTENTOS = 3
 
+# Tope de renglones de la cola de administración.
+_MAX_EN_COLA = 200
+
+# Qué cuentas de comercio (`CompanyProfile.user_id`) tienen el negocio
+# verificado (ADR-0013). Es un puerto: `company` no conoce a `verification`.
+BusinessVerified = Callable[[list[UUID]], Awaitable[set[UUID]]]
+
+NEGOCIO_SIN_VERIFICAR = "Este negocio todavía no está verificado. Falta su constancia."
+
 
 @dataclass(frozen=True)
 class PendingLocation:
@@ -48,6 +58,18 @@ class PendingLocation:
     company_user_id: UUID
     # Cuántos locales ya tiene validados ese comercio (sin contar éste).
     validated_locations: int = 0
+    # Con el negocio verificado el local está listo para decidir; sin eso,
+    # espera la constancia y no se puede validar.
+    business_verified: bool = False
+
+
+@dataclass(frozen=True)
+class PendingQueue:
+    """La cola: primero los listos y después los que esperan la constancia."""
+
+    items: list[PendingLocation]
+    ready: int
+    waiting_verification: int
 
 
 async def sincronizar_local_principal(
@@ -116,10 +138,14 @@ async def sincronizar_local_principal(
 
 class CompanyLocationService:
     def __init__(
-        self, profiles: CompanyProfileRepository, locations: CompanyLocationRepository
+        self,
+        profiles: CompanyProfileRepository,
+        locations: CompanyLocationRepository,
+        business_verified: BusinessVerified,
     ) -> None:
         self._profiles = profiles
         self._locations = locations
+        self._business_verified = business_verified
 
     async def _profile(self, user_id: UUID) -> CompanyProfile:
         profile = await self._profiles.get_by_user_id(user_id)
@@ -213,24 +239,33 @@ class CompanyLocationService:
 
     # --- Administración ---
 
-    async def pending(self, *, limit: int = 200) -> list[PendingLocation]:
-        en_revision = await self._locations.list_by_status(LocationStatus.EN_REVISION, limit=limit)
+    async def pending(self) -> PendingQueue:
+        """Los locales en revisión, cada uno marcado como listo o esperando la
+        constancia (se calcula al leer, no se guarda). El orden y las cuentas
+        se arman sobre todos antes de cortar la lista: así cien locales sin
+        constancia no dejan afuera a uno que ya se puede decidir."""
+        en_revision = await self._locations.list_by_status(LocationStatus.EN_REVISION, limit=None)
         comercios = list({local.company_id for local in en_revision})
         perfiles = await self._profiles.list_by_ids(comercios)
+        verificados = await self._business_verified([p.user_id for p in perfiles.values()])
         validados = await self._locations.validated_count_by_company(comercios)
-        return [
+        items = [
             PendingLocation(
                 location=local,
                 company_name=perfiles[local.company_id].name,
                 company_user_id=perfiles[local.company_id].user_id,
                 validated_locations=validados.get(local.company_id, 0),
+                business_verified=perfiles[local.company_id].user_id in verificados,
             )
             for local in en_revision
             if local.company_id in perfiles
         ]
-
-    async def pending_count(self) -> int:
-        return await self._locations.count_by_status(LocationStatus.EN_REVISION)
+        # Estable: dentro de cada grupo queda el que hace más que espera.
+        items.sort(key=lambda item: not item.business_verified)
+        ready = sum(item.business_verified for item in items)
+        return PendingQueue(
+            items=items[:_MAX_EN_COLA], ready=ready, waiting_verification=len(items) - ready
+        )
 
     async def _for_review(
         self, location_id: UUID, reviewed: ReviewedPlace
@@ -252,8 +287,12 @@ class CompanyLocationService:
     ) -> PendingLocation:
         location, profile = await self._for_review(location_id, reviewed)
         location.validar(admin_id=admin_id, now=datetime.now(timezone.utc))
+        # Un lugar de un negocio sin verificar no se valida, lo mire quien lo
+        # mire (ADR-0063). Rechazarlo sí se puede.
+        if profile.user_id not in await self._business_verified([profile.user_id]):
+            raise CompanyLocationNotAllowedError(NEGOCIO_SIN_VERIFICAR)
         saved = await self._locations.update(location)
-        return PendingLocation(saved, profile.name, profile.user_id)
+        return PendingLocation(saved, profile.name, profile.user_id, business_verified=True)
 
     async def reject(
         self, location_id: UUID, *, admin_id: UUID, reason: str, reviewed: ReviewedPlace
@@ -261,4 +300,10 @@ class CompanyLocationService:
         location, profile = await self._for_review(location_id, reviewed)
         location.rechazar(admin_id=admin_id, reason=reason, now=datetime.now(timezone.utc))
         saved = await self._locations.update(location)
-        return PendingLocation(saved, profile.name, profile.user_id)
+        verificados = await self._business_verified([profile.user_id])
+        return PendingLocation(
+            saved,
+            profile.name,
+            profile.user_id,
+            business_verified=profile.user_id in verificados,
+        )

@@ -115,7 +115,7 @@ class SqlAlchemyCompanyLocationRepository(CompanyLocationRepository):
         return [_to_entity(model) for model in result.scalars().all()]
 
     async def list_by_status(
-        self, status: LocationStatus, *, limit: int = 200
+        self, status: LocationStatus, *, limit: int | None = 200
     ) -> list[CompanyLocation]:
         stmt = (
             select(CompanyLocationModel)
@@ -125,13 +125,6 @@ class SqlAlchemyCompanyLocationRepository(CompanyLocationRepository):
         )
         result = await self._session.execute(stmt)
         return [_to_entity(model) for model in result.scalars().all()]
-
-    async def count_by_status(self, status: LocationStatus) -> int:
-        stmt = select(func.count(CompanyLocationModel.id)).where(
-            CompanyLocationModel.status == status.value
-        )
-        result = await self._session.execute(stmt)
-        return int(result.scalar_one())
 
     async def validated_count_by_company(self, company_ids: list[UUID]) -> dict[UUID, int]:
         if not company_ids:

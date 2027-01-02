@@ -38,6 +38,8 @@ export interface TurnoParaLaVista {
   check_in_at?: string | null;
   worker_confirmed_paid_at?: string | null;
   worker_reported_unpaid_at?: string | null;
+  en_route_at?: string | null;
+  arrival_reported_at?: string | null;
 }
 
 /**
@@ -46,13 +48,29 @@ export interface TurnoParaLaVista {
  */
 const SIN_CERRAR = new Set(["asignado", "confirmado", "en_camino", "check_in", "trabajando", "check_out", "finalizado"]);
 
+/** Estados que ya dicen que la persona salió para el local o está adentro. */
+const YA_SALIO = new Set(["en_camino", "check_in", "trabajando"]);
+
+/**
+ * ¿Alguien ya salió para allá o ya llegó, y el turno no terminó? Entonces es de
+ * hoy aunque empiece pasadas las 12 de la noche del domingo (2027-01-01).
+ */
+export function enCaminoOLlego(turno: TurnoParaLaVista, ahora: Date = new Date()): boolean {
+  const t = ahora.getTime();
+  if (!turno.end_at || t >= new Date(turno.end_at).getTime()) return false;
+  if (turno.status === "confirmado") return Boolean(turno.en_route_at || turno.arrival_reported_at);
+  return YA_SALIO.has(turno.status ?? "") || faltaPagarLoTrabajado(turno, t);
+}
+
 /**
  * El día en que se muestra un turno en la tira (Mis turnos y el Panel): el de
- * su inicio, con dos salvedades que lo muestran hoy.
+ * su inicio, con tres salvedades que lo muestran hoy.
  *
  * - Está en curso ahora (empezó y todavía no terminó). Sin esto, un turno de
  *   21 a 3 que cruza la medianoche del domingo quedaba en la semana anterior
  *   y desaparecía de la vista justo mientras se trabaja (2026-11-21).
+ * - Alguien ya salió para allá o ya llegó (`enCaminoOLlego`), aunque todavía
+ *   no haya empezado.
  * - Es de una semana anterior, ya terminó y todavía pide algo (cerrarlo o
  *   pagarlo), o se pagó hoy (queda a la vista para calificar). Sin esto, el
  *   turno del domingo a la noche no estaba el lunes en la semana que se abre
@@ -67,7 +85,7 @@ export function claveDeVista(turno: TurnoParaLaVista, ahora: Date = new Date()):
   if (!turno.end_at) return inicio;
   const fin = new Date(turno.end_at).getTime();
   const hoy = claveDiaArgentina(ahora);
-  if (new Date(turno.start_at).getTime() <= t && t < fin) return hoy;
+  if ((new Date(turno.start_at).getTime() <= t && t < fin) || enCaminoOLlego(turno, ahora)) return hoy;
   if (t >= fin && turno.status && inicio < lunesDe(hoy)) {
     if (SIN_CERRAR.has(turno.status) || faltaPagarLoTrabajado(turno, t)) return hoy;
     // Lo que se resolvió hoy no desaparece debajo del dedo.
