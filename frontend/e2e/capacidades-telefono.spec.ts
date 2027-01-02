@@ -3,6 +3,7 @@
 // la pantalla explique en vez de mostrar un botón que no va a andar.
 import { test, expect, type Page } from "@playwright/test";
 import { blockExternalHosts, injectSession, mockEmptyNotifications, setTheme, skipSplash } from "./mocks";
+import { mockLocales } from "./turno-pasos";
 
 const json = (body: unknown, status = 200) => ({
   status,
@@ -104,7 +105,9 @@ for (const [ancho, alto] of [
         await sinInternet(page);
         await base(page, COMERCIO, theme);
         await page.route("**/api/v1/companies/me**", (r) => r.fulfill(json({ id: "c1", name: "Bar La Esquina" })));
+        await mockLocales(page);
         await page.goto("/shifts/new");
+        await page.locator("#turno-palabras button").click();
         const aviso = page.getByTestId("dictado-sin-conexion");
         await expect(aviso).toContainText("Sin internet no se puede dictar");
         await expect(page.getByRole("button", MIC)).toHaveCount(0);

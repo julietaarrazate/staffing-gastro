@@ -1,6 +1,6 @@
 """Esquemas HTTP (Pydantic) del módulo shift."""
 
-from datetime import datetime, timezone
+from datetime import date, datetime, timezone
 from decimal import Decimal
 from enum import Enum
 from typing import Literal
@@ -99,6 +99,12 @@ class SeenTermsRequest(BaseModel):
         return LoQueVio(
             start_at=self.start_at, end_at=self.end_at, pay_amount=self.pay_amount
         )
+
+
+class PublishRulesResponse(BaseModel):
+    """Las reglas del servidor que la pantalla de publicar necesita conocer."""
+
+    locales_validados_obligatorio: bool
 
 
 class MyReviewResponse(BaseModel):
@@ -709,6 +715,8 @@ class ParsedShiftDraftResponse(BaseModel):
     # 18:00 (dijiste "a las 6")", "Calculé el fin: 01:00 del día siguiente (6
     # horas)"), para el chequeo previo. Frases armadas en código.
     assumptions: list[str] = []
+    # El día que el texto nombró, aunque no haya dicho la hora (hora argentina).
+    dia_nombrado: date | None = None
 
 
 class ReportProblemRequest(BaseModel):

@@ -1,11 +1,13 @@
 import { test, expect, type Page } from "@playwright/test";
 import { blockExternalHosts, injectSession, mockEmptyNotifications, setTheme, skipSplash } from "./mocks";
+import { hoja, mockLocales } from "./turno-pasos";
 
 /**
- * «Publicar turno», paso «Puesto» (la opción A, Julieta, 2026-12-27): todos los
- * puestos de a tres con su ícono, se marca uno y «Seguir con…» queda siempre a
- * la vista arriba del menú.
+ * El puesto de «Publicar turno» (dibujo 15, 2027-01-01): un renglón que abre la
+ * hoja «¿Qué puesto?», agrupada por sector y con el color de cada uno. Tocar
+ * uno lo elige y cierra. «Seguir» queda a la vista arriba de la barra.
  */
+const EMPLOYER = { id: "user-1", email: "comercio@oido.test", full_name: "Bar La Esquina", role: "employer", status: "activo", is_active: true, is_verified: true };
 const json = (body: unknown) => ({ status: 200, contentType: "application/json", body: JSON.stringify(body) });
 
 async function abrir(page: Page, ancho = 390, alto = 844, tema: "light" | "dark" = "light") {
@@ -14,20 +16,18 @@ async function abrir(page: Page, ancho = 390, alto = 844, tema: "light" | "dark"
   await injectSession(page);
   await skipSplash(page);
   await blockExternalHosts(page);
-  await page.route("**/api/v1/**", (r) => r.fulfill(json([])));
+  await page.route("**/api/v1/**", (route) => route.fulfill(json(route.request().method() === "GET" ? [] : {})));
   await mockEmptyNotifications(page);
-  await page.route("**/api/v1/auth/me", (r) =>
-    r.fulfill(json({ id: "user-1", email: "c@oido.test", full_name: "Bar La Esquina", role: "employer", status: "activo", is_active: true, is_verified: true })),
-  );
-  await page.route("**/api/v1/companies/me/profile", (r) =>
-    r.fulfill(json({ id: "c1", user_id: "user-1", name: "Bar La Esquina", address: "Honduras 5200", city: "Palermo", latitude: -34.58, longitude: -58.43 })),
-  );
+  await page.route("**/api/v1/auth/me", (route) => route.fulfill(json(EMPLOYER)));
+  await mockLocales(page);
   await page.goto("/shifts/new");
-  await expect(grilla(page)).toBeVisible();
+  await expect(page.locator("#turno-puesto")).toContainText("Elegí el puesto");
 }
 
-const grilla = (page: Page) => page.getByRole("group", { name: "Puesto" });
-const seguir = (page: Page) => page.getByRole("button", { name: /^Seguir/ });
+const renglon = (page: Page) => page.locator("#turno-puesto button");
+const laHoja = (page: Page) => hoja(page, "¿Qué puesto?");
+const puestos = (page: Page) => laHoja(page).getByRole("group").getByRole("button");
+const seguir = (page: Page) => page.getByRole("button", { name: "Seguir", exact: true });
 
 /** ¿El botón se ve entero, arriba de la barra de abajo? */
 const aLaVista = (page: Page) =>
@@ -38,35 +38,41 @@ const aLaVista = (page: Page) =>
     return c.height > 0 && c.top >= 0 && c.bottom <= (barra && barra.height > 0 ? barra.top : innerHeight) && boton.closest("[data-pie]")!.contains(encima);
   });
 
-test("están todos los puestos, de a tres por fila", async ({ page }) => {
+test("unos pocos a la vista por sector y, con «Ver los 20», todos de a tres por fila", async ({ page }) => {
   await abrir(page);
-  const botones = grilla(page).getByRole("button");
-  await expect(botones).toHaveCount(20);
-  const arribas = await botones.evaluateAll((els) => els.map((e) => Math.round(e.getBoundingClientRect().top)));
+  await renglon(page).click();
+  for (const sector of ["Salón", "Cocina", "Barra"]) await expect(laHoja(page).getByRole("group", { name: sector })).toBeVisible();
+  await expect(puestos(page)).toHaveCount(7);
+  await laHoja(page).getByRole("button", { name: "Ver los 20" }).click();
+  await expect(puestos(page)).toHaveCount(20);
+  const arribas = await laHoja(page)
+    .getByRole("group", { name: "Salón" })
+    .getByRole("button")
+    .evaluateAll((els) => els.map((e) => Math.round(e.getBoundingClientRect().top)));
   expect(arribas.slice(0, 3).every((y) => y === arribas[0])).toBe(true);
   expect(arribas[3]).toBeGreaterThan(arribas[0]);
 });
 
-test("tocar un puesto lo marca sin avanzar, y «Seguir con…» avanza; volver lo conserva", async ({ page }) => {
+test("tocar un puesto lo elige y cierra la hoja; al volver a abrirla está marcado y se puede cambiar", async ({ page }) => {
   await abrir(page);
-  await expect(seguir(page)).toBeDisabled();
-  const mozo = grilla(page).getByRole("button", { name: "Mozo/a", exact: true });
-  await mozo.click();
-  await expect(mozo).toHaveAttribute("aria-pressed", "true");
-  await expect(page.getByRole("heading", { level: 1 })).toHaveText("¿Qué necesitás?");
-  await grilla(page).getByRole("button", { name: "Runner", exact: true }).click();
-  await expect(mozo).toHaveAttribute("aria-pressed", "false");
-  await page.getByRole("button", { name: "Seguir con Runner" }).click();
-  await expect(page.getByRole("heading", { level: 1 })).toHaveText("¿Cuándo?");
-  await page.getByRole("button", { name: "Atrás" }).click();
-  await expect(grilla(page).getByRole("button", { name: "Runner", exact: true })).toHaveAttribute("aria-pressed", "true");
+  await renglon(page).click();
+  await laHoja(page).getByRole("button", { name: "Mozo/a", exact: true }).click();
+  await expect(laHoja(page)).toHaveCount(0);
+  await expect(page.locator("#turno-puesto")).toContainText("Mozo/a");
+  await expect(page.locator("#turno-puesto")).toContainText("Cambiar");
+
+  await renglon(page).click();
+  await expect(laHoja(page).getByRole("button", { name: "Mozo/a", exact: true })).toHaveAttribute("aria-pressed", "true");
+  await laHoja(page).getByRole("button", { name: "Runner", exact: true }).click();
+  await expect(page.locator("#turno-puesto")).toContainText("Runner");
+  await expect(page.locator("#turno-puesto")).not.toContainText("Mozo/a");
 });
 
 for (const [ancho, alto] of [[390, 844], [320, 568], [1440, 900]]) {
   test(`a ${ancho} × ${alto} «Seguir» queda a la vista arriba de la barra`, async ({ page }) => {
     await abrir(page, ancho, alto);
-    await grilla(page).getByRole("button", { name: "Mozo/a", exact: true }).click();
-    for (const y of [0, 100, 100000]) {
+    // En el celular el pie acompaña; en la compu está al final de la tarjeta.
+    for (const y of ancho < 1024 ? [0, 100, 100000] : [100000]) {
       await page.evaluate((arriba) => window.scrollTo(0, arriba), y);
       await expect.poll(() => aLaVista(page), `con la página en ${y}`).toBe(true);
     }
@@ -74,13 +80,18 @@ for (const [ancho, alto] of [[390, 844], [320, 568], [1440, 900]]) {
   });
 }
 
-for (const [tema, gris] of [["light", "rgb(244, 243, 242)"], ["dark", "rgb(43, 43, 43)"]] as const) {
-  test(`${tema}: el ícono va en gris claro y en tomate el elegido`, async ({ page }) => {
+for (const tema of ["light", "dark"] as const) {
+  test(`${tema}: cada puesto lleva el color de su sector, y el elegido va en el renglón con el suyo`, async ({ page }) => {
     await abrir(page, 390, 844, tema);
-    const cuadro = (puesto: string) => page.locator(`[data-oficio="${puesto}"]`).first();
-    await grilla(page).getByRole("button", { name: "Mozo/a", exact: true }).click();
-    await expect(cuadro("mozo")).toHaveCSS("background-color", "rgb(184, 50, 28)");
-    await expect(cuadro("runner")).toHaveCSS("background-color", gris);
-    await expect(cuadro("runner")).toHaveCSS("background-image", "none");
+    await renglon(page).click();
+    const fondo = (puesto: string) =>
+      laHoja(page).locator(`[data-oficio="${puesto}"]`).first().evaluate((e) => getComputedStyle(e).backgroundColor);
+    const salon = await fondo("mozo");
+    const cocina = await fondo("cocinero");
+    const barra = await fondo("bartender");
+    expect(new Set([salon, cocina, barra]).size).toBe(3);
+    expect(await fondo("runner")).toBe(salon);
+    await laHoja(page).getByRole("button", { name: "Bartender", exact: true }).click();
+    await expect(page.locator('#turno-puesto [data-oficio="bartender"]')).toHaveCSS("background-color", barra);
   });
 }

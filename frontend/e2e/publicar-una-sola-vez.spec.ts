@@ -1,6 +1,7 @@
 import { test, expect, type Page, type Route } from "@playwright/test";
 import { deContrato, fulfillContrato } from "./contrato";
-import { blockExternalHosts, injectSession, mockEmptyNotifications, skipSplash, enDias, elegirPuesto } from "./mocks";
+import { blockExternalHosts, injectSession, mockEmptyNotifications, skipSplash, enDias } from "./mocks";
+import { hastaPublicarTurno, mockLocales, ponerPago, seguir } from "./turno-pasos";
 
 /**
  * Un intento del asistente de publicar crea UN solo turno (2026-11-12).
@@ -180,15 +181,10 @@ async function llegarAPublicar(page: Page) {
   await injectSession(page);
   await skipSplash(page);
   await blockExternalHosts(page);
+  await mockLocales(page);
   await page.goto("/shifts/new");
 
-  await elegirPuesto(page);
-  await page.locator('input[type="datetime-local"]').first().fill(enDias(30, "20:00"));
-  await page.locator('input[type="datetime-local"]').nth(1).fill(enDias(30, "23:00"));
-  await page.getByRole("button", { name: "Continuar" }).click();
-  await page.getByPlaceholder("48.000").fill("15000");
-  await page.getByRole("button", { name: "Continuar" }).click();
-  await page.locator("select").nth(1).selectOption("Palermo");
+  await hastaPublicarTurno(page, { inicio: enDias(30, "20:00"), fin: enDias(30, "23:00"), pago: "15000" });
   await expect(botonPublicar(page)).toBeEnabled();
 }
 
@@ -201,8 +197,8 @@ async function intentarYFallar(page: Page, aviso: string | RegExp = "No se pudo 
 
 async function cambiarElPago(page: Page, monto: string) {
   await page.getByRole("button", { name: "Atrás" }).click();
-  await page.getByPlaceholder("48.000").fill(monto);
-  await page.getByRole("button", { name: "Continuar" }).click();
+  await ponerPago(page, monto);
+  await seguir(page);
   await expect(botonPublicar(page)).toBeEnabled();
 }
 
@@ -407,13 +403,7 @@ const borradorDeLaPestana = (page: Page) =>
 
 /** Carga otro turno desde el primer paso: $22.000 y otro día. */
 async function cargarOtroTurno(page: Page) {
-  await elegirPuesto(page);
-  await page.locator('input[type="datetime-local"]').first().fill(enDias(31, "20:00"));
-  await page.locator('input[type="datetime-local"]').nth(1).fill(enDias(31, "23:00"));
-  await page.getByRole("button", { name: "Continuar" }).click();
-  await page.getByPlaceholder("48.000").fill("22000");
-  await page.getByRole("button", { name: "Continuar" }).click();
-  await page.locator("select").nth(1).selectOption("Palermo");
+  await hastaPublicarTurno(page, { inicio: enDias(31, "20:00"), fin: enDias(31, "23:00"), pago: "22000" });
   await expect(botonPublicar(page)).toBeEnabled();
 }
 
@@ -431,6 +421,7 @@ test("un borrador que ya se publicó desde el Panel no se retoma: el turno nuevo
   // Se publica por otro lado (otra pestaña, otro dispositivo).
   servidor.turnos.get("turno-1")!.estado = "publicado";
 
+  await mockLocales(page);
   await page.goto("/shifts/new");
   await expect(page.getByText("El turno que habías empezado ya está publicado. Lo ves en tu Panel.")).toBeVisible();
   // El asistente arranca de cero, sin atar a ese turno.
@@ -509,6 +500,7 @@ test("un borrador retomado que se canceló también se suelta", async ({ page })
   await expect(page).toHaveURL("/shifts");
 
   servidor.turnos.get("turno-1")!.estado = "cancelado";
+  await mockLocales(page);
   await page.goto("/shifts/new");
   await expect(page.getByText("El turno que habías empezado ya se cerró. Podés cargar uno nuevo.")).toBeVisible();
   await expect.poll(async () => (await borradorDeLaPestana(page))?.servidor ?? null).toBeNull();
@@ -525,7 +517,7 @@ test("si el servidor tarda en contestar y ya se está cargando otro turno encima
   servidor.turnos.get("turno-1")!.estado = "publicado";
 
   const soltar = servidor.demorarLecturas();
-  await page.goto("/shifts/new?paso=3");
+  await page.goto("/shifts/new?paso=1");
   await expect(botonPublicar(page)).toBeEnabled();
   await cambiarElPago(page, "22000");
   soltar();
@@ -557,6 +549,7 @@ test("si la persona se fue de la pantalla antes de que el servidor conteste, no 
 
   const soltar = servidor.demorarLecturas();
   const lectura = page.waitForResponse(/\/api\/v1\/shifts\/turno-1$/);
+  await mockLocales(page);
   await page.goto("/shifts/new");
   await page.getByRole("button", { name: "Cerrar" }).click();
   await expect(page).toHaveURL("/shifts");
@@ -577,7 +570,7 @@ test("un borrador retomado que sigue siendo borrador se publica como siempre", a
   await expect(page).toHaveURL("/shifts");
 
   // Mejoró el plan y vuelve al asistente: el mismo turno, sin crear otro.
-  await page.goto("/shifts/new?paso=3");
+  await page.goto("/shifts/new?paso=1");
   await expect(botonPublicar(page)).toBeEnabled();
   await botonPublicar(page).click();
   await expect(page.getByText("¡Turno publicado!")).toBeVisible();

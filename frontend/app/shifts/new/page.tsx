@@ -1,9 +1,9 @@
 "use client";
 
-import { Suspense, memo, useCallback, useEffect, useId, useRef, useState } from "react";
+import { Suspense, useCallback, useEffect, useId, useRef, useState } from "react";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
-import { AnimatePresence, motion, useReducedMotion } from "motion/react";
+import { motion, useReducedMotion } from "motion/react";
 import { api, ApiError, isEmailNotConfirmed, isServerBusy } from "@/lib/api";
 import { useRequireAuth } from "@/lib/use-require-auth";
 import { usePushPrompt } from "@/lib/push-prompt-context";
@@ -15,23 +15,18 @@ import {
   avisoDelBorradorRetomado,
   borrarBorradorTurno,
   guardarBorradorTurno,
+  hayBorradorTurno,
   leerBorradorTurno,
   mezclarConIA,
   queHacerConElTurnoRetomado,
   type BorradorTurno,
   type CampoTurno,
   type ChequeoAsistente,
+  type ConflictoTurno,
 } from "@/lib/borrador-turno";
 import { EL_PAGO_SOLO_SUBE } from "@/lib/lo-acordado";
-import { getErrorMessage, isPlanLimitError } from "@/lib/errors";
-import {
-  ParsedShiftDraft,
-  SKILL_LABELS,
-  Shift,
-  WORKER_SKILLS,
-  WorkerSkill,
-} from "@/lib/types";
-
+import { getErrorMessage, isNotFound, isPlanLimitError } from "@/lib/errors";
+import { ParsedShiftDraft, SKILL_LABELS, Shift, WorkerSkill } from "@/lib/types";
 import {
   argentinaDateOf,
   argentinaISOToLocalInput,
@@ -40,44 +35,69 @@ import {
   formatShiftTime,
   localInputToArgentinaISO,
 } from "@/lib/datetime";
+import { armarCuando, hoyEnArgentina, partesDe, sumarDias, type Cuando } from "@/lib/cuando";
 import { useEsCompu } from "@/lib/use-es-compu";
-import { diasParaDuplicar, finConDiaResuelto, resolverHorario, terminaAlDiaSiguiente } from "@/lib/turno-horario";
+import { useHoy } from "@/lib/use-hoy";
+import { diasParaDuplicar, resolverHorario } from "@/lib/turno-horario";
+import { barrioDe, ESTADOS, type Local } from "@/lib/locales";
+import {
+  diasPedidos,
+  esRechazoDelLugar,
+  localPorDefecto,
+  motivoDelLocal,
+  ultimoPagoDe,
+  ultimoPedido,
+} from "@/lib/pedir-turno";
 import ComoHabilitarlo from "@/components/ComoHabilitarlo";
 import { sePuedeUsar } from "@/lib/capacidades";
 import { mensajeDeErrorDeDictado, useVoiceDictation } from "@/lib/use-voice-dictation";
 import { AI_SHIFT_DRAFT_STORAGE_KEY } from "@/lib/use-ai-assistant";
-import LocationPicker, { LocationSelection } from "@/components/LocationPicker";
-import { useCompanyPlace } from "@/lib/company-place";
 import PlanLimitModal from "@/components/subscription/PlanLimitModal";
 import ShiftPublishedNextSteps from "@/components/ShiftPublishedNextSteps";
-import ShiftDayHint from "@/components/ShiftDayHint";
-import PedidoTarjeta from "@/components/PedidoTarjeta";
+import { camposDelSupuesto, conflictosDelTexto } from "@/lib/conflictos-turno";
 import PreChequeoAsistente, {
   ConfirmarPublicacion,
   faltanDe,
   type RenglonChequeo,
 } from "@/components/PreChequeoAsistente";
+import AlmanaqueEvento from "@/components/evento/AlmanaqueEvento";
+import ComandaEvento from "@/components/evento/ComandaEvento";
+import HojaLocal from "@/components/company/HojaLocal";
+import { Pastilla } from "@/components/admin/PiezasPersonas";
+import Horas from "@/components/turno/Horas";
+import { CuadroDelPuesto, HojaLugar, HojaPago, HojaPuestoTurno } from "@/components/turno/HojasDelTurno";
 import {
+  BloqueNegro,
   Button,
-  GrillaOficios,
+  CuadroMas,
+  CuadroPapel,
+  HojaDeCarga,
+  Modal,
   OidoLoader,
   PasosTachados,
-  PesosInput,
-  TextField,
-  Toggle,
+  Renglon,
+  RenglonCampo,
+  Renglones,
+  RenglonLlave,
   useToast,
 } from "@/components/ui";
-import { pesosDesdeApi } from "@/lib/pesos";
+import { formatearPesos, pesosDesdeApi } from "@/lib/pesos";
+import almanaque from "@/components/almanaque/almanaque.module.css";
+import delEvento from "@/components/evento/evento.module.css";
 import piezas from "@/components/ui/piezas.module.css";
+import estilos from "@/components/turno/pedir.module.css";
 import {
-  ArrowRightIcon,
   ChevronLeftIcon,
+  ChevronRightIcon,
   ClockIcon,
+  CoinsIcon,
   FlameIcon,
   MapPinIcon,
   MicIcon,
   MicOffIcon,
   OrejaIcon,
+  PencilIcon,
+  ShirtIcon,
   UtensilsIcon,
 } from "@/components/icons";
 import { useTapGuard } from "@/lib/use-tap-guard";
@@ -85,22 +105,20 @@ import { LIMITES } from "@/lib/limites";
 import { LETRAS_APP } from "@/lib/letras";
 import { formatArs } from "@/lib/format";
 import { medir } from "@/lib/analitica";
+import { cn } from "@/lib/cn";
 
-// Sin paso "Personas": un turno = una persona (ADR-0003), así que esa
-// pantalla mostraba siempre un 1 fijo y costaba un toque más en cada
-// publicación (auditoría de interfaz 2026-10-11, U01).
-const STEPS = ["Puesto", "Cuándo", "Pago", "Publicar"];
-/** La pregunta de cada paso, en brocha sobre el cielo, y su bajada. */
-const PREGUNTAS = ["¿Qué necesitás?", "¿Cuándo?", "¿Cuánto pagás?", "¿Dónde es?"];
-const BAJADAS = [
-  "Elegí el puesto a cubrir. Cada turno es para una persona: para varias, creá varios turnos o un evento.",
-  "Inicio y fin de la jornada.",
-  `Pago por la jornada completa, por persona (no por hora). ${EL_PAGO_SOLO_SUBE}`,
-  "En tu local. Avisamos a la gente que está cerca.",
-];
-const BAJADA_ZONA = "Elegí la zona: completamos las coordenadas para recomendarte gente cerca.";
-const STEP_CUANDO = 1;
+// Dos pantallas, con la forma de «Publicar para un evento» (dibujo 15): «El
+// turno» (el día en el almanaque y un renglón por dato, que vienen como la
+// última vez) y «Publicar» (la comanda y los extras).
+const STEPS = ["El turno", "Publicar"];
+const PREGUNTAS = ["¿Qué necesitás?", "¿Publicamos?"];
+const BAJADAS = ["Cada turno es para una persona: para varias, creá un evento.", "Revisalo y publicalo."];
+const PASO_PUBLICAR = STEPS.length - 1;
 const BASE_URL = "/shifts/new";
+
+type Hoja = "puesto" | "pago" | "horario" | "lugar" | "local" | "palabras" | null;
+
+const SIN_CUANDO: Cuando = { dia: "", entra: "", sale: "" };
 
 // Duplicar un turno (frontend puro, ver spec de crecimiento): movemos el
 // horario +7 días (o más, si el original es viejo: `diasParaDuplicar`)
@@ -109,6 +127,20 @@ function shiftDateBy(iso: string, days: number): string {
   const date = new Date(iso);
   date.setUTCDate(date.getUTCDate() + days);
   return date.toISOString();
+}
+
+const partesDelTurno = (turno: Pick<Shift, "start_at" | "end_at">) =>
+  partesDe(argentinaISOToLocalInput(turno.start_at), argentinaISOToLocalInput(turno.end_at));
+
+const NOTA_DEL_DIA = "Entendí que es el ";
+
+/** Un valor del chequeo, como se lee: «martes 5», «$45.000». */
+function enPalabras(campo: ConflictoTurno["campo"], valor: string) {
+  if (campo === "position") return SKILL_LABELS[valor as WorkerSkill] ?? valor;
+  if (campo === "payAmount") return formatArs(Number(valor));
+  if (campo !== "dia") return valor;
+  const largo = formatShiftDayLong(localInputToArgentinaISO(`${valor}T12:00`));
+  return `${largo.split(/[ ,]/)[0]} ${Number(valor.slice(8))}`;
 }
 
 export default function NewShiftPage() {
@@ -132,6 +164,7 @@ function NewShiftWizard({ empezarDeNuevo }: { empezarDeNuevo: () => void }) {
   // La compu (ADR-0033): las tarjetas, el encabezado de una fila y el pie
   // adentro de la última tarjeta. Lo que se resuelve con clases va en CSS.
   const esCompu = useEsCompu();
+  const hoy = useHoy();
   // En la compu el pie vive adentro del paso (que se desmonta al cambiar): si
   // el paso se cambió con su botón, el foco vuelve al botón del paso nuevo.
   const foco = useRef(false);
@@ -141,12 +174,11 @@ function NewShiftWizard({ empezarDeNuevo }: { empezarDeNuevo: () => void }) {
   const pasoUrl = pasoDeUrl(searchParams.get("paso"), STEPS.length - 1);
 
   const [step, setStep] = useState(0);
-  // En la compu «Tu turno» hace la página más alta que el paso: al cambiar de
-  // paso se vuelve arriba, así la tarjeta nueva (y su pie) quedan a la vista y no
-  // bajo la barra ni bajo el aviso del asistente.
+  // Cada paso arranca arriba: así la pantalla nueva (y su pie) quedan a la
+  // vista y no bajo la barra ni bajo el aviso del asistente.
   useEffect(() => {
-    if (esCompu) window.scrollTo(0, 0);
-  }, [step, esCompu]);
+    window.scrollTo(0, 0);
+  }, [step]);
   useEffect(() => {
     if (!foco.current) return;
     // El paso nuevo se monta cuando termina la salida del anterior: se espera
@@ -179,28 +211,43 @@ function NewShiftWizard({ empezarDeNuevo }: { empezarDeNuevo: () => void }) {
   const [position, setPosition] = useState<WorkerSkill | null>(null);
   // Por ahora, un turno = una persona (R1.4): la cantidad queda fija.
   const quantity = 1;
-  const [startAt, setStartAt] = useState("");
-  const [endAt, setEndAt] = useState("");
+  // El día y las horas que se tocan; de acá salen el inicio y el fin.
+  const [cuando, setCuando] = useState<Cuando>(SIN_CUANDO);
+  const { inicio: startAt, fin: endAt } = armarCuando(cuando);
   const [payAmount, setPayAmount] = useState("");
   // Sin tildar: las propinas se marcan si el comercio las ofrece, como el
   // backend y el asistente (recorrida previa a la beta, 2026-12-19).
   const [tips, setTips] = useState(false);
   const [meal, setMeal] = useState(false);
-  const [urgent, setUrgent] = useState(false);
+  // Lo marcado; lo que vale es `urgent` (ver `urgenteDe`).
+  const [urgentePuesto, setUrgent] = useState(false);
   const [dressCode, setDressCode] = useState("");
-  const [city, setCity] = useState("");
-  const [latitude, setLatitude] = useState<number | null>(null);
-  const [longitude, setLongitude] = useState<number | null>(null);
-  // Dirección del local, para no pedirle la zona en cada turno (auditoría de
-  // interfaz 2026-10-11, U04/B03). `changingPlace` muestra el selector para
-  // publicar en otra zona.
-  const {
-    place: companyPlace,
-    loaded: companyPlaceLoaded,
-    error: companyPlaceError,
-    direccionSinUbicar,
-  } = useCompanyPlace(token);
-  const [changingPlace, setChangingPlace] = useState(false);
+  // El local elegido (ADR-0063). `null` = el que corresponde por defecto.
+  const [locationId, setLocationId] = useState<string | null>(null);
+  // Los locales del comercio: `null` = todavía no llegaron.
+  const [locales, setLocales] = useState<Local[] | null>(null);
+  const [errorDeLocales, setErrorDeLocales] = useState<"sin_perfil" | "fallo" | null>(null);
+  // Si el servidor exige un local validado. Sin respuesta, apagado: la regla
+  // la aplica igual el servidor.
+  const [obligatorio, setObligatorio] = useState(false);
+  // Lo que contestó el servidor al publicar, si era por el lugar.
+  const [errorDeLugar, setErrorDeLugar] = useState<string | null>(null);
+  // Los turnos del comercio: la última vez y los días ya pedidos.
+  const [mios, setMios] = useState<Shift[] | null>(null);
+  // Un turno que se empieza de cero (ni borrador, ni duplicado, ni asistente)
+  // viene como el último publicado.
+  const [deCero, setDeCero] = useState(false);
+  const [puestoDeLaUltima, setPuestoDeLaUltima] = useState(false);
+  // Qué quedó puesto «como la última vez»: si el asistente no lo trae, el
+  // chequeo lo dice.
+  const deLaUltima = useRef<Set<CampoTurno>>(new Set());
+  // Hay algo propio que guardar: lo que trajo la última vez, sin tocar nada,
+  // no es un turno «a medio cargar».
+  const propio = useRef(false);
+  const [duplicar, setDuplicar] = useState<string | null>(null);
+  const [preguntaDuplicado, setPreguntaDuplicado] = useState(false);
+  const [hoja, setHoja] = useState<Hoja>(null);
+  const [vezDeHoja, setVezDeHoja] = useState(0);
   const [submitting, setSubmitting] = useState(false);
   const [planLimitMessage, setPlanLimitMessage] = useState<string | null>(null);
   // Turno por texto libre (P2, auditoría de producto 2026-08-10): la IA sólo
@@ -215,6 +262,9 @@ function NewShiftWizard({ empezarDeNuevo }: { empezarDeNuevo: () => void }) {
   // publica sin «Está todo bien» y sin la confirmación final. `chequeo` va
   // en el borrador: una recarga no lo saltea.
   const [chequeo, setChequeo] = useState<ChequeoAsistente | null>(null);
+  const urgenteDe = chequeo?.urgenteDe;
+  const urgenteDeOtroDia = Boolean(urgenteDe && cuando.dia && cuando.dia !== urgenteDe.dia);
+  const urgent = urgenteDe && urgenteDeOtroDia ? urgenteDe.antes : urgentePuesto;
   const [confirmado, setConfirmado] = useState(false);
   const [confirmando, setConfirmando] = useState(false);
   // «Editar» desde el chequeo: el paso corregido vuelve directo al chequeo.
@@ -297,58 +347,167 @@ function NewShiftWizard({ empezarDeNuevo }: { empezarDeNuevo: () => void }) {
   // render en que arrancó, que son de antes de retomar el borrador.
   const ultimaFoto = useRef<BorradorTurno | null>(null);
 
-  // Duplicar: precarga el wizard con los datos del turno original (fechas
-  // +7 días, misma hora) y lo deja listo en el último paso para revisar y
-  // publicar. Sólo frontend: reusa este mismo formulario y el POST de alta.
+
+  const cargarLocales = useCallback(() => {
+    if (!token) return;
+    setErrorDeLocales(null);
+    api
+      .getFresco<Local[]>("/companies/me/locations", token)
+      .then((lista) => setLocales(lista))
+      // 404: todavía no cargó su comercio.
+      .catch((err) => setErrorDeLocales(isNotFound(err) ? "sin_perfil" : "fallo"));
+    // Si no contesta (o es un servidor de antes), la regla se toma apagada.
+    api
+      .getFresco<{ locales_validados_obligatorio: boolean }>("/shifts/publish-rules", token)
+      .then((reglas) => setObligatorio(reglas?.locales_validados_obligatorio === true))
+      .catch(() => {});
+  }, [token]);
   useEffect(() => {
-    if (!duplicateId || !token) return;
+    cargarLocales();
+  }, [cargarLocales]);
+
+  useEffect(() => {
+    if (!token) return;
+    let cancelled = false;
+    api
+      .get<Shift[]>("/shifts/me", token)
+      .then((lista) => {
+        if (!cancelled) setMios(Array.isArray(lista) ? lista : []);
+      })
+      // Sin esa lista no hay «como la última vez» ni días marcados.
+      .catch(() => {
+        if (!cancelled) setMios([]);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [token]);
+
+  const ultimoPublicado = mios ? ultimoPedido(mios) : null;
+  // El local por defecto sale del último turno: hasta saber cuál fue (o que no
+  // se puede saber) no se elige ninguno, para que no cambie solo.
+  const local =
+    locales === null
+      ? null
+      : (locales.find((l) => l.id === locationId) ??
+        (mios === null ? null : localPorDefecto(locales, ultimoPublicado?.location_id, obligatorio)));
+  const buscandoLocal = locales === null || (mios === null && !local && locales.length > 0);
+
+  // Lo de la última vez entra en lo que está vacío y sin tocar. No inventa:
+  // si nunca publicó, cada renglón invita.
+  useEffect(() => {
+    if (!deCero || !ultimoPublicado) return;
+    setDeCero(false);
+    if (chequeo !== null) return;
+    const libre = (c: CampoTurno) => !tocados.current.has(c);
+    const antes = partesDelTurno(ultimoPublicado);
+    if (libre("position") && position === null) {
+      deLaUltima.current.add("position");
+      setPosition(ultimoPublicado.position);
+      setPuestoDeLaUltima(true);
+    }
+    if (libre("payAmount") && payAmount === "") {
+      deLaUltima.current.add("payAmount");
+      setPayAmount(pesosDesdeApi(ultimoPublicado.pay_amount));
+    }
+    if (libre("startAt") && !cuando.entra) deLaUltima.current.add("startAt");
+    if (libre("endAt") && !cuando.sale) deLaUltima.current.add("endAt");
+    setCuando((c) => ({
+      dia: c.dia,
+      entra: libre("startAt") && !c.entra ? antes.entra : c.entra,
+      sale: libre("endAt") && !c.sale ? antes.sale : c.sale,
+    }));
+    // Una sola vez, cuando llega la lista.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [deCero, ultimoPublicado?.id]);
+
+  // Duplicar: precarga el formulario con los datos del turno original (fechas
+  // +7 días, misma hora). Sólo frontend: reusa este mismo formulario y el POST
+  // de alta.
+  useEffect(() => {
+    if (!duplicar || !token) return;
     let cancelled = false;
     (async () => {
       try {
-        const original = await api.get<Shift>(`/shifts/${duplicateId}`, token);
+        const original = await api.get<Shift>(`/shifts/${duplicar}`, token);
         if (cancelled) return;
+        // Recién ahora, con el duplicado en la mano, se suelta lo que había.
+        borrarBorradorTurno();
+        setHidratado(true);
+        propio.current = true;
         setPosition(original.position);
         const dias = diasParaDuplicar(original.start_at);
-        setStartAt(argentinaISOToLocalInput(shiftDateBy(original.start_at, dias)));
-        setEndAt(argentinaISOToLocalInput(shiftDateBy(original.end_at, dias)));
+        setCuando(
+          partesDe(
+            argentinaISOToLocalInput(shiftDateBy(original.start_at, dias)),
+            argentinaISOToLocalInput(shiftDateBy(original.end_at, dias))
+          )
+        );
         setPayAmount(pesosDesdeApi(original.pay_amount));
         setTips(original.tips);
         setMeal(original.meal);
         // Si lo marcó Oído porque empezaba pronto, el nuevo no nace urgente.
         setUrgent(original.urgent && original.urgent_at == null);
         setDressCode(original.dress_code ?? "");
-        setCity(original.city ?? "");
-        setLatitude(original.latitude);
-        setLongitude(original.longitude);
-        // Abre en «Cuándo»: la fecha es lo único que casi seguro hay que
-        // cambiar de un turno duplicado (G14, U060); el resto ya viene cargado.
-        setStep(STEP_CUANDO);
-        router.replace(urlDePaso(BASE_URL, STEP_CUANDO), { scroll: false });
+        setLocationId(original.location_id ?? null);
+        router.replace(BASE_URL, { scroll: false });
         toast("Turno duplicado: elegí la fecha y revisá los datos");
       } catch (err) {
+        if (cancelled) return;
         toast(getErrorMessage(err, "No se pudo duplicar el turno"), "error");
+        // No se pudo traer: sigue lo que estaba a medias, si había algo.
+        setHidratado(true);
+        router.replace(BASE_URL, { scroll: false });
+        retomar();
       }
     })();
     return () => {
       cancelled = true;
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [duplicateId, token]);
+  }, [duplicar, token]);
 
-  // Precarga la ubicación con la del local. No pisa una ubicación ya elegida
-  // (duplicar un turno trae la suya). Si el local no tiene coordenadas, el
-  // último paso pide elegir la zona.
-  useEffect(() => {
-    if (!companyPlace || latitude != null) return;
-    setCity(companyPlace.city);
-    setLatitude(companyPlace.latitude);
-    setLongitude(companyPlace.longitude);
-    // Sólo al llegar el perfil: después, la ubicación la decide el comercio.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [companyPlace]);
-
+  // Cuántas veces se cargó algo a mano: si pasó mientras la IA pensaba, la
+  // persona sigue ocupada acá y no se la lleva a «Publicar».
+  const aMano = useRef(0);
   function tocar(campo: CampoTurno) {
+    aMano.current += 1;
     tocados.current.add(campo);
+    deLaUltima.current.delete(campo);
+    propio.current = true;
+    if (campo === "urgent") setChequeo((c) => c && { ...c, urgenteDe: null });
+    setChequeo((c) => {
+      if (!c) return c;
+      const conflictos = (c.conflictos ?? []).filter((x) => x.campo !== campo);
+      const supuestos = c.supuestos.filter((s) => !camposDelSupuesto(s).includes(campo));
+      return conflictos.length === (c.conflictos ?? []).length && supuestos.length === c.supuestos.length
+        ? c
+        : { ...c, conflictos, supuestos };
+    });
+  }
+
+  function cambiarCuando(nuevo: Cuando) {
+    if (nuevo.dia !== cuando.dia) tocar("dia");
+    if (nuevo.entra !== cuando.entra) tocar("startAt");
+    if (nuevo.sale !== cuando.sale) tocar("endAt");
+    setCuando(nuevo);
+  }
+
+  function elegirPuesto(puesto: WorkerSkill) {
+    tocar("position");
+    setPuestoDeLaUltima(false);
+    setPosition(puesto);
+  }
+
+  function elegirPago(monto: string) {
+    tocar("payAmount");
+    setPayAmount(monto);
+  }
+
+  function elegirLocal(id: string) {
+    tocar("place");
+    setErrorDeLugar(null);
+    setLocationId(id);
   }
 
   // Lo último que se ve en pantalla, para leerlo cuando vuelve una respuesta
@@ -356,11 +515,13 @@ function NewShiftWizard({ empezarDeNuevo }: { empezarDeNuevo: () => void }) {
   const ultimo = useRef({
     step: 0,
     valores: { position, startAt, endAt, payAmount, tips, meal, urgent, dressCode },
+    cuando,
   });
   useEffect(() => {
     ultimo.current = {
       step,
       valores: { position, startAt, endAt, payAmount, tips, meal, urgent, dressCode },
+      cuando,
     };
   });
 
@@ -371,14 +532,16 @@ function NewShiftWizard({ empezarDeNuevo }: { empezarDeNuevo: () => void }) {
       position,
       startAt,
       endAt,
+      cuando,
       payAmount,
       tips,
       meal,
-      urgent,
+      urgent: urgentePuesto,
       dressCode,
-      city,
-      latitude,
-      longitude,
+      locationId: locationId ?? local?.id ?? null,
+      city: local?.city ?? "",
+      latitude: local?.latitude ?? null,
+      longitude: local?.longitude ?? null,
       describeText,
       tocados: Array.from(tocados.current),
       servidor: draft.current,
@@ -394,19 +557,19 @@ function NewShiftWizard({ empezarDeNuevo }: { empezarDeNuevo: () => void }) {
     // volver a entrar la misma cuenta lo tomaría por ajeno.
     if (!hidratado || !user || publishedShiftId || yaPublicado.current) return;
     // La primera pasada ve el formulario tal como se retomó (o vacío).
-    const foto = JSON.stringify([position, startAt, endAt, payAmount, tips, meal, urgent, dressCode, city, latitude, longitude, describeText]);
+    const foto = JSON.stringify([position, cuando, payAmount, tips, meal, urgent, dressCode, locationId, describeText]);
     if (formularioAlArrancar.current === null) formularioAlArrancar.current = foto;
     formularioAhora.current = foto;
     ultimaFoto.current = instantanea();
-    guardarBorrador();
+    if (propio.current || describeText || draft.current || pendingCreate.current || chequeo) guardarBorrador();
     // `instantanea` lee estos mismos valores.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [hidratado, user, publishedShiftId, owner, position, startAt, endAt, payAmount, tips, meal, urgent, dressCode, city, latitude, longitude, describeText, chequeo]);
+  }, [hidratado, user, publishedShiftId, owner, position, cuando, payAmount, tips, meal, urgent, dressCode, locationId, local?.id, describeText, chequeo]);
 
   // Cualquier dato que cambie después de «Está todo bien» pide confirmarlo de nuevo.
   useEffect(() => {
     setConfirmado(false);
-  }, [position, startAt, endAt, payAmount, tips, meal, urgent, dressCode, city, latitude, longitude]);
+  }, [position, startAt, endAt, payAmount, tips, meal, urgent, dressCode, local?.id]);
 
   // La IA completa SÓLO lo que la persona no tocó, y sólo salta de paso si
   // sigue donde estaba al pedir: una respuesta lenta no pisa lo cargado a mano
@@ -414,16 +577,18 @@ function NewShiftWizard({ empezarDeNuevo }: { empezarDeNuevo: () => void }) {
   function applyParsedDraft(
     parsed: ParsedShiftDraft,
     pasoAlPedir: number,
+    aManoAlPedir: number | null = null,
     reemplazar = false,
     alChequeo = false
   ) {
     const actual = ultimo.current;
+    const supuestos = parsed.assumptions ?? [];
     const v = mezclarConIA(
       actual.valores,
       {
         position: parsed.position,
-        startAt: parsed.start_at ? argentinaISOToLocalInput(parsed.start_at) : "",
-        endAt: parsed.end_at ? argentinaISOToLocalInput(parsed.end_at) : "",
+        startAt: "",
+        endAt: "",
         payAmount: pesosDesdeApi(parsed.pay_amount),
         tips: parsed.tips,
         meal: parsed.meal,
@@ -432,45 +597,116 @@ function NewShiftWizard({ empezarDeNuevo }: { empezarDeNuevo: () => void }) {
       },
       tocados.current
     );
+    // El día y las horas van por separado: haber tocado el día no impide que
+    // complete la hora, ni al revés.
+    const de = partesDe(
+      parsed.start_at ? argentinaISOToLocalInput(parsed.start_at) : "",
+      parsed.end_at ? argentinaISOToLocalInput(parsed.end_at) : ""
+    );
+    const libre = (c: CampoTurno) => !tocados.current.has(c);
+    // El día que dijo el texto, haya dicho la hora o no.
+    const diaDicho = de.dia || parsed.dia_nombrado || "";
+    // Lo que la persona ya puso y el texto trae distinto: se elige en el chequeo.
+    const conflictos = conflictosDelTexto(
+      {
+        position: actual.valores.position ?? "",
+        dia: actual.cuando.dia,
+        startAt: actual.cuando.entra,
+        endAt: actual.cuando.sale,
+        payAmount: actual.valores.payAmount,
+      },
+      {
+        position: parsed.position ?? "",
+        dia: diaDicho,
+        startAt: de.entra,
+        endAt: de.sale,
+        payAmount: pesosDesdeApi(parsed.pay_amount),
+      },
+      tocados.current,
+      supuestos
+    );
+    // Un «supuse» que habla de un dato que quedó distinto de lo que dice el
+    // texto no se muestra suelto (va en su renglón, si es un conflicto).
+    const distinto = (c: CampoTurno) =>
+      conflictos.some((x) => x.campo === c) ||
+      (c === "dia" && !libre("dia") && Boolean(diaDicho) && diaDicho !== actual.cuando.dia);
+    // Lo urgente del texto vale para el día en que pensó el servidor: el dicho
+    // o, si no hay ninguno, hoy.
+    const urgenteDelTexto = libre("urgent") && parsed.urgent ? diaDicho || hoyEnArgentina() : null;
+    const sueltos = supuestos.filter((s) => !camposDelSupuesto(s).some(distinto));
+    const nuevo: Cuando = {
+      dia: (libre("dia") && diaDicho) || actual.cuando.dia,
+      entra: (libre("startAt") && de.entra) || actual.cuando.entra,
+      sale: (libre("endAt") && de.sale) || actual.cuando.sale,
+    };
+    propio.current = true;
+    if (v.position !== actual.valores.position) setPuestoDeLaUltima(false);
     setPosition(v.position);
-    setStartAt(v.startAt);
-    setEndAt(v.endAt);
+    setCuando(nuevo);
     setPayAmount(v.payAmount);
     setTips(v.tips);
     setMeal(v.meal);
     setUrgent(v.urgent);
     setDressCode(v.dressCode);
-    setChequeo({ supuestos: parsed.assumptions ?? [], aviso: parsed.aviso ?? null });
+    const trajo: [CampoTurno, string, boolean][] = [
+      ["position", "El puesto", parsed.position !== null],
+      ["payAmount", "El pago", Boolean(parsed.pay_amount)],
+      ["startAt", "La hora de entrada", Boolean(de.entra)],
+      ["endAt", "La hora de salida", Boolean(de.sale)],
+    ];
+    const heredados = trajo
+      .filter(([campo, , vino]) => !vino && deLaUltima.current.has(campo))
+      .map(([, que]) => `${que}: como la última vez.`);
+    // Sin hora, el día sale de una palabra suelta del texto: se dice cuál se
+    // entendió, para corregirlo si hablaba de otra cosa.
+    if (libre("dia") && !de.dia && diaDicho) {
+      heredados.push(`${NOTA_DEL_DIA}${enPalabras("dia", diaDicho)}`);
+    }
+    trajo.forEach(([campo, , vino]) => vino && deLaUltima.current.delete(campo));
+    setChequeo((antes) => {
+      // Un conflicto de antes sigue si este texto no vuelve a hablar del dato.
+      const dichos = { position: parsed.position, dia: diaDicho, startAt: de.entra, endAt: de.sale, payAmount: parsed.pay_amount };
+      const pendientes = (antes?.conflictos ?? []).filter((c) => !dichos[c.campo]);
+      return {
+        urgenteDe: urgenteDelTexto
+          ? { dia: urgenteDelTexto, antes: antes?.urgenteDe?.antes ?? actual.valores.urgent }
+          : libre("urgent")
+            ? null
+            : antes?.urgenteDe,
+        supuestos: [...sueltos, ...heredados],
+        aviso: parsed.aviso ?? null,
+        conflictos: [...pendientes, ...conflictos],
+      };
+    });
     setConfirmado(false);
+    // Sólo la hoja de «tus palabras»: si abrió otra mientras tanto, queda.
+    setHoja((h) => (h === "palabras" ? null : h));
 
     // Desde el asistente general (`/assistant`) se cae siempre en el chequeo
     // previo, aunque falte algo: ahí se ve qué falta y cada dato tiene su
     // «Editar».
     if (alChequeo) {
-      go(STEPS.length - 1, reemplazar);
+      go(PASO_PUBLICAR, reemplazar);
       toast("Cargamos tu pedido — revisalo antes de publicar");
       return;
     }
 
-    // Salta directo al primer paso que todavía no está resuelto, en vez de
-    // dejar el wizard en el paso 1 con todo ya completo (reporte real de
-    // Julieta: "no tiene sentido, en el paso uno ya se bloquea"). Mismo
-    // criterio que "Duplicar turno": el destino depende de qué falta.
-    const hasWhen = resolverHorario(v.startAt, v.endAt).valido;
-    const hasPay = Number(v.payAmount) > 0;
-    const todo = v.position !== null && hasWhen && hasPay;
-    const sigueAhi = actual.step === pasoAlPedir;
-    if (sigueAhi) {
-      const destino =
-        v.position === null ? 0 : !hasWhen ? STEP_CUANDO : !hasPay ? 2 : STEPS.length - 1;
-      if (destino !== actual.step) go(destino, reemplazar);
-    }
+    // Si quedó todo resuelto, pasa a «Publicar»; si no, se queda donde cada
+    // renglón dice lo que falta.
+    const { inicio, fin } = armarCuando(nuevo);
+    const todo = v.position !== null && resolverHorario(inicio, fin).valido && Number(v.payAmount) > 0;
+    const sigueAhi = actual.step === pasoAlPedir && (aManoAlPedir === null || aMano.current === aManoAlPedir);
+    const hayQueElegir = conflictos.length > 0;
+    // Con algo a resolver se va al chequeo, que es donde se elige.
+    if (sigueAhi && (todo || hayQueElegir) && actual.step !== PASO_PUBLICAR) go(PASO_PUBLICAR, reemplazar);
 
     toast(
-      !sigueAhi
+      hayQueElegir
+        ? "Tu texto dice otra cosa en algo que ya habías puesto: elegí cuál queda"
+        : !sigueAhi
         ? "Completamos lo que no habías cargado — revisá los datos"
         : todo
-          ? "Completamos todo — revisá la zona y publicá"
+          ? "Completamos todo — revisalo y publicá"
           : "Completamos lo que pudimos — seguí desde donde quedó"
     );
   }
@@ -482,13 +718,14 @@ function NewShiftWizard({ empezarDeNuevo }: { empezarDeNuevo: () => void }) {
     setMissingFields([]);
     setParsingText(true);
     const pasoAlPedir = ultimo.current.step;
+    const aManoAlPedir = aMano.current;
     try {
       const draft = await api.post<ParsedShiftDraft>(
         "/shifts/parse-text",
         { text: describeText.trim() },
         token
       );
-      applyParsedDraft(draft, pasoAlPedir);
+      applyParsedDraft(draft, pasoAlPedir, aManoAlPedir);
       // Preguntar lo que falta en vez de dejar al comercio adivinar por qué
       // el wizard frenó donde frenó (Julieta, 2026-08-17: "si algo no se
       // dijo, que pregunte qué falta para poder completar"). El backend
@@ -501,20 +738,55 @@ function NewShiftWizard({ empezarDeNuevo }: { empezarDeNuevo: () => void }) {
     }
   }
 
+  function retomar() {
+    const b = leerBorradorTurno(owner);
+    if (!b) {
+      if (pasoUrl > 0) router.replace(BASE_URL, { scroll: false });
+      setDeCero(true);
+      return;
+    }
+    propio.current = true;
+    const partes = partesDe(b.startAt, b.endAt, b.cuando);
+    setPosition(b.position);
+    setCuando(partes);
+    setPayAmount(pesosDesdeApi(b.payAmount));
+    setTips(b.tips);
+    setMeal(b.meal);
+    setUrgent(b.urgent);
+    setDressCode(b.dressCode);
+    setLocationId(b.locationId ?? null);
+    setDescribeText(b.describeText);
+    setChequeo(b.asistente ?? null);
+    tocados.current = new Set(b.tocados);
+    draft.current = b.servidor;
+    pendingCreate.current = b.pendingCreate;
+    // Con chequeo previo el último paso se alcanza aunque falte algo: es
+    // donde se ve qué falta.
+    const paso =
+      b.asistente && pasoUrl === PASO_PUBLICAR
+        ? pasoUrl
+        : pasoAlcanzable(pasoUrl, [
+            b.position !== null && resolverHorario(b.startAt, b.endAt).valido && Number(b.payAmount) > 0,
+          ]);
+    setStep(paso);
+    if (paso !== pasoUrl) router.replace(urlDePaso(BASE_URL, paso), { scroll: false });
+    if (b.servidor && token) void comprobarRetomado(b.servidor.id);
+  }
+
   // Al montar (cuando ya se sabe quién es la persona), una sola vez:
   //  - Handoff del asistente (AIAssistantBar, fuera del wizard): ya parseó el
   //    texto con IA en otra pantalla y manda el draft guardado; se aplica y se
   //    limpia el rastro (storage + querystring) para que un refresh no lo
   //    reaplique.
-  //  - Duplicar: manda sobre cualquier borrador viejo.
+  //  - Duplicar: si hay un turno a medio cargar, se pregunta antes de pisarlo.
   //  - Si no, se retoma el borrador de esta pestaña (BK-7DCC7E4AB945): el
   //    formulario, el turno ya creado en el servidor y el pedido pendiente, con
   //    las mismas keys de idempotencia. El paso sale de `?paso=`, sin saltear
   //    pasos incompletos.
   useEffect(() => {
-    if (hidratado || !user) return;
-    setHidratado(true);
+    if (hidratado || preguntaDuplicado || duplicar || !user) return;
     if (searchParams.get("ai") === "1") {
+      setHidratado(true);
       borrarBorradorTurno();
       let raw: string | null = null;
       try {
@@ -526,53 +798,37 @@ function NewShiftWizard({ empezarDeNuevo }: { empezarDeNuevo: () => void }) {
       router.replace(BASE_URL, { scroll: false });
       if (!raw) return;
       try {
-        applyParsedDraft(JSON.parse(raw) as ParsedShiftDraft, 0, true, true);
+        applyParsedDraft(JSON.parse(raw) as ParsedShiftDraft, 0, null, true, true);
       } catch {
         // Draft corrupto/inesperado: no rompe el wizard, el comercio completa a mano.
       }
       return;
     }
     if (duplicateId) {
-      borrarBorradorTurno();
+      if (hayBorradorTurno(owner)) {
+        setPreguntaDuplicado(true);
+        return;
+      }
+      setDuplicar(duplicateId);
       return;
     }
-    const b = leerBorradorTurno(owner);
-    if (!b) {
-      if (pasoUrl > 0) router.replace(BASE_URL, { scroll: false });
-      return;
-    }
-    setPosition(b.position);
-    setStartAt(b.startAt);
-    setEndAt(b.endAt);
-    setPayAmount(pesosDesdeApi(b.payAmount));
-    setTips(b.tips);
-    setMeal(b.meal);
-    setUrgent(b.urgent);
-    setDressCode(b.dressCode);
-    setCity(b.city);
-    setLatitude(b.latitude);
-    setLongitude(b.longitude);
-    setDescribeText(b.describeText);
-    setChequeo(b.asistente ?? null);
-    tocados.current = new Set(b.tocados);
-    draft.current = b.servidor;
-    pendingCreate.current = b.pendingCreate;
-    // Con chequeo previo el último paso se alcanza aunque falte algo: es
-    // donde se ve qué falta.
-    const paso =
-      b.asistente && pasoUrl === STEPS.length - 1
-        ? pasoUrl
-        : pasoAlcanzable(pasoUrl, [
-            b.position !== null,
-            resolverHorario(b.startAt, b.endAt).valido,
-            Number(b.payAmount) > 0,
-          ]);
-    setStep(paso);
-    if (paso !== pasoUrl) router.replace(urlDePaso(BASE_URL, paso), { scroll: false });
-    if (b.servidor && token) void comprobarRetomado(b.servidor.id);
+    setHidratado(true);
+    retomar();
     // Una sola vez: el resto de las dependencias se lee en ese momento.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [user]);
+
+  function seguirConElQueEstaba() {
+    setPreguntaDuplicado(false);
+    setHidratado(true);
+    router.replace(BASE_URL, { scroll: false });
+    retomar();
+  }
+
+  function reemplazarPorElDuplicado() {
+    setPreguntaDuplicado(false);
+    setDuplicar(duplicateId);
+  }
 
   // El borrador retomado está atado a un turno del servidor que pudo dejar de
   // ser borrador mientras tanto: se publicó o se canceló desde el Panel, en
@@ -625,9 +881,10 @@ function NewShiftWizard({ empezarDeNuevo }: { empezarDeNuevo: () => void }) {
       return;
     }
     const paso =
-      chequeo && pasoUrl === STEPS.length - 1
+      chequeo && pasoUrl === PASO_PUBLICAR
         ? pasoUrl
-        : pasoAlcanzable(pasoUrl, [position !== null, horario.valido, Number(payAmount) > 0]);
+        : pasoAlcanzable(pasoUrl, [position !== null && horario.valido && Number(payAmount) > 0]);
+    setHoja(null);
     setDir(paso > step ? 1 : -1);
     setStep(paso);
     if (paso !== pasoUrl) router.replace(urlDePaso(BASE_URL, paso), { scroll: false });
@@ -637,12 +894,12 @@ function NewShiftWizard({ empezarDeNuevo }: { empezarDeNuevo: () => void }) {
 
   // Cambiar de paso pasa por la guarda (U006): el botón de acción ocupa
   // siempre el mismo lugar, y el segundo toque de un doble toque sobre
-  // «Continuar» caería sobre «Publicar turno» y publicaría sin revisar.
+  // «Seguir» caería sobre «Publicar turno» y publicaría sin revisar.
   const tapGuard = useTapGuard();
   const idMotivoPie = useId();
 
   function go(next: number, reemplazar = false) {
-    if (next === STEPS.length - 1) setVolverAlChequeo(false);
+    if (next === PASO_PUBLICAR) setVolverAlChequeo(false);
     setDir(next > step ? 1 : -1);
     setStep(next);
     const url = urlDePaso(BASE_URL, next);
@@ -653,87 +910,74 @@ function NewShiftWizard({ empezarDeNuevo }: { empezarDeNuevo: () => void }) {
     }
   }
 
-  // Tocar un puesto lo marca; se avanza con «Seguir con…», que queda siempre a
-  // la vista (2026-12-27; antes avanzaba solo porque el botón quedaba abajo de
-  // la grilla, U02). La grilla es `memo`: recibe un callback estable que lee
-  // siempre la versión más nueva de esta lógica.
-  const elegirPuestoRef = useRef<(skill: WorkerSkill) => void>(() => {});
-  useEffect(() => {
-    elegirPuestoRef.current = (skill) => {
-      tocar("position");
-      setPosition(skill);
-    };
-  });
-  const elegirPuesto = useCallback((skill: WorkerSkill) => elegirPuestoRef.current(skill), []);
-
   function goGuarded(next: number) {
     void tapGuard.run(() => go(next));
   }
 
-  // Sin ubicación el turno no aparece en el mapa ni se puede avisar a gente
-  // cerca (auditoría de interfaz 2026-10-11, B03): el último paso la exige.
-  const hasPlace = latitude != null && longitude != null;
-  const usingCompanyPlace =
-    !changingPlace &&
-    companyPlace != null &&
-    latitude === companyPlace.latitude &&
-    longitude === companyPlace.longitude;
+  function abrir(cual: Hoja) {
+    if (cual === "local") setVezDeHoja((v) => v + 1);
+    setHoja(cual);
+  }
+
+  function cerrarHoja() {
+    if (listening) toggleDictation();
+    setHoja(null);
+  }
+
   // El horario con la regla del servidor (inicio no pasado, 1 a 16 h) y el fin
   // de «21:00 a 02:00» resuelto al día siguiente (G14).
   const horario = resolverHorario(startAt, endAt);
-  const canNext =
-    (step === 0 && position !== null) ||
-    (step === STEP_CUANDO && horario.valido) ||
-    (step === 2 && Number(payAmount) > 0) ||
-    (step === 3 && hasPlace);
-
-  // «Me falta saber…» se dice donde la persona está: el wizard salta de paso
-  // al completar con IA, y en el paso 0 el aviso quedaba fuera de vista (U061).
-  // En el paso 0 lo muestra el recuadro de «Describí tu turno».
-  // Se apaga cuando la persona completa a mano lo que este paso pedía.
-  const resueltoAca =
-    (step === STEP_CUANDO && horario.valido) ||
-    (step === 2 && Number(payAmount) > 0) ||
-    (step === 3 && hasPlace);
-  const avisoFalta =
-    step > 0 && missingFields.length > 0 && !resueltoAca ? (
-      <p role="status" className="mt-2 rounded-[var(--radius-card)] bg-warning-tint px-3 py-2 text-sm font-medium text-warning-text">
-        Me falta saber {missingFields.join(", ")}. Completalo acá.
-      </p>
-    ) : null;
-
-  // Duración del turno, derivada de inicio/fin (feedback de Julieta 2026-08-06:
-  // "no se entiende si es 1 día o más"). Se muestra en vivo en el paso "Cuándo"
-  // y habilita el equivalente por hora del paso "Pago" ("¿es por hora o por
-  // turno?"). Null mientras falte un extremo o el rango sea inválido.
   const durationMinutes = horario.minutos;
-  // Un turno es UNA sola jornada de trabajo: de 1 a 16 horas (G14), y fuera de
-  // ese rango el mensaje aparece al lado del campo (`horario.errorFin`).
-  //
-  // El rango en texto ya NO se arma acá: cada campo muestra su propio día en
-  // palabras (`ShiftDayHint`), que es donde se comete el error y donde hay que
-  // avisarlo. `formatShiftRange` sigue usándose más abajo, en la vista previa
-  // de escritorio, donde sí hace falta el rango completo en una línea.
-  // Por qué «Continuar» está gris, en una línea sobre el botón: nunca queda
-  // gris sin decir qué falta (G14, U060). Los errores del horario además salen
-  // al lado de su campo.
-  // Desde «Editar» el botón vuelve al chequeo igual: el motivo queda como aviso.
-  const paraSeguir = volverAlChequeo ? "" : " para seguir";
-  const motivoBloqueo =
-    step === 0 && position === null
-      ? `Elegí un puesto${paraSeguir}.`
-      : step === STEP_CUANDO && !horario.valido
-        ? startAt === ""
-          ? `Elegí cuándo empieza el turno${paraSeguir}.`
-          : endAt === ""
-            ? `Elegí cuándo termina el turno${paraSeguir}.`
-            : `Corregí el horario${paraSeguir}.`
-        : step === 2 && !(Number(payAmount) > 0)
-          ? `Escribí cuánto pagás${paraSeguir}.`
-          : null;
-  const ultimoPaso = step === STEPS.length - 1;
-  const lugarPedido = (usingCompanyPlace && companyPlace ? companyPlace.label : city) || null;
   const payAmountNum = Number(payAmount);
+  const motivoLocal = local ? motivoDelLocal(local, obligatorio) : null;
+
+  const enfocarElDia = () => {
+    const boton = document.querySelector<HTMLElement>("#turno-dia [data-fecha]");
+    boton?.scrollIntoView({ block: "center" });
+    boton?.focus({ preventScroll: true });
+  };
+  // Al renglón entero: el que no se toca (un local en revisión) igual recibe
+  // el foco, para que se lea por qué no se puede seguir.
+  const enfocar = (id: string) => {
+    const boton = document.querySelector<HTMLElement>(`#${id} button, #${id} a[href], #${id} [tabindex]`);
+    boton?.scrollIntoView({ block: "center" });
+    boton?.focus({ preventScroll: true });
+  };
+
+  // Lo que falta para seguir, en el orden de la pantalla; tocar «Seguir»
+  // apagado lleva ahí.
+  const faltaLugar: { texto: string; ir: () => void } | null =
+    buscandoLocal
+      ? errorDeLocales === "sin_perfil"
+        ? { texto: "Cargá tu comercio", ir: () => enfocar("turno-lugar") }
+        : errorDeLocales === "fallo"
+          ? { texto: "No pudimos cargar tus locales", ir: cargarLocales }
+          : { texto: "Estamos buscando tu local", ir: () => enfocar("turno-lugar") }
+      : !local
+        ? { texto: "Cargá la dirección de tu local", ir: () => abrir("local") }
+        : motivoLocal
+          ? { texto: motivoLocal, ir: () => (locales.length > 1 ? abrir("lugar") : enfocar("turno-lugar")) }
+          : null;
+  const falta: { texto: string; ir: () => void } | null = !cuando.dia
+    ? { texto: "Tocá el día", ir: enfocarElDia }
+    : position === null
+      ? { texto: "Elegí un puesto", ir: () => abrir("puesto") }
+      : !(payAmountNum > 0)
+        ? { texto: "Escribí cuánto pagás", ir: () => abrir("pago") }
+        : !horario.valido
+          ? { texto: cuando.entra && cuando.sale ? "Corregí el horario" : "Elegí el horario", ir: () => abrir("horario") }
+          : faltaLugar;
+  // El motivo del local ya es una oración entera; a los demás se les agrega
+  // «para seguir» (salvo volviendo al chequeo, que sigue igual).
+  const motivoSeguir = !falta
+    ? null
+    : falta.texto.endsWith(".")
+      ? falta.texto
+      : `${falta.texto}${volverAlChequeo ? "" : " para seguir"}.`;
+
+  const ultimoPaso = step === PASO_PUBLICAR;
+  const direccion = local ? local.address : null;
+  const lugarDeLaComanda = local ? `${local.address}, ${barrioDe(local.city)}` : null;
   const inicioIso = horario.valido ? localInputToArgentinaISO(startAt) : null;
   const finIso = horario.valido ? localInputToArgentinaISO(horario.fin) : null;
   const extras = [
@@ -749,28 +993,35 @@ function NewShiftWizard({ empezarDeNuevo }: { empezarDeNuevo: () => void }) {
   const inicioVisible = startAt ? localInputToArgentinaISO(startAt) : null;
   const finVisible = endAt ? localInputToArgentinaISO(horario.fin || endAt) : null;
   const faltaInicio = startAt === "" ? "Cuándo empieza" : horario.errorInicio ? "Un horario válido" : null;
+  function editarDesdeChequeo(cual: Hoja) {
+    void tapGuard.run(() => {
+      setVolverAlChequeo(true);
+      go(0);
+      abrir(cual);
+    });
+  }
   const renglonesChequeo: RenglonChequeo[] = [
     {
       clave: "puesto",
       etiqueta: "Puesto",
       valor: position ? SKILL_LABELS[position] : null,
       falta: position ? null : "El puesto",
-      onEditar: () => editarDesdeChequeo(0),
+      onEditar: () => editarDesdeChequeo("puesto"),
     },
     {
       clave: "dia",
       etiqueta: "Día",
-      valor: inicioVisible ? mayuscula(formatShiftDayLong(inicioVisible)) : null,
-      detalle: horario.errorInicio,
+      valor: cuando.dia ? mayuscula(formatShiftDayLong(localInputToArgentinaISO(`${cuando.dia}T12:00`))) : null,
+      detalle: horario.errorInicio ?? chequeo?.supuestos.find((s) => s.startsWith(NOTA_DEL_DIA)),
       falta: faltaInicio,
-      onEditar: () => editarDesdeChequeo(STEP_CUANDO),
+      onEditar: () => editarDesdeChequeo(null),
     },
     {
       clave: "desde",
       etiqueta: "Desde",
       valor: inicioVisible ? formatShiftTime(inicioVisible) : null,
       falta: faltaInicio,
-      onEditar: () => editarDesdeChequeo(STEP_CUANDO),
+      onEditar: () => editarDesdeChequeo("horario"),
     },
     {
       clave: "hasta",
@@ -781,143 +1032,97 @@ function NewShiftWizard({ empezarDeNuevo }: { empezarDeNuevo: () => void }) {
       detalle:
         horario.errorFin ?? (durationMinutes != null ? `Jornada de ${formatDuration(durationMinutes)}` : null),
       falta: endAt === "" ? "Cuándo termina" : horario.errorFin ? "Un horario válido" : null,
-      onEditar: () => editarDesdeChequeo(STEP_CUANDO),
+      onEditar: () => editarDesdeChequeo("horario"),
     },
     {
       clave: "pago",
       etiqueta: "Pago",
       valor: payAmountNum > 0 ? formatArs(payAmountNum) : null,
       falta: payAmountNum > 0 ? null : "El pago",
-      onEditar: () => editarDesdeChequeo(2),
+      onEditar: () => editarDesdeChequeo("pago"),
     },
+    // Los extras se cambian en este mismo paso: sin «Editar».
+    { clave: "extras", etiqueta: "Extras", valor: extras.join(" · ") },
     {
-      clave: "extras",
-      etiqueta: "Extras",
-      valor: extras.join(" · "),
-      onEditar: () => editarDesdeChequeo(2),
+      clave: "donde",
+      etiqueta: "Dónde",
+      valor: direccion,
+      falta: local ? (motivoLocal ? "Un local validado" : null) : "El local",
+      onEditar: () => editarDesdeChequeo(local ? "lugar" : "local"),
     },
-    // La zona se elige arriba, en este mismo paso: sin «Editar».
-    { clave: "donde", etiqueta: "Dónde", valor: hasPlace ? lugarPedido : null, falta: hasPlace ? null : "La zona" },
   ];
+  // A resolver: el renglón muestra lo que hay puesto y un toque para cada valor.
+  const conflictos = chequeo?.conflictos ?? [];
+  const hayConflicto = conflictos.length > 0;
+  const quedarse = (campo: ConflictoTurno["campo"]) =>
+    setChequeo((c) => c && { ...c, conflictos: (c.conflictos ?? []).filter((x) => x.campo !== campo) });
+  const cambiarPor = ({ campo, nuevo }: ConflictoTurno) => {
+    if (campo === "position") elegirPuesto(nuevo as WorkerSkill);
+    else if (campo === "payAmount") elegirPago(nuevo);
+    else cambiarCuando({ ...cuando, [campo === "dia" ? "dia" : campo === "startAt" ? "entra" : "sale"]: nuevo });
+  };
+  const campoDelRenglon = { puesto: "position", dia: "dia", desde: "startAt", hasta: "endAt", pago: "payAmount" } as const;
+  for (const r of renglonesChequeo) {
+    const conflicto = conflictos.find((c) => c.campo === campoDelRenglon[r.clave as keyof typeof campoDelRenglon]);
+    if (!conflicto) continue;
+    const { campo, nuevo } = conflicto;
+    const actual = {
+      position: position ?? "",
+      dia: cuando.dia,
+      startAt: cuando.entra,
+      endAt: cuando.sale,
+      payAmount,
+    }[campo];
+    r.valor = mayuscula(enPalabras(campo, actual));
+    r.resolver = {
+      dejar: { texto: `Dejar ${enPalabras(campo, actual)}`, onElegir: () => quedarse(campo) },
+      cambiar: { texto: `Cambiar a ${enPalabras(campo, nuevo)}`, onElegir: () => cambiarPor(conflicto) },
+      notas: conflicto.notas,
+    };
+  }
+
   // Chequeo previo: lo que falta sale de los mismos renglones que se ven
   // (`faltanDe`), con lo cargado AHORA: se va apagando al completar.
   const faltan = faltanDe(renglonesChequeo);
   const conChequeo = chequeo !== null;
-  const puedePublicar = hasPlace && (!conChequeo || (confirmado && faltan.length === 0));
-  const motivoPublicar = !hasPlace
-    ? "Elegí la zona del turno para publicar."
+  const motivoPublicar = faltaLugar
+    ? faltaLugar.texto.endsWith(".")
+      ? faltaLugar.texto
+      : `${faltaLugar.texto} para publicar.`
     : !conChequeo
-    ? null
-    : faltan.length > 0
-      ? "Completá lo que falta para publicar."
-      : !confirmado
-        ? "Marcá «Está todo bien» para publicar."
-        : null;
-  function editarDesdeChequeo(paso: number) {
-    void tapGuard.run(() => {
-      setVolverAlChequeo(true);
-      go(paso);
-    });
-  }
-  // El pie del formulario. En el celular va debajo de la hoja; en la compu,
-  // adentro de la última tarjeta, con «Paso N de 4» y el motivo a la izquierda.
-  const pie = (
-    <div data-pie data-paso={step} className={esCompu ? (step === 0 ? `pie-compu ${piezas.pieCompuFijo}` : "pie-compu") : step === 0 ? piezas.pieFijo : "pt-3"}>
-      {esCompu ? (
-        <p className="pie-compu-texto">
-          Paso {step + 1} de {STEPS.length}
-          {!ultimoPaso && motivoBloqueo && (
-            <>
-              {" · "}
-              <span id={idMotivoPie} data-testid="motivo-continuar">{motivoBloqueo}</span>
-            </>
-          )}
-          {ultimoPaso && motivoPublicar && (
-            <>
-              {" · "}
-              <span id={idMotivoPie} data-testid="motivo-publicar">{motivoPublicar}</span>
-            </>
-          )}
-        </p>
-      ) : (
-        !ultimoPaso &&
-        motivoBloqueo && (
-          <p id={idMotivoPie} className="mb-2 text-center text-sm text-ink-soft" data-testid="motivo-continuar">
-            {motivoBloqueo}
-          </p>
-        )
-      )}
-      {!esCompu && ultimoPaso && motivoPublicar && (
-        <p id={idMotivoPie} className="mb-2 text-center text-sm text-ink-soft" data-testid="motivo-publicar">
-          {motivoPublicar}
-        </p>
-      )}
-      {!ultimoPaso ? (
-        <Button
-          fullWidth={!esCompu}
-          size="lg"
-          className={esCompu ? "boton-compu boton-compu-ambar min-w-[220px]" : undefined}
-          // Desde «Editar» se vuelve al chequeo aunque el paso quede a medias:
-          // todo lo cargado se conserva y el chequeo dice qué falta.
-          disabled={(!canNext && !volverAlChequeo) || tapGuard.locked}
-          // El motivo va sobre el botón (en la compu, a la izquierda): G14, U060.
-          aria-describedby={!canNext && motivoBloqueo ? idMotivoPie : undefined}
-          onClick={() => {
-            foco.current = esCompu;
-            goGuarded(volverAlChequeo ? STEPS.length - 1 : step + 1);
-          }}
-        >
-          {volverAlChequeo ? (
-            "Volver al chequeo"
-          ) : step === 0 ? (
-            <>
-              {position ? `Seguir con ${SKILL_LABELS[position]}` : "Seguir"}
-              <ArrowRightIcon size={18} aria-hidden="true" className="shrink-0" />
-            </>
-          ) : (
-            "Continuar"
-          )}
-        </Button>
-      ) : (
-        <Button
-          fullWidth={!esCompu}
-          size="lg"
-          className={esCompu ? "boton-compu boton-compu-ambar min-w-[220px]" : undefined}
-          loading={submitting && !confirmando}
-          textoCargando="Publicando…"
-          disabled={!puedePublicar || tapGuard.locked}
-          aria-describedby={!puedePublicar && motivoPublicar ? idMotivoPie : undefined}
-          // Con chequeo previo, «Publicar» pide la confirmación final.
-          onClick={conChequeo ? () => setConfirmando(true) : publish}
-        >
-          Publicar turno
-        </Button>
-      )}
-    </div>
-  );
-  // La cabeza de la tarjeta del formulario (pasos 2 a 4): la pregunta del paso.
-  const cabezaPaso = esCompu && (
-    <div className="tarjeta-compu-cabeza">
-      <h2 className="tarjeta-compu-titulo" data-paso-titulo tabIndex={-1}>
-        {PREGUNTAS[step]}
-      </h2>
-    </div>
-  );
-  const claseVuelta = esCompu
-    ? "vuelta-compu boton-compu boton-compu-sec disabled:opacity-50"
-    : "boton-vidrio h-10 w-10 shrink-0 disabled:opacity-50";
-  const payPerHour =
-    durationMinutes != null && durationMinutes > 0 && Number(payAmount) > 0
-      ? Math.round(Number(payAmount) / (durationMinutes / 60))
-      : null;
+      ? null
+      : hayConflicto
+        ? "Elegí qué queda en lo marcado «A resolver»."
+        : faltan.length > 0
+        ? "Completá lo que falta para publicar."
+        : !confirmado
+          ? "Marcá «Está todo bien» para publicar."
+          : null;
+  const puedePublicar = motivoPublicar === null;
+
+  // «Me falta saber…» se apaga cuando la persona completa a mano.
+  const avisoFalta =
+    missingFields.length > 0 && falta !== null ? `Me falta saber ${missingFields.join(", ")}.` : null;
 
   async function publish() {
     if (!token || position === null) return;
+    if (!local) {
+      setConfirmando(false);
+      go(0);
+      return;
+    }
     // El horario se pudo volver inválido después de pasar por «Cuándo» (pasó
-    // el tiempo, o se tocó desde otro lado): se vuelve a ese paso.
+    // el tiempo, o se tocó desde otro lado): se vuelve a su renglón.
     if (!horario.valido) {
       setConfirmando(false);
-      go(STEP_CUANDO);
+      go(0);
+      abrir("horario");
+      return;
+    }
+    // Una respuesta lenta pudo cambiar el chequeo con la confirmación abierta:
+    // se vuelve a mirar antes de publicar.
+    if (chequeo && !puedePublicar) {
+      setConfirmando(false);
       return;
     }
     setSubmitting(true);
@@ -932,13 +1137,14 @@ function NewShiftWizard({ empezarDeNuevo }: { empezarDeNuevo: () => void }) {
       meal,
       urgent,
       dress_code: dressCode || null,
-      // La dirección exacta sólo viaja si el turno es en el local (lo que dice
-      // el resumen: «Así lo van a ver»). En otra zona elegida a mano no hay
-      // calle, y no se arrastra la del local.
-      address: usingCompanyPlace ? (companyPlace?.address ?? null) : null,
-      city: city || null,
-      latitude,
-      longitude,
+      // El turno es en un local del comercio (ADR-0063): el servidor copia de
+      // él la dirección, el barrio y el punto. Van igual, como los tiene la
+      // pantalla.
+      location_id: local.id,
+      address: local.address,
+      city: local.city,
+      latitude: local.latitude,
+      longitude: local.longitude,
     };
     try {
       // Hubo un intento antes de este toque (un turno ya creado, o un pedido
@@ -1097,7 +1303,12 @@ function NewShiftWizard({ empezarDeNuevo }: { empezarDeNuevo: () => void }) {
       // El 402 sólo lo da publicar (tope o plan sin pagar): el turno ya quedó
       // creado como borrador y se puede publicar más tarde desde el panel una
       // vez que se mejore el plan (ver /shifts).
-      if (isPlanLimitError(err)) {
+      if (err instanceof ApiError && esRechazoDelLugar(err.status, err.message)) {
+        // No se pierde nada: el motivo queda en el renglón del lugar.
+        setErrorDeLugar(err.message);
+        go(0);
+        cargarLocales();
+      } else if (isPlanLimitError(err)) {
         setPlanLimitMessage(getErrorMessage(err));
       } else if (isEmailNotConfirmed(err)) {
         // Falta confirmar el email: el aviso con «Reenviar mail» ya se abrió
@@ -1111,502 +1322,610 @@ function NewShiftWizard({ empezarDeNuevo }: { empezarDeNuevo: () => void }) {
     }
   }
 
+
   const resumenEnUnaLinea = [
     position ? SKILL_LABELS[position] : null,
     inicioIso && finIso
       ? `${formatShiftDayLong(inicioIso)}, ${formatShiftTime(inicioIso)} → ${formatShiftTime(finIso)}`
       : null,
     payAmountNum > 0 ? formatArs(payAmountNum) : null,
-    lugarPedido,
+    direccion,
   ]
     .filter(Boolean)
     .join(" · ");
 
+  const motivo = ultimoPaso ? motivoPublicar : motivoSeguir;
+  const textoMotivo = motivo && (
+    <span id={idMotivoPie} data-testid={ultimoPaso ? "motivo-publicar" : "motivo-continuar"}>
+      {motivo}
+    </span>
+  );
+  const claseBoton = esCompu ? "boton-compu boton-compu-ambar min-w-[220px]" : undefined;
+  const pie = (
+    <div data-pie data-paso={step} className={esCompu ? "pie-compu" : ultimoPaso ? "pt-3" : piezas.pieFijo}>
+      {esCompu ? (
+        <p className="pie-compu-texto">
+          Paso {step + 1} de {STEPS.length}
+          {textoMotivo && <> · {textoMotivo}</>}
+        </p>
+      ) : (
+        textoMotivo && <p className="mb-2 text-center text-sm text-ink-soft">{textoMotivo}</p>
+      )}
+      {!ultimoPaso ? (
+        <Button
+          fullWidth={!esCompu}
+          size="lg"
+          className={claseBoton}
+          // Desde «Editar» se vuelve al chequeo aunque quede algo a medias:
+          // todo lo cargado se conserva y el chequeo dice qué falta.
+          disabled={(falta !== null && !volverAlChequeo) || tapGuard.locked}
+          alTocarApagado={falta && !volverAlChequeo && !tapGuard.locked ? falta.ir : undefined}
+          aria-describedby={motivo ? idMotivoPie : undefined}
+          onClick={() => {
+            foco.current = esCompu;
+            goGuarded(volverAlChequeo ? PASO_PUBLICAR : step + 1);
+          }}
+        >
+          {volverAlChequeo ? "Volver al chequeo" : "Seguir"}
+        </Button>
+      ) : (
+        <Button
+          fullWidth={!esCompu}
+          size="lg"
+          className={claseBoton}
+          loading={submitting && !confirmando}
+          textoCargando="Publicando…"
+          disabled={!puedePublicar || tapGuard.locked}
+          aria-describedby={motivo ? idMotivoPie : undefined}
+          // Con chequeo previo, «Publicar» pide la confirmación final.
+          onClick={conChequeo ? () => setConfirmando(true) : publish}
+        >
+          Publicar turno
+        </Button>
+      )}
+      {ultimoPaso && !esCompu && <p className="mt-1.5 text-center text-xs text-ink-soft">{EL_PAGO_SOLO_SUBE}</p>}
+    </div>
+  );
+  const claseVuelta = esCompu
+    ? "vuelta-compu boton-compu boton-compu-sec disabled:opacity-50"
+    : "boton-vidrio h-10 w-10 shrink-0 disabled:opacity-50";
+
+  const roles = position
+    ? [{ key: "turno", position, count: quantity, payAmount, propio: false, startAt: "", endAt: "" }]
+    : [];
+  const comanda = (
+    <ComandaEvento unSoloTurno startAt={startAt} endAt={endAt} lugar={lugarDeLaComanda} roles={roles} />
+  );
+
+  const horarioCorto =
+    cuando.entra && cuando.sale
+      ? `${cuando.entra} → ${cuando.sale}${horario.valido && durationMinutes != null ? ` · ${formatDuration(durationMinutes)}` : ""}`
+      : null;
+
+  // El renglón del lugar: de un local que ya se cargó, nunca una dirección suelta.
+  const pastillaDelLocal =
+    local && (local.status === "validado" || obligatorio) ? (
+      <Pastilla tono={ESTADOS[local.status].tono}>{ESTADOS[local.status].rotulo}</Pastilla>
+    ) : undefined;
+  const avisoDeLugar = errorDeLugar && (
+    <span role="alert" className="block text-caption font-bold text-danger-text">
+      {errorDeLugar}
+    </span>
+  );
+  const iconoLugar = (
+    <CuadroPapel>
+      <MapPinIcon size={19} />
+    </CuadroPapel>
+  );
+  const renglonLugar =
+    buscandoLocal ? (
+      errorDeLocales === "sin_perfil" ? (
+        <Renglon
+          id="turno-lugar"
+          href="/profile/edit"
+          icono={<CuadroMas />}
+          titulo="Cargá tu comercio"
+          detalle="Con el nombre y la dirección ya podés pedir"
+          derecha={<ChevronRightIcon size={18} aria-hidden="true" />}
+        >
+          {avisoDeLugar}
+        </Renglon>
+      ) : errorDeLocales === "fallo" ? (
+        <Renglon id="turno-lugar" onTocar={cargarLocales} icono={iconoLugar} titulo="No pudimos cargar tus locales" detalle="Tocá para reintentar" />
+      ) : (
+        // Reserva el lugar para que nada salte cuando lleguen.
+        <li id="turno-lugar" className="min-h-[60px]">
+          <span tabIndex={-1} className="sr-only">
+            Estamos buscando tu local
+          </span>
+        </li>
+      )
+    ) : !local ? (
+      <Renglon
+        id="turno-lugar"
+        data-testid="local-sin-direccion"
+        aria-haspopup="dialog"
+        onTocar={() => abrir("local")}
+        icono={<CuadroMas />}
+        titulo="Cargá la dirección de tu local"
+        detalle="Los turnos se piden en un local tuyo"
+        derecha={<ChevronRightIcon size={18} aria-hidden="true" />}
+      >
+        {avisoDeLugar}
+      </Renglon>
+    ) : (
+      <Renglon
+        id="turno-lugar"
+        aria-haspopup={locales.length > 1 ? "dialog" : undefined}
+        onTocar={locales.length > 1 ? () => abrir("lugar") : undefined}
+        // Sin nada que tocar y sin poder seguir: el renglón se enfoca y se lee.
+        {...(locales.length === 1 && motivoLocal
+          ? { role: "group" as const, tabIndex: -1 as const, "aria-label": `Tu local · ${local.name}. ${motivoLocal}` }
+          : {})}
+        icono={iconoLugar}
+        titulo={`Tu local · ${local.name}`}
+        detalle={local.address}
+        derecha={
+          <span className="flex items-center gap-1.5">
+            {pastillaDelLocal}
+            {locales.length > 1 && <ChevronRightIcon size={18} aria-hidden="true" />}
+          </span>
+        }
+      >
+        {avisoDeLugar}
+        {obligatorio && local.status === "rechazado" && (
+          <span className="block text-caption text-danger-text">
+            {local.rejection_reason}
+            {locales.length === 1 && (
+              <>
+                {" "}
+                <Link href="/profile/locales" className="inline-flex min-h-11 items-center font-bold underline">
+                  Corregirlo en Tus locales
+                </Link>
+              </>
+            )}
+          </span>
+        )}
+      </Renglon>
+    );
+
   return (
     <div className={`${LETRAS_APP} estilo-suave pagina-compu lienzo-compu mx-auto flex min-h-[calc(100dvh-var(--chrome-top)-var(--chrome-bottom))] max-w-md flex-col px-4 pt-4 md:min-h-0 lg:min-h-[calc(100dvh-var(--chrome-top))]`}>
-    <div className="pantalla-compu flex flex-1 flex-col">
-      {/* La dirección suave (ADR-0028, 2026-11-19; Julieta eligió «la hoja
-          sobre el cielo» entre varias pruebas: sin cielo «sigue pareciendo muy
-          plano», con filetes y sombra dura «muy duro»). Arriba el cielo con la
-          vuelta, los pasos con palabras tachando lo hecho y la pregunta del
-          paso en letra grande; abajo, la hoja blanca con el paso. Antes,
-          barritas de progreso en ámbar y el título en serif adentro de cada
-          paso. */}
-      {/* ADR-0032: desde `md` el cielo es una franja de borde a borde y la hoja mide la grilla; desde `lg` el formulario (7 columnas) y la vista previa (5) comparten la hoja, sin hueco entre los dos (revisión del 2026-11-30, R6: antes el formulario se cortaba en 640 px; en tablet sigue ese tope). El contenedor pegado de la vista previa tiene lugar para la sombra de la tarjeta: con 8 px la recortaba y se veía una caja gris. */}
-      {/* ADR-0033 (2026-12-01): desde `lg` el cielo es el encabezado de una fila sobre el lienzo (`.cielo-compu`: la vuelta, «Publicar turno» con la bajada del paso y, a la derecha, los pasos como pastillas) y la hoja deja de serlo (`.hoja-tarjetas`): el formulario va en tarjetas de 8 columnas y «Tu turno» en 4. */}
-      <div className="app-cielo cielo-franja cielo-compu -mx-4 -mt-4 px-4 pb-14 pt-4 md:mx-0 md:mt-0 md:pt-5">
-      <div className="flex items-center gap-3 lg:contents">
-        {step > 0 ? (
-          <button
-            // Si vino de «Editar» en el chequeo, la vuelta es al chequeo y no al
-            // paso anterior: antes llevaba hasta el primer paso (2026-12-20).
-            onClick={() => goGuarded(volverAlChequeo && !ultimoPaso ? STEPS.length - 1 : step - 1)}
-            disabled={tapGuard.locked}
-            aria-label="Atrás"
-            className={claseVuelta}
-          >
-            <ChevronLeftIcon size={18} />
-          </button>
-        ) : (
-          <button
-            onClick={() => router.push("/shifts")}
-            aria-label="Cerrar"
-            className={claseVuelta}
-          >
-            <ChevronLeftIcon size={18} />
-          </button>
-        )}
-        <PasosTachados active={step} labels={STEPS} tono="cielo" pastillas barras className="cola-compu min-w-0 flex-1" />
-      </div>
-      <h1 className="titulo-pantalla encabezado-compu-titulo mt-5 break-words">
-        {esCompu ? "Publicar turno" : PREGUNTAS[step]}
-      </h1>
-      {avisoFalta}
-      <p className="encabezado-compu-bajada mt-1.5 text-sm">
-        {step === 3 && !(usingCompanyPlace && companyPlace) ? BAJADA_ZONA : BAJADAS[step]}
-      </p>
-      </div>
-
-
-      {/* Pasos */}
-      <div className="hoja hoja-grilla hoja-tarjetas grilla-compu -mx-4 -mt-8 flex flex-1 flex-col px-4 pb-4 pt-1 md:mx-0 md:flex-none md:px-6 lg:grid lg:grid-cols-12 lg:items-start lg:gap-x-6 2xl:gap-x-8">
-      <div data-testid="publicar-formulario" className="flex flex-1 flex-col md:max-w-[640px] lg:col-span-8 lg:max-w-none">
-      {/* `-mx-4 px-4 pb-6`: la caja recorta (la animación de un paso al otro) y
-          cortaba las sombras de las teclas y de la tarjeta. Desde `lg` la
-          sombra de las tarjetas pide 24 px de aire a cada lado y abajo, y 20
-          arriba (que el `-mt-5` devuelve para que la tarjeta arranque a la
-          altura del costado). */}
-      <div className="relative -mx-4 flex-1 overflow-hidden px-4 pb-6 pt-5 lg:-ml-6 lg:-mr-5 lg:-mt-5 lg:overflow-clip lg:pl-6 lg:pr-5 lg:pb-10">
-        <AnimatePresence mode="wait" custom={dir}>
-          <motion.div
-            key={step}
-            custom={dir}
-            initial={reducedMotion ? false : { opacity: 0, x: dir * 40 }}
-            animate={{ opacity: 1, x: 0 }}
-            exit={{ opacity: 0, x: reducedMotion ? 0 : dir * -40 }}
-            transition={reducedMotion ? { duration: 0 } : { duration: 0.25 }}
-            className="h-full"
-          >
-            {step === 0 && (
-              <div>
-                {esCompu && <h2 className="sr-only">{PREGUNTAS[0]}</h2>}
-                {/* Turno por texto libre (P2, auditoría de producto 2026-08-10):
-                    la IA sólo PRECARGA los pasos siguientes — nunca publica nada
-                    sola, el comercio revisa y confirma cada paso a mano. */}
-                <div className="tarjeta-compu tarjeta-cielo p-4 max-lg:rounded-[22px] max-lg:bg-card max-lg:shadow-[0_10px_22px_-12px_rgb(0_0_0/0.28)] max-lg:dark:ring-1 max-lg:dark:ring-line">
-                  <div className="tarjeta-compu-cabeza">
-                    <p className="tarjeta-compu-titulo text-body font-bold text-ink">Contalo con tus palabras</p>
-                    <span className="pastilla-compu pastilla-compu-blanca hidden">Asistente</span>
-                  </div>
-                  <div className="mt-2 flex items-center gap-2.5 lg:mt-0">
-                    <textarea
-                      value={describeText}
-                      onChange={(e) => {
-                        setDescribeText(e.target.value);
-                        setRevisarDictado(false);
-                      }}
-                      rows={2}
-                      maxLength={LIMITES.pedidoAsistente}
-                      aria-label="Contalo con tus palabras"
-                      placeholder="Ej: necesito un mozo el sábado a la noche, se paga 45000"
-                      className="campo min-w-0 flex-1 resize-none rounded-[var(--radius-input)] px-3.5 py-2.5 text-sm text-ink outline-none"
-                    />
-                    {(capacidadDictado.puedeIntentar || listening) && (
-                      <button
-                        type="button"
-                        onClick={toggleDictation}
-                        aria-label={listening ? "Detener dictado" : "Dictar por voz"}
-                        aria-pressed={listening}
-                        className={`flex h-12 w-12 shrink-0 items-center justify-center rounded-full transition active:scale-95 motion-reduce:transition-none ${
-                          listening
-                            ? "animate-pulse bg-danger text-white"
-                            : "bg-[var(--fino-fondo)] text-ink shadow-[var(--fino-relieve)]"
-                        }`}
-                      >
-                        {listening ? <MicOffIcon size={20} /> : <MicIcon size={20} />}
-                      </button>
-                    )}
-                  </div>
-                  {!sePuedeUsar(capacidadDictado.estado) && (
-                    <ComoHabilitarlo
-                      capacidad="microfono"
-                      lectura={capacidadDictado}
-                      alternativa="escribí el pedido"
-                      className="mt-1.5 text-xs text-ink-soft"
-                    />
-                  )}
-                  <div className="mt-2 flex flex-col gap-2">
-                    {listening ? (
-                      <p role="status" className="min-w-0 text-xs font-semibold text-primary-text">
-                        Escuchando…
-                        {dictadoEnVivo && (
-                          <span data-testid="dictado-en-vivo" className="ph-no-capture font-normal text-ink-soft">
-                            {" "}
-                            «{dictadoEnVivo}»
-                          </span>
-                        )}
-                      </p>
-                    ) : errorDeDictado && errorDeDictado !== "permiso" ? (
-                      <p role="status" data-testid="dictado-error" className="text-xs text-danger-text">
-                        {mensajeDeErrorDeDictado(errorDeDictado)}
-                      </p>
-                    ) : revisarDictado && describeText.trim() && !parsingText && !parseError ? (
-                      <p role="status" data-testid="dictado-revisar" className="text-xs font-medium text-warning-text">
-                        Revisá lo que escuchamos y corregilo si hace falta.
-                      </p>
-                    ) : parsingText ? (
-                      <OidoLoader size="sm" label="Leyendo tu pedido…" />
-                    ) : parseError ? (
-                      <p className="text-xs text-danger-text">{parseError}</p>
-                    ) : (
-                      // Falta algo para publicar: se pregunta en vez de dejar
-                      // al comercio adivinar por qué el wizard frenó donde
-                      // frenó. En ámbar (no rojo): no es un error, es una
-                      // pregunta — lo que sí se entendió ya quedó precargado.
-                      missingFields.length > 0 && (
-                        <p className="text-xs font-medium text-warning-text">
-                          Me falta saber {missingFields.join(", ")}. Completalo abajo.
-                        </p>
-                      )
-                    )}
-                    {/* Liso y no ámbar: el ámbar de la pantalla es «Continuar». */}
-                    <Button
-                      type="button"
-                      size="md"
-                      variant="surface"
-                      fullWidth
-                      className={esCompu ? "boton-compu boton-compu-vidrio" : undefined}
-                      disabled={!describeText.trim()}
-                      loading={parsingText}
-                      onClick={parseWithAI}
-                    >
-                      <OrejaIcon size={16} aria-hidden="true" className="shrink-0" />
-                      Completarlo por mí
-                    </Button>
-                  </div>
-                </div>
-
-                <div className="tarjeta-compu mt-7 lg:mt-5">
-                  <div className="tarjeta-compu-cabeza">
-                    <p className="tarjeta-compu-titulo text-body font-bold text-ink max-lg:px-1 max-lg:text-xs max-lg:uppercase max-lg:tracking-[0.1em] max-lg:text-ink-soft">O elegí el puesto</p>
-                    <span className="pastilla-compu hidden">{WORKER_SKILLS.length} rubros</span>
-                  </div>
-                  <RejillaPuestos position={position} locked={tapGuard.locked} onPick={elegirPuesto} />
-                  {esCompu && pie}
-                </div>
-              </div>
+      <div className="pantalla-compu flex flex-1 flex-col">
+        {/* Las mismas piezas que «Publicar para un evento»: el cielo con la
+            vuelta y los pasos; la hoja con el paso; en la compu, tarjetas y
+            «Tu turno» al costado. */}
+        <div className="app-cielo cielo-franja cielo-compu -mx-4 -mt-4 px-4 pb-8 pt-4 md:mx-0 md:mt-0 md:pb-14 md:pt-5">
+          <div className="flex items-center gap-3 lg:contents">
+            {/* Con «Editar» desde el chequeo, la flecha vuelve al chequeo. */}
+            {step > 0 || volverAlChequeo ? (
+              <button
+                type="button"
+                onClick={() => goGuarded(step > 0 ? 0 : PASO_PUBLICAR)}
+                disabled={tapGuard.locked}
+                aria-label="Atrás"
+                className={claseVuelta}
+              >
+                <ChevronLeftIcon size={18} />
+              </button>
+            ) : (
+              <button type="button" onClick={() => router.push("/shifts")} aria-label="Cerrar" className={claseVuelta}>
+                <ChevronLeftIcon size={18} />
+              </button>
             )}
+            <PasosTachados active={step} labels={STEPS} tono="cielo" pastillas barras className="cola-compu min-w-0 flex-1" />
+          </div>
+          <h1
+            className="titulo-pantalla encabezado-compu-titulo break-words outline-none max-lg:sr-only"
+            {...(esCompu ? {} : { "data-paso-titulo": true, tabIndex: -1 })}
+          >
+            {esCompu ? "Publicar turno" : PREGUNTAS[step]}
+          </h1>
+          <p className="encabezado-compu-bajada mt-1.5 text-sm max-lg:hidden">{BAJADAS[step]}</p>
+        </div>
 
-            {step === 1 && (
-              <div className="tarjeta-compu">
-                {cabezaPaso}
-                {/* `text-ink` NO es decorativo: sin él, el input hereda la
-                    tinta del lienzo (oscura en los dos temas) y adentro de una
-                    tarjeta oscura queda texto oscuro sobre fondo oscuro —
-                    ILEGIBLE. Julieta lo reportó como "en el modo oscuro cuando
-                    ponés la hora no se ve" (2026-09-16). Es la deuda F1
-                    (inputs crudos fuera del sistema de tokens); el `TextField`
-                    del Design System ya lo trae, estos dos no lo tenían. */}
-                <div className="mt-6 flex flex-col gap-4 lg:mt-0 lg:grid lg:grid-cols-2 lg:gap-5">
-                  <label className="flex flex-col gap-1.5">
-                    <span className="text-sm font-semibold text-ink">Inicio</span>
-                    <input
-                      type="datetime-local"
-                      value={startAt}
-                      onChange={(e) => {
-                        tocar("startAt");
-                        setStartAt(e.target.value);
-                        // «De 21:00 a 02:00»: el fin pasa solo al día siguiente.
-                        setEndAt((fin) => finConDiaResuelto(e.target.value, fin));
-                      }}
-                      aria-invalid={horario.errorInicio ? true : undefined}
-                      aria-describedby={horario.errorInicio ? "error-inicio" : undefined}
-                      className="campo min-h-[48px] rounded-[var(--radius-input)] px-4 text-body text-ink"
-                    />
-                    {horario.errorInicio && (
-                      <p id="error-inicio" role="alert" className="text-sm font-semibold text-danger-text">
-                        {horario.errorInicio}
-                      </p>
-                    )}
-                    <ShiftDayHint value={startAt} />
-                  </label>
-                  <label className="flex flex-col gap-1.5">
-                    <span className="text-sm font-semibold text-ink">Fin</span>
-                    <input
-                      type="datetime-local"
-                      value={endAt}
-                      onChange={(e) => {
-                        tocar("endAt");
-                        setEndAt((fin) => finConDiaResuelto(startAt, e.target.value, fin));
-                      }}
-                      aria-invalid={horario.errorFin ? true : undefined}
-                      aria-describedby={horario.errorFin ? "error-fin" : undefined}
-                      className="campo min-h-[48px] rounded-[var(--radius-input)] px-4 text-body text-ink"
-                    />
-                    {horario.errorFin ? (
-                      <p id="error-fin" role="alert" className="text-sm font-semibold text-danger-text">
-                        {horario.errorFin}
-                      </p>
-                    ) : (
-                      <ShiftDayHint value={horario.fin} alDiaSiguiente={horario.alDiaSiguiente || terminaAlDiaSiguiente(startAt, horario.fin)} />
-                    )}
-                  </label>
-                </div>
-                {/* Antes este bloque repetía el rango completo en dd/mm. Ahora
-                    cada campo ya dice su día en palabras justo debajo, así que
-                    repetirlo acá era decir lo mismo dos veces con peor formato.
-                    Queda sólo el dato DERIVADO, que es el que no está en ningún
-                    otro lado: cuántas horas dura la jornada. */}
-                {durationMinutes != null && (
-                  <div className="chip-suave mt-3">
-                    <ClockIcon size={15} className="text-ink-soft" />
-                    Jornada de {formatDuration(durationMinutes)}
+        <div className="hoja hoja-grilla hoja-tarjetas grilla-compu max-md:overflow-x-clip -mx-4 -mt-4 flex flex-1 flex-col px-4 pb-4 pt-3 md:-mt-8 md:pt-5 md:mx-0 md:flex-none md:px-6 lg:grid lg:grid-cols-12 lg:items-start lg:gap-x-6 lg:pt-0 2xl:gap-x-8">
+          <div data-testid="publicar-formulario" className="flex flex-1 flex-col md:max-w-[640px] lg:col-span-8 lg:max-w-none">
+            <div className="flex-1 pb-2 lg:pb-10">
+              <motion.div
+                key={step}
+                initial={reducedMotion ? false : { opacity: 0, x: dir * 40 }}
+                animate={{ opacity: 1, x: 0 }}
+                transition={reducedMotion ? { duration: 0 } : { duration: 0.25 }}
+                className="tarjeta-compu"
+              >
+                {esCompu && (
+                  <div className="sr-only">
+                    <h2 className="tarjeta-compu-titulo outline-none" data-paso-titulo tabIndex={-1}>
+                      {PREGUNTAS[step]}
+                    </h2>
                   </div>
                 )}
-                {esCompu && pie}
-              </div>
-            )}
 
-            {step === 2 && (
-              <div className="tarjeta-compu">
-                {cabezaPaso}
-                <div className="foco-contenedor campo mt-6 flex lg:mt-0 lg:max-w-md items-center gap-2 rounded-[var(--radius-input)] px-4">
-                  <span className="text-2xl font-bold text-ink-soft">$</span>
-                  <PesosInput
-                    aria-label="Pago por la jornada, en pesos"
-                    value={payAmount}
-                    onChange={(monto) => {
-                      tocar("payAmount");
-                      setPayAmount(monto);
-                    }}
-                    placeholder="48.000"
-                    focoContenedor
-                    className="min-h-[56px] w-full bg-transparent text-2xl font-extrabold text-ink outline-none"
-                  />
-                </div>
-                {payPerHour != null && durationMinutes != null && (
-                  <p className="mt-2 text-sm text-ink-soft">
-                    ≈ {formatArs(payPerHour)} por hora
-                    <span> · jornada de {formatDuration(durationMinutes)}</span>
-                  </p>
-                )}
-                <div className="mt-5 flex flex-col gap-3">
-                  <Toggle label="Acepta propinas" checked={tips} onChange={(v) => {
-                      tocar("tips");
-                      setTips(v);
-                    }} />
-                  <Toggle
-                    label="Incluye comida del personal"
-                    checked={meal}
-                    onChange={(v) => {
-                      tocar("meal");
-                      setMeal(v);
-                    }}
-                    icon={<UtensilsIcon size={16} className="text-ink-soft" />}
-                  />
-                  <Toggle
-                    label="Urgente"
-                    checked={urgent}
-                    onChange={(v) => {
-                      tocar("urgent");
-                      setUrgent(v);
-                    }}
-                    icon={<FlameIcon size={16} className="text-danger-text" />}
-                  />
-                </div>
-                <div className="mt-5">
-                  <TextField
-                    label="Vestimenta (opcional)"
-                    value={dressCode}
-                    onChange={(v) => {
-                      tocar("dressCode");
-                      setDressCode(v);
-                    }}
-                    placeholder="Ej: camisa negra"
-                    maxLength={LIMITES.codigoVestimenta}
-                  />
-                </div>
-                {esCompu && pie}
-              </div>
-            )}
-
-            {step === 3 && (
-              <div className="tarjeta-compu">
-                {cabezaPaso}
-                {usingCompanyPlace && companyPlace ? (
-                  <>
-                    <div className="campo mt-5 flex lg:mt-0 items-center gap-3 rounded-[var(--radius-input)] px-4 py-3">
-                      <MapPinIcon size={18} className="shrink-0 text-primary-text" />
-                      <span className="min-w-0 flex-1 text-sm font-semibold text-ink">
-                        {companyPlace.label}
-                      </span>
-                      <button
-                        type="button"
-                        onClick={() => setChangingPlace(true)}
-                        className="min-h-[44px] shrink-0 px-2 text-sm font-semibold text-primary-text underline"
-                      >
-                        Cambiar
-                      </button>
+                {step === 0 && (
+                  <div className={cn(delEvento.armar, "grid gap-x-7 gap-y-1 lg:grid-cols-[minmax(0,1.1fr)_minmax(0,1fr)] lg:items-start")}>
+                    {hoy && hidratado ? (
+                      <AlmanaqueEvento
+                        id="turno-dia"
+                        testId="almanaque-turno"
+                        titulo="Nuevo turno"
+                        pregunta="¿Para cuándo?"
+                        etiqueta="Día del turno"
+                        hoy={hoy}
+                        dia={cuando.dia}
+                        onElegir={(dia) => cambiarCuando({ ...cuando, dia })}
+                        atajos={[
+                          { texto: "Hoy", dia: hoy },
+                          { texto: "Mañana", dia: sumarDias(hoy, 1) },
+                        ]}
+                        marcas={mios ? diasPedidos(mios, hoy) : undefined}
+                        total={
+                          cuando.dia &&
+                          payAmountNum > 0 && (
+                            <div className={cn(almanaque.monto, "lg:hidden")} data-testid="total-turno">
+                              <b>{formatArs(payAmountNum)}</b>
+                              <span>por el turno</span>
+                            </div>
+                          )
+                        }
+                      />
+                    ) : (
+                      // Reserva el lugar del almanaque para que nada salte.
+                      <div className="min-h-[420px] rounded-[26px] bg-[#0a0a0a]" aria-hidden />
+                    )}
+                    <div className="flex min-w-0 flex-col">
+                      <Renglones etiqueta="Contalo con tus palabras">
+                        <Renglon
+                          id="turno-palabras"
+                          aria-haspopup="dialog"
+                          onTocar={() => abrir("palabras")}
+                          icono={
+                            <CuadroPapel>
+                              <OrejaIcon size={19} />
+                            </CuadroPapel>
+                          }
+                          titulo="Contalo con tus palabras"
+                          detalle={describeText.trim() ? `«${describeText.trim()}»` : undefined}
+                          derecha={<ChevronRightIcon size={18} aria-hidden="true" />}
+                        >
+                          {avisoFalta && (
+                            <span role="status" className="block text-caption font-bold text-warning-text">
+                              {avisoFalta}
+                            </span>
+                          )}
+                        </Renglon>
+                      </Renglones>
+                      <Renglones titulo="Puesto y pago">
+                        <Renglon
+                          id="turno-puesto"
+                          aria-haspopup="dialog"
+                          onTocar={() => abrir("puesto")}
+                          icono={position ? <CuadroDelPuesto puesto={position} /> : <CuadroMas />}
+                          titulo={position ? SKILL_LABELS[position] : "Elegí el puesto"}
+                          detalle={position ? (puestoDeLaUltima ? "Como la última vez" : "1 persona") : undefined}
+                          derecha={
+                            <span className="flex items-center gap-1 text-sm font-bold">
+                              {position && "Cambiar"}
+                              <ChevronRightIcon size={18} aria-hidden="true" />
+                            </span>
+                          }
+                        />
+                        <Renglon
+                          id="turno-pago"
+                          aria-haspopup="dialog"
+                          onTocar={() => abrir("pago")}
+                          icono={
+                            <CuadroPapel>
+                              <span className="text-lg font-extrabold">$</span>
+                            </CuadroPapel>
+                          }
+                          titulo={payAmountNum > 0 ? "Pago" : "Poné el pago"}
+                          detalle="por el turno"
+                          derecha={
+                            <span className="flex items-center gap-1.5">
+                              {payAmountNum > 0 && <span className={estilos.cifra}>${formatearPesos(payAmount)}</span>}
+                              <PencilIcon size={16} aria-hidden="true" />
+                            </span>
+                          }
+                        />
+                      </Renglones>
+                      <Renglones titulo="Horario y lugar">
+                        <Renglon
+                          id="turno-horario"
+                          aria-haspopup="dialog"
+                          onTocar={() => abrir("horario")}
+                          icono={
+                            <CuadroPapel>
+                              <ClockIcon size={19} />
+                            </CuadroPapel>
+                          }
+                          titulo={horarioCorto ?? "Elegí el horario"}
+                          detalle={
+                            horarioCorto
+                              ? horario.valido && horario.fin.slice(0, 10) !== startAt.slice(0, 10)
+                                ? "Termina al día siguiente"
+                                : "Horario"
+                              : "A qué hora entra y sale"
+                          }
+                          derecha={<ChevronRightIcon size={18} aria-hidden="true" />}
+                        >
+                          {[horario.errorInicio, horario.errorFin].filter(Boolean).map((error) => (
+                            <span key={error} role="alert" className="block text-caption font-bold text-danger-text">
+                              {error}
+                            </span>
+                          ))}
+                        </Renglon>
+                        {renglonLugar}
+                      </Renglones>
                     </div>
-                  </>
-                ) : (
-                  <>
-                    {/* Sin dirección del local (por ejemplo, la cuenta de
-                        «Explorar sin cuenta»): se dice por qué pide la zona y
-                        dónde se carga, para no pedirla en cada turno. */}
-                    {companyPlaceLoaded && !companyPlaceError && !companyPlace && (
-                      <p data-testid="local-sin-direccion" className="mt-5 text-sm text-ink-soft lg:mt-0">
-                        {direccionSinUbicar ? (
-                          <>
-                            No pudimos ubicar la dirección de tu local ({direccionSinUbicar}): elegí la
-                            zona o{" "}
-                            <Link href="/profile/edit" className="font-semibold text-primary-text underline">
-                              revisala en tu perfil
-                            </Link>
-                            .
-                          </>
-                        ) : (
-                          <>
-                            Tu local no tiene la dirección cargada: elegí la zona o{" "}
-                            <Link href="/profile/edit" className="font-semibold text-primary-text underline">
-                              cargala en tu perfil
-                            </Link>
-                            .
-                          </>
-                        )}
+                  </div>
+                )}
+
+                {step === PASO_PUBLICAR && (
+                  <div className="space-y-3">
+                    {avisoFalta && (
+                      <p role="status" className="rounded-[var(--radius-card)] bg-warning-tint px-3 py-2 text-sm font-medium text-warning-text">
+                        {avisoFalta}
                       </p>
                     )}
-                    <div className="mt-5 lg:mt-0">
-                      <LocationPicker
-                        initialCity={city}
-                        onSelect={(loc: LocationSelection) => {
-                          tocar("place");
-                          setCity(loc.city);
-                          setLatitude(loc.latitude);
-                          setLongitude(loc.longitude);
+                    {errorDeLugar && (
+                      <p role="alert" className="rounded-[var(--radius-card)] bg-warning-tint px-3 py-2 text-sm font-semibold text-warning-text">
+                        {errorDeLugar}
+                      </p>
+                    )}
+                    {/* Con chequeo previo la comanda es el chequeo; en la compu
+                        está en «Tu turno», al costado. */}
+                    {!chequeo && (
+                      <BloqueNegro titulo="Tu turno" className="lg:hidden" data-testid="tu-turno">
+                        <div data-theme="light" className={cn(delEvento.papel, estilos.ticket)}>
+                          {comanda}
+                        </div>
+                      </BloqueNegro>
+                    )}
+                    <Renglones titulo="Extras">
+                      <RenglonLlave
+                        icono={
+                          <CuadroPapel>
+                            <CoinsIcon size={19} />
+                          </CuadroPapel>
+                        }
+                        titulo="Propinas"
+                        nombre="Acepta propinas"
+                        puesta={tips}
+                        onCambiar={(v) => {
+                          tocar("tips");
+                          setTips(v);
                         }}
                       />
-                    </div>
-                    {city && hasPlace && (
-                      <p className="chip-suave mt-3">
-                        <MapPinIcon size={15} /> {city}
-                      </p>
+                      <RenglonLlave
+                        icono={
+                          <CuadroPapel>
+                            <UtensilsIcon size={19} />
+                          </CuadroPapel>
+                        }
+                        titulo="Comida del personal"
+                        nombre="Incluye comida del personal"
+                        puesta={meal}
+                        onCambiar={(v) => {
+                          tocar("meal");
+                          setMeal(v);
+                        }}
+                      />
+                      <RenglonLlave
+                        icono={
+                          <CuadroPapel>
+                            <FlameIcon size={19} />
+                          </CuadroPapel>
+                        }
+                        titulo="Urgente"
+                        nombre="Urgente"
+                        puesta={urgent}
+                        onCambiar={(v) => {
+                          tocar("urgent");
+                          setUrgent(v);
+                        }}
+                      />
+                      <RenglonCampo
+                        icono={
+                          <CuadroPapel>
+                            <ShirtIcon size={19} />
+                          </CuadroPapel>
+                        }
+                        titulo="Vestimenta"
+                        nombre="Vestimenta (opcional)"
+                        valor={dressCode}
+                        onCambiar={(v) => {
+                          tocar("dressCode");
+                          setDressCode(v);
+                        }}
+                        placeholder="Opcional"
+                        maxLength={LIMITES.codigoVestimenta}
+                      />
+                    </Renglones>
+                    {chequeo && (
+                      <PreChequeoAsistente
+                        aviso={chequeo.aviso}
+                        renglones={renglonesChequeo}
+                        // La nota de lo urgente no se muestra para un día que no es ése.
+                        supuestos={chequeo.supuestos.filter(
+                          (s) =>
+                            !s.startsWith(NOTA_DEL_DIA) &&
+                            !(urgenteDeOtroDia && camposDelSupuesto(s).includes("urgent"))
+                        )}
+                        confirmado={confirmado}
+                        onConfirmar={setConfirmado}
+                      />
                     )}
-                    {!hasPlace && (
-                      <p className="mt-3 text-sm text-ink-soft">
-                        Elegí la zona para poder avisar a gente cerca.
-                      </p>
-                    )}
-                  </>
+                    {esCompu && <p className="text-caption text-ink-soft">{EL_PAGO_SOLO_SUBE}</p>}
+                  </div>
                 )}
-                {/* El pedido como lo van a ver, con el pago grande. Siempre
-                    cuándo es, también en el celular (donde la vista previa
-                    lateral no se ve): G14, U060. */}
-                {chequeo && (
-                  <PreChequeoAsistente
-                    className="mt-6"
-                    aviso={chequeo.aviso}
-                    renglones={renglonesChequeo}
-                    supuestos={chequeo.supuestos}
-                    confirmado={confirmado}
-                    onConfirmar={setConfirmado}
-                  />
-                )}
-                <PedidoTarjeta
-                  className={chequeo ? "hidden" : "mt-6 lg:hidden"}
-                  apunte="Así lo van a ver"
-                  position={position}
-                  startIso={horario.valido ? localInputToArgentinaISO(startAt) : null}
-                  endIso={horario.valido ? localInputToArgentinaISO(horario.fin) : null}
-                  durationMinutes={durationMinutes}
-                  place={(usingCompanyPlace && companyPlace ? companyPlace.label : city) || null}
-                  quantity={quantity}
-                  payAmount={Number(payAmount || 0)}
-                  tips={tips}
-                  meal={meal}
-                  dressCode={dressCode}
-                  urgent={urgent}
-                />
                 {esCompu && pie}
-              </div>
-            )}
-          </motion.div>
-        </AnimatePresence>
-      </div>
-
-      {/* Acción: en la compu el pie va adentro de la última tarjeta. */}
-      {!esCompu && pie}
-      </div>
-
-      {/* Vista previa (lg+): antes el wizard quedaba como una tarjeta angosta
-          flotando en el medio de la pantalla en desktop, sin ningún uso del
-          espacio de los costados. En vez de sólo ensanchar el formulario (no
-          tiene sentido estirar inputs/botones táctiles a todo el ancho), se
-          suma este panel fijo al lado con lo mismo que ya se mostraba recién
-          en el resumen del último paso — visible desde el principio, se va
-          completando a medida que el comercio avanza. */}
-      <div className="hidden lg:col-span-4 lg:block lg:self-stretch">
-        {/* «Tu turno» (ADR-0033): una tarjeta a la altura de su contenido, pegada arriba
-            al recorrer el formulario. Sin contenedor con scroll ni márgenes
-            negativos (ese contenedor dibujaba la caja gris). */}
-        <div data-testid="publicar-costado" className="tarjeta-compu tarjeta-compu-pegada">
-          <div className="tarjeta-compu-cabeza">
-            <h2 className="tarjeta-compu-titulo">Tu turno</h2>
-            <span className="pastilla-compu">
-              Paso {step + 1} de {STEPS.length}
-            </span>
+              </motion.div>
+            </div>
+            {!esCompu && pie}
           </div>
-          <PedidoTarjeta
-            aria-label="Vista previa del turno"
-            position={position}
-            startIso={startAt && (horario.valido ? horario.fin : endAt) ? localInputToArgentinaISO(startAt) : null}
-            endIso={
-              startAt && (horario.valido ? horario.fin : endAt)
-                ? localInputToArgentinaISO(horario.valido ? horario.fin : endAt)
-                : null
-            }
-            durationMinutes={durationMinutes}
-            place={lugarPedido}
-            quantity={quantity}
-            payAmount={payAmountNum > 0 ? payAmountNum : null}
-            tips={tips}
-            meal={meal}
-            dressCode={dressCode}
-            urgent={urgent}
-          />
-          <dl className="renglones-compu mt-3">
-            <div>
-              <dt>Puesto</dt>
-              <dd data-falta={position ? undefined : ""}>{position ? SKILL_LABELS[position] : "En el paso 1"}</dd>
+
+          {/* «Tu turno» (lg+): lo que se va cargando, a la vista. */}
+          <aside aria-label="Resumen del turno" className="hidden lg:col-span-4 lg:block lg:self-stretch">
+            <div data-testid="publicar-costado" className="tarjeta-compu tarjeta-compu-pegada">
+              <div className="tarjeta-compu-cabeza">
+                <h2 className="tarjeta-compu-titulo">Tu turno</h2>
+                <span className="pastilla-compu">
+                  Paso {step + 1} de {STEPS.length}
+                </span>
+              </div>
+              {comanda}
+              <p className="mt-2.5 flex flex-wrap gap-1.5">
+                {extras.map((x) => (
+                  <span key={x} className="chip-suave">
+                    {x}
+                  </span>
+                ))}
+              </p>
             </div>
-            <div>
-              <dt>Cuándo</dt>
-              <dd className="first-letter:uppercase" data-falta={horario.valido ? undefined : ""}>
-                {horario.valido
-                  ? `${formatShiftDayLong(localInputToArgentinaISO(startAt))} · ${formatShiftTime(localInputToArgentinaISO(startAt))} → ${formatShiftTime(localInputToArgentinaISO(horario.fin))}`
-                  : "En el paso 2"}
-              </dd>
-            </div>
-            <div>
-              <dt>Dónde</dt>
-              <dd data-falta={lugarPedido ? undefined : ""}>{lugarPedido ?? "En el paso 4"}</dd>
-            </div>
-            <div>
-              <dt>Pago</dt>
-              <dd data-falta={payAmountNum > 0 ? undefined : ""}>
-                {payAmountNum > 0 ? formatArs(payAmountNum) : "En el paso 3"}
-              </dd>
-            </div>
-          </dl>
-          {urgent && (
-            <p className="mt-3 inline-flex items-center gap-1.5 text-xs font-semibold text-ink-soft">
-              <FlameIcon size={13} className="text-danger-text" /> Se muestra como urgente en la lista de turnos
-            </p>
-          )}
+          </aside>
         </div>
       </div>
-      </div>
-    </div>
+
+      <HojaPuestoTurno abierta={hoja === "puesto"} onCerrar={cerrarHoja} puesto={position} onElegir={elegirPuesto} />
+
+      <HojaPago
+        abierta={hoja === "pago"}
+        onCerrar={cerrarHoja}
+        pago={payAmount}
+        onPago={elegirPago}
+        minutos={horario.valido ? durationMinutes : null}
+        ultimo={mios && position ? ultimoPagoDe(mios, position) : null}
+      />
+
+      <HojaDeCarga
+        abierta={hoja === "horario"}
+        onCerrar={cerrarHoja}
+        titulo="Horario"
+        onGuardar={cerrarHoja}
+        pie={
+          <Button type="submit" fullWidth>
+            Listo
+          </Button>
+        }
+      >
+        <Horas id="hoja-horario" valor={cuando} onCambiar={cambiarCuando} errores={[horario.errorInicio, horario.errorFin]} />
+      </HojaDeCarga>
+
+      {locales && (
+        <HojaLugar
+          abierta={hoja === "lugar"}
+          onCerrar={cerrarHoja}
+          locales={locales}
+          elegido={local?.id ?? null}
+          obligatorio={obligatorio}
+          onElegir={elegirLocal}
+        />
+      )}
+
+      <HojaLocal
+        key={vezDeHoja}
+        abierta={hoja === "local"}
+        local={null}
+        token={token}
+        onCerrar={cerrarHoja}
+        onGuardado={(guardado) => {
+          setLocales((antes) => [...(antes ?? []), guardado]);
+          elegirLocal(guardado.id);
+          setHoja(null);
+          toast(guardado.status === "en_revision" ? "Lo vamos a validar" : "Guardado");
+        }}
+        onBorrado={() => setHoja(null)}
+        onDesactualizado={(aviso) => {
+          setHoja(null);
+          toast(aviso, "error");
+          cargarLocales();
+        }}
+      />
+
+      {/* Turno por texto libre (P2, auditoría de producto 2026-08-10): la IA
+          sólo PRECARGA los datos — nunca publica nada sola. */}
+      <HojaDeCarga
+        abierta={hoja === "palabras"}
+        onCerrar={cerrarHoja}
+        titulo="Contalo con tus palabras"
+        onGuardar={() => void parseWithAI()}
+        pie={
+          <Button type="submit" fullWidth disabled={!describeText.trim()} loading={parsingText}>
+            Completarlo por mí
+          </Button>
+        }
+      >
+        <div className="flex items-center gap-2.5">
+          <textarea
+            value={describeText}
+            onChange={(e) => {
+              setDescribeText(e.target.value);
+              setRevisarDictado(false);
+            }}
+            rows={3}
+            maxLength={LIMITES.pedidoAsistente}
+            aria-label="Contalo con tus palabras"
+            placeholder="Ej: necesito un mozo el sábado a la noche, se paga 45000"
+            className="campo min-w-0 flex-1 resize-none rounded-[var(--radius-input)] px-3.5 py-2.5 text-body text-ink outline-none"
+          />
+          {(capacidadDictado.puedeIntentar || listening) && (
+            <button
+              type="button"
+              onClick={toggleDictation}
+              aria-label={listening ? "Detener dictado" : "Dictar por voz"}
+              aria-pressed={listening}
+              className={`flex h-12 w-12 shrink-0 items-center justify-center rounded-[var(--radius-relieve)] transition active:scale-95 motion-reduce:transition-none ${
+                listening
+                  ? "animate-pulse bg-danger text-white motion-reduce:animate-none"
+                  : "bg-[var(--fino-fondo)] text-ink shadow-[var(--fino-relieve)]"
+              }`}
+            >
+              {listening ? <MicOffIcon size={20} /> : <MicIcon size={20} />}
+            </button>
+          )}
+        </div>
+        {!sePuedeUsar(capacidadDictado.estado) && (
+          <ComoHabilitarlo capacidad="microfono" lectura={capacidadDictado} alternativa="escribí el pedido" className="text-xs text-ink-soft" />
+        )}
+        {listening ? (
+          <p role="status" className="min-w-0 text-xs font-semibold text-primary-text">
+            Escuchando…
+            {dictadoEnVivo && (
+              <span data-testid="dictado-en-vivo" className="ph-no-capture font-normal text-ink-soft">
+                {" "}
+                «{dictadoEnVivo}»
+              </span>
+            )}
+          </p>
+        ) : errorDeDictado && errorDeDictado !== "permiso" ? (
+          <p role="status" data-testid="dictado-error" className="text-xs text-danger-text">
+            {mensajeDeErrorDeDictado(errorDeDictado)}
+          </p>
+        ) : revisarDictado && describeText.trim() && !parsingText && !parseError ? (
+          <p role="status" data-testid="dictado-revisar" className="text-xs font-medium text-warning-text">
+            Revisá lo que escuchamos y corregilo si hace falta.
+          </p>
+        ) : parsingText ? (
+          <OidoLoader size="sm" label="Leyendo tu pedido…" />
+        ) : parseError ? (
+          <p role="alert" className="text-xs text-danger-text">{parseError}</p>
+        ) : (
+          avisoFalta && <p className="text-xs font-medium text-warning-text">{avisoFalta}</p>
+        )}
+      </HojaDeCarga>
+
+      <Modal open={preguntaDuplicado} onClose={seguirConElQueEstaba} title="Tenés un turno a medio cargar">
+        <p className="text-sm text-ink-soft">Si cargás el duplicado, lo que habías empezado se pierde.</p>
+        <div className="mt-5 flex flex-col gap-2">
+          <Button fullWidth onClick={seguirConElQueEstaba}>
+            Seguir con el que estaba
+          </Button>
+          <Button fullWidth variant="surface" onClick={reemplazarPorElDuplicado}>
+            Reemplazarlo con el duplicado
+          </Button>
+        </div>
+      </Modal>
 
       <PlanLimitModal
         open={planLimitMessage !== null}
@@ -1646,23 +1965,3 @@ function NewShiftWizard({ empezarDeNuevo }: { empezarDeNuevo: () => void }) {
     </div>
   );
 }
-
-
-/** La grilla de puestos del primer paso. Va aparte y con `memo` para que
- * tipear en «Contalo con tus palabras» no la redibuje (medido en
- * docs/reference/RENDIMIENTO.md). */
-const RejillaPuestos = memo(function RejillaPuestos({
-  position,
-  locked,
-  onPick,
-}: {
-  position: WorkerSkill | null;
-  locked: boolean;
-  onPick: (skill: WorkerSkill) => void;
-}) {
-  return (
-    <div className="mt-3 lg:mt-0">
-      <GrillaOficios tarjetas etiqueta="Puesto" elegidos={position ? [position] : []} apagada={locked} onTocar={onPick} />
-    </div>
-  );
-});

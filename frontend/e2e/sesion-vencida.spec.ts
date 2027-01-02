@@ -1,7 +1,8 @@
 import { test, expect, type Page } from "@playwright/test";
 import { deContrato, opcionesDeContrato } from "./contrato";
-import { blockExternalHosts, enDias, injectSession, mockEmptyNotifications, skipSplash, elegirPuesto } from "./mocks";
+import { blockExternalHosts, enDias, injectSession, mockEmptyNotifications, skipSplash } from "./mocks";
 import { alUltimoPaso, armar, elegirBarrio, renglones } from "./evento-pasos";
+import { hastaPublicarTurno, mockLocales } from "./turno-pasos";
 
 /**
  * G7 de la salida a beta (U112, U096, U114): la app siempre sabe si hay
@@ -266,19 +267,14 @@ for (const [quien, otra] of [["la misma cuenta lo encuentra", false], ["otra cue
 
   test(`sesión vencida publicando un turno: ${quien}`, async ({ page }) => {
     await venceAlPublicar(page, cuenta);
+    await mockLocales(page);
     await page.goto("/shifts/new");
-    await elegirPuesto(page);
-    await page.locator('input[type="datetime-local"]').nth(0).fill(enDias(3, "20:00"));
-    await page.locator('input[type="datetime-local"]').nth(1).fill(enDias(3, "23:30"));
-    await page.getByRole("button", { name: "Continuar" }).click();
-    await page.getByPlaceholder("48.000").fill("48000");
-    await page.getByRole("button", { name: "Continuar" }).click();
-    await page.getByLabel("Barrio").selectOption("Palermo");
+    await hastaPublicarTurno(page, { inicio: enDias(3, "20:00"), fin: enDias(3, "23:30"), pago: "48000" });
     await page.getByRole("button", { name: "Publicar turno" }).click();
     await volverAEntrar(page);
-    await page.goto("/shifts/new?paso=3");
+    await page.goto("/shifts/new?paso=1");
     if (otra) {
-      await expect(page.getByRole("button", { name: "Mozo/a" })).toBeVisible();
+      await expect(page.locator("#turno-puesto")).toContainText("Elegí el puesto");
       await expect(page.getByRole("button", { name: "Publicar turno" })).toHaveCount(0);
     } else {
       await expect(page.getByRole("button", { name: "Publicar turno" })).toBeVisible();

@@ -158,6 +158,34 @@ def _hora_de(match: re.Match, desde: int, t: str) -> HoraDicha | None:
     return _hora(*(match.group(desde + i) for i in range(_GRUPOS_DE_HORA)))
 
 
+# Para `dia_nombrado` (el día dicho sin hora): si el texto parece traer una
+# fecha o un calificador («9 de enero», «de mayo», «la semana que viene», «en
+# quince días», «sábado 9»), no se calcula y el chequeo pide el día. Acá un
+# falso positivo sólo hace preguntar, por eso es generoso. No toca `_leer_dia`:
+# con hora, el día se corrige igual que siempre.
+_FECHA_O_CALIFICADOR = re.compile(
+    r"\bde (?:enero|febrero|marzo|abril|mayo|junio|julio|agosto|sep?tiembre|setiembre|"
+    r"octubre|noviembre|diciembre)\b"
+    r"|\bque viene\b|\bdentro de\b|\b(?:otra|proxima) semana\b|\bsemana (?:proxima|siguiente)\b"
+    r"|\ben (?:\d+|un|una|dos|tres|cuatro|cinco|seis|siete|ocho|diez|quince|veinte) "
+    r"(?:dias?|semanas?|mes(?:es)?)\b"
+)
+# «sábado 9» es una fecha. No lo es si el número es una cantidad («2 mozos»),
+# una hora («21 hs», «20 a 02», «9 de la noche»), una duración o plata.
+_DIA_Y_NUMERO = re.compile(
+    r"\b(?:" + "|".join(_DIAS_NORMALIZADOS) + r")[\s,]+(?:primero\b|\d{1,2}(?!\d)[°º]?"
+    r"(?!\s*(?:hs?|horas?|am|pm|mil|lucas)\b|[:.]\d|\s+(?:a|hasta)\s+\d|\s+hasta\b"
+    r"|\s+(?:de|a) la (?:manana|tarde|noche|madrugada)\b|\s+y (?:media|cuarto)\b|\s+en punto\b"
+    r"|(?:\s+(?:o|y) \d+)?\s+(?:moz|camarer|bartender|barman|barista|bacher|cociner|cajer|runner|"
+    r"ayudante|parriller|pizzer|encargad|recepcionista|hostess|lavacopas|persona|chic|emplead)))"
+)
+
+
+def parece_una_fecha(texto: str) -> bool:
+    t = _normalizar(texto)
+    return bool(_FECHA_O_CALIFICADOR.search(t) or _DIA_Y_NUMERO.search(t))
+
+
 def _leer_dia(t: str) -> str | None:
     encontrados: set[str] = set()
     if re.search(r"\b(?:hoy|esta noche|esta tarde|ahora|ya mismo)\b", t):

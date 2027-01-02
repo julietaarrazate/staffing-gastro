@@ -1,8 +1,9 @@
 import { test, expect, type Page } from "@playwright/test";
 import { deContrato, fulfillContrato } from "./contrato";
 import { prepararGuardian } from "./guardian-mocks";
-import { AHORA_JUEVES, blockExternalHosts, enDias, injectSession, isoDesdeJueves, mockEmptyNotifications, skipSplash, elegirPuesto } from "./mocks";
+import { AHORA_JUEVES, blockExternalHosts, enDias, injectSession, isoDesdeJueves, mockEmptyNotifications, skipSplash } from "./mocks";
 import { hastaElUltimoPaso } from "./evento-pasos";
+import { hastaPublicarTurno, mockLocales } from "./turno-pasos";
 
 /**
  * Los avisos llegan y dicen la verdad (ADR-0054): al publicar se dice a cuánta
@@ -43,14 +44,9 @@ async function publicarTurno(page: Page, avisados: number | null) {
   await base(page, "employer");
   await page.route("**/api/v1/shifts", (r) => (r.request().method() === "POST" ? r.fulfill(json({ id: "s-nuevo" }, 201)) : r.continue()));
   await page.route("**/api/v1/shifts/s-nuevo/publish", (r) => r.fulfill(json(deContrato("turno_publicar", { id: "s-nuevo", notified_count: avisados, notified_live_count: avisados ? 2 : avisados }))));
+  await mockLocales(page);
   await page.goto("/shifts/new");
-  await elegirPuesto(page);
-  await page.locator('input[type="datetime-local"]').first().fill(enDias(30, "20:00"));
-  await page.locator('input[type="datetime-local"]').nth(1).fill(enDias(30, "23:00"));
-  await page.getByRole("button", { name: "Continuar" }).click();
-  await page.getByPlaceholder("48.000").fill("15000");
-  await page.getByRole("button", { name: "Continuar" }).click();
-  await page.locator("select").nth(1).selectOption("Palermo");
+  await hastaPublicarTurno(page, { inicio: enDias(30, "20:00"), fin: enDias(30, "23:00"), pago: "15000" });
   await page.getByRole("button", { name: "Publicar turno" }).click();
 }
 
