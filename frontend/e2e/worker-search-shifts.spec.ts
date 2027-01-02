@@ -79,7 +79,7 @@ async function buscarConFalla(page: Page, status: number, detail: unknown) {
   await page.route("**/api/v1/workers/me/profile", (route) =>
     route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify(WORKER_PROFILE) })
   );
-  await page.route("**/api/v1/applications/mine", (route) =>
+  await page.route("**/api/v1/applications/mine*", (route) =>
     route.fulfill({ status: 200, contentType: "application/json", body: "[]" })
   );
   await page.route("**/api/v1/shifts/feed**", (route) =>
@@ -134,7 +134,7 @@ test("un worker navega turnos de cualquier rubro por categoría y se postula", a
   await page.route("**/api/v1/workers/me/profile", (route) =>
     route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify(WORKER_PROFILE) })
   );
-  await page.route("**/api/v1/applications/mine", (route) =>
+  await page.route("**/api/v1/applications/mine*", (route) =>
     route.fulfill({ status: 200, contentType: "application/json", body: "[]" })
   );
 

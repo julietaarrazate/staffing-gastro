@@ -63,7 +63,7 @@ test("el mapa ordena los turnos por cercanía a la ubicación real", async ({ pa
   await page.route("**/api/v1/shifts/feed", (route) =>
     route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify([LEJOS, CERCA]) })
   );
-  await page.route("**/api/v1/applications/mine", (route) =>
+  await page.route("**/api/v1/applications/mine*", (route) =>
     route.fulfill({ status: 200, contentType: "application/json", body: "[]" })
   );
 

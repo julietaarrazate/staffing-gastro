@@ -332,7 +332,7 @@ function MapaCelularYTablet() {
       try {
         const [feed, applied] = await Promise.all([
           api.get<Shift[]>("/shifts/feed", token),
-          api.get<ShiftApplication[]>("/applications/mine", token).catch(() => []),
+          api.get<ShiftApplication[]>("/applications/mine?limit=100", token).catch(() => []),
         ]);
         if (mine !== latestLoad.current) return;
         const appliedIds = appliedShiftIds(applied);

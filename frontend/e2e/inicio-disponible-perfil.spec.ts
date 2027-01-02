@@ -72,7 +72,7 @@ test("tocar «Disponible» cambia sólo la disponibilidad y no pisa lo guardado 
   await page.route("**/api/v1/shifts/feed**", (route) =>
     route.fulfill({ status: 200, contentType: "application/json", body: "[]" })
   );
-  await page.route("**/api/v1/applications/mine", (route) =>
+  await page.route("**/api/v1/applications/mine*", (route) =>
     route.fulfill({ status: 200, contentType: "application/json", body: "[]" })
   );
 
@@ -144,7 +144,7 @@ test("tocar «Disponible» con el refresco del Inicio en vuelo: la pantalla se q
     await feedDemorado;
     await route.fulfill({ status: 200, contentType: "application/json", body: "[]" });
   });
-  await page.route("**/api/v1/applications/mine", (route) =>
+  await page.route("**/api/v1/applications/mine*", (route) =>
     route.fulfill({ status: 200, contentType: "application/json", body: "[]" })
   );
 
@@ -216,7 +216,7 @@ test("si el guardado falla con la carga del Inicio en vuelo, la pantalla toma el
     await feedDemorado;
     await route.fulfill({ status: 200, contentType: "application/json", body: "[]" });
   });
-  await page.route("**/api/v1/applications/mine", (route) =>
+  await page.route("**/api/v1/applications/mine*", (route) =>
     route.fulfill({ status: 200, contentType: "application/json", body: "[]" })
   );
 
@@ -300,7 +300,7 @@ async function prepararInicioConUnTurno(page: Page) {
       }),
     })
   );
-  await page.route("**/api/v1/applications/mine", (route) =>
+  await page.route("**/api/v1/applications/mine*", (route) =>
     route.fulfill({ status: 200, contentType: "application/json", body: "[]" })
   );
 }

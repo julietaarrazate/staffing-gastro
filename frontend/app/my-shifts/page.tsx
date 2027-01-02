@@ -285,7 +285,7 @@ function MatchesContent() {
       // degradan su propia pestaña (y nunca se toman por vacías).
       const [assigned, appsR, savedR, prof] = await Promise.all([
         api.get<Shift[]>("/shifts/mine", token),
-        api.get<ShiftApplication[]>("/applications/mine", token).then((v) => ({ ok: true as const, v }), () => ({ ok: false as const })),
+        api.get<ShiftApplication[]>("/applications/mine?limit=100", token).then((v) => ({ ok: true as const, v }), () => ({ ok: false as const })),
         api.get<Shift[]>("/saved-shifts", token).then((v) => ({ ok: true as const, v }), () => ({ ok: false as const })),
         api.get<WorkerProfile>("/workers/me/profile", token).catch(() => null),
       ]);

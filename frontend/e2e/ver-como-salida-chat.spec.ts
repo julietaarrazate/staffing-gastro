@@ -59,7 +59,7 @@ test("volver a admin desde un chat no pide la conversación con la sesión de la
   );
   await page.route("**/api/v1/shifts/feed", (r) => r.fulfill(json([])));
   await page.route("**/api/v1/workers/me/profile", (r) => r.fulfill(json({}, 404)));
-  await page.route("**/api/v1/applications/mine", (r) => r.fulfill(json([])));
+  await page.route("**/api/v1/applications/mine*", (r) => r.fulfill(json([])));
   await page.route("**/api/v1/chats", (r) =>
     r.fulfill(
       json([

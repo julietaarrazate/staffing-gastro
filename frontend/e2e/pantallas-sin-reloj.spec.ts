@@ -18,7 +18,7 @@ async function setup(page: import("@playwright/test").Page) {
   await mockEmptyNotifications(page);
   await page.route("**/api/v1/auth/me", (route) => fulfillContrato(route, "auth_me_worker"));
   await page.route("**/api/v1/workers/me/profile", (route) => fulfillContrato(route, "perfil_trabajador"));
-  await page.route("**/api/v1/applications/mine", (route) =>
+  await page.route("**/api/v1/applications/mine*", (route) =>
     route.fulfill({ status: 200, contentType: "application/json", body: "[]" })
   );
   const sockets: WebSocketRoute[] = [];

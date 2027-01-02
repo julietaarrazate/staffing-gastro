@@ -402,7 +402,7 @@ function WorkerFeedPanel() {
         api
           .get<WorkerProfile>("/workers/me/profile", token)
           .catch((err) => (esPerfilInexistente(err) ? SIN_PERFIL : null)),
-        api.get<ShiftApplication[]>("/applications/mine", token).catch(() => null),
+        api.get<ShiftApplication[]>("/applications/mine?limit=100", token).catch(() => null),
       ]);
       if (mine !== latestLoad.current) return;
       setError(null);

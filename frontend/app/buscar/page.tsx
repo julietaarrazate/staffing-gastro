@@ -251,7 +251,7 @@ export default function BuscarPage() {
         const [feed, prof, applied] = await Promise.all([
           api.get<Shift[]>(`/shifts/feed?${params.toString()}`, token),
           api.get<WorkerProfile>("/workers/me/profile", token).catch(() => null),
-          api.get<ShiftApplication[]>("/applications/mine", token).catch(() => []),
+          api.get<ShiftApplication[]>("/applications/mine?limit=100", token).catch(() => []),
         ]);
         if (mine !== latestLoad.current) return;
         const appliedIds = appliedShiftIds(applied);

@@ -101,7 +101,7 @@ async function mockFeed(page: Page) {
       ]),
     })
   );
-  await page.route("**/api/v1/applications/mine", (r) =>
+  await page.route("**/api/v1/applications/mine*", (r) =>
     r.fulfill({ status: 200, contentType: "application/json", body: "[]" })
   );
 }
