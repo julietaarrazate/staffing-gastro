@@ -16,6 +16,9 @@ from fastapi import APIRouter, Depends, HTTPException, Query, Response, status
 from app.core.paginacion import OffsetDep
 from app.core.cloudinary import CloudinaryNotConfiguredError
 from app.core.config import settings
+from app.modules.admin.api.dependencies import anotar_sin_frenar, get_admin_action_log
+from app.modules.admin.application import ports as registro
+from app.modules.admin.application.ports import AdminActionLog
 from app.modules.identity.api.dependencies import get_current_user, require_roles
 from app.modules.identity.domain.entities import User
 from app.modules.identity.domain.repositories import UserRepository
@@ -519,8 +522,9 @@ async def reject_claim(
 )
 async def remind_identity_verification(
     user_id: UUID,
-    _current_user: AdminDep,
+    current_user: AdminDep,
     reminder: IdentityReminderDep,
+    audit: Annotated[AdminActionLog, Depends(get_admin_action_log)],
 ):
     """El botón «Recordarle» de la ficha (ADR-0065): deja el aviso en la app
     y, si la persona tiene el mail confirmado y hay cupo, le manda el mail
@@ -545,6 +549,9 @@ async def remind_identity_verification(
                 "next_allowed_at": exc.next_allowed_at.isoformat(),
             },
         ) from exc
+    await anotar_sin_frenar(
+        audit, current_user.id, registro.ACTION_REMIND_IDENTITY, registro.TARGET_USER, user_id
+    )
     return ReminderSentResponse(
         sent=result.email is ReminderEmail.SENT,
         email=result.email,

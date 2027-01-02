@@ -13,6 +13,7 @@ from sqlalchemy import select, update
 from app.core.config import Settings, settings
 from app.core.tz import ARG_TZ
 from app.main import app
+from app.modules.admin.infrastructure.models import AdminActionModel
 from app.modules.company.infrastructure.models import CompanyProfileModel
 from app.modules.identity.application.services import SHARED_ACCOUNT_EMAILS
 from app.modules.identity.infrastructure import confirmation_followup_job as followup_job
@@ -487,3 +488,23 @@ async def test_el_texto_no_promete_un_local_a_quien_no_tiene_ninguno(
     for texto in (aviso.message, html):
         assert "tus locales se pueden validar" in texto
         assert "tu local puede validarse" not in texto
+
+
+# --- El registro de administración ---
+
+
+async def test_recordarle_queda_en_el_registro_con_quien_y_a_quien(
+    client, session_factory, mails
+):
+    _, user_id = await _persona(client, session_factory, "registro@rec.example.org")
+    admin = await make_admin(client, session_factory, "admin8@rec.example.org")
+    assert (await client.post(_url(user_id), headers=admin)).status_code == 202
+    # El segundo toque no hace nada: tampoco se anota.
+    assert (await client.post(_url(user_id), headers=admin)).status_code == 409
+
+    async with session_factory() as session:
+        [fila] = (await session.execute(select(AdminActionModel))).scalars().all()
+    quien = await _usuario(session_factory, "admin8@rec.example.org")
+    assert (fila.admin_user_id, fila.action) == (quien.id, "recordar_identidad")
+    assert (fila.target_type, str(fila.target_id)) == ("usuario", user_id)
+    assert fila.reason is None

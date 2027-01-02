@@ -23,6 +23,7 @@ recibe el pedido de verificar su identidad al postularse.
    del rechazo ya le dijo qué hacer.
 5. **Persona sin identidad verificada: «Recordarle» a mano**, desde su ficha en
    administración, como mucho una vez cada 3 días. Aviso en la app y mail.
+   Queda en el registro de administración (quién y a quién).
 6. **No hay recordatorio automático de DNI:** la app ya lo pide al postularse.
 
 **Los mails nacen apagados** (`VERIFICATION_REMINDER_EMAILS_ENABLED`): los mails se prenden
