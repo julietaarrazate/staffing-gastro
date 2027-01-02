@@ -68,6 +68,9 @@ export interface BorradorTurno {
   /** El borrador lo cargó el asistente: lo que supuso y su aviso, para que
    *  una recarga no saltee el chequeo previo ni la doble confirmación. */
   asistente?: ChequeoAsistente | null;
+  /** El formulario quedó igual que recién abierto (nada elegido, o deshecho):
+   *  se guarda, pero no cuenta como «a medio cargar». */
+  sinCambios?: boolean;
 }
 
 export interface ChequeoAsistente {
@@ -166,7 +169,7 @@ export function avisoAlPublicarRetomado(status: ShiftStatus): string {
  */
 export function hayBorradorTurno(owner: string | null): boolean {
   const b = leerSesion<Partial<BorradorTurno>>(CLAVE_BORRADOR_TURNO);
-  if (!b || typeof b !== "object" || (b.owner ?? null) !== owner) return false;
+  if (!b || typeof b !== "object" || (b.owner ?? null) !== owner || b.sinCambios === true) return false;
   return Boolean(b.position || b.startAt || b.cuando?.dia || b.payAmount || b.describeText);
 }
 

@@ -343,6 +343,8 @@ function NewShiftWizard({ empezarDeNuevo }: { empezarDeNuevo: () => void }) {
   }, []);
   const formularioAlArrancar = useRef<string | null>(null);
   const formularioAhora = useRef<string | null>(null);
+  // Este montaje ya escribió el borrador.
+  const yaGuardado = useRef(false);
   // Lo último que se guardó: `comprobarRetomado` corre con los valores del
   // render en que arrancó, que son de antes de retomar el borrador.
   const ultimaFoto = useRef<BorradorTurno | null>(null);
@@ -547,7 +549,27 @@ function NewShiftWizard({ empezarDeNuevo }: { empezarDeNuevo: () => void }) {
       servidor: draft.current,
       pendingCreate: pendingCreate.current,
       asistente: chequeo,
+      sinCambios: sinCambios(),
     };
+  }
+  // Igual que recién abierto (vacío, o como la última vez): haber tocado y
+  // deshecho no deja un turno «a medio cargar».
+  function sinCambios(): boolean {
+    if (draft.current || pendingCreate.current || chequeo || describeText) return false;
+    const antes = ultimoPublicado ? partesDelTurno(ultimoPublicado) : SIN_CUANDO;
+    return (
+      position === (ultimoPublicado?.position ?? null) &&
+      payAmount === (ultimoPublicado ? pesosDesdeApi(ultimoPublicado.pay_amount) : "") &&
+      !cuando.dia &&
+      cuando.entra === antes.entra &&
+      cuando.sale === antes.sale &&
+      !tips &&
+      !meal &&
+      !urgentePuesto &&
+      !dressCode &&
+      (locationId === null ||
+        locationId === localPorDefecto(locales ?? [], ultimoPublicado?.location_id, obligatorio)?.id)
+    );
   }
   function guardarBorrador() {
     if (!descartado.current) guardarBorradorTurno(instantanea());
@@ -561,10 +583,15 @@ function NewShiftWizard({ empezarDeNuevo }: { empezarDeNuevo: () => void }) {
     if (formularioAlArrancar.current === null) formularioAlArrancar.current = foto;
     formularioAhora.current = foto;
     ultimaFoto.current = instantanea();
-    if (propio.current || describeText || draft.current || pendingCreate.current || chequeo) guardarBorrador();
+    // Con algo ya guardado se sigue guardando: si se borra lo escrito, que no
+    // quede la versión anterior.
+    if (propio.current || describeText || draft.current || pendingCreate.current || chequeo || yaGuardado.current) {
+      yaGuardado.current = true;
+      guardarBorrador();
+    }
     // `instantanea` lee estos mismos valores.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [hidratado, user, publishedShiftId, owner, position, cuando, payAmount, tips, meal, urgent, dressCode, locationId, local?.id, describeText, chequeo]);
+  }, [hidratado, user, publishedShiftId, owner, position, cuando, payAmount, tips, meal, urgent, dressCode, locationId, local?.id, describeText, chequeo, ultimoPublicado?.id]);
 
   // Cualquier dato que cambie después de «Está todo bien» pide confirmarlo de nuevo.
   useEffect(() => {
