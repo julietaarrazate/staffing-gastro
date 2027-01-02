@@ -1,12 +1,13 @@
 import { test, expect, type Page } from "@playwright/test";
 import { blockExternalHosts, enDias, injectSession, mockEmptyNotifications, setTheme, skipSplash, elegirPuesto } from "./mocks";
 import { alUltimoPaso, armar, seguir, sumarPuesto } from "./evento-pasos";
+import { armarTurno, hastaPublicarTurno, mockLocales, seguir as seguir2 } from "./turno-pasos";
 
 /**
  * «Publicar turno» y «Publicar evento» con la dirección suave (ADR-0028,
  * 2026-11-19): el cielo arriba con el título en letra normal grande (no en
- * brocha), la hoja blanca abajo, los puestos como teclas, el sí/no como una
- * casilla redonda, y el pedido del último paso como la tarjeta del turno con
+ * brocha), la hoja blanca abajo, los datos como renglones, el sí/no como una
+ * llave, y el pedido del último paso como la comanda del turno con
  * el pago grande. En claro y en oscuro, y sin scroll horizontal a 320 px.
  */
 const EMPLOYER = {
@@ -55,6 +56,7 @@ async function preparar(page: Page, theme: "light" | "dark" = "light") {
   await mockEmptyNotifications(page);
   await page.route("**/api/v1/auth/me", (route) => route.fulfill(json(EMPLOYER)));
   await page.route("**/api/v1/companies/me/profile", (route) => route.fulfill(json(PERFIL)));
+  await mockLocales(page);
 }
 
 async function sinScrollHorizontal(page: Page) {
@@ -74,39 +76,27 @@ for (const theme of ["light", "dark"] as const) {
     const titulo = page.getByRole("heading", { level: 1, name: "¿Qué necesitás?" });
     await expect(titulo).toHaveClass(/titulo-pantalla/);
     await expect(titulo).not.toHaveClass(/letra-cartel/);
-    await expect(page.getByRole("list", { name: "Paso 1 de 4: Puesto" })).toBeVisible();
+    await expect(page.getByRole("list", { name: "Paso 1 de 2: El turno" })).toBeVisible();
 
-    // Los puestos, en tarjetas con su ícono: se marca uno y se sigue.
-    const mozo = page.getByRole("button", { name: "Mozo/a" });
-    await expect(mozo.locator('[data-oficio="mozo"] svg')).toHaveCount(1);
-    await mozo.click();
-    await page.getByRole("button", { name: "Seguir con Mozo/a" }).click();
+    await armarTurno(page, { inicio: enDias(3, "20:00"), fin: enDias(4, "03:00"), pago: "48000" });
+    await sinScrollHorizontal(page);
+    await seguir2(page);
 
-    await expect(page.getByRole("heading", { name: "¿Cuándo?" })).toBeVisible();
-    const fechas = page.locator('input[type="datetime-local"]');
-    await fechas.nth(0).fill(enDias(3, "20:00"));
-    await fechas.nth(1).fill(enDias(4, "03:00"));
-    await page.getByRole("button", { name: "Continuar" }).click();
-
-    // El sí/no: casilla redonda a la vista, el interruptor de antes oculto.
-    await expect(page.getByRole("heading", { name: "¿Cuánto pagás?" })).toBeVisible();
-    await page.getByPlaceholder("48.000").fill("48000");
+    // El pedido: la comanda con el puesto, el horario y el pago grande.
+    await expect(page.getByRole("heading", { level: 1, name: "¿Publicamos?" })).toBeAttached();
+    const pedido = page.getByTestId("tu-turno");
+    await expect(pedido).toBeVisible();
+    await expect(pedido.getByText("Mozo/a")).toBeVisible();
+    await expect(pedido.getByTestId("comanda-total")).toContainText("$48.000");
+    await expect(pedido).toContainText("20:00 → 03:00");
+    // El sí/no: una llave, apagada en gris y puesta en tinta.
     const comida = page.getByRole("switch", { name: /Incluye comida/ });
-    await expect(comida.locator(".casilla")).toBeVisible();
-    await expect(comida.locator(".interruptor")).toBeHidden();
+    const llave = comida.locator("span[aria-hidden]").last();
     await expect(comida).toHaveAttribute("aria-checked", "false");
+    await expect(llave).toHaveCSS("background-color", "rgb(138, 136, 136)");
     await comida.click();
     await expect(comida).toHaveAttribute("aria-checked", "true");
-    await page.getByRole("button", { name: "Continuar" }).click();
-
-    // El pedido: la tarjeta con el puesto, el horario y el pago grande.
-    await expect(page.getByRole("heading", { name: "¿Dónde es?" })).toBeVisible();
-    const pedido = page.getByRole("region", { name: "El turno" });
-    await expect(pedido).toBeVisible();
-    await expect(pedido.getByRole("heading", { name: "Mozo/a" })).toBeVisible();
-    await expect(pedido.getByText("$48.000")).toBeVisible();
-    await expect(pedido.getByText(/→/)).toBeVisible();
-    await expect(pedido.getByText("Comida")).toBeVisible();
+    await expect(llave).not.toHaveCSS("background-color", "rgb(138, 136, 136)");
     await expect(page.getByRole("button", { name: "Publicar turno" })).toBeEnabled();
     await sinScrollHorizontal(page);
   });
@@ -118,29 +108,22 @@ test("a 320 px ningún paso se sale de la pantalla", async ({ page }) => {
   await page.goto("/shifts/new");
   await page.evaluate(() => document.fonts.ready);
   await sinScrollHorizontal(page);
-  await elegirPuesto(page, "Personal de eventos");
-  await expect(page.getByRole("heading", { name: "¿Cuándo?" })).toBeVisible();
+  await armarTurno(page, { puesto: "Personal de eventos", inicio: enDias(3, "20:00"), fin: enDias(4, "03:00"), pago: "1250000" });
   await sinScrollHorizontal(page);
-  const fechas = page.locator('input[type="datetime-local"]');
-  await fechas.nth(0).fill(enDias(3, "20:00"));
-  await fechas.nth(1).fill(enDias(4, "03:00"));
-  await page.getByRole("button", { name: "Continuar" }).click();
-  await page.getByPlaceholder("48.000").fill("1250000");
-  await sinScrollHorizontal(page);
-  await page.getByRole("button", { name: "Continuar" }).click();
-  await expect(page.getByRole("region", { name: "El turno" })).toBeVisible();
+  await seguir2(page);
+  await expect(page.getByTestId("tu-turno")).toBeVisible();
   await sinScrollHorizontal(page);
 });
 
-test("en la compu, la vista previa es la misma tarjeta y se va llenando", async ({ page }) => {
+test("en la compu, «Tu turno» al costado se va llenando", async ({ page }) => {
   await page.setViewportSize({ width: 1280, height: 900 });
   await preparar(page);
   await page.goto("/shifts/new");
-  const vista = page.getByRole("region", { name: "Vista previa del turno" });
+  const vista = page.getByRole("complementary", { name: "Resumen del turno" });
   await expect(vista).toBeVisible();
-  await expect(vista.getByText("¿Qué puesto?")).toBeVisible();
-  await page.getByRole("button", { name: "Bartender" }).click();
-  await expect(vista.getByRole("heading", { name: "Bartender" })).toBeVisible();
+  await expect(vista).toContainText("Sin definir");
+  await elegirPuesto(page, "Bartender");
+  await expect(vista).toContainText("Bartender");
 });
 
 for (const theme of ["light", "dark"] as const) {
@@ -169,21 +152,14 @@ for (const theme of ["light", "dark"] as const) {
   });
 }
 
-test("en la compu, el último paso no repite la tarjeta del turno: queda sólo la vista previa", async ({ page }) => {
+test("en la compu, el último paso no repite la comanda: queda sólo la del costado", async ({ page }) => {
   await page.setViewportSize({ width: 1440, height: 900 });
   await preparar(page);
   await page.goto("/shifts/new");
-  await elegirPuesto(page, "Bartender");
-  const fechas = page.locator('input[type="datetime-local"]');
-  await fechas.nth(0).fill(enDias(3, "20:00"));
-  await fechas.nth(1).fill(enDias(4, "03:00"));
-  await page.getByRole("button", { name: "Continuar" }).click();
-  await page.getByPlaceholder("48.000").fill("48000");
-  await page.getByRole("button", { name: "Continuar" }).click();
-  await expect(page.getByRole("heading", { name: "¿Dónde es?" })).toBeVisible();
-  await expect(page.getByRole("region", { name: "El turno", exact: true })).toBeHidden();
-  const vista = page.getByRole("region", { name: "Vista previa del turno" });
-  await expect(vista.getByText("$48.000")).toBeVisible();
+  await hastaPublicarTurno(page, { puesto: "Bartender", inicio: enDias(3, "20:00"), fin: enDias(4, "03:00"), pago: "48000" });
+  await expect(page.getByTestId("tu-turno")).toBeHidden();
+  const vista = page.getByRole("complementary", { name: "Resumen del turno" }).getByTestId("publicar-costado");
+  await expect(vista).toContainText("$48.000");
   // ADR-0033 (2026-12-01): sin cielo de franja ni hoja; el encabezado y las
   // tarjetas sobre el lienzo, alineados a la grilla (x=48), el formulario en 8
   // columnas con «Tu turno» en 4 a la derecha, pegado arriba al bajar. (Antes,
@@ -252,16 +228,11 @@ test("en el celular, publicar evento no muestra el resumen del costado", async (
 // Revisión de la tanda 2 (ADR-0032, 2026-11-30): la vista previa y el Resumen se
 // pegan de verdad (siguen dentro de la ventana y debajo de la barra al bajar),
 // y en tablet el formulario no pasa de 640 px.
-async function aPaso4(page: Page) {
+async function aPaso2(page: Page) {
   await page.goto("/shifts/new");
-  await elegirPuesto(page, "Bartender");
-  const fechas = page.locator('input[type="datetime-local"]');
-  await fechas.nth(0).fill(enDias(3, "20:00"));
-  await fechas.nth(1).fill(enDias(4, "03:00"));
-  await page.getByRole("button", { name: "Continuar" }).click();
-  await page.getByPlaceholder("48.000").fill("48000");
-  await page.getByRole("button", { name: "Continuar" }).click();
-  await expect(page.getByRole("heading", { name: "¿Dónde es?" })).toBeVisible();
+  await page.evaluate(() => sessionStorage.clear());
+  await page.goto("/shifts/new");
+  await hastaPublicarTurno(page, { puesto: "Bartender", inicio: enDias(3, "20:00"), fin: enDias(4, "03:00"), pago: "48000" });
 }
 
 async function pegado(page: Page, bloque: ReturnType<Page["locator"]>) {
@@ -287,7 +258,7 @@ async function pegado(page: Page, bloque: ReturnType<Page["locator"]>) {
 test("a 1440×800 «Tu turno» de Publicar turno se ve entero al bajar la página", async ({ page }) => {
   await page.setViewportSize({ width: 1440, height: 800 });
   await preparar(page);
-  await aPaso4(page);
+  await aPaso2(page);
   await page.evaluate(() => window.scrollTo(0, 600));
   await page.waitForTimeout(200);
   const c = (await page.getByTestId("publicar-costado").boundingBox())!;
@@ -316,7 +287,7 @@ for (const ancho of [768, 900]) {
     // Medio píxel de margen: la caja sale en subpíxeles (640,0000076 en CI).
     expect(campo.width).toBeLessThanOrEqual(640.5);
     await sinScrollHorizontal(page);
-    await aPaso4(page);
+    await aPaso2(page);
     const boton = (await page.getByRole("button", { name: "Publicar turno" }).boundingBox())!;
     expect(boton.width).toBeLessThanOrEqual(640.5);
     await sinScrollHorizontal(page);
@@ -331,7 +302,7 @@ for (const [ancho, tema] of [[1024, "light"], [1920, "light"], [1440, "dark"]] a
     await page.goto("/shifts/new-event");
     await expect(page.locator("html")).toHaveAttribute("data-theme", tema);
     for (const ruta of ["evento", "turno"]) {
-      if (ruta === "turno") await aPaso4(page);
+      if (ruta === "turno") await aPaso2(page);
       // ADR-0033 (2026-12-01): el cielo es el encabezado, alineado al margen (sin franja de borde a borde).
       const cielo = (await page.locator(".cielo-franja").boundingBox())!;
       expect(cielo.x).toBe(margen);
@@ -343,20 +314,3 @@ for (const [ancho, tema] of [[1024, "light"], [1920, "light"], [1440, "dark"]] a
     }
   });
 }
-
-test("si el fin queda antes del inicio el mismo día, el campo pasa al día siguiente", async ({ page }) => {
-  await preparar(page);
-  await page.goto("/shifts/new");
-  await elegirPuesto(page);
-  await expect(page.getByRole("heading", { name: "¿Cuándo?" })).toBeVisible();
-  const fechas = page.locator('input[type="datetime-local"]');
-  const dia = enDias(3, "21:00").slice(0, 10);
-  const diaSiguiente = enDias(4, "02:00").slice(0, 10);
-  await fechas.nth(0).fill(`${dia}T21:00`);
-  await fechas.nth(1).fill(`${dia}T02:00`);
-  await expect(fechas.nth(1)).toHaveValue(`${diaSiguiente}T02:00`);
-  // Cambiar el inicio a después del fin del mismo día: el fin vuelve a saltar.
-  await fechas.nth(1).fill(`${dia}T23:00`);
-  await fechas.nth(0).fill(`${dia}T23:30`);
-  await expect(fechas.nth(1)).toHaveValue(`${diaSiguiente}T23:00`);
-});
