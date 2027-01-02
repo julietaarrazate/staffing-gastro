@@ -303,7 +303,9 @@ test("lo tocado no se pisa ni se publica callado: si el texto dice otro día, se
   await expect(publicar).toBeDisabled();
   await expect(page.getByRole("switch", { name: "Está todo bien" })).toBeDisabled();
 
-  // Sobrevive a una recarga.
+  // Sobrevive a una recarga (con la dirección ya en el paso: cambia un
+  // instante después que la pantalla).
+  await expect(page).toHaveURL(/\/shifts\/new\?paso=1$/);
   await page.reload();
   await expect(aResolver).toBeVisible();
   const numero = Number(dicho.slice(8));

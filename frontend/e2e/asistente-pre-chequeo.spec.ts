@@ -223,8 +223,17 @@ test("turno con faltantes: no se puede confirmar hasta completarlos; «Editar» 
   await expect(estaTodoBien(page)).toHaveAttribute("aria-checked", "false");
   await expect(page.getByRole("button", { name: "Publicar turno" })).toBeDisabled();
 
-  // Una recarga no saltea el chequeo.
+  // Una recarga no saltea el chequeo. La dirección cambia un instante después
+  // que la pantalla: se la espera, o la recarga cae en el primer paso.
+  await expect(page).toHaveURL(/\/shifts\/new\?paso=1$/);
   await page.reload();
+  await expect(chequeo(page)).toBeVisible();
+  await expect(page.getByRole("button", { name: "Publicar turno" })).toBeDisabled();
+
+  // Y si la recarga cae en el primer paso (la dirección todavía sin `?paso=`),
+  // «Seguir» lleva al chequeo: tampoco se saltea.
+  await page.goto("/shifts/new");
+  await page.getByRole("button", { name: "Seguir" }).click();
   await expect(chequeo(page)).toBeVisible();
   await expect(page.getByRole("button", { name: "Publicar turno" })).toBeDisabled();
 });
