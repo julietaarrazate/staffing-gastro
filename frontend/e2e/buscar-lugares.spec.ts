@@ -211,3 +211,46 @@ for (const ancho of [390, 1280]) {
     expect(pedidos).toEqual(["retirar m1"]);
   });
 }
+
+/** Nada se sale de la pantalla ni de su caja. */
+async function entra(page: Page, testid: string) {
+  const ancho = page.viewportSize()!.width;
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(ancho);
+  const afuera = await page.getByTestId(testid).first().evaluate((caja, ancho) => {
+    const marco = caja.getBoundingClientRect();
+    return [caja, ...caja.querySelectorAll("*")]
+      .filter((el) => {
+        const r = el.getBoundingClientRect();
+        return r.width > 0 && (r.right > Math.min(marco.right, ancho) + 1 || r.left < marco.left - 1);
+      })
+      .map((el) => `${el.tagName} ${el.textContent?.slice(0, 30)}`);
+  }, ancho);
+  expect(afuera).toEqual([]);
+}
+
+for (const theme of ["light", "dark"] as const) {
+  for (const [nombre, ancho, letra] of [["320 px", 320, 100], ["letra al 200 %", 390, 200]] as const) {
+    test(`${theme}, ${nombre}: la tarjeta agrupada y la postulación agrupada no se salen`, async ({ page }) => {
+      await page.setViewportSize({ width: ancho, height: 800 });
+      await preparar(page, theme, { turnos: [...MOZOS] });
+      const agrandar = () => page.addStyleTag({ content: `html { font-size: ${letra}% !important; }` });
+      await page.goto("/buscar");
+      await agrandar();
+      const tarjeta = page.getByTestId("buscar-card");
+      await expect(tarjeta.getByTestId("buscar-lugares")).toBeVisible();
+      await entra(page, "buscar-card");
+      await tarjeta.getByRole("button", { name: "Postularme" }).click();
+      await expect(tarjeta.getByTestId("buscar-postulado")).toContainText("Vale para los 3 lugares");
+      await expect(tarjeta.getByRole("button", { name: "Retirar" })).toBeVisible();
+      await entra(page, "buscar-card");
+      await page.goto("/my-shifts");
+      await agrandar();
+      await page.getByRole("button", { name: /^Postulaciones/ }).click();
+      await expect(page.getByTestId("postulacion-evento")).toBeVisible();
+      await entra(page, "postulacion-evento");
+      const boton = (await page.getByRole("button", { name: "Cancelar postulación" }).boundingBox())!;
+      expect(boton.x).toBeGreaterThanOrEqual(0);
+      expect(boton.x + boton.width).toBeLessThanOrEqual(ancho);
+    });
+  }
+}

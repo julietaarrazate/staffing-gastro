@@ -157,7 +157,8 @@ export default function TurnoSuave({
               <MiniMap latitude={shift.latitude as number} longitude={shift.longitude as number} nombre={shift.company_name} />
             </div>
           )}
-          <div className="flex gap-2">
+          {/* Dos a la par; con la letra muy grande, una debajo de la otra. */}
+          <div className="grid grid-cols-[repeat(auto-fit,minmax(7rem,1fr))] gap-2">
             {comoLlegar && (
               <Button
                 variant="surface"
