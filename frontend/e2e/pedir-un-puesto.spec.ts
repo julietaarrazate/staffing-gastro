@@ -387,3 +387,45 @@ for (const [caso, opciones, dice] of [
     await expect(enfocado).toHaveAccessibleName(new RegExp(dice));
   });
 }
+
+const sinHora = (extra: Record<string, unknown>) => ({
+  position: "mozo",
+  start_at: null,
+  end_at: null,
+  pay_amount: "45000",
+  urgent: false,
+  meal: false,
+  tips: false,
+  dress_code: null,
+  missing: ["a qué hora arranca"],
+  assumptions: [],
+  ...extra,
+});
+
+async function contarlo(page: Page, texto: string) {
+  await page.locator("#turno-palabras button").click();
+  await page.getByPlaceholder(/necesito un mozo/).fill(texto);
+  await page.getByRole("button", { name: "Completarlo por mí" }).click();
+}
+
+test("un día dicho sin hora tampoco se pierde: queda «A resolver»", async ({ page }) => {
+  await preparar(page);
+  const dicho = enDias(12).slice(0, 10);
+  await page.route("**/api/v1/shifts/parse-text", (r) => r.fulfill(json(sinHora({ dia_nombrado: dicho }))));
+  await page.goto("/shifts/new");
+  await elegirDia(page, enDias(10).slice(0, 10));
+  await contarlo(page, "un mozo este sábado, 45000");
+  await expect(page.getByRole("group", { name: "Día: a resolver" })).toBeVisible();
+  await expect(page.getByText(/Completamos todo/)).toHaveCount(0);
+  await expect(page.getByRole("button", { name: "Publicar turno" })).toBeDisabled();
+});
+
+test("un día dicho sin hora se aplica si no había ninguno tocado", async ({ page }) => {
+  await preparar(page);
+  const dicho = enDias(12).slice(0, 10);
+  await page.route("**/api/v1/shifts/parse-text", (r) => r.fulfill(json(sinHora({ dia_nombrado: dicho }))));
+  await page.goto("/shifts/new");
+  await contarlo(page, "un mozo este sábado, 45000");
+  await expect(page.getByRole("dialog")).toHaveCount(0);
+  await expect(page.locator(`#turno-dia button[data-fecha="${dicho}"][aria-pressed="true"]`)).toHaveCount(1);
+});

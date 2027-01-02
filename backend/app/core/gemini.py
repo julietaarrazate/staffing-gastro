@@ -648,6 +648,9 @@ class ParsedShiftDraft:
     # el fin…"): frases cortas armadas en código (`gemini_horarios.py`) para
     # el chequeo previo, nunca redactadas por el modelo.
     assumptions: list[str] = field(default_factory=list)
+    # El día que el texto nombró («hoy», «el sábado»), ya resuelto a fecha:
+    # sin hora no hay `start_at` y, sin esto, el día dicho se perdía.
+    dia_nombrado: str | None = None
 
 
 # Campos que el wizard de publicar turno exige sí o sí, en el orden en que los
@@ -897,6 +900,7 @@ async def parse_shift_text(text: str) -> ParsedShiftDraft:
     # Lo que el texto dice con todas las letras (día, hora, duración, monto)
     # se lee en código y manda sobre lo que devolvió el modelo.
     data = aplicar_lo_dicho(data, text, ahora)
+    dia = dia_de_referencia(leer_lo_dicho(text).dia, ahora.date())
     urgent = bool(data.get("urgent", False))
     horario = resolver_horario(
         _texto_o_nada(data.get("start_at")),
@@ -927,6 +931,7 @@ async def parse_shift_text(text: str) -> ParsedShiftDraft:
             }
         ),
         assumptions=[*horario.assumptions, *nota_de_urgente(urgent, horario.start_at, ahora)],
+        dia_nombrado=dia.isoformat() if dia else None,
     )
 
 

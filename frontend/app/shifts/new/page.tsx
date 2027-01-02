@@ -588,6 +588,8 @@ function NewShiftWizard({ empezarDeNuevo }: { empezarDeNuevo: () => void }) {
       parsed.end_at ? argentinaISOToLocalInput(parsed.end_at) : ""
     );
     const libre = (c: CampoTurno) => !tocados.current.has(c);
+    // El día que dijo el texto, haya dicho la hora o no.
+    const diaDicho = de.dia || parsed.dia_nombrado || "";
     // Lo que la persona ya puso y el texto trae distinto: se elige en el chequeo.
     const conflictos = conflictosDelTexto(
       {
@@ -599,7 +601,7 @@ function NewShiftWizard({ empezarDeNuevo }: { empezarDeNuevo: () => void }) {
       },
       {
         position: parsed.position ?? "",
-        dia: de.dia,
+        dia: diaDicho,
         startAt: de.entra,
         endAt: de.sale,
         payAmount: pesosDesdeApi(parsed.pay_amount),
@@ -611,10 +613,10 @@ function NewShiftWizard({ empezarDeNuevo }: { empezarDeNuevo: () => void }) {
     // texto no se muestra suelto (va en su renglón, si es un conflicto).
     const distinto = (c: CampoTurno) =>
       conflictos.some((x) => x.campo === c) ||
-      (c === "dia" && !libre("dia") && Boolean(de.dia) && de.dia !== actual.cuando.dia);
+      (c === "dia" && !libre("dia") && Boolean(diaDicho) && diaDicho !== actual.cuando.dia);
     const sueltos = supuestos.filter((s) => !camposDelSupuesto(s).some(distinto));
     const nuevo: Cuando = {
-      dia: (libre("dia") && de.dia) || actual.cuando.dia,
+      dia: (libre("dia") && diaDicho) || actual.cuando.dia,
       entra: (libre("startAt") && de.entra) || actual.cuando.entra,
       sale: (libre("endAt") && de.sale) || actual.cuando.sale,
     };
@@ -639,7 +641,7 @@ function NewShiftWizard({ empezarDeNuevo }: { empezarDeNuevo: () => void }) {
     trajo.forEach(([campo, , vino]) => vino && deLaUltima.current.delete(campo));
     setChequeo((antes) => {
       // Un conflicto de antes sigue si este texto no vuelve a hablar del dato.
-      const dichos = { position: parsed.position, dia: de.dia, startAt: de.entra, endAt: de.sale, payAmount: parsed.pay_amount };
+      const dichos = { position: parsed.position, dia: diaDicho, startAt: de.entra, endAt: de.sale, payAmount: parsed.pay_amount };
       const pendientes = (antes?.conflictos ?? []).filter((c) => !dichos[c.campo]);
       return {
         supuestos: [...sueltos, ...heredados],

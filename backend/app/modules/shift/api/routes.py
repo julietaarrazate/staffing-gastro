@@ -420,6 +420,7 @@ async def parse_text(
         dress_code=draft.dress_code,
         missing=draft.missing,
         assumptions=draft.assumptions,
+        dia_nombrado=draft.dia_nombrado,
     )
 
 

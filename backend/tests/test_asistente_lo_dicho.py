@@ -346,3 +346,24 @@ async def test_evento_con_pago_dicho_lo_reparte(configured_gemini, reloj):
         "el sábado 2 mozos y un bartender de 20 a 2, 40 lucas cada uno"
     )
     assert [rol.pay_amount for rol in result.event_positions] == [40000, 40000]
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize(
+    ("texto", "dia"),
+    [
+        # Sin hora no hay horario, pero el día dicho no se puede perder.
+        ("un mozo este sábado, 45000", "2026-12-26"),
+        ("un mozo hoy, 45000", "2026-12-20"),
+        ("un mozo mañana, 45000", "2026-12-21"),
+        # El viernes de esta semana ya pasó (AHORA es domingo): el que viene.
+        ("un mozo el viernes", "2026-12-25"),
+        ("necesito un mozo, 45000", None),
+        # Una fecha o un «que viene» no los resuelve el código.
+        ("un mozo el sábado que viene", None),
+    ],
+)
+async def test_el_dia_nombrado_se_devuelve_aunque_no_haya_hora(configured_gemini, reloj, texto, dia):
+    _FakeAsyncClient.next_gemini_text = _gemini_json(start_at=None, end_at=None, pay_amount=None)
+    draft = await parse_shift_text(texto)
+    assert draft.dia_nombrado == dia

@@ -329,6 +329,8 @@ export interface ParsedShiftDraft {
    *  contexto para el chequeo previo («Armé un borrador igual a tu turno
    *  de…», en `repetir_turno`) y de qué turno propio salió. */
   aviso?: string | null;
+  /** El día que el texto nombró («AAAA-MM-DD»), aunque no haya dicho la hora. */
+  dia_nombrado?: string | null;
   repeated_from_shift_id?: string | null;
 }
 
