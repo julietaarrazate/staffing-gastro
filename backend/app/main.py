@@ -53,9 +53,6 @@ from app.modules.notification.api.routes import router as notification_router
 from app.core.gemini import set_gemini_threshold_listener
 from app.core.reloj import set_despertador
 from app.modules.notification.infrastructure.device_sweep_job import run_device_sweep
-from app.modules.identity.infrastructure.confirmation_followup_job import (
-    run_confirmation_follow_ups,
-)
 from app.modules.admin.infrastructure.expiration_notice import run_expiration_notices
 from app.modules.notification.infrastructure.quota_watch import run_quota_watch
 from app.modules.notification.infrastructure.push_tasks import shutdown_pending_pushes
@@ -72,6 +69,9 @@ from app.modules.subscription.api.routes import router as subscription_router
 from app.modules.support.api.routes import router as support_router
 from app.modules.upload.api.routes import router as upload_router
 from app.modules.verification.api.routes import router as verification_router
+from app.modules.verification.infrastructure.business_reminder_job import (
+    run_daily_follow_ups,
+)
 from app.modules.verification.infrastructure.file_cleanup_job import (
     run_evidence_file_cleanup,
 )
@@ -130,7 +130,8 @@ async def lifespan(_: FastAPI):
             run_expiration_notices,
             # Seguimiento de la confirmación del email: reintento de la que
             # no salió y recordatorios a los 3 y 7 días (una vez por día).
-            run_confirmation_follow_ups,
+            # Con lo que queda libre, al comercio sin constancia (ADR-0065).
+            run_daily_follow_ups,
             # Reseñas que esperaban a la otra parte y a las que les cerró el
             # plazo para calificar: se publican solas.
             run_review_publication,

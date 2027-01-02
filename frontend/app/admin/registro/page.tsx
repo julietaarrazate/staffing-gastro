@@ -42,6 +42,7 @@ const ACCIONES: Record<string, { verbo: string; a: boolean }> = {
   quitar_admin: { verbo: "le quitó el rol de admin", a: true },
   ver_como: { verbo: "entró a ver la app como", a: false },
   corregir_nombre: { verbo: "corrigió el nombre de", a: false },
+  recordar_identidad: { verbo: "le recordó verificar la identidad", a: true },
   cerrar_turno: { verbo: "cerró un turno", a: false },
   resolver_problema: { verbo: "resolvió el aviso de problema de un turno", a: false },
   resolver_llegada: { verbo: "resolvió una llegada avisada sin ubicación", a: false },

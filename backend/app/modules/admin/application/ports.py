@@ -47,6 +47,8 @@ ACTION_PROMOTE = "promover_a_admin"
 ACTION_DEMOTE = "quitar_admin"
 ACTION_IMPERSONATE = "ver_como"
 ACTION_RENAME = "corregir_nombre"
+# «Recordarle» que verifique su identidad (ADR-0065).
+ACTION_REMIND_IDENTITY = "recordar_identidad"
 ACTION_CLOSE_SHIFT = "cerrar_turno"
 # «Hubo un problema» (ADR-0057): la admin cerró el aviso con un resultado.
 ACTION_RESOLVE_PROBLEM = "resolver_problema"

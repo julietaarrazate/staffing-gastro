@@ -206,6 +206,13 @@ de prender el cobro (tablero de la beta).
 
 Si arrancás una sesión sin otra instrucción, esto es lo que hay, en orden.
 
+- **Recordatorios de verificación: los mails están apagados (2027-01-02).** Desde el cambio de
+  la cola de locales ([ADR-0065](./adr/ADR-0065-recordatorios-de-verificacion.md)) el comercio sin
+  constancia recibe un aviso en la app a los 3 y a los 7 días, y administración tiene «Recordarle»
+  en la ficha de quien trabaja. El mail de esos recordatorios sale sólo con
+  `VERIFICATION_REMINDER_EMAILS_ENABLED`, que nace apagado: `/privacidad` enumera los mails que
+  manda la app y éstos no figuran. Se prende cuando el texto los nombre (va con la revisión legal,
+  con la versión de los términos subida en el mismo cambio). Pedido: Abril.
 - **Pantallas «hechas a mano»: lo que sigue (pedido de Julieta, 2026-12-26).** La regla está
   en [`design-system/hecha-a-mano.md`](./design-system/hecha-a-mano.md). Hechas: «Servicios»
   en el teléfono, Administración entera (#976 y #977), el Panel del comercio (#979) y, desde el

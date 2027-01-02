@@ -32,7 +32,7 @@ from app.modules.verification.domain.value_objects import (
     EvidenceType,
     VerificationMethod,
 )
-from tests.conftest import auth_headers, make_admin
+from tests.conftest import auth_headers, confirm_email, make_admin
 
 
 def _now() -> datetime:
@@ -327,8 +327,11 @@ def _subjects(fake_email_sender: FakeEmailSender) -> list[str]:
 
 @pytest.mark.asyncio
 async def test_admin_can_send_identity_verification_reminder(
-    client, session_factory, fake_email_sender: FakeEmailSender
+    client, session_factory, fake_email_sender: FakeEmailSender, monkeypatch
 ):
+    from app.core.config import settings
+
+    monkeypatch.setattr(settings, "verification_reminder_emails_enabled", True)
     worker = await auth_headers(client, "worker", "w-remind@test.com")
     admin = await _make_admin(client, session_factory, "admin-remind@test.com")
     user_id = await _worker_user_id(client, worker)
@@ -337,10 +340,9 @@ async def test_admin_can_send_identity_verification_reminder(
         f"/api/v1/identity/claims/document/{user_id}/remind", headers=admin
     )
     assert resp.status_code == 202
-    assert resp.json() == {"sent": True}
-    # `auth_headers` ya disparó 2 emails de confirmación (worker + admin) antes
-    # de esto — lo que importa es que el de recordatorio se haya sumado.
-    assert "Verificá tu identidad" in _subjects(fake_email_sender)[-1]
+    # El mail sólo sale a una dirección confirmada (ADR-0065).
+    assert resp.json()["email"] == "sin_confirmar"
+    assert not any("Verificá tu identidad" in s for s in _subjects(fake_email_sender))
 
 
 @pytest.mark.asyncio
@@ -352,14 +354,17 @@ async def test_el_recordatorio_sigue_la_regla_de_verificacion_obligatoria(
     from app.core.config import settings
 
     monkeypatch.setattr(settings, "verificacion_obligatoria", True)
+    monkeypatch.setattr(settings, "verification_reminder_emails_enabled", True)
     worker = await auth_headers(client, "worker", "w-remind-regla@test.com")
     admin = await _make_admin(client, session_factory, "admin-remind-regla@test.com")
     user_id = await _worker_user_id(client, worker)
+    await confirm_email(session_factory, "w-remind-regla@test.com")
 
     resp = await client.post(
         f"/api/v1/identity/claims/document/{user_id}/remind", headers=admin
     )
     assert resp.status_code == 202
+    assert resp.json()["sent"] is True
     html = fake_email_sender.sent[-1].html
     assert "Sí, para que te elijan" in html
     assert "podés seguir usando Oído sin verificarte" not in html

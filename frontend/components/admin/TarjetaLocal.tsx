@@ -58,17 +58,10 @@ export default function TarjetaLocal({
           {local.address}, {local.city}
         </p>
         <ul className="mt-3 flex flex-col gap-1.5 text-sm font-semibold text-ink">
+          {/* A la tarjeta sólo llegan los listos: los demás esperan aparte. */}
           <li className="flex items-center gap-2">
-            {local.business_verified ? (
-              <>
-                <CheckCircleIcon size={17} aria-hidden className="shrink-0" />
-                Negocio verificado
-              </>
-            ) : (
-              <Pastilla tono="ambar">
-                Negocio sin verificar
-              </Pastilla>
-            )}
+            <CheckCircleIcon size={17} aria-hidden className="shrink-0" />
+            Negocio verificado
           </li>
           <li className="flex items-center gap-2">
             <CheckCircleIcon size={17} aria-hidden className="shrink-0" />

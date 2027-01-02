@@ -1,6 +1,5 @@
 """Dependencias de FastAPI del módulo company."""
 
-from collections.abc import Awaitable, Callable
 from typing import Annotated
 from uuid import UUID
 
@@ -8,7 +7,10 @@ from fastapi import Depends
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.database import get_session
-from app.modules.company.application.locations import CompanyLocationService
+from app.modules.company.application.locations import (
+    BusinessVerified,
+    CompanyLocationService,
+)
 from app.modules.company.application.services import CompanyProfileService
 from app.modules.company.domain.repositories import CompanyProfileRepository
 from app.modules.company.infrastructure.location_repository import (
@@ -35,21 +37,9 @@ def get_company_service(
     return CompanyProfileService(repository, SqlAlchemyCompanyLocationRepository(session))
 
 
-def get_company_location_service(
-    session: Annotated[AsyncSession, Depends(get_session)],
-) -> CompanyLocationService:
-    return CompanyLocationService(
-        SqlAlchemyCompanyProfileRepository(session),
-        SqlAlchemyCompanyLocationRepository(session),
-    )
-
-
-# Qué cuentas de comercio tienen el negocio verificado (ADR-0013). Lo mira
-# quien valida un local: un lugar de un negocio sin verificar no se valida a
-# ciegas. Cruce a `verification` sólo para leer, por su repositorio.
-BusinessVerified = Callable[[list[UUID]], Awaitable[set[UUID]]]
-
-
+# Qué cuentas de comercio tienen el negocio verificado (ADR-0013). Lo mira la
+# cola de locales: uno de un negocio sin verificar no se valida. Cruce a
+# `verification` sólo para leer, por su repositorio.
 def get_business_verified(
     session: Annotated[AsyncSession, Depends(get_session)],
 ) -> BusinessVerified:
@@ -59,6 +49,16 @@ def get_business_verified(
         return await claims.verified_user_ids(user_ids, ClaimType.NEGOCIO_VERIFICADO)
 
     return verified
+
+
+def get_company_location_service(
+    session: Annotated[AsyncSession, Depends(get_session)],
+) -> CompanyLocationService:
+    return CompanyLocationService(
+        SqlAlchemyCompanyProfileRepository(session),
+        SqlAlchemyCompanyLocationRepository(session),
+        get_business_verified(session),
+    )
 
 
 def get_company_repository(

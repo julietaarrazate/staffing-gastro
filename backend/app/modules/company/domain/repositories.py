@@ -144,14 +144,10 @@ class CompanyLocationRepository(ABC):
 
     @abstractmethod
     async def list_by_status(
-        self, status: LocationStatus, *, limit: int = 200
+        self, status: LocationStatus, *, limit: int | None = 200
     ) -> list[CompanyLocation]:
         """Locales en un estado, del que hace más que espera al más nuevo.
-        Es la cola de revisión de administración."""
-
-    @abstractmethod
-    async def count_by_status(self, status: LocationStatus) -> int:
-        """Cuántos locales hay en un estado (el número de la cola)."""
+        Es la cola de revisión de administración. Con `limit=None`, todos."""
 
     @abstractmethod
     async def validated_count_by_company(self, company_ids: list[UUID]) -> dict[UUID, int]:
