@@ -852,6 +852,12 @@ function MyShiftsPanel() {
 
   const cancelShift = confirmCancelId ? shifts.find((s) => s.id === confirmCancelId) : undefined;
   const cancelCopy = cancelConfirmCopy(cancelShift);
+  // Si es uno de varios lugares de un puesto del evento, cuál (como en la tarjeta).
+  const lugaresDelPuesto =
+    eventos.find((e) => e.id === cancelShift?.event_id)?.puestos.find((p) => p.puesto === cancelShift?.position)
+      ?.buscando ?? [];
+  const lugar = lugaresDelPuesto.findIndex((s) => s.id === confirmCancelId) + 1;
+  const postulados = cancelShift?.pending_applicants_count ?? 0;
   const eventCopy = cancelEventConfirmCopy(
     confirmEventId ? shifts.filter((s) => s.event_id === confirmEventId) : []
   );
@@ -1406,6 +1412,12 @@ function MyShiftsPanel() {
                 {SKILL_LABELS[cancelShift.position]} · {diaEnPalabras(claveDiaArgentina(cancelShift.start_at))} ·{" "}
                 {formatShiftTime(cancelShift.start_at)} → {formatShiftTime(cancelShift.end_at)} ·{" "}
                 {formatPayCompact(cancelShift)}
+                {lugar > 0 && lugaresDelPuesto.length > 1 && (
+                  <span className="block">
+                    Lugar {lugar} ·{" "}
+                    {postulados === 0 ? "Sin postulantes todavía" : postulados === 1 ? "Se postuló 1" : `Se postularon ${postulados}`}
+                  </span>
+                )}
               </p>
             )}
             <p className="text-sm text-ink-soft">{cancelCopy.body}</p>

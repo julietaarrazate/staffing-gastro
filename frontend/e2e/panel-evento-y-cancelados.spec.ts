@@ -447,3 +447,17 @@ test("abierta, los bordes de su encabezado y del que sigue responden al toque", 
   const renglon = page.getByTestId("cancelado-renglon");
   await filas(renglon.nth(0).getByRole("button").first(), renglon.nth(1).getByRole("button").first());
 });
+
+test("con dos lugares iguales, el diálogo de cancelar dice cuál", async ({ page }) => {
+  await abrir(page, () => TRES_MOZOS().slice(0, 2));
+  await page.route(/\/api\/v1\/shifts\/m[0-9]$/, (r) => r.fulfill(json(TRES_MOZOS()[r.request().url().endsWith("m1") ? 0 : 1])));
+  await cabeza(page).click();
+  await puesto(page, "mozo").getByRole("button", { name: /Mozo\/a/ }).click();
+  for (const [id, cual] of [["m1", "Lugar 1 · Sin postulantes todavía"], ["m2", "Lugar 2 · Se postularon 2"]]) {
+    await bloque(page, id).getByRole("button", { name: "Más acciones" }).click();
+    await page.getByRole("dialog").getByRole("button", { name: "Cancelar turno" }).click();
+    await expect(page.getByTestId("cancel-cual")).toContainText(cual);
+    await page.getByRole("dialog").getByRole("button", { name: "Volver" }).click();
+    await expect(page.getByRole("dialog")).toHaveCount(0);
+  }
+});
