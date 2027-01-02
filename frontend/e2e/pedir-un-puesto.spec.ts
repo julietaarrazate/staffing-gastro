@@ -335,3 +335,16 @@ test("«Dejar» conserva lo que la persona había puesto", async ({ page }) => {
   expect(String(creados[0].start_at).slice(0, 10)).toBe(tocado);
   expect(creados[0].pay_amount).toBe("30000");
 });
+
+test("reemplazar por un duplicado que no se puede traer no borra lo que estaba a medias", async ({ page }) => {
+  await preparar(page);
+  await page.route("**/api/v1/shifts/otro", (r) => r.fulfill(json({ detail: "Algo falló" }, 500)));
+  await page.goto("/shifts/new");
+  await ponerPago(page, "33000");
+  await page.goto("/shifts/new?duplicate=otro");
+  await page.getByRole("button", { name: "Reemplazarlo con el duplicado" }).click();
+  await expect(page.getByText("Algo falló")).toBeVisible();
+  await expect(renglon(page, "pago")).toContainText("$33.000");
+  await page.reload();
+  await expect(renglon(page, "pago")).toContainText("$33.000");
+});

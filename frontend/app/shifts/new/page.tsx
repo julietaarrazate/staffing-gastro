@@ -411,6 +411,9 @@ function NewShiftWizard({ empezarDeNuevo }: { empezarDeNuevo: () => void }) {
       try {
         const original = await api.get<Shift>(`/shifts/${duplicar}`, token);
         if (cancelled) return;
+        // Recién ahora, con el duplicado en la mano, se suelta lo que había.
+        borrarBorradorTurno();
+        setHidratado(true);
         propio.current = true;
         setPosition(original.position);
         const dias = diasParaDuplicar(original.start_at);
@@ -430,7 +433,12 @@ function NewShiftWizard({ empezarDeNuevo }: { empezarDeNuevo: () => void }) {
         router.replace(BASE_URL, { scroll: false });
         toast("Turno duplicado: elegí la fecha y revisá los datos");
       } catch (err) {
+        if (cancelled) return;
         toast(getErrorMessage(err, "No se pudo duplicar el turno"), "error");
+        // No se pudo traer: sigue lo que estaba a medias, si había algo.
+        setHidratado(true);
+        router.replace(BASE_URL, { scroll: false });
+        retomar();
       }
     })();
     return () => {
@@ -740,7 +748,7 @@ function NewShiftWizard({ empezarDeNuevo }: { empezarDeNuevo: () => void }) {
   //    las mismas keys de idempotencia. El paso sale de `?paso=`, sin saltear
   //    pasos incompletos.
   useEffect(() => {
-    if (hidratado || preguntaDuplicado || !user) return;
+    if (hidratado || preguntaDuplicado || duplicar || !user) return;
     if (searchParams.get("ai") === "1") {
       setHidratado(true);
       borrarBorradorTurno();
@@ -765,8 +773,6 @@ function NewShiftWizard({ empezarDeNuevo }: { empezarDeNuevo: () => void }) {
         setPreguntaDuplicado(true);
         return;
       }
-      setHidratado(true);
-      borrarBorradorTurno();
       setDuplicar(duplicateId);
       return;
     }
@@ -785,8 +791,6 @@ function NewShiftWizard({ empezarDeNuevo }: { empezarDeNuevo: () => void }) {
 
   function reemplazarPorElDuplicado() {
     setPreguntaDuplicado(false);
-    setHidratado(true);
-    borrarBorradorTurno();
     setDuplicar(duplicateId);
   }
 
