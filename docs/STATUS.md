@@ -28,7 +28,6 @@ Una línea por PR abierto: quién, área, PR. Se agrega al abrir el PR y se borr
 mismo PR que se mergea (`CLAUDE.md` → «Dos cuentas, un repo»). Si vas a tocar un área
 de esta lista que no es tuya, avisá primero.
 
-- **Abril** · Administración: la cola de locales («Para validar»), «Tus locales» del comercio, la ficha de una persona («Recordarle») y los recordatorios de verificación. PR #1001.
 - **Abril** · Auditoría antes de la beta: lo que Julieta encontró probando el 27/12 y la lista de arreglos (fila 9 de la tabla de abajo y las que sigan). Sin PR abierto (del #981 al #986, del #989 al #993, el #998 y el #999 ya están en producción). Lo que viene toca «Publicar un turno» y el perfil del comercio, con la dirección exacta: avisar antes de tocar esas pantallas.
 
 ---
