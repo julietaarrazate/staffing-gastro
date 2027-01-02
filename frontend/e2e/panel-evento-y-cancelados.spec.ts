@@ -358,7 +358,7 @@ test("cancelar desde un bloque: el diálogo dice cuál es y el renglón se cierr
   await puesto(page, "mozo").getByRole("button", { name: /Mozo\/a/ }).click();
   await bloque(page, "m3").getByRole("button", { name: "Más acciones" }).click();
   await page.getByRole("dialog").getByRole("button", { name: "Cancelar turno" }).click();
-  await expect(page.getByTestId("cancel-cual")).toHaveText("Mozo/a · domingo 27 · 20:00 → 23:30 · $70.000");
+  await expect(page.getByTestId("cancel-cual")).toHaveText("Mozo/a · domingo 27 · 20:00 → 23:30 · $70.000Lugar 3 · Sin postulantes todavía");
   await page.getByRole("button", { name: "Sí, cancelar turno" }).click();
   await expect(puesto(page, "mozo").getByRole("button", { name: /Mozo\/a/ })).toHaveAttribute("aria-expanded", "false");
   expect(cancelados).toEqual(["m3"]);
