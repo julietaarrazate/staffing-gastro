@@ -52,6 +52,24 @@ type Pantalla = {
 const quieta = (page: Page) =>
   page.evaluate(() => Promise.all(document.getAnimations().filter((a) => a.effect?.getTiming().iterations !== Infinity).map((a) => a.finished.catch(() => undefined))));
 
+/** El Panel con la tarjeta del evento abierta y un puesto con dos lugares desplegado. */
+async function eventoAbierto(page: Page) {
+  const evento = page.getByTestId("evento-panel");
+  await evento.getByRole("button", { name: /Cena de fin de año/ }).click();
+  await evento.getByRole("button", { name: /Bartender/ }).click();
+  await expect(evento.getByTestId("evento-turno")).toHaveCount(2);
+  await quieta(page);
+}
+
+/** El Panel con «Cancelados» abierto y la tarjeta de uno a la vista. */
+async function canceladosAbiertos(page: Page) {
+  const cancelados = page.getByTestId("panel-cancelados");
+  await cancelados.getByRole("button", { name: /^Cancelados/ }).click();
+  await cancelados.getByTestId("cancelado-renglon").first().getByRole("button").click();
+  await expect(cancelados.getByTestId("shift-card")).toHaveCount(1);
+  await quieta(page);
+}
+
 /** Escribe en el primer campo de texto a la vista, para que la acción que depende de él quede habilitada. */
 const escribir = (texto: string) => async (page: Page) => {
   await page.locator("textarea:visible, input:visible").first().fill(texto);
@@ -166,6 +184,8 @@ export const PANTALLAS: Pantalla[] = [
   { ruta: "/support/t1", rol: "trabajador", espera: "Probá con una foto" },
   // --- Comercio ---
   { ruta: "/shifts", rol: "comercio", tomates: 1, tomatesCelular: 0, porqueTomates: "En la compu, «Publicar turno». En el celular ese lugar es el «+» de la barra, que no se cuenta: los botones del Panel van claros, con el color en el ícono (Julieta, 2026-12-27).", espera: /Mozo\/a/ },
+  { ruta: "/shifts", rol: "comercio", nombre: "· evento abierto", tomates: 1, tomatesCelular: 0, porqueTomates: "El mismo del Panel: la tarjeta del evento no suma ninguno.", espera: "Cena de fin de año", antes: eventoAbierto },
+  { ruta: "/shifts", rol: "comercio", nombre: "· cancelados abiertos", tomates: 1, tomatesCelular: 0, porqueTomates: "El mismo del Panel: los cancelados no suman ninguno.", espera: /Cancelados/, antes: canceladosAbiertos },
   { ruta: "/shifts/new", rol: "comercio", espera: "Elegí el puesto a cubrir" },
   { ruta: "/shifts/new", rol: "comercio", nombre: "· último paso", tomates: 1, espera: "Elegí el puesto a cubrir", antes: hastaPublicar },
   { ruta: "/shifts/new-event", rol: "comercio", tomates: 0, porqueTomates: "«Seguir» está apagado (con su motivo) hasta armar el evento.", espera: "Sumar un puesto" },

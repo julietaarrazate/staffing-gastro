@@ -52,6 +52,10 @@ GUARDIAN_CUENTA=1 npx playwright test e2e/guardian-diseno.spec.ts   # además im
 
 Corre con el resto de la suite E2E (`npm run test:e2e`), así que lo ve CI, siempre con la matriz completa (en una sesión con 2 workers tarda unos 3 minutos y medio; el tiempo en CI real no está medido).
 
+El Panel del comercio se mide tres veces: como abre, con la tarjeta del evento abierta
+(«· evento abierto», con un puesto de dos lugares desplegado) y con «Cancelados» abierto
+(«· cancelados abiertos»).
+
 ## Pantalla nueva = una línea
 
 Toda pantalla nueva **tiene que entrar** a la tabla `PANTALLAS` del spec:

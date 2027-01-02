@@ -55,6 +55,13 @@ const MIS_TURNOS_TRABAJADOR = () => [
   turno({ id: "s5", position: "mozo", company_name: "Bodegón Don Pepe", ...enPausa("comercio") }),
 ];
 
+const delEvento = {
+  status: "publicado",
+  event_id: "evento-guardian",
+  event_name: "Cena de fin de año",
+  start_at: isoEnDias(0, "23:00"),
+  end_at: isoEnDias(1, "04:00"),
+};
 const PANEL_COMERCIO = () => [
   turno({ id: ID_TURNO, status: "publicado", pending_applicants_count: 2 }),
   turno({ id: "c2", status: "confirmado", worker_profile_id: "wp-1", worker_name: "Sofía Ramírez", start_at: isoEnDias(1, "20:00"), end_at: isoEnDias(2, "01:00") }),
@@ -63,6 +70,11 @@ const PANEL_COMERCIO = () => [
   turno({ id: "c5", status: "check_in", worker_name: "Lucas Medina", ...yaTermino() }),
   turno({ id: "c6", status: "cancelado", worker_name: "Lucas Medina", ...yaTermino(), worker_reported_unpaid_at: haceMin(60) }),
   turno({ id: "c7", worker_name: "Ana Gómez", ...enPausa("persona") }),
+  turno({ id: "c8", position: "bachero", status: "no_cubierto" }),
+  // Un evento, para la tarjeta que se abre: dos lugares en un puesto y uno cubierto en otro.
+  turno({ id: "ev1", position: "bartender", ...delEvento, pending_applicants_count: 2 }),
+  turno({ id: "ev2", position: "bartender", ...delEvento }),
+  turno({ id: "ev3", position: "cocinero", ...delEvento, status: "confirmado", worker_profile_id: "wp-1", worker_name: "Sofía Ramírez" }),
 ];
 
 const FOTO = "data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7";
