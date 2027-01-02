@@ -6,6 +6,8 @@ import { useEsCompu } from "@/lib/use-es-compu";
 import { memo, useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import { api, ApiError } from "@/lib/api";
 import { enviarPostulacion, appliedShiftIds, falloDePostulacion } from "@/lib/applications";
+import { claveDeLugar, clavesTomadas, sinElGrupo, unoPorLugar } from "@/lib/lugares-iguales";
+import { getErrorMessage } from "@/lib/errors";
 import { useLiveRefresh } from "@/lib/live-refresh";
 import { useRequireAuth } from "@/lib/use-require-auth";
 import { useIdempotencyKeys } from "@/lib/idempotency";
@@ -210,10 +212,15 @@ export default function BuscarPage() {
     return resaltado.suscribir(marcar);
   }, [resaltado]);
 
-  // Turnos que la persona descartó o a los que se postuló desde esta pantalla:
-  // una recarga (aviso, vuelta a la pestaña) no los vuelve a mostrar aunque el
-  // servidor todavía los traiga o la respuesta haya salido antes.
+  // Lo que la persona descartó («No me interesa», todo el grupo de lugares
+  // iguales) o ya no se ofrece: una recarga no lo vuelve a mostrar aunque el
+  // servidor todavía lo traiga.
   const ocultos = useRef<Set<string>>(new Set());
+  // Lo que acaba de postular desde acá: la tarjeta queda en su lugar, con
+  // «Retirar», hasta que la lista se vuelve a cargar. `desde`: el último
+  // pedido de la lista que ya había salido; su respuesta todavía no sabe.
+  const [postulados, setPostulados] = useState<Record<string, { id?: string; desde: number }>>({});
+  const [retirando, setRetirando] = useState<string | null>(null);
   // Último pedido gana: una respuesta vieja (otro rubro, o salida antes de una
   // postulación) no pisa a la nueva.
   const latestLoad = useRef(0);
@@ -244,11 +251,18 @@ export default function BuscarPage() {
         const [feed, prof, applied] = await Promise.all([
           api.get<Shift[]>(`/shifts/feed?${params.toString()}`, token),
           api.get<WorkerProfile>("/workers/me/profile", token).catch(() => null),
-          api.get<ShiftApplication[]>("/applications/mine", token).catch(() => []),
+          api.get<ShiftApplication[]>("/applications/mine?limit=100", token).catch(() => []),
         ]);
         if (mine !== latestLoad.current) return;
         const appliedIds = appliedShiftIds(applied);
-        setShifts(feed.filter((s) => !appliedIds.has(s.id) && !ocultos.current.has(s.id)));
+        // Quien ya tiene un lugar no ve los otros iguales.
+        const tomados = clavesTomadas(applied);
+        setShifts(
+          feed.filter(
+            (s) => !appliedIds.has(s.id) && !ocultos.current.has(claveDeLugar(s)) && !tomados.has(claveDeLugar(s))
+          )
+        );
+        setPostulados((prev) => Object.fromEntries(Object.entries(prev).filter(([, p]) => p.desde >= mine)));
         setProfile(prof);
         setPerfilFuente(fuenteDe(prof));
         setError(null);
@@ -273,11 +287,17 @@ export default function BuscarPage() {
   // la lista sin recargar. En pausa con una carga normal o una postulación en curso.
   useLiveRefresh(load, { paused: loading || decidingId !== null });
 
+  /** Saca de la lista el turno y sus lugares iguales, y no vuelven. */
+  function ocultar(shift: Shift) {
+    const clave = claveDeLugar(shift);
+    ocultos.current.add(clave);
+    setShifts((prev) => sinElGrupo(prev, shift));
+  }
+
   async function handleDecide(shift: Shift, decision: "like" | "pass") {
     if (decidingId !== null) return;
     if (decision === "pass") {
-      ocultos.current.add(shift.id);
-      setShifts((prev) => prev.filter((s) => s.id !== shift.id));
+      ocultar(shift);
       return;
     }
     if (!token) return;
@@ -288,28 +308,47 @@ export default function BuscarPage() {
       const enviada = await enviarPostulacion({ token, shift, key: keyFor(shift.id), confirmar });
       if (!enviada) return;
       clearIdempotencyKey(shift.id);
-      ocultos.current.add(shift.id);
-      setShifts((prev) => prev.filter((s) => s.id !== shift.id));
+      setPostulados((prev) => ({
+        ...prev,
+        [claveDeLugar(shift)]: { id: enviada.id, desde: latestLoad.current },
+      }));
       toast(avisoPostulacion({ apply_commits: enviada.ofrecido }, shift.company_name));
       requestOptIn();
     } catch (err) {
       const fallo = falloDePostulacion(err);
       if (fallo.tipo === "ya_estaba") {
         clearIdempotencyKey(shift.id);
-        ocultos.current.add(shift.id);
-        setShifts((prev) => prev.filter((s) => s.id !== shift.id));
+        ocultar(shift);
         toast(fallo.mensaje);
       } else if (fallo.tipo === "error") {
         toast(fallo.mensaje, "error");
         if (fallo.yaNoSeOfrece) {
           // El turno ya empezó: deja de ofrecerse.
           clearIdempotencyKey(shift.id);
-          ocultos.current.add(shift.id);
-          setShifts((prev) => prev.filter((s) => s.id !== shift.id));
+          ocultar(shift);
         }
       }
     } finally {
       setDecidingId(null);
+    }
+  }
+
+  /** «Retirar» de la tarjeta recién postulada: el servidor retira de todos los
+   *  lugares iguales y la tarjeta vuelve a ofrecerse. */
+  async function retirar(clave: string, applicationId: string) {
+    if (!token || retirando !== null) return;
+    setRetirando(clave);
+    try {
+      await api.post(`/applications/${applicationId}/withdraw`, undefined, token);
+      setPostulados((prev) => Object.fromEntries(Object.entries(prev).filter(([k]) => k !== clave)));
+      toast("Cancelaste tu postulación");
+    } catch (err) {
+      toast(getErrorMessage(err, "No se pudo cancelar la postulación"), "error");
+      // Puede que ya esté decidida: la lista se pone al día con el servidor.
+      setPostulados((prev) => Object.fromEntries(Object.entries(prev).filter(([k]) => k !== clave)));
+      void load({ silent: true });
+    } finally {
+      setRetirando(null);
     }
   }
 
@@ -331,7 +370,9 @@ export default function BuscarPage() {
   const sortedShifts = useMemo(() => {
     const byDistance = sortByDistance(shifts, origin);
     const sorted = sort === "pay" ? sortByBestPay(byDistance) : byDistance;
-    return filtrarTurnos(urgentOnly ? sorted.filter((s) => s.urgent) : sorted, filtrosMapa);
+    const filtrados = filtrarTurnos(urgentOnly ? sorted.filter((s) => s.urgent) : sorted, filtrosMapa);
+    // Una tarjeta (y un pin) por grupo de lugares iguales.
+    return unoPorLugar(filtrados, (s) => s);
   }, [shifts, origin, sort, urgentOnly, filtrosMapa]);
   // Con algún filtro puesto (chips de día, «Urgentes» o un puesto) y la lista en
   // cero, en la compu no es «no hay turnos»: es una línea con la salida, que
@@ -408,6 +449,9 @@ export default function BuscarPage() {
     setSkill("");
   };
 
+  // El tomate lo lleva la primera tarjeta que todavía ofrece postularse.
+  const destacadoId = sortedShifts.find((s) => !postulados[claveDeLugar(s)])?.id;
+
   const filas = (
     <>
       <p data-testid="buscar-resumen" className="mb-3 text-caption font-medium text-ink-soft">
@@ -429,10 +473,15 @@ export default function BuscarPage() {
             : undefined
         }
       >
-        {sortedShifts.map((shift, i) => (
+        {sortedShifts.map((shift) => {
+          const clave = claveDeLugar(shift);
+          const enviada = postulados[clave];
+          const applicationId = enviada?.id;
+          return (
           <div
             key={shift.id}
             data-turno-id={shift.id}
+            data-destacado={shift.id === destacadoId ? "" : undefined}
             onMouseEnter={esCompu ? () => resaltarFila(shift.id) : undefined}
             onFocusCapture={esCompu ? () => resaltarFila(shift.id) : undefined}
             className="fila-buscar-celda"
@@ -440,14 +489,21 @@ export default function BuscarPage() {
             <OportunidadFila
               shift={shift}
               distanceKm={distanceOf(shift, origin)}
-              destacado={i === 0}
+              destacado={shift.id === destacadoId}
+              postulado={
+                enviada && {
+                  retirando: retirando === clave,
+                  onRetirar: applicationId ? () => void retirar(clave, applicationId) : undefined,
+                }
+              }
               compu={esCompu}
               applying={decidingId === shift.id}
               onApply={() => handleDecide(shift, "like")}
               onPass={() => handleDecide(shift, "pass")}
             />
           </div>
-        ))}
+          );
+        })}
       </div>
     </>
   );

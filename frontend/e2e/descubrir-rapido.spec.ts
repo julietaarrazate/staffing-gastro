@@ -128,7 +128,7 @@ test("en Descubrir rápido se recorren los turnos sin postularse, y postularse e
     })
   );
 
-  await page.route("**/api/v1/applications/mine", (route) =>
+  await page.route("**/api/v1/applications/mine*", (route) =>
     route.fulfill({ status: 200, contentType: "application/json", body: "[]" })
   );
 

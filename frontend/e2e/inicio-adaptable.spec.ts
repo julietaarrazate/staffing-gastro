@@ -22,7 +22,7 @@ async function inicio(page: Page, feed: unknown[]) {
   await injectSession(page); await skipSplash(page); await blockExternalHosts(page); await mockEmptyNotifications(page);
   await page.route("**/api/v1/auth/me", (r) => r.fulfill(json({ id: "u1", email: "d@s.com", full_name: "Maximiliano Fernández", role: "worker", status: "activo", is_active: true, is_verified: true })));
   await page.route("**/api/v1/shifts/feed**", (r) => r.fulfill(json(feed)));
-  await page.route("**/api/v1/applications/mine", (r) => r.fulfill(json([])));
+  await page.route("**/api/v1/applications/mine*", (r) => r.fulfill(json([])));
   await page.route("**/api/v1/workers/me/profile", (r) =>
     r.fulfill(json({ id: "p1", user_id: "u1", full_name: "Maximiliano Fernández", photo_url: null, city: "Palermo, CABA", latitude: -34.5875, longitude: -58.4257, skills: ["mozo"], languages: [], certifications: [], is_available: true, rating: 4.8, events_completed: 10, punctuality_rate: 0.95, cancellations: 0, badges: [], level: "plata" }))
   );

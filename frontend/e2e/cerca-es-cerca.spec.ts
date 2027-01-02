@@ -99,7 +99,7 @@ async function setup(page: Page, feed: ReturnType<typeof shift>[]): Promise<URL[
   await page.route("**/api/v1/workers/me/profile", (r) =>
     r.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify(PROFILE) })
   );
-  await page.route("**/api/v1/applications/mine", (r) =>
+  await page.route("**/api/v1/applications/mine*", (r) =>
     r.fulfill({ status: 200, contentType: "application/json", body: "[]" })
   );
   const feedRequests: URL[] = [];
@@ -390,7 +390,7 @@ test("Inicio vacío con los avisos bloqueados: no promete avisar ni ofrece un bo
 test("Inicio vacío porque ya vio todo: queda el texto de siempre y también ofrece Buscar", async ({ page }) => {
   await setup(page, [shift("s-palermo", "Palermo", PALERMO)]);
   // Ya se postuló al único turno que trajo el servidor: lo vio, no «no hay».
-  await page.route("**/api/v1/applications/mine", (r) =>
+  await page.route("**/api/v1/applications/mine*", (r) =>
     r.fulfill({
       status: 200,
       contentType: "application/json",

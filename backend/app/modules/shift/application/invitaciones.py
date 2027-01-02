@@ -147,6 +147,8 @@ class InvitacionesMixin:
         )
         if any(shift.overlaps(other) for other in comprometidos if other.id != shift.id):
             raise AssigneeBusyError()
+        if await self._holds_equal_place(shift, worker_profile_id):
+            raise AssigneeBusyError()
         invitaciones = await repo.list_by_shift(shift_id)
         if sum(i.ocupa_lugar(ahora) for i in invitaciones) >= MAX_INVITACIONES_VIGENTES_POR_TURNO:
             raise TopeDeInvitacionesError(str(shift_id))
@@ -395,6 +397,8 @@ class InvitacionesMixin:
             raise OverlappingShiftError(
                 "Ya tenés un turno confirmado que se superpone con este horario."
             )
+        if await self._holds_equal_place(shift, worker_profile_id):
+            raise OverlappingShiftError("Ya te eligieron para otro lugar de este evento.")
         shift.assign(worker_profile_id)
         shift.confirm(others)
         try:

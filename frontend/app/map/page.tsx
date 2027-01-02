@@ -11,6 +11,7 @@ import { useLiveRefresh } from "@/lib/live-refresh";
 import { AnimatePresence, motion, useReducedMotion } from "motion/react";
 import { api, ApiError } from "@/lib/api";
 import { enviarPostulacion, appliedShiftIds, falloDePostulacion } from "@/lib/applications";
+import { claveDeLugar, clavesTomadas, sinElGrupo } from "@/lib/lugares-iguales";
 import { useRequireAuth } from "@/lib/use-require-auth";
 import { useIdempotencyKeys } from "@/lib/idempotency";
 import { usePushPrompt } from "@/lib/push-prompt-context";
@@ -332,11 +333,14 @@ function MapaCelularYTablet() {
       try {
         const [feed, applied] = await Promise.all([
           api.get<Shift[]>("/shifts/feed", token),
-          api.get<ShiftApplication[]>("/applications/mine", token).catch(() => []),
+          api.get<ShiftApplication[]>("/applications/mine?limit=100", token).catch(() => []),
         ]);
         if (mine !== latestLoad.current) return;
         const appliedIds = appliedShiftIds(applied);
-        const fetched = feed.filter((s) => !appliedIds.has(s.id) && !postulados.current.has(s.id) && s.latitude != null);
+        const tomados = clavesTomadas(applied);
+        const fetched = feed.filter(
+          (s) => !appliedIds.has(s.id) && !postulados.current.has(s.id) && !tomados.has(claveDeLugar(s)) && s.latitude != null
+        );
         fetchedRef.current = fetched;
         const near = nearbyOnly(fetched, originRef.current);
         setFarFromHere(near.length < fetched.length);
@@ -403,6 +407,18 @@ function MapaCelularYTablet() {
     [shifts, startFollowing]
   );
 
+  /** Saca en el momento los lugares iguales a uno ya postulado (ADR-0064);
+   *  con `conEse`, ése queda para mostrar la confirmación. */
+  function sacarElGrupo(shift: Shift, conEse = false) {
+    for (const s of fetchedRef.current) {
+      if (claveDeLugar(s) === claveDeLugar(shift)) postulados.current.add(s.id);
+    }
+    const quedan = sinElGrupo(shifts, shift, conEse);
+    // La tarjeta activa sigue siendo la que se tocó, aunque salgan otras antes.
+    if (conEse) setActiveIndex(Math.max(quedan.findIndex((s) => s.id === shift.id), 0));
+    setShifts((prev) => sinElGrupo(prev, shift, conEse));
+  }
+
   async function apply(shift: Shift) {
     if (!token || applyingId !== null) return;
     // Un admin puede entrar acá a mirar el mapa en modo sólo-lectura (sin
@@ -424,6 +440,7 @@ function MapaCelularYTablet() {
       if (!enviada) return;
       clearIdempotencyKey(shift.id);
       postulados.current.add(shift.id);
+      sacarElGrupo(shift, true);
       toast(avisoPostulacion({ apply_commits: enviada.ofrecido }, shift.company_name));
       setPreviewShift((prev) => (prev?.id === shift.id ? null : prev));
       setJustAppliedId(shift.id);
@@ -446,7 +463,7 @@ function MapaCelularYTablet() {
         clearIdempotencyKey(shift.id);
         postulados.current.add(shift.id);
         setPreviewShift((prev) => (prev?.id === shift.id ? null : prev));
-        setShifts((prev) => prev.filter((s) => s.id !== shift.id));
+        sacarElGrupo(shift);
         toast(fallo.mensaje);
       } else if (fallo.tipo === "error") {
         toast(fallo.mensaje, "error");

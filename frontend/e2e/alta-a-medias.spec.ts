@@ -37,7 +37,7 @@ async function base(page: Page, role: "worker" | "employer" | "admin", email?: s
     r.fulfill(json(200, { access_token: "e2e-access-token", token_type: "bearer", user: cuenta(role, email) })),
   );
   await page.route("**/api/v1/shifts/feed**", (r) => r.fulfill(json(200, [])));
-  await page.route("**/api/v1/applications/mine", (r) => r.fulfill(json(200, [])));
+  await page.route("**/api/v1/applications/mine*", (r) => r.fulfill(json(200, [])));
   await page.route("**/api/v1/shifts/me", (r) => r.fulfill(json(200, [])));
 }
 

@@ -252,6 +252,9 @@ campos, estados o transiciones. Se documenta la realidad y se marca cada caso.
     candidato recomendado por `matching`) y asigna el turno; el worker confirma o
     rechaza. Se materializa en `Shift.worker_profile_id` + estado
     `asignado`/`confirmado`.
+- **Lugares iguales de un evento ([ADR-0064](../adr/ADR-0064-postularse-vale-para-los-lugares-iguales.md)):**
+  turnos del mismo evento con igual puesto, horario y pago. Postularse o retirarse de uno vale
+  para todos (una postulación por turno); quien consigue uno deja de figurar en los otros.
 - **Invariante:** un trabajador tiene a lo sumo **una postulación por turno**;
   sólo se puede postular a turnos abiertos (y de un comercio con la cuenta
   activa). No se puede asignar a una cuenta suspendida, y la lista de

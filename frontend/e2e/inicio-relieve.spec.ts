@@ -52,7 +52,7 @@ async function inicio(page: Page, feed: unknown[]) {
     r.fulfill(json({ id: "user-1", email: "demo@staffya.com", full_name: "Sofía Demo", role: "worker", status: "activo", is_active: true, is_verified: true }))
   );
   await page.route("**/api/v1/shifts/feed**", (r) => r.fulfill(json(feed)));
-  await page.route("**/api/v1/applications/mine", (r) => r.fulfill(json([])));
+  await page.route("**/api/v1/applications/mine*", (r) => r.fulfill(json([])));
   await page.route("**/api/v1/workers/me/profile", (r) =>
     r.fulfill(
       json({ id: "profile-1", user_id: "user-1", full_name: "Sofía Demo", photo_url: null, city: "Palermo, CABA", latitude: -34.5875, longitude: -58.4257, skills: ["mozo"], languages: [], certifications: [], is_available: true, rating: 4.8, events_completed: 10, punctuality_rate: 0.95, cancellations: 0, badges: [], level: "plata" })

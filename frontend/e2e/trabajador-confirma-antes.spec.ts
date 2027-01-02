@@ -44,7 +44,7 @@ async function setup(page: Page, initial: { status: string; startOffsetMin: numb
   });
   await page.route("**/api/v1/auth/me", (r) => fulfillContrato(r, "auth_me_worker"));
   await page.route("**/api/v1/shifts/mine", (r) => r.fulfill(json([state.shift])));
-  await page.route("**/api/v1/applications/mine", (r) => r.fulfill(json([])));
+  await page.route("**/api/v1/applications/mine*", (r) => r.fulfill(json([])));
   await page.route("**/api/v1/saved-shifts", (r) => r.fulfill(json([])));
   await page.route("**/api/v1/workers/me/profile", (r) => fulfillContrato(r, "perfil_trabajador_sin_crear"));
   await page.route(/\/api\/v1\/shifts\/shift-1\/(reject|worker-cancel|check-in|check-out)$/, (r) => {

@@ -61,7 +61,7 @@ async function abrirMazo(page: Page) {
   await page.route("**/api/v1/shifts/feed", (r) =>
     r.fulfill(json([shift("s1", "mozo", "Bar Uno"), shift("s2", "bartender", "Café Dos"), shift("s3", "cocinero", "Parrilla Tres")])),
   );
-  await page.route("**/api/v1/applications/mine", (r) => r.fulfill(json([])));
+  await page.route("**/api/v1/applications/mine*", (r) => r.fulfill(json([])));
   await page.goto("/feed");
   await page.getByRole("button", { name: /Descubrir rápido/ }).click();
   const dialog = page.getByRole("dialog", { name: "Descubrir rápido" });

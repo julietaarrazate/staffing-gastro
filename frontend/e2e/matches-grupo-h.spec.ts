@@ -55,7 +55,7 @@ async function abrir(
   await mockEmptyNotifications(page);
   await page.route("**/api/v1/auth/me", (r) => r.fulfill(json({ id: "u", email: "m@x.com", full_name: "Mozo", role: "worker", status: "activo", is_active: true, is_verified: true })));
   await page.route("**/api/v1/shifts/mine", (r) => r.fulfill(json(asignados)));
-  await page.route("**/api/v1/applications/mine", (r) => r.fulfill(json(postulaciones)));
+  await page.route("**/api/v1/applications/mine*", (r) => r.fulfill(json(postulaciones)));
   await page.route("**/api/v1/saved-shifts", (r) => r.request().method() === "GET" ? r.fulfill(json(guardados)) : r.continue());
   await page.route("**/api/v1/workers/me/profile", (r) => r.fulfill(json({ id: "p", user_id: "u", full_name: "Mozo", skills: ["mozo"], latitude: -34.58, longitude: -58.42, city: "Palermo", badges: [], level: "plata", rating: 4.5, ...perfil })));
   await page.goto(url);

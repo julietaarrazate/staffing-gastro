@@ -84,7 +84,7 @@ async function preparar(page: Page, cuenta: Record<string, unknown>) {
   await mockEmptyNotifications(page);
   await page.route("**/api/v1/auth/me", (r) => r.fulfill(json(cuenta)));
   await page.route("**/api/v1/shifts/feed", (r) => r.fulfill(json([TURNO])));
-  await page.route("**/api/v1/applications/mine", (r) => r.fulfill(json([])));
+  await page.route("**/api/v1/applications/mine*", (r) => r.fulfill(json([])));
   await page.route("**/api/v1/workers/me/profile", (r) => r.fulfill(json(PERFIL)));
 }
 

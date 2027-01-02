@@ -12,7 +12,7 @@ import { shiftHeroPhoto } from "@/lib/company-photo";
 import { formatDistance } from "@/lib/format";
 import { shareShift } from "@/lib/shift-share";
 import { Button, PortadaCielo } from "@/components/ui";
-import { ClockIcon, CloseIcon, NavigationIcon, ShareIcon, ShieldIcon } from "@/components/icons";
+import { CheckCircleIcon, ClockIcon, CloseIcon, NavigationIcon, ShareIcon, ShieldIcon } from "@/components/icons";
 import SaveShiftButton from "@/components/worker/SaveShiftButton";
 
 /** Un botón redondo y quieto de la fila (44 px): relleno del campo, sin borde. */
@@ -29,8 +29,12 @@ const BOTON_REDONDO =
  * un link real; los botones no navegan. Del 2026-11-19 al 20 fue una comanda
  * de papel (`OportunidadComanda`).
  *
- * `destacado`: «Postularme» en ámbar. Lo lleva sólo el primero de la lista
- * (un solo ámbar por pantalla); en los demás va quieto.
+ * `destacado`: «Postularme» en tomate. Lo lleva sólo el primero de la lista
+ * (un solo tomate por pantalla); en los demás va lleno en negro.
+ *
+ * En un evento, la fila es la de todos los lugares iguales (ADR-0064): lleva
+ * el nombre del evento y cuántos lugares hay. `postulado`: en lugar de las
+ * acciones, «Te postulaste» y «Retirar».
  */
 export default function OportunidadFila({
   shift,
@@ -41,6 +45,7 @@ export default function OportunidadFila({
   locked = false,
   destacado = false,
   compu = false,
+  postulado,
 }: {
   shift: Shift;
   distanceKm: number | null;
@@ -54,6 +59,7 @@ export default function OportunidadFila({
    *  manejadores. El ámbar de «Postularme» lo pone el CSS (la fila resaltada o,
    *  sin resaltar, la primera): acá va siempre en azul hondo. */
   compu?: boolean;
+  postulado?: { onRetirar?: () => void; retirando: boolean };
 }) {
   const [broken, setBroken] = useState(false);
   const heroPhoto = shiftHeroPhoto(shift);
@@ -64,6 +70,41 @@ export default function OportunidadFila({
   const distancia = distanceKm != null ? formatDistance(distanceKm) : null;
   const minutes = shiftDurationMinutes(shift.start_at, shift.end_at);
   const hasDirections = shift.latitude != null && shift.longitude != null;
+  // Sale del servidor, no de contar las filas que llegaron.
+  const lugares = shift.equal_places_open ?? 1;
+  const evento = shift.event_id && shift.event_name ? (
+    <p className="break-words text-xs font-bold uppercase tracking-[0.08em] text-ink-soft">
+      Evento · {shift.event_name}
+    </p>
+  ) : null;
+  // Un dato, no un botón.
+  const cuantosLugares = lugares > 1 && (
+    <span data-testid="buscar-lugares" className="chip-suave fila-buscar-marca whitespace-nowrap text-ink-soft">
+      {lugares} lugares
+    </span>
+  );
+  const yaPostulado = postulado && (
+    <div
+      data-testid="buscar-postulado"
+      className="mt-auto flex flex-wrap items-center gap-x-3 gap-y-1 rounded-[12px] bg-success-tint px-3 py-2"
+    >
+      <CheckCircleIcon size={22} aria-hidden className="shrink-0 text-success-text" />
+      <div className="min-w-0 flex-1 basis-[9rem]">
+        <p className="text-sm font-bold text-ink">Te postulaste</p>
+        {lugares > 1 && <p className="text-caption text-ink-soft">Vale para los {lugares} lugares</p>}
+      </div>
+      {postulado.onRetirar && (
+        <button
+          type="button"
+          onClick={postulado.onRetirar}
+          disabled={postulado.retirando}
+          className="pointer-events-auto ml-auto min-h-[44px] min-w-[44px] text-sm font-bold text-ink underline underline-offset-4 disabled:opacity-50"
+        >
+          Retirar
+        </button>
+      )}
+    </div>
+  );
 
   const botonesCompu = (
     <div className="fila-buscar-compu-pie">
@@ -129,8 +170,12 @@ export default function OportunidadFila({
           className="absolute inset-0 z-[1] rounded-[inherit]"
         />
         <div className="pointer-events-none relative z-[2] flex h-full flex-col">
+          {evento}
           <div className="fila-buscar-compu-cabeza">
-            <h2 className="fila-buscar-compu-puesto">{label}</h2>
+            <div className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1">
+              <h2 className="fila-buscar-compu-puesto">{label}</h2>
+              {cuantosLugares}
+            </div>
             <p data-testid="buscar-pago" className="fila-buscar-compu-pago">
               {formatPayCompact(shift)}
             </p>
@@ -165,7 +210,7 @@ export default function OportunidadFila({
             </span>
             {shift.urgent && <span className="chip-suave chip-urgente fila-buscar-marca ml-auto">Urgente</span>}
           </p>
-          {botonesCompu}
+          {yaPostulado || botonesCompu}
         </div>
       </article>
     );
@@ -200,13 +245,17 @@ export default function OportunidadFila({
             )}
           </span>
           <div className="min-w-0 flex-1 basis-[9rem]">
+            {evento}
             {/* El puesto no se parte: si no entra al lado del pago, el pago
                 baja de renglón (a 320 px); y con la letra al 200 % deja de
                 crecer en 7,5vw, que es lo que entra «Recepcionista» a 320 px. */}
             <div className="flex flex-wrap items-baseline justify-between gap-x-2 gap-y-0.5">
-              <h2 className="min-w-0 break-words text-[length:min(1rem,7.5vw)] font-extrabold leading-tight tracking-[-0.01em] text-ink">
-                {label}
-              </h2>
+              <div className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1">
+                <h2 className="min-w-0 break-words text-[length:min(1rem,7.5vw)] font-extrabold leading-tight tracking-[-0.01em] text-ink">
+                  {label}
+                </h2>
+                {cuantosLugares}
+              </div>
               <p data-testid="buscar-pago" className="fila-buscar-pago ml-auto text-ink">
                 {formatPayCompact(shift)}
               </p>
@@ -257,6 +306,9 @@ export default function OportunidadFila({
             abriendo el detalle, como el resto de la fila. */}
         {/* Con lugar, todo en un renglón; sin lugar (320 px o letra
             grande), «No, gracias» y «Postularme» bajan juntos. */}
+        {yaPostulado ? (
+          <div className="mt-auto pt-3">{yaPostulado}</div>
+        ) : (
         <div className="mt-auto flex flex-wrap items-center gap-2 pt-3">
           <SaveShiftButton shiftId={shift.id} className="pointer-events-auto !h-11 !w-11 !bg-[var(--suave-campo)] !shadow-none" />
           {hasDirections && (
@@ -298,8 +350,8 @@ export default function OportunidadFila({
             </button>
             <Button
               size="sm"
-              variant={destacado ? "primary" : "surface"}
-              className={`pointer-events-auto min-h-[44px] min-w-0 flex-1 ${destacado ? "" : "boton-quieto"}`}
+              variant="primary"
+              className={`pointer-events-auto min-h-[44px] min-w-0 flex-1 ${destacado ? "" : "boton-hondo"}`}
               loading={applying}
               disabled={applying || locked}
               onClick={onApply}
@@ -308,6 +360,7 @@ export default function OportunidadFila({
             </Button>
           </div>
         </div>
+        )}
       </div>
     </article>
   );

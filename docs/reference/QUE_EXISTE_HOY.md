@@ -267,6 +267,9 @@ listados más abajo.
   con la misma clave hasta 23 horas después, así que no se publica dos veces;
   si el pedido del evento cambia, sale con otra y antes pregunta. En el turno,
   si la clave sólo contesta «en curso» por más de 5 minutos, se suelta.
+- **Postularse a un evento** (2027-01-01, ADR-0064): los lugares iguales («3 mozos») son una
+  tarjeta en «Buscar» y una postulación en «Mis turnos»; vale para todos y «Retirar» los retira
+  todos.
 - **Evento con horario propio por puesto** (2026-12-19): cada puesto puede
   llevar su inicio y fin («Otro horario para este puesto»); sin eso usa el
   del evento. `POST /shifts/events` valida todos los horarios antes de crear
