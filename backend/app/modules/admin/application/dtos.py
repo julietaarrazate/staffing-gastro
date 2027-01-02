@@ -290,6 +290,10 @@ class AdminUserDetail:
     # `no_presentada`. Es otra cosa que `user.is_verified`, que es el email.
     # `None` en la ficha de una admin, que no verifica identidad.
     identity_status: str | None = None
+    # Sólo en la ficha de quien trabaja (ADR-0065): cuándo se le recordó por
+    # última vez que verifique su identidad, y desde cuándo se puede de nuevo.
+    identity_reminded_at: datetime | None = None
+    identity_remind_after: datetime | None = None
 
 
 @dataclass

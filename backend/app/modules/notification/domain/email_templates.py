@@ -346,6 +346,24 @@ def render_confirm_reminder_email_html(full_name: str, link: str, role_action: s
     )
 
 
+def render_business_verification_reminder_email_html(full_name: str, link: str) -> str:
+    """Al comercio que todavía no subió su constancia (ADR-0065). No promete
+    plazos de revisión."""
+    body = f"""
+    <p style="margin:0 0 4px;font-family:{_LETRA};font-size:15px;line-height:1.6;color:{_TINTA};">Hola {escape(full_name)},</p>
+    <p style="margin:0 0 4px;font-family:{_LETRA};font-size:15px;line-height:1.6;color:{_TINTA};">Con la constancia de inscripción de AFIP tu negocio queda verificado, tus turnos salen con el sello y tu local puede validarse.</p>
+    {_cta_button("Subir mi constancia", link)}
+    """
+    return _shell(
+        preheader="Con tu constancia de AFIP tu negocio queda verificado.",
+        eyebrow="TE FALTA UN PASO",
+        title_html="Verificá tu negocio",
+        subtitle_html="",
+        body_html=body,
+        footer_note="",
+    )
+
+
 def render_password_reset_email_html(full_name: str, link: str, expires_in_hours: int) -> str:
     """Recuperación de contraseña — el único mail que le pide a alguien hacer
     clic para cambiar una credencial.

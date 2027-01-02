@@ -63,6 +63,14 @@ class UserModel(Base):
     email_version: Mapped[int] = mapped_column(
         Integer, nullable=False, default=0, server_default="0"
     )
+    # Recordatorios de verificación (ADR-0065, migración 0094): cuántos se
+    # mandaron y cuándo fue el último.
+    verification_reminders: Mapped[int] = mapped_column(
+        Integer, nullable=False, default=0, server_default="0"
+    )
+    verification_reminded_at: Mapped[datetime | None] = mapped_column(
+        DateTime(timezone=True), nullable=True
+    )
     # Cuenta de prueba (ADR-0049, migración 0080): sólo se cruza con otras
     # de prueba y queda fuera de los números. La pone o la saca la admin.
     is_test_account: Mapped[bool] = mapped_column(

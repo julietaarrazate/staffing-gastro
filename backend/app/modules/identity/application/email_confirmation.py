@@ -15,7 +15,7 @@ Nada de esto borra ni desactiva cuentas.
 import hashlib
 import logging
 import secrets
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from datetime import datetime, timedelta, timezone
 
 from app.core.config import settings
@@ -75,6 +75,9 @@ class FollowUpResult:
     confirmations: int = 0  # confirmaciones iniciales que no habían salido
     first_reminders: int = 0  # recordatorio de los 3 días
     second_reminders: int = 0  # recordatorio de los 7 días
+    # Cuánto del máximo de la pasada se usó (envíos que llegaron al proveedor,
+    # salieran o no): lo que sobra queda para lo que corre después.
+    attempts: int = field(default=0, compare=False)
 
     @property
     def total(self) -> int:
@@ -235,6 +238,7 @@ class ConfirmationMailer:
                 room -= 1
                 outcome = await self.send_reminder_with_outcome(user, number)
                 if outcome is SendOutcome.UNAVAILABLE:
+                    room += 1  # no hubo intento
                     cut = True
                     break
                 if outcome is SendOutcome.REJECTED:
@@ -252,4 +256,5 @@ class ConfirmationMailer:
             confirmations=confirmations,
             first_reminders=sent_by_number[1],
             second_reminders=sent_by_number[2],
+            attempts=limit - room,
         )

@@ -8,8 +8,16 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.config import settings
 from app.core.database import get_session, sessions_like
-from app.modules.notification.api.dependencies import get_admin_alerts
+from app.modules.identity.infrastructure.repositories import SqlAlchemyUserRepository
+from app.modules.notification.api.dependencies import (
+    get_admin_alerts,
+    get_email_sender,
+    get_notification_repository,
+)
 from app.modules.notification.domain.admin_alerts import AdminAlerts
+from app.modules.notification.domain.email_sender import EmailSender
+from app.modules.notification.domain.repositories import NotificationRepository
+from app.modules.verification.application.reminders import IdentityReminder
 from app.modules.verification.application.services import VerificationService
 from app.modules.verification.domain.repositories import EvidenceFileStorage
 from app.modules.verification.infrastructure.evidence_file_storage import (
@@ -55,4 +63,17 @@ def get_verification_service(
         # Sólo frena un turno si el sello hace falta para que la elijan.
         admin_alerts if settings.verificacion_obligatoria else None,
         SqlAlchemyPendingUploadRepository(session),
+    )
+
+
+def get_identity_reminder(
+    session: Annotated[AsyncSession, Depends(get_session)],
+    notifications: Annotated[NotificationRepository, Depends(get_notification_repository)],
+    email_sender: Annotated[EmailSender, Depends(get_email_sender)],
+) -> IdentityReminder:
+    return IdentityReminder(
+        SqlAlchemyUserRepository(session),
+        SqlAlchemyClaimRepository(session),
+        notifications,
+        email_sender,
     )

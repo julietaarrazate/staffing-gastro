@@ -111,3 +111,22 @@ dirección libre sin pasar por un lugar guardado.
 | A | Locales (servidor), «Tus locales» en el perfil, «Para validar» en administración, la regla del turno detrás del interruptor | en construcción |
 | B | Pedir un puesto en dos pantallas, con el local elegido de la lista (dibujo 15) | pendiente |
 | C | Evento en otro lugar: nombre, revisión antes de salir y dirección exacta sólo para quien queda elegido (dibujo 16) | pendiente |
+
+## Actualización 2027-01-01 — no se valida el local de un negocio sin verificar
+
+Pedido: Abril. La cola mostraba «Negocio sin verificar» y dejaba tocar «Validar» igual: con
+eso alcanzaba para publicar en una dirección de un comercio del que no se vio la constancia.
+Dejarlo a la memoria de quien revisa no es una barrera.
+
+1. **Sin constancia no se valida.** El servidor contesta 409 («Este negocio todavía no está
+   verificado. Falta su constancia.») a quien intente validar el local de un negocio sin
+   «negocio verificado» ([ADR-0013](./ADR-0013-verificacion-de-comercio.md)). **Rechazar** sí
+   se puede, verificado o no. Los locales ya validados no cambian.
+2. **La cola separa.** «Para validar» muestra las tarjetas de los que están **listos**; los
+   demás van en una fila cerrada, «Esperan la constancia», sin botón «Validar». El número del
+   menú cuenta sólo los listos.
+3. **El comercio lo ve.** En «Tus locales», el local en revisión dice «Falta subir tu
+   constancia» (con el enlace a donde se sube) o «Estamos revisando tu constancia».
+
+Descartado: **esconder de la cola los que esperan** (se perderían de vista y nadie sabría que
+hay comercios trabados).

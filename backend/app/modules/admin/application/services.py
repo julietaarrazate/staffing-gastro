@@ -101,6 +101,10 @@ from app.modules.support.domain.repositories import SupportTicketRepository
 from app.modules.verification.domain.entities import Claim
 from app.modules.verification.domain.repositories import ClaimRepository
 from app.modules.verification.domain.value_objects import ClaimType
+from app.modules.verification.domain.reminders import (
+    MANUAL_REMINDER_COOLDOWN,
+    como_utc,
+)
 from app.modules.worker.domain.entities import AVAILABLE_NOW_TTL
 from app.modules.worker.domain.repositories import WorkerProfileRepository
 
@@ -594,9 +598,16 @@ class AdminService:
         identity_status = None
         if self._identity_status is not None and user.role != UserRole.ADMIN:
             identity_status = await self._identity_status(user.id, user.role)
+        reminded_at = None
+        if user.role == UserRole.WORKER and user.verification_reminded_at is not None:
+            reminded_at = como_utc(user.verification_reminded_at)
 
         return AdminUserDetail(
             identity_status=identity_status,
+            identity_reminded_at=reminded_at,
+            identity_remind_after=(
+                reminded_at + MANUAL_REMINDER_COOLDOWN if reminded_at else None
+            ),
             user=row,
             worker=worker_summary,
             company=company_summary,

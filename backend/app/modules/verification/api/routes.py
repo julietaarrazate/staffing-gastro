@@ -6,6 +6,7 @@ códigos HTTP; el estado propio no expone evidencias (no-disclosure).
 """
 
 import logging
+from datetime import datetime, timezone
 from enum import Enum
 from typing import Annotated
 from uuid import UUID
@@ -25,7 +26,6 @@ from app.modules.notification.api.dependencies import (
 )
 from app.modules.notification.domain.email_sender import EmailPriority, EmailSender
 from app.modules.notification.domain.email_templates import (
-    render_identity_verification_email_html,
     render_verification_decision_email_html,
 )
 from app.modules.notification.domain.entities import Notification
@@ -33,7 +33,10 @@ from app.modules.notification.domain.repositories import NotificationRepository
 from app.modules.notification.domain.value_objects import NotificationType
 from app.modules.company.api.dependencies import get_company_repository
 from app.modules.company.domain.repositories import CompanyProfileRepository
-from app.modules.verification.api.dependencies import get_verification_service
+from app.modules.verification.api.dependencies import (
+    get_identity_reminder,
+    get_verification_service,
+)
 from app.modules.verification.api.schemas import (
     ClaimSummaryResponse,
     DecideClaimInput,
@@ -48,6 +51,10 @@ from app.modules.verification.api.schemas import (
     SubmitIdentityDocumentInput,
 )
 from app.modules.verification.application.dtos import IdentitySummary
+from app.modules.verification.application.reminders import (
+    IdentityReminder,
+    ReminderEmail,
+)
 from app.modules.verification.application.services import VerificationService
 from app.modules.verification.domain.exceptions import (
     ClaimAlreadyVerifiedError,
@@ -60,6 +67,12 @@ from app.modules.verification.domain.exceptions import (
     UploadExpiredError,
 )
 from app.modules.verification.domain.entities import Claim
+from app.modules.verification.domain.reminders import (
+    ReminderNotForRoleError,
+    ReminderNotNeededError,
+    ReminderTargetNotFoundError,
+    ReminderTooSoonError,
+)
 from app.modules.verification.domain.value_objects import ClaimStatus, ClaimType
 from app.modules.worker.api.dependencies import get_user_repository
 
@@ -76,10 +89,13 @@ SUBMIT_CONFLICT_DETAIL = "No pudimos guardar tu envío porque cambió mientras t
 # Lo que se subió hace más de un día sin enviarse ya no está: la pantalla
 # vacía los casilleros para que la persona suba de nuevo.
 UPLOAD_EXPIRED_CODE = "subida_vencida"
+# Ya se le recordó hace menos de 3 días: el detalle trae cuándo fue.
+REMINDER_TOO_SOON_CODE = "recordatorio_reciente"
 
 router = APIRouter(prefix="/identity", tags=["identity-verification"])
 
 ServiceDep = Annotated[VerificationService, Depends(get_verification_service)]
+IdentityReminderDep = Annotated[IdentityReminder, Depends(get_identity_reminder)]
 UsersDep = Annotated[UserRepository, Depends(get_user_repository)]
 CurrentUserDep = Annotated[User, Depends(get_current_user)]
 EmailSenderDep = Annotated[EmailSender, Depends(get_email_sender)]
@@ -499,44 +515,39 @@ async def reject_claim(
     "/claims/document/{user_id}/remind",
     response_model=ReminderSentResponse,
     status_code=status.HTTP_202_ACCEPTED,
-    summary="Invitar a un trabajador a verificar su identidad por email (admin)",
+    summary="Recordarle a un trabajador que verifique su identidad (admin)",
 )
 async def remind_identity_verification(
     user_id: UUID,
     _current_user: AdminDep,
-    service: ServiceDep,
-    users: UsersDep,
-    email_sender: EmailSenderDep,
+    reminder: IdentityReminderDep,
 ):
-    """Dispara el email "Verificá tu identidad" a un trabajador puntual.
-
-    A propósito NO es un cron/campaña automática todavía: el disparador de
-    ESTE mail (¿cuántos días después del alta? ¿sólo si no verificó nada?)
-    es una decisión de producto que nadie tomó, y automatizarla sin que se
-    decida sería inventar una campaña de mails que la operadora no pidió.
-    Esto es lo mínimo real y reversible: un botón de admin para probarlo y
-    para usarlo caso por caso hasta que se decida una cadencia."""
-    user = await users.get_by_id(user_id)
-    if user is None:
-        raise HTTPException(status_code=404, detail="Usuario no encontrado")
-    if user.role != UserRole.WORKER:
+    """El botón «Recordarle» de la ficha (ADR-0065): deja el aviso en la app
+    y, si la persona tiene el mail confirmado y hay cupo, le manda el mail
+    «Verificá tu identidad». No más de uno cada 3 días por persona. Para el
+    documento no hay recordatorio automático: la app ya se lo pide a la
+    persona al postularse."""
+    try:
+        result = await reminder.remind(user_id, now=datetime.now(timezone.utc))
+    except ReminderTargetNotFoundError as exc:
+        raise HTTPException(status_code=404, detail=str(exc)) from exc
+    except ReminderNotForRoleError as exc:
+        raise HTTPException(status_code=422, detail=str(exc)) from exc
+    except ReminderNotNeededError as exc:
+        raise HTTPException(status_code=409, detail=str(exc)) from exc
+    except ReminderTooSoonError as exc:
         raise HTTPException(
-            status_code=422,
-            detail="La verificación de identidad sólo aplica a trabajadores",
-        )
-    summary = await service.get_identity_summary(user_id)
-    if summary.identidad_verificada:
-        raise HTTPException(
-            status_code=409, detail="Este trabajador ya tiene la identidad verificada"
-        )
-    html = render_identity_verification_email_html(
-        user.full_name,
-        f"{settings.frontend_url}/profile",
-        verificacion_obligatoria=settings.verificacion_obligatoria,
+            status_code=409,
+            detail={
+                "code": REMINDER_TOO_SOON_CODE,
+                "message": str(exc),
+                "last_sent_at": exc.last_sent_at.isoformat(),
+                "next_allowed_at": exc.next_allowed_at.isoformat(),
+            },
+        ) from exc
+    return ReminderSentResponse(
+        sent=result.email is ReminderEmail.SENT,
+        email=result.email,
+        reminded_at=result.sent_at,
+        next_allowed_at=result.next_allowed_at,
     )
-    await email_sender.send(
-        to=user.email,
-        subject="Verificá tu identidad y sumá la insignia de perfil verificado",
-        html=html,
-    )
-    return ReminderSentResponse(sent=True)

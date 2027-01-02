@@ -234,6 +234,10 @@ class AdminUserDetailResponse(BaseModel):
     # (`user.is_verified`): `verificada`, `pendiente`, `rechazada`,
     # `expirada` o `no_presentada`. `null` en la ficha de una admin.
     identity_status: str | None = None
+    # Sólo en la ficha de quien trabaja (ADR-0065): el último «Recordarle» y
+    # desde cuándo se puede volver a tocar.
+    identity_reminded_at: datetime | None = None
+    identity_remind_after: datetime | None = None
 
 
 class ImpersonateResponse(BaseModel):

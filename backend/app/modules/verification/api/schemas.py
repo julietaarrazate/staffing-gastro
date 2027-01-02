@@ -124,7 +124,12 @@ class IdentitySummaryResponse(BaseModel):
 
 
 class ReminderSentResponse(BaseModel):
+    # `sent` es si salió el mail. El aviso en la app queda siempre.
     sent: bool
+    # `enviado`, `sin_confirmar`, `sin_cupo` o `no_salio`.
+    email: str
+    reminded_at: datetime
+    next_allowed_at: datetime
 
 
 class PendingEvidenceResponse(BaseModel):
