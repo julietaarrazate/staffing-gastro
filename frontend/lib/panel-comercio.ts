@@ -365,6 +365,9 @@ export function pendientesDelComercio(shifts: Shift[], ahora: Date = new Date())
 export function vaAlRenglonDeCancelados(s: Shift, ahora: number = Date.now()): boolean {
   if (familyOf(s.status) !== "cancelado" || s.problem_open === true) return false;
   if (faltaPagarLoTrabajado(s, ahora)) return false;
+  // Marcado como pagado pero la persona avisó que no cobró: dos versiones, y
+  // mientras no se resuelva (ella confirma) queda a la vista.
+  if (s.worker_reported_unpaid_at && !s.worker_confirmed_paid_at) return false;
   const hoy = claveDiaArgentina(new Date(ahora));
   const resueltoHoy =
     canceladoTrasLaLlegada(s) &&

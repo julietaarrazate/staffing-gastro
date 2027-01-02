@@ -438,6 +438,16 @@ describe("vaAlRenglonDeCancelados", () => {
     expect(vaAlRenglonDeCancelados(s({ problem_open: true }), AHORA)).toBe(false);
   });
 
+  it("marcado pagado y la persona dice que no cobró: arriba hasta que confirme", () => {
+    const reclamo = {
+      check_in_at: "2026-12-24T10:00:00-03:00",
+      paid_at: "2026-12-24T18:00:00-03:00",
+      worker_reported_unpaid_at: "2026-12-25T10:00:00-03:00",
+    };
+    expect(vaAlRenglonDeCancelados(s(reclamo), AHORA)).toBe(false);
+    expect(vaAlRenglonDeCancelados(s({ ...reclamo, worker_confirmed_paid_at: "2026-12-26T10:00:00-03:00" }), AHORA)).toBe(true);
+  });
+
   it("lo pagado hoy no desaparece debajo del dedo", () => {
     const pagado = { check_in_at: "2026-12-24T10:00:00-03:00", paid_at: "2026-12-27T11:00:00-03:00" };
     expect(vaAlRenglonDeCancelados(s(pagado), AHORA)).toBe(false);
