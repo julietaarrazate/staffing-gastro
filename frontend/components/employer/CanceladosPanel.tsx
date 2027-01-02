@@ -36,9 +36,9 @@ export default function CanceladosPanel({
         abierta={abierto}
         onCambiar={onAbierto}
         como="h2"
-        claseBoton="turno-fila justify-between px-4 py-2.5 lg:border lg:border-line"
+        claseBoton="turno-fila flex-wrap justify-between px-4 py-2.5 lg:border lg:border-line"
         cabecera={
-          <span className="titulo-seccion">
+          <span className="titulo-seccion min-w-0 [overflow-wrap:anywhere]">
             Cancelados
             <span className="ml-1.5 text-sm font-semibold text-ink-soft">{turnos.length}</span>
           </span>

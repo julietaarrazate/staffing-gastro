@@ -2,7 +2,7 @@ import { claveDeVista, claveDiaArgentina, diaEnPalabras, type DiaSemana } from "
 import type { Shift, ShiftStatus } from "@/lib/types";
 import { esCubierto } from "@/lib/evento-cobertura";
 import { elegibles, pideInvitar, soloSinVerificar } from "@/lib/invitaciones";
-import { faltaLaSalida, faltaPagarLoTrabajado } from "@/lib/plazos-turno";
+import { canceladoTrasLaLlegada, faltaLaSalida, faltaPagarLoTrabajado } from "@/lib/plazos-turno";
 
 // Familias de estado del panel (bug de la operadora, docs/planning/PULIDO_ROADMAP.md
 // batch "panel-por-estados": "activos 2 pero abajo la lista completa con
@@ -355,8 +355,15 @@ export function pendientesDelComercio(shifts: Shift[], ahora: Date = new Date())
  * ¿Este turno va al renglón «Cancelados · N» (2027-01-01) en vez de tener su
  * tarjeta? Los cancelados y los que quedaron sin cubrir, salvo los que todavía
  * piden algo: falta pagar lo trabajado (cancelado con la persona ya en el
- * local) o hay un aviso de problema sin resolver.
+ * local) o hay un aviso de problema sin resolver. Lo que se pagó hoy sigue con
+ * su tarjeta hasta mañana: no desaparece debajo del dedo.
  */
 export function vaAlRenglonDeCancelados(s: Shift, ahora: number = Date.now()): boolean {
-  return familyOf(s.status) === "cancelado" && !faltaPagarLoTrabajado(s, ahora) && s.problem_open !== true;
+  if (familyOf(s.status) !== "cancelado" || s.problem_open === true) return false;
+  if (faltaPagarLoTrabajado(s, ahora)) return false;
+  const hoy = claveDiaArgentina(new Date(ahora));
+  const resueltoHoy =
+    canceladoTrasLaLlegada(s) &&
+    [s.paid_at, s.worker_confirmed_paid_at].some((cuando) => cuando && claveDiaArgentina(cuando) === hoy);
+  return !resueltoHoy;
 }

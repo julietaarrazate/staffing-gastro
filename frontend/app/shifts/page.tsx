@@ -24,7 +24,7 @@ import {
   withFreshState,
 } from "@/lib/cancelar-turno";
 import { cobroParaElComercio } from "@/lib/cobro";
-import { canceladoTrasLaLlegada } from "@/lib/plazos-turno";
+import { canceladoTrasLaLlegada, faltaPagarLoTrabajado } from "@/lib/plazos-turno";
 import { llegadaEnRevision } from "@/lib/llegada-avisada";
 import { firstNameOf } from "@/lib/shift-next-step";
 import {
@@ -1277,7 +1277,9 @@ function MyShiftsPanel() {
                 return (
                   <section key={family} className="min-w-0 scroll-mt-4" data-family={family}>
                     <h2 className="titulo-seccion mb-3">
-                      {TITULO_GRUPO[family]}
+                      {family === "cancelado" && !list.some((s) => faltaPagarLoTrabajado(s, nowMs))
+                        ? "Cancelados para revisar"
+                        : TITULO_GRUPO[family]}
                       <span className="ml-1.5 text-sm font-semibold text-ink-soft">{list.length}</span>
                     </h2>
 

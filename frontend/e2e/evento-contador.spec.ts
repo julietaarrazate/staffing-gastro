@@ -54,6 +54,8 @@ const json = (body: unknown) => ({
 });
 
 async function mockPanel(page: Page, shifts: unknown[]) {
+  // El evento se muestra en su semana: el reloj queda en el día del evento.
+  await page.clock.setFixedTime(new Date("2026-12-20T12:00:00-03:00"));
   await injectSession(page);
   await skipSplash(page);
   await blockExternalHosts(page);

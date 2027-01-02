@@ -18,6 +18,13 @@ const turno = (id: string, status: string, extra: Record<string, unknown> = {}) 
   created_at: "2026-07-01T12:00:00-03:00", company_name: "Bar Lavalle", company_logo_url: null, ...extra,
 });
 
+/** Los cancelados están en un renglón cerrado al final (2027-01-01): se abre y, si se pide, uno. */
+async function abrirCancelado(page: Page, id?: string) {
+  const renglon = page.getByTestId("panel-cancelados").getByRole("button", { name: /^Cancelados/ });
+  if ((await renglon.getAttribute("aria-expanded")) !== "true") await renglon.click();
+  if (id) await page.locator(`[data-testid="cancelado-renglon"][data-shift-id="${id}"]`).getByRole("button").click();
+}
+
 const TINTA = {
   verde: /text-success-text/,
   azul: /text-primary-text/,
@@ -59,7 +66,8 @@ for (const theme of ["light", "dark"] as const) {
   test(`${theme}: cada estado con su color, y todos se leen sobre su fila`, async ({ page }) => {
     await panel(page, theme);
     for (const [estado, tinta] of ESTADOS) {
-      const fila = page.locator(`[data-shift-id="s-${estado}"]`);
+      if (estado === "cancelado" || estado === "no_cubierto") await abrirCancelado(page, `s-${estado}`);
+      const fila = page.locator(`[data-testid="shift-card"][data-shift-id="s-${estado}"]`);
       await expect(fila).toBeVisible();
       const sello = fila.getByTestId("shift-status");
       await expect(sello.locator(".."), estado).toHaveClass(TINTA[tinta]);

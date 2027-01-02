@@ -14,7 +14,8 @@ los cancelados). Lo del evento lo había encontrado Julieta probando el 27/12.
 - Los cancelados y los no cubiertos van en un renglón **«Cancelados»** cerrado al
   final; abierto, un renglón gris por turno, y tocar uno muestra su tarjeta. El
   cancelado al que falta pagarle lo trabajado sigue con su tarjeta, bajo «Falta
-  pagar».
+  pagar»; recién pagado se queda ahí por el resto del día («Cancelados para
+  revisar»), para que no desaparezca debajo del dedo.
 - La semana vacía se dice en una línea cuando abajo hay algo para mirar.
 
 Código: `frontend/components/employer/EventoPanel.tsx` y `CanceladosPanel.tsx`,

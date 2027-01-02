@@ -100,7 +100,7 @@ test("se fue el renglón de pestañas: la lista va agrupada por estado, sin los 
     ["cancelado", "Cancelados1"],
   ]);
   await expect(page.locator('[data-family="borrador"]')).toHaveCount(0);
-  expect(await ids(page)).toEqual(["h1", "h2", "h3", "s1", "s2", "x1"]);
+  expect(await ids(page)).toEqual(["h1", "h2", "h3", "s1", "s2"]);
 });
 
 test("el cielo cuenta los turnos de hoy en una línea, con cuántos están sin cubrir", async ({ page }) => {
@@ -203,7 +203,7 @@ test("elegir un día cambia el número y la lista; tocarlo otra vez vuelve a hoy
   await expect(page.getByTestId("panel-elegir")).toContainText("Ya se postularon 4");
   await dia(page, "sábado 21, 2 turnos").click();
   await expect(titulo(page)).toContainText("Hola, Julieta. Hoy tenés 3 turnos");
-  expect(await ids(page)).toEqual(["h1", "h2", "h3", "s1", "s2", "x1"]);
+  expect(await ids(page)).toEqual(["h1", "h2", "h3", "s1", "s2"]);
 });
 
 test("un día sin turnos: «Nada el martes 17» y el cielo dice que no tenés turnos ese día", async ({ page }) => {
@@ -235,7 +235,7 @@ test("las flechas pasan de semana, el número vuelve a hoy y «Volver a esta sem
   await expect(page.locator('[data-family="buscando"]')).toHaveCount(1);
   await page.getByRole("button", { name: "Volver a esta semana" }).click();
   await expect(page.getByText("Esta semana · 16 – 22 nov")).toBeVisible();
-  expect(await ids(page)).toEqual(["h1", "h2", "h3", "s1", "s2", "x1"]);
+  expect(await ids(page)).toEqual(["h1", "h2", "h3", "s1", "s2"]);
   // Hacia atrás, lo que ya pasó.
   await page.getByRole("button", { name: /^Semana anterior/ }).click();
   expect(await ids(page)).toEqual(["ant"]);

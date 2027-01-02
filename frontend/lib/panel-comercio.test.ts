@@ -437,4 +437,10 @@ describe("vaAlRenglonDeCancelados", () => {
     expect(vaAlRenglonDeCancelados(s({ ...llego, paid_at: "2026-12-25T10:00:00-03:00" }), AHORA)).toBe(true);
     expect(vaAlRenglonDeCancelados(s({ problem_open: true }), AHORA)).toBe(false);
   });
+
+  it("lo pagado hoy no desaparece debajo del dedo", () => {
+    const pagado = { check_in_at: "2026-12-24T10:00:00-03:00", paid_at: "2026-12-27T11:00:00-03:00" };
+    expect(vaAlRenglonDeCancelados(s(pagado), AHORA)).toBe(false);
+    expect(vaAlRenglonDeCancelados(s(pagado), AHORA + 86_400_000)).toBe(true);
+  });
 });
