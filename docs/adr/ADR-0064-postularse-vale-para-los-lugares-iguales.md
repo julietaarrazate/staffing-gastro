@@ -86,8 +86,10 @@ Casos que la regla no nombraba, resueltos con el mismo criterio:
 - La clave de «lugar igual» incluye la moneda. No mira propinas, comida ni dirección.
 - Pedir el mismo lugar que ya es suyo (pantalla vieja) contesta lo mismo.
 - Al reabrirse un lugar, una fila rechazada de un lugar **cancelado** no cuenta como «en
-  carrera»: a esa persona ya se le avisó. Un fallo al anotar a alguien no corta a las demás ni
-  la reapertura.
+  carrera»: quien sólo tenía fila en un lugar cancelado no entra. Si estaba pendiente, recibió
+  el aviso de la cancelación; si ya había quedado afuera porque ese lugar se cubrió, no recibe
+  ninguno (como hoy: quedar afuera de un lugar cubierto no avisa). Un fallo al anotar a alguien
+  no corta a las demás ni la reapertura.
 - El Inicio muestra una tarjeta por grupo (sin la pastilla «3 lugares») y, después de
   postularse desde el Inicio o el Mapa, los iguales dejan de ofrecerse sin recargar.
 - `GET /applications/mine` se pide con el tope máximo (100), porque un evento gasta una fila por

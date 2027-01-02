@@ -1916,7 +1916,9 @@ class ShiftService(
         postulación pendiente o rechazada en un lugar igual y ninguno del
         grupo es suyo. Sin fila en éste se crea, y la retirada se reactiva;
         donde figura como desasignada no se toca. Un lugar cancelado no cuenta:
-        a quien estaba ahí ya se le avisó.
+        quien sólo tenía fila en un lugar cancelado no entra, haya recibido el
+        aviso de la cancelación (estaba pendiente) o no (ya había quedado
+        afuera cuando ese lugar se cubrió).
 
         El turno ya se guardó reabierto: si falla con una persona se registra y
         se sigue, para no cortar ni a las demás ni la reapertura."""
