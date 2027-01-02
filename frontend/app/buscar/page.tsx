@@ -6,7 +6,7 @@ import { useEsCompu } from "@/lib/use-es-compu";
 import { memo, useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import { api, ApiError } from "@/lib/api";
 import { enviarPostulacion, appliedShiftIds, falloDePostulacion } from "@/lib/applications";
-import { claveDeLugar, unoPorLugar } from "@/lib/lugares-iguales";
+import { claveDeLugar, clavesTomadas, sinElGrupo, unoPorLugar } from "@/lib/lugares-iguales";
 import { getErrorMessage } from "@/lib/errors";
 import { useLiveRefresh } from "@/lib/live-refresh";
 import { useRequireAuth } from "@/lib/use-require-auth";
@@ -256,9 +256,7 @@ export default function BuscarPage() {
         if (mine !== latestLoad.current) return;
         const appliedIds = appliedShiftIds(applied);
         // Quien ya tiene un lugar no ve los otros iguales.
-        const tomados = new Set(
-          applied.flatMap((a) => (a.status === "aceptada" && a.shift?.event_id && a.shift.status !== "cancelado" ? [claveDeLugar(a.shift)] : []))
-        );
+        const tomados = clavesTomadas(applied);
         setShifts(
           feed.filter(
             (s) => !appliedIds.has(s.id) && !ocultos.current.has(claveDeLugar(s)) && !tomados.has(claveDeLugar(s))
@@ -293,7 +291,7 @@ export default function BuscarPage() {
   function ocultar(shift: Shift) {
     const clave = claveDeLugar(shift);
     ocultos.current.add(clave);
-    setShifts((prev) => prev.filter((s) => claveDeLugar(s) !== clave));
+    setShifts((prev) => sinElGrupo(prev, shift));
   }
 
   async function handleDecide(shift: Shift, decision: "like" | "pass") {

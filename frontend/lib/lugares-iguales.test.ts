@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { claveDeLugar, postulacionesAgrupadas, unoPorLugar } from "@/lib/lugares-iguales";
+import { claveDeLugar, postulacionesAgrupadas, sinElGrupo, unoPorLugar } from "@/lib/lugares-iguales";
 import type { Shift, ShiftApplication } from "@/lib/types";
 
 const turno = (id: string, cambios: Partial<Shift> = {}) =>
@@ -36,6 +36,12 @@ describe("lugares iguales", () => {
   it("un turno sin evento nunca se agrupa", () => {
     const sueltos = [turno("1", { event_id: null }), turno("2", { event_id: null })];
     expect(unoPorLugar(sueltos, (s) => s)).toHaveLength(2);
+  });
+
+  it("saca los lugares iguales a uno, quedándose con él si se pide", () => {
+    const lista = [turno("1"), turno("2"), turno("3", { event_id: null })];
+    expect(sinElGrupo(lista, lista[1]).map((s) => s.id)).toEqual(["3"]);
+    expect(sinElGrupo(lista, lista[1], true).map((s) => s.id)).toEqual(["2", "3"]);
   });
 
   it("deja el primero de cada grupo, en orden", () => {

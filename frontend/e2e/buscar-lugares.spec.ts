@@ -156,6 +156,43 @@ for (const theme of ["light", "dark"] as const) {
   });
 }
 
+test("Inicio (celular): una sola tarjeta por grupo", async ({ page }) => {
+  await preparar(page, "light");
+  await page.goto("/feed");
+  await expect(page.getByRole("heading", { name: "Para vos" })).toBeVisible();
+  // Tres grupos: uno va de recomendado y los otros dos en «Cerca tuyo».
+  await expect(page.getByRole("button", { name: /^Descubrir rápido/ })).toContainText("los 3 turnos");
+});
+
+test("Inicio (tablet): después de postularse, los lugares iguales no ofrecen «Postularme»", async ({ page }) => {
+  await page.setViewportSize({ width: 820, height: 1000 });
+  const pedidos = await preparar(page, "light", { turnos: [...MOZOS, SUELTO] });
+  await page.goto("/feed");
+  const tarjetas = page.getByTestId("feed-grid-card");
+  await expect(tarjetas).toHaveCount(2);
+  const mozo = tarjetas.filter({ hasText: "Mozo/a" });
+  await mozo.getByRole("button", { name: "Postularme" }).click();
+  await expect(mozo.getByText("Postulado")).toBeVisible();
+  await expect(tarjetas).toHaveCount(2);
+  await expect(mozo.getByRole("button", { name: "Postularme" })).toHaveCount(0);
+  expect(pedidos).toEqual(["postular m1"]);
+});
+
+test("Mapa: después de postularse a un lugar, salen los iguales", async ({ page }) => {
+  const pedidos = await preparar(page, "light", { turnos: [...MOZOS, SUELTO] });
+  await page.goto("/map");
+  const mozos = page.getByRole("heading", { name: "Mozo/a" });
+  await expect(mozos.first()).toBeVisible();
+  // Se postula desde la ficha del primero.
+  await page.getByRole("button", { name: "Postularme" }).first().click();
+  const ficha = page.getByRole("dialog");
+  await ficha.getByRole("button", { name: "Postularme" }).click();
+  await expect.poll(() => pedidos).toEqual(["postular m1"]);
+  // Sin recargar: salen los tres lugares y queda sólo el turno suelto.
+  await expect(mozos).toHaveCount(0);
+  await expect(page.getByRole("heading", { name: "Runner" }).first()).toBeVisible();
+});
+
 for (const ancho of [390, 1280]) {
   test(`${ancho}px: «Mis turnos» muestra una sola postulación por grupo`, async ({ page }) => {
     await page.setViewportSize({ width: ancho, height: 844 });

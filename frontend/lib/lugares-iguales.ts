@@ -21,6 +21,22 @@ export function claveDeLugar(s: ConLugar): string {
   ].join("|");
 }
 
+/** Claves de los grupos donde la persona ya tiene un lugar: los otros no se le ofrecen. */
+export function clavesTomadas(postulaciones: readonly ShiftApplication[]): Set<string> {
+  return new Set(
+    postulaciones.flatMap((a) =>
+      a.status === "aceptada" && a.shift?.event_id && a.shift.status !== "cancelado" ? [claveDeLugar(a.shift)] : []
+    )
+  );
+}
+
+/** La lista sin los lugares iguales a `turno`. Con `conEse`, `turno` se queda
+ *  (para mostrar su «Postulado»). */
+export function sinElGrupo<T extends ConLugar>(turnos: readonly T[], turno: ConLugar, conEse = false): T[] {
+  const clave = claveDeLugar(turno);
+  return turnos.filter((s) => claveDeLugar(s) !== clave || (conEse && s.id === turno.id));
+}
+
 /** El primero de cada grupo, en el orden en que llegaron. */
 export function unoPorLugar<T>(items: readonly T[], turnoDe: (item: T) => ConLugar): T[] {
   const vistas = new Set<string>();

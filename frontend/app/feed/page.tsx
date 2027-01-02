@@ -4,6 +4,7 @@ import { Suspense, useCallback, useEffect, useMemo, useRef, useState, useSyncExt
 import { useRouter, useSearchParams } from "next/navigation";
 import { api, ApiError } from "@/lib/api";
 import { enviarPostulacion, appliedShiftIds, falloDePostulacion } from "@/lib/applications";
+import { claveDeLugar, clavesTomadas, sinElGrupo, unoPorLugar } from "@/lib/lugares-iguales";
 import { useRequireAuth } from "@/lib/use-require-auth";
 import { TarjetaInvitacion, useMisInvitaciones } from "@/components/worker/Invitaciones";
 import { useTapGuard } from "@/lib/use-tap-guard";
@@ -412,7 +413,10 @@ function WorkerFeedPanel() {
       applicationsRef.current = applied;
       setApplications(applied);
       const appliedIds = appliedShiftIds(applied);
-      const visible = feed.filter((s) => !appliedIds.has(s.id) && !descartados.current.has(s.id));
+      const tomados = clavesTomadas(applied);
+      const visible = feed.filter(
+        (s) => !appliedIds.has(s.id) && !descartados.current.has(claveDeLugar(s)) && !tomados.has(claveDeLugar(s))
+      );
       setShifts(visible);
       // La próxima carga ya trae a los postulados filtrados: la marca de la
       // grilla termina su trabajo (y si se retiró una postulación, el turno
@@ -524,12 +528,12 @@ function WorkerFeedPanel() {
   /** Saca un turno ya decidido del caché del feed, para que al volver a la
    *  pestaña no reaparezca una carta que el trabajador ya despachó (el mazo
    *  visible no se toca: lo maneja SwipeDeck con su propio estado). */
-  function dropFromCache(shiftId: string) {
+  function dropFromCache(shift: Shift) {
     const current = getCached<CachedFeed>(FEED_CACHE_KEY);
     if (!current) return;
     setCached<CachedFeed>(FEED_CACHE_KEY, {
       ...current,
-      shifts: current.shifts.filter((s) => s.id !== shiftId),
+      shifts: sinElGrupo(current.shifts, shift),
     });
   }
 
@@ -538,8 +542,8 @@ function WorkerFeedPanel() {
     // se considera procesado.
     if (decision === "pass" || !token) {
       if (decision === "pass") {
-        descartados.current.add(shift.id);
-        dropFromCache(shift.id);
+        descartados.current.add(claveDeLugar(shift));
+        dropFromCache(shift);
       }
       return true;
     }
@@ -551,7 +555,7 @@ function WorkerFeedPanel() {
       const enviada = await enviarPostulacion({ token, shift, key: keyFor(shift.id), confirmar });
       if (!enviada) return false;
       clearIdempotencyKey(shift.id);
-      dropFromCache(shift.id);
+      dropFromCache(shift);
       if (enviada.ofrecido) setOfrecidosEnGrilla((prev) => new Set(prev).add(shift.id));
       toast(avisoPostulacion({ apply_commits: enviada.ofrecido }, shift.company_name));
       // Primera acción significativa del flujo del trabajador: acá, y no al
@@ -565,7 +569,7 @@ function WorkerFeedPanel() {
         // Ya estaba en la lista del comercio: no es un error real, se trata
         // como descarte (la carta no vuelve).
         clearIdempotencyKey(shift.id);
-        dropFromCache(shift.id);
+        dropFromCache(shift);
         toast(fallo.mensaje);
         return true;
       }
@@ -574,7 +578,7 @@ function WorkerFeedPanel() {
         if (fallo.yaNoSeOfrece) {
           // El turno ya empezó: la carta no vuelve, igual que un descarte.
           clearIdempotencyKey(shift.id);
-          dropFromCache(shift.id);
+          dropFromCache(shift);
           return true;
         }
       }
@@ -598,8 +602,10 @@ function WorkerFeedPanel() {
         if (decision === "like") {
           gridApplies.current += 1;
           setAppliedInGrid((prev) => new Set(prev).add(shift.id));
+          // Los lugares iguales ya quedaron postulados (ADR-0064).
+          setShifts((prev) => sinElGrupo(prev, shift, true));
         }
-        else setShifts((prev) => prev.filter((s) => s.id !== shift.id));
+        else setShifts((prev) => sinElGrupo(prev, shift));
       } finally {
         setDecidingId(null);
       }
@@ -608,7 +614,7 @@ function WorkerFeedPanel() {
 
   async function onDeckApply(shift: Shift): Promise<boolean> {
     const ok = await onDecide(shift, "like");
-    if (ok) decidedInDeck.current.add(shift.id);
+    if (ok) decidedInDeck.current.add(claveDeLugar(shift));
     return ok;
   }
 
@@ -619,7 +625,7 @@ function WorkerFeedPanel() {
 
   const closeDiscover = useCallback(() => {
     const decided = decidedInDeck.current;
-    if (decided.size > 0) setShifts((prev) => prev.filter((s) => !decided.has(s.id)));
+    if (decided.size > 0) setShifts((prev) => prev.filter((s) => !decided.has(claveDeLugar(s))));
     setDeckShifts(null);
   }, []);
 
@@ -657,7 +663,8 @@ function WorkerFeedPanel() {
     if (assistantDate) {
       sortedShifts = sortedShifts.filter((s) => argentinaDateOf(s.start_at) === assistantDate);
     }
-    return sortedShifts;
+    // Los lugares iguales de un evento, una sola tarjeta (ADR-0064).
+    return unoPorLugar(sortedShifts, (s) => s);
   }, [shifts, origin, assistantSearch, assistantDate]);
   // A cuánto está el más cercano de los que se muestran: el título dice «a la
   // vuelta» sólo si es verdad (lib/inicio-estado.ts). Los urgentes van primero
