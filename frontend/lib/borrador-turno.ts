@@ -5,6 +5,7 @@ import {
   guardarSesion,
   leerSesion,
 } from "@/lib/almacen-sesion";
+import type { Cuando } from "@/lib/cuando";
 
 /**
  * Borrador del asistente de publicar (`/shifts/new`) en `sessionStorage`:
@@ -19,6 +20,7 @@ export const CLAVE_KEYS_TURNO = `${PREFIJO_BORRADOR}publicar-turno:keys`;
 
 export type CampoTurno =
   | "position"
+  | "dia"
   | "startAt"
   | "endAt"
   | "payAmount"
@@ -50,6 +52,11 @@ export interface BorradorTurno {
   city: string;
   latitude: number | null;
   longitude: number | null;
+  /** El local del comercio elegido (ADR-0063). Un borrador de antes no lo trae. */
+  locationId?: string | null;
+  /** El día y las horas sueltos: guarda un día tocado que todavía no tiene hora,
+   *  o una hora sin día, que `startAt`/`endAt` no pueden decir. */
+  cuando?: Cuando | null;
   describeText: string;
   tocados: CampoTurno[];
   /** Borrador ya creado en el servidor y lo que tiene guardado. */
@@ -61,11 +68,26 @@ export interface BorradorTurno {
   /** El borrador lo cargó el asistente: lo que supuso y su aviso, para que
    *  una recarga no saltee el chequeo previo ni la doble confirmación. */
   asistente?: ChequeoAsistente | null;
+  /** El formulario quedó igual que recién abierto (nada elegido, o deshecho):
+   *  se guarda, pero no cuenta como «a medio cargar». */
+  sinCambios?: boolean;
 }
 
 export interface ChequeoAsistente {
   supuestos: string[];
   aviso: string | null;
+  conflictos?: ConflictoTurno[];
+  /** El texto lo marcó urgente pensando en este día: en otro no vale, y queda
+   *  lo que había antes. Se olvida si la persona toca «Urgente». */
+  urgenteDe?: { dia: string; antes: boolean } | null;
+}
+
+/** El texto trae otra cosa para un dato que la persona ya había puesto: no se
+ *  pisa, se elige. `notas` son los «supuse» de ese valor. */
+export interface ConflictoTurno {
+  campo: "position" | "dia" | "startAt" | "endAt" | "payAmount";
+  nuevo: string;
+  notas: string[];
 }
 
 const esTexto = (v: unknown): v is string => typeof v === "string";
@@ -147,8 +169,8 @@ export function avisoAlPublicarRetomado(status: ShiftStatus): string {
  */
 export function hayBorradorTurno(owner: string | null): boolean {
   const b = leerSesion<Partial<BorradorTurno>>(CLAVE_BORRADOR_TURNO);
-  if (!b || typeof b !== "object" || (b.owner ?? null) !== owner) return false;
-  return Boolean(b.position || b.startAt || b.payAmount || b.describeText);
+  if (!b || typeof b !== "object" || (b.owner ?? null) !== owner || b.sinCambios === true) return false;
+  return Boolean(b.position || b.startAt || b.cuando?.dia || b.payAmount || b.describeText);
 }
 
 /** Lee el borrador; `null` si no hay, está corrupto o es de otra cuenta. */
@@ -206,6 +228,11 @@ export function leerBorradorTurno(
     city: b.city,
     latitude: b.latitude ?? null,
     longitude: b.longitude ?? null,
+    locationId: esTexto(b.locationId) ? b.locationId : null,
+    cuando:
+      b.cuando && esTexto(b.cuando.dia) && esTexto(b.cuando.entra) && esTexto(b.cuando.sale)
+        ? { dia: b.cuando.dia, entra: b.cuando.entra, sale: b.cuando.sale }
+        : null,
     describeText: esTexto(b.describeText) ? b.describeText : "",
     tocados: Array.isArray(b.tocados) ? (b.tocados.filter(esTexto) as CampoTurno[]) : [],
     servidor: vencido ? null : servidor,
@@ -219,6 +246,15 @@ export function leerBorradorTurno(
               ? b.asistente.supuestos.filter(esTexto)
               : [],
             aviso: esTexto(b.asistente.aviso) ? b.asistente.aviso : null,
+            urgenteDe:
+              b.asistente.urgenteDe && esTexto(b.asistente.urgenteDe.dia) && esBool(b.asistente.urgenteDe.antes)
+                ? b.asistente.urgenteDe
+                : null,
+            conflictos: Array.isArray(b.asistente.conflictos)
+              ? b.asistente.conflictos.filter(
+                  (c) => c && esTexto(c.campo) && esTexto(c.nuevo) && Array.isArray(c.notas)
+                )
+              : [],
           }
         : null,
   };

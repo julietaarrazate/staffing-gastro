@@ -21,7 +21,7 @@ import { SubpaginaSuave } from "@/components/profile/ProfileParts";
 const VOLVER_AL_PANEL = { href: "/shifts", label: "Volver al panel" };
 const CAMPO = "campo min-h-[48px] rounded-[var(--radius-input)] px-4 text-body text-ink";
 /** El último paso del asistente de publicar: revisar y «Publicar turno». */
-const PASO_REVISAR = 3;
+const PASO_REVISAR = 1;
 /** Al escribir «90.000», «9» y «90» son menos que $70.000: se espera a que termine. */
 const PAUSA_AL_ESCRIBIR_MS = 700;
 
@@ -232,6 +232,7 @@ export default function EditarTurnoPage() {
         city: shift.city ?? "",
         latitude: shift.latitude,
         longitude: shift.longitude,
+        locationId: shift.location_id ?? null,
         describeText: "",
         tocados: [],
         servidor: null,

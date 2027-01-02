@@ -1,5 +1,6 @@
 import { test, expect, type Locator, type Page } from "@playwright/test";
 import { blockExternalHosts, injectSession, mockEmptyNotifications, skipSplash, isoEnDias } from "./mocks";
+import { mockLocales } from "./turno-pasos";
 
 /**
  * El aviso flotante (toast) no tapa los botones de acción (prueba de punta a
@@ -107,7 +108,9 @@ for (const vp of VIEWPORTS) {
         }),
       );
 
+      await mockLocales(page);
       await page.goto("/shifts/new");
+      await page.locator("#turno-palabras button").click();
       await page
         .getByPlaceholder(
           "Ej: necesito un mozo el sábado a la noche, se paga 45000",
@@ -118,7 +121,7 @@ for (const vp of VIEWPORTS) {
       // El aviso está en pantalla, y el botón de publicar también.
       const aviso = page
         .getByRole("status")
-        .getByText("Completamos todo — revisá la zona y publicá");
+        .getByText("Completamos todo — revisalo y publicá");
       await expect(aviso).toBeVisible();
       const publicar = page.getByRole("button", { name: "Publicar turno" });
       await expect(publicar).toBeVisible();
@@ -164,7 +167,7 @@ for (const vp of VIEWPORTS) {
         avisoCaja!.y + avisoCaja!.height / 2,
       );
       await expect(aviso).toBeHidden({ timeout: 1500 });
-      await expect(page).toHaveURL(/\/shifts\/new(\?paso=3)?$/);
+      await expect(page).toHaveURL(/\/shifts\/new(\?paso=1)?$/);
       await expect(publicar).toBeVisible();
       expect(publicados).toBe(0);
 
@@ -264,7 +267,9 @@ async function avisoSobreCerrar(page: Page) {
     }),
   );
 
+  await mockLocales(page);
   await page.goto("/shifts/new");
+  await page.locator("#turno-palabras button").click();
   const pedido = page.getByPlaceholder(
     "Ej: necesito un mozo el sábado a la noche, se paga 45000",
   );
@@ -308,7 +313,9 @@ async function sigueEnElAsistente(
   pedido: Locator,
 ) {
   await expect(aviso).toBeHidden({ timeout: 1500 });
-  await expect(page).toHaveURL(/\/shifts\/new(\?paso=3)?$/);
+  await expect(page).toHaveURL(/\/shifts\/new(\?paso=1)?$/);
+  // Lo escrito sigue en su hoja.
+  await page.locator("#turno-palabras button").click();
   await expect(pedido).toHaveValue(ESCRITO);
 }
 

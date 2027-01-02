@@ -97,7 +97,7 @@ que es como aparece en la documentación y en los glosarios de diseño.
 | Nombre | Qué es | Dónde está o cuándo va |
 |---|---|---|
 | Hoja que sube (*bottom sheet*) | Panel que aparece desde abajo, con su X, y que también se cierra tirándolo | `frontend/components/ui/Sheet.tsx`. Para una tarea corta sin salir de la pantalla |
-| Pasos (*wizard*) | Una pregunta por pantalla | Publicar turno (`app/shifts/new`) y la bienvenida |
+| Pasos (*wizard*) | Una pregunta por pantalla | La bienvenida |
 | Fila que se abre (*disclosure*) | Un renglón o una tarjeta que se toca y despliega lo suyo debajo, sin salir de la lista | `frontend/components/ui/FilaQueSeAbre.tsx`. Panel del comercio: el evento, sus puestos y «Cancelados» |
 | Partes que se abren | Una lista con lo ya cargado; cada renglón abre sólo lo suyo | Para editar algo que ya existe |
 | Pliegue de la hoja (*page curl*) | La hoja se despega desde una esquina y deja ver el dorso | Almanaque de «Servicios» |
@@ -186,7 +186,7 @@ Muestran el criterio aplicado; no son moldes para copiar.
 
 - **Vencimientos:** era una lista con fechas y hoy es un almanaque que se
   hojea, con las flechas o con el dedo.
-- **Publicar un turno:** un asistente de a un paso.
+- **Publicar un turno:** dos pantallas, y cada dato se elige en su hoja.
 - **La bienvenida:** una pregunta por pantalla.
 - **Descubrir rápido:** se desliza para recorrer; postularse es un botón.
 - **Uso y cupo de «Servicios»:** era una lista larga y en el teléfono son

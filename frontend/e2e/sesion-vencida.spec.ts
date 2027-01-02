@@ -1,7 +1,8 @@
 import { test, expect, type Page } from "@playwright/test";
 import { deContrato, opcionesDeContrato } from "./contrato";
-import { blockExternalHosts, enDias, injectSession, mockEmptyNotifications, skipSplash, elegirPuesto } from "./mocks";
+import { blockExternalHosts, enDias, injectSession, mockEmptyNotifications, skipSplash } from "./mocks";
 import { alUltimoPaso, armar, elegirBarrio, renglones } from "./evento-pasos";
+import { hastaPublicarTurno, mockLocales } from "./turno-pasos";
 
 /**
  * G7 de la salida a beta (U112, U096, U114): la app siempre sabe si hay
@@ -266,23 +267,54 @@ for (const [quien, otra] of [["la misma cuenta lo encuentra", false], ["otra cue
 
   test(`sesión vencida publicando un turno: ${quien}`, async ({ page }) => {
     await venceAlPublicar(page, cuenta);
+    await mockLocales(page);
     await page.goto("/shifts/new");
-    await elegirPuesto(page);
-    await page.locator('input[type="datetime-local"]').nth(0).fill(enDias(3, "20:00"));
-    await page.locator('input[type="datetime-local"]').nth(1).fill(enDias(3, "23:30"));
-    await page.getByRole("button", { name: "Continuar" }).click();
-    await page.getByPlaceholder("48.000").fill("48000");
-    await page.getByRole("button", { name: "Continuar" }).click();
-    await page.getByLabel("Barrio").selectOption("Palermo");
+    await hastaPublicarTurno(page, { inicio: enDias(3, "20:00"), fin: enDias(3, "23:30"), pago: "48000" });
     await page.getByRole("button", { name: "Publicar turno" }).click();
     await volverAEntrar(page);
-    await page.goto("/shifts/new?paso=3");
+    // Lo del turno que quedó cargado (pago, día, horario y «Publicar turno»),
+    // sólo dentro de la pantalla de publicar: si la app está yendo al inicio, la
+    // portada tiene sus propios importes de ejemplo.
+    const delBorrador = page
+      .getByTestId("tu-turno")
+      .getByText("$48.000")
+      .or(page.locator("#turno-pago").getByText("$48.000"))
+      .or(page.locator("#turno-dia button[aria-expanded]"))
+      .or(page.locator("#turno-horario").getByText("23:30"))
+      .or(page.locator("[data-pie]").getByRole("button", { name: "Publicar turno" }));
     if (otra) {
-      await expect(page.getByRole("button", { name: "Mozo/a" })).toBeVisible();
-      await expect(page.getByRole("button", { name: "Publicar turno" })).toHaveCount(0);
+      // Como en el evento: la app se vuelve a cargar al entrar otra cuenta.
+      // Se reintenta hasta que la pantalla quede quieta; lo que no debe verse
+      // se mira en cada intento y verlo una vez alcanza para fallar.
+      let visto = 0;
+      await expect(async () => {
+        await page.goto("/shifts/new?paso=1");
+        await page.evaluate(() => {
+          (window as unknown as { marca?: boolean }).marca = true;
+        });
+        await delBorrador
+          .first()
+          .waitFor({ state: "visible", timeout: 1000 })
+          .then(
+            () => {
+              visto += 1;
+            },
+            () => {},
+          );
+        if (visto > 0) return;
+        await expect(page.locator("#turno-puesto")).toContainText("Elegí el puesto", { timeout: 2000 });
+        // El `?paso=` se va recién cuando ya buscó el borrador de esta cuenta.
+        await expect(page).toHaveURL(/\/shifts\/new$/, { timeout: 2000 });
+        if (await delBorrador.count()) visto += 1;
+        expect(await page.evaluate(() => (window as unknown as { marca?: boolean }).marca)).toBe(true);
+      }).toPass();
+      expect(visto, "otra cuenta vio el borrador del turno").toBe(0);
     } else {
+      await page.goto("/shifts/new?paso=1");
       await expect(page.getByRole("button", { name: "Publicar turno" })).toBeVisible();
       await expect(page.locator("main, body").getByText("$48.000").first()).toBeAttached();
+      // Lo que a la otra cuenta no se le puede mostrar, acá sí está.
+      await expect(delBorrador.first()).toBeVisible();
     }
   });
 }

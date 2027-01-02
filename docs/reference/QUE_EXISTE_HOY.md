@@ -336,7 +336,7 @@ listados más abajo.
   minutos (`components/employer/EnRouteMap.tsx`, 2026-12-28).
 - **Dirección del local: pública** (Julieta, 2026-11-27: la dirección de un
   local ya es pública y ayuda a postularse y a Google). Un turno publicado
-  **en el local** guarda `address` (`/shifts/new` la manda, `frontend/app/shifts/new/page.tsx`)
+  **en el local** guarda `address` (`/shifts/new` manda el local elegido y su dirección, `frontend/app/shifts/new/page.tsx`)
   y **cualquiera** la ve: toda sesión (trabajador, otro comercio, invitado) en
   el detalle, el feed, «Mis turnos» y el resto de las respuestas con
   `ShiftResponse`, y también **sin sesión**: `ShiftPublicResponse`

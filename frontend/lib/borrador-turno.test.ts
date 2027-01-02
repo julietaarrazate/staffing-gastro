@@ -272,4 +272,11 @@ describe("hayBorradorTurno: si quedó un turno a medio cargar", () => {
     expect(window.sessionStorage.getItem(CLAVE_BORRADOR_TURNO)).not.toBeNull();
     expect(window.sessionStorage.getItem(CLAVE_KEYS_TURNO)).toBe("{}");
   });
+
+  it("lo guardado igual que recién abierto no cuenta", () => {
+    guardarBorradorTurno({ ...base, sinCambios: true });
+    expect(hayBorradorTurno("u1")).toBe(false);
+    guardarBorradorTurno({ ...base, sinCambios: false });
+    expect(hayBorradorTurno("u1")).toBe(true);
+  });
 });

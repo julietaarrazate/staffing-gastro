@@ -17,6 +17,13 @@ export interface RenglonChequeo {
   onEditar?: () => void;
   /** Otra cosa del mismo dato que se corrige en otro lado. */
   otraEdicion?: { texto: string; etiqueta: string; onEditar: () => void };
+  /** El texto trae otro valor para algo que la persona ya había puesto: dos
+   *  botones y nada se publica hasta que elija. */
+  resolver?: {
+    dejar: { texto: string; onElegir: () => void };
+    cambiar: { texto: string; onElegir: () => void };
+    notas: string[];
+  };
 }
 
 /**
@@ -63,6 +70,7 @@ export default function PreChequeoAsistente({
   className?: string;
 }) {
   const faltan = faltanDe(renglones);
+  const aResolver = renglones.some((r) => r.resolver);
   return (
     <section
       data-testid="pre-chequeo"
@@ -97,8 +105,25 @@ export default function PreChequeoAsistente({
                   {r.otraEdicion.texto}
                 </button>
               )}
+              {r.resolver && (
+                <div role="group" aria-label={`${r.etiqueta}: a resolver`} data-a-resolver={r.clave} className="mt-1">
+                  <p className="text-xs font-bold text-warning-text">A resolver: tu texto dice otra cosa</p>
+                  {r.resolver.notas.map((n) => (
+                    <p key={n} className="text-xs font-medium text-ink-soft">
+                      {n}
+                    </p>
+                  ))}
+                  <div className="mt-1.5 flex flex-wrap gap-2 pb-1">
+                    {[r.resolver.dejar, r.resolver.cambiar].map((opcion) => (
+                      <Button key={opcion.texto} variant="surface" size="sm" className="min-h-11" onClick={opcion.onElegir}>
+                        {opcion.texto}
+                      </Button>
+                    ))}
+                  </div>
+                </div>
+              )}
             </dd>
-            {r.onEditar && (
+            {r.onEditar && !r.resolver && (
               <button
                 type="button"
                 onClick={r.onEditar}
@@ -143,12 +168,14 @@ export default function PreChequeoAsistente({
       <div className="mt-3 flex flex-col">
         <Toggle
           label="Está todo bien"
-          checked={confirmado && faltan.length === 0}
-          disabled={faltan.length > 0}
+          checked={confirmado && faltan.length === 0 && !aResolver}
+          disabled={faltan.length > 0 || aResolver}
           onChange={onConfirmar}
         />
         <p className="mt-1.5 text-xs text-ink-soft">
-          {faltan.length > 0
+          {aResolver
+            ? "Elegí qué queda en lo marcado «A resolver»."
+            : faltan.length > 0
             ? "Completá lo que falta para poder confirmar."
             : "Revisá cada dato y marcalo para poder publicar."}
         </p>

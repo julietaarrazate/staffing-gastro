@@ -1,5 +1,6 @@
 import { test, expect } from "@playwright/test";
 import { blockExternalHosts, injectSession, mockEmptyNotifications, enDias, isoEnDias } from "./mocks";
+import { LOCAL, mockLocales, ponerHorario, ponerPago } from "./turno-pasos";
 
 /**
  * Turno por texto libre (P2, auditoría de producto 2026-08-10): el comercio
@@ -76,10 +77,9 @@ test("describir el turno con texto precarga el wizard, sin publicar nada solo", 
     })
   );
 
+  await mockLocales(page, { locales: [{ ...LOCAL, address: "Calle Falsa 123, Palermo", latitude: -34.5889, longitude: -58.4306 }] });
   await page.goto("/shifts/new");
-
-  const continuar = page.getByRole("button", { name: "Seguir", exact: true });
-  await expect(continuar).toBeDisabled();
+  await abrirPalabras(page);
 
   await page
     .getByPlaceholder("Ej: necesito un mozo el sábado a la noche, se paga 45000")
@@ -95,18 +95,13 @@ test("describir el turno con texto precarga el wizard, sin publicar nada solo", 
   await expect.poll(() => parseRequestBody).not.toBeNull();
   expect((parseRequestBody as unknown as { text: string }).text).toContain("mozo");
 
-  // El draft vino completo (puesto, horario y pago) — el wizard salta
-  // directo al último paso (revisar zona + resumen + publicar) en vez de
-  // dejar al comercio tocando "Continuar" sobre pasos ya resueltos
-  // (reporte real de Julieta: "no tiene sentido, en el paso uno ya se
-  // bloquea"). El resumen de ese paso confirma puesto y pago precargados;
-  // el horario no se muestra ahí (sólo en el paso "Cuándo", que en este
-  // caso se salteó) — se verifica al publicar, más abajo.
-  await expect(page.getByRole("heading", { name: "¿Dónde es?" })).toBeVisible();
-  // `.first()`: la dirección está en la tarjeta del local y en la del pedido.
-  await expect(page.getByText("Calle Falsa 123, Palermo").first()).toBeVisible();
-  await expect(page.getByText("Mozo/a").first()).toBeVisible();
-  await expect(page.getByText("$45.000", { exact: false }).first()).toBeVisible();
+  // El draft vino completo (puesto, horario y pago): salta directo a
+  // «Publicar» (reporte real de Julieta: "no tiene sentido, en el paso uno ya
+  // se bloquea"). Ahí el chequeo previo confirma lo precargado.
+  await expect(page.getByRole("heading", { name: "¿Publicamos?" })).toBeAttached();
+  await expect(page.getByTestId("pre-chequeo")).toContainText("Calle Falsa 123, Palermo");
+  await expect(page.getByTestId("pre-chequeo")).toContainText("Mozo/a");
+  await expect(page.getByTestId("pre-chequeo")).toContainText("$45.000");
 
   let publishedBody: Record<string, unknown> | null = null;
   await page.route("**/api/v1/shifts", (route) => {
@@ -189,7 +184,9 @@ test("el botón de dictado por voz aparece junto al textarea de descripción", a
     })
   );
 
+  await mockLocales(page, { locales: [{ ...LOCAL, address: "Calle Falsa 123, Palermo", latitude: -34.5889, longitude: -58.4306 }] });
   await page.goto("/shifts/new");
+  await abrirPalabras(page);
 
   const micButton = page.getByRole("button", { name: "Dictar por voz" });
   await expect(micButton).toBeVisible();
@@ -242,8 +239,11 @@ async function abrirNuevoTurno(page: import("@playwright/test").Page) {
   await page.route("**/api/v1/auth/me", (route) =>
     route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify(COMERCIO) })
   );
+  await mockLocales(page, { locales: [{ ...LOCAL, address: "Calle Falsa 123, Palermo", latitude: -34.5889, longitude: -58.4306 }] });
   await page.goto("/shifts/new");
+  await abrirPalabras(page);
 }
+const abrirPalabras = (page: import("@playwright/test").Page) => page.locator("#turno-palabras button").click();
 const decir = (page: import("@playwright/test").Page, tramos: { t: string; final: boolean }[]) =>
   page.evaluate((tramos) => {
     const r = (window as unknown as { __dictado: { onresult: (e: unknown) => void } }).__dictado;
@@ -341,13 +341,15 @@ test("«Me falta saber…» se ve en el paso al que salta el asistente", async (
       }),
     })
   );
+  await mockLocales(page, { locales: [{ ...LOCAL, address: "Calle Falsa 123, Palermo", latitude: -34.5889, longitude: -58.4306 }] });
   await page.goto("/shifts/new");
+  await abrirPalabras(page);
   await page.getByPlaceholder("Ej: necesito un mozo el sábado a la noche, se paga 45000").fill("necesito un mozo");
   await page.getByRole("button", { name: "Completarlo por mí" }).click();
-  await expect(page.getByRole("heading", { name: "¿Cuándo?" })).toBeVisible();
+  await expect(page.getByRole("dialog")).toHaveCount(0);
   await expect(page.getByText("Me falta saber el horario, cuánto se paga.")).toBeVisible();
-  // Al completar a mano el horario, el aviso de este paso se apaga.
-  await page.locator('input[type="datetime-local"]').first().fill(enDias(30, "20:00"));
-  await page.locator('input[type="datetime-local"]').nth(1).fill(enDias(31, "02:00"));
+  // Al completar a mano lo que faltaba, el aviso se apaga.
+  await ponerHorario(page, enDias(30, "20:00"), enDias(31, "02:00"));
+  await ponerPago(page, "45000");
   await expect(page.getByText("Me falta saber el horario, cuánto se paga.")).toHaveCount(0);
 });
