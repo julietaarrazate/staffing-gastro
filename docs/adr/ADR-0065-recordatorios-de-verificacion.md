@@ -14,8 +14,9 @@ recibe el pedido de verificar su identidad al postularse.
 
 ## Decisión
 
-4. **Comercio sin constancia: dos recordatorios automáticos**, a los 3 y a los 7 días, con un
-   local en revisión y sin constancia enviada (o rechazada o vencida). Cada uno es un aviso en
+4. **Comercio sin constancia: dos recordatorios automáticos**, a los 3 y a los 7 días, al
+   comercio con el perfil creado y sin negocio verificado ni constancia en revisión (nunca la
+   mandó, se la rechazaron o venció). Cada uno es un aviso en
    la app y un mail; entre uno y otro pasan al menos 4 días. Salen en la pasada diaria de las
    9:00, después de las confirmaciones de cuenta.
    Si administración rechazó la constancia hace menos de 3 días no sale ninguno: el aviso

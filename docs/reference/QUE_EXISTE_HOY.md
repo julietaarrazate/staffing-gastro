@@ -519,8 +519,11 @@ listados más abajo.
   puede): en la cola van aparte, en «Esperan la constancia», y «Tus locales» le
   dice al comercio qué falta.
 - **Recordatorios de verificación** ([ADR-0065](../adr/ADR-0065-recordatorios-de-verificacion.md)):
-  el comercio con un local en revisión y sin constancia recibe aviso y mail a
-  los 3 y a los 7 días, dentro del tope diario. A quien trabaja sin identidad
+  el comercio con el perfil creado y sin negocio verificado ni constancia en
+  revisión recibe un aviso a los 3 y a los 7 días (no en los 3 días que siguen a
+  un rechazo) y, cuando se prendan los mails
+  (`VERIFICATION_REMINDER_EMAILS_ENABLED`, apagado), un mail dentro del tope
+  diario. Las cuentas de invitado y de prueba quedan afuera. A quien trabaja sin identidad
   verificada se le recuerda sólo a mano («Recordarle» en su ficha, como mucho
   una vez cada 3 días).
 - **Documentos de identidad privados y borrados al decidir** (ADR-0021): DNI,

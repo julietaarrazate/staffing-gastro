@@ -351,7 +351,7 @@ def render_business_verification_reminder_email_html(full_name: str, link: str) 
     plazos de revisión."""
     body = f"""
     <p style="margin:0 0 4px;font-family:{_LETRA};font-size:15px;line-height:1.6;color:{_TINTA};">Hola {escape(full_name)},</p>
-    <p style="margin:0 0 4px;font-family:{_LETRA};font-size:15px;line-height:1.6;color:{_TINTA};">Con la constancia de inscripción de AFIP tu negocio queda verificado, tus turnos salen con el sello y tu local puede validarse.</p>
+    <p style="margin:0 0 4px;font-family:{_LETRA};font-size:15px;line-height:1.6;color:{_TINTA};">Con la constancia de inscripción de AFIP tu negocio queda verificado, tus turnos salen con el sello y tus locales se pueden validar.</p>
     {_cta_button("Subir mi constancia", link)}
     """
     return _shell(

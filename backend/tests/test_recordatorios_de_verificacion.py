@@ -474,3 +474,16 @@ async def test_tras_un_rechazo_de_la_constancia_hay_tres_dias_de_silencio(
     for dias in (7, 12, 30):
         await _pasada(session_factory, mails, dias)
     assert len(await _avisos(session_factory, email)) == 2
+
+
+async def test_el_texto_no_promete_un_local_a_quien_no_tiene_ninguno(
+    client, session_factory, mails
+):
+    email = "sinlocal@cons.example.org"
+    await _comercio(client, session_factory, email)
+    await _pasada(session_factory, mails)
+    [aviso] = await _avisos(session_factory, email)
+    html = [m.html for m in mails.sent if m.subject == ASUNTO][0]
+    for texto in (aviso.message, html):
+        assert "tus locales se pueden validar" in texto
+        assert "tu local puede validarse" not in texto

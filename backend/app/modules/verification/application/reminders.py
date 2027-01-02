@@ -132,7 +132,7 @@ class BusinessReminders:
                     user.id,
                     "Subí tu constancia",
                     "Con la constancia de inscripción de AFIP tu negocio queda verificado, "
-                    "tus turnos salen con el sello y tu local puede validarse.",
+                    "tus turnos salen con el sello y tus locales se pueden validar.",
                     BUSINESS_UPLOAD_PATH,
                 )
             except Exception:
