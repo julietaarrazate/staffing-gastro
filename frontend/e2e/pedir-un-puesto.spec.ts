@@ -1,7 +1,7 @@
 import { test, expect, type Page } from "@playwright/test";
 import { deContrato } from "./contrato";
 import { blockExternalHosts, injectSession, mockEmptyNotifications, mockWsTicket, skipSplash, enDias, isoEnDias, elegirPuesto } from "./mocks";
-import { armarTurno, elegirDia, hastaPublicarTurno, hoja, LOCAL, mockLocales, ponerPago, seguir, type LocalMock } from "./turno-pasos";
+import { armarTurno, elegirDia, hastaPublicarTurno, hoja, LOCAL, mockLocales, ponerHoras, ponerPago, seguir, type LocalMock } from "./turno-pasos";
 
 /**
  * «Publicar turno» en dos pantallas (dibujo 15), con el local elegido de la
@@ -556,4 +556,18 @@ test("«Cambiar a» no vuelve a prender lo urgente si la persona lo apagó", asy
   await expect(urgente).not.toBeChecked();
   await page.getByRole("button", { name: /^Cambiar a / }).click();
   await expect(urgente).not.toBeChecked();
+});
+
+test("un día puesto sin hora se dice en el chequeo, en el renglón del día", async ({ page }) => {
+  await preparar(page);
+  const dia = enDias(12).slice(0, 10);
+  await page.route("**/api/v1/shifts/parse-text", (r) => r.fulfill(json(sinHora({ dia_nombrado: dia }))));
+  await page.goto("/shifts/new");
+  await contarlo(page, "el mozo del viernes faltó, necesito uno");
+  await expect(page.getByRole("dialog")).toHaveCount(0);
+  await ponerHoras(page, "20:00", "02:00");
+  await seguir(page);
+  const renglonDia = page.getByTestId("pre-chequeo").locator("dl > div").filter({ hasText: "Día" }).first();
+  await expect(renglonDia).toContainText(new RegExp(`Entendí que es el \\S+ ${Number(dia.slice(8))}`));
+  await expect(renglonDia.getByRole("button", { name: "Editar día" })).toBeVisible();
 });

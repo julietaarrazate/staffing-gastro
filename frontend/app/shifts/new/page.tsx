@@ -132,6 +132,17 @@ function shiftDateBy(iso: string, days: number): string {
 const partesDelTurno = (turno: Pick<Shift, "start_at" | "end_at">) =>
   partesDe(argentinaISOToLocalInput(turno.start_at), argentinaISOToLocalInput(turno.end_at));
 
+const NOTA_DEL_DIA = "Entendí que es el ";
+
+/** Un valor del chequeo, como se lee: «martes 5», «$45.000». */
+function enPalabras(campo: ConflictoTurno["campo"], valor: string) {
+  if (campo === "position") return SKILL_LABELS[valor as WorkerSkill] ?? valor;
+  if (campo === "payAmount") return formatArs(Number(valor));
+  if (campo !== "dia") return valor;
+  const largo = formatShiftDayLong(localInputToArgentinaISO(`${valor}T12:00`));
+  return `${largo.split(/[ ,]/)[0]} ${Number(valor.slice(8))}`;
+}
+
 export default function NewShiftPage() {
   // Cambiar la `key` arranca el asistente de cero: así se suelta un borrador
   // retomado que ya no es un borrador (ver `comprobarRetomado`).
@@ -646,6 +657,11 @@ function NewShiftWizard({ empezarDeNuevo }: { empezarDeNuevo: () => void }) {
     const heredados = trajo
       .filter(([campo, , vino]) => !vino && deLaUltima.current.has(campo))
       .map(([, que]) => `${que}: como la última vez.`);
+    // Sin hora, el día sale de una palabra suelta del texto: se dice cuál se
+    // entendió, para corregirlo si hablaba de otra cosa.
+    if (libre("dia") && !de.dia && diaDicho) {
+      heredados.push(`${NOTA_DEL_DIA}${enPalabras("dia", diaDicho)}`);
+    }
     trajo.forEach(([campo, , vino]) => vino && deLaUltima.current.delete(campo));
     setChequeo((antes) => {
       // Un conflicto de antes sigue si este texto no vuelve a hablar del dato.
@@ -996,7 +1012,7 @@ function NewShiftWizard({ empezarDeNuevo }: { empezarDeNuevo: () => void }) {
       clave: "dia",
       etiqueta: "Día",
       valor: cuando.dia ? mayuscula(formatShiftDayLong(localInputToArgentinaISO(`${cuando.dia}T12:00`))) : null,
-      detalle: horario.errorInicio,
+      detalle: horario.errorInicio ?? chequeo?.supuestos.find((s) => s.startsWith(NOTA_DEL_DIA)),
       falta: faltaInicio,
       onEditar: () => editarDesdeChequeo(null),
     },
@@ -1038,13 +1054,6 @@ function NewShiftWizard({ empezarDeNuevo }: { empezarDeNuevo: () => void }) {
   // A resolver: el renglón muestra lo que hay puesto y un toque para cada valor.
   const conflictos = chequeo?.conflictos ?? [];
   const hayConflicto = conflictos.length > 0;
-  const enPalabras = (campo: ConflictoTurno["campo"], valor: string) => {
-    if (campo === "position") return SKILL_LABELS[valor as WorkerSkill] ?? valor;
-    if (campo === "payAmount") return formatArs(Number(valor));
-    if (campo !== "dia") return valor;
-    const largo = formatShiftDayLong(localInputToArgentinaISO(`${valor}T12:00`));
-    return `${largo.split(/[ ,]/)[0]} ${Number(valor.slice(8))}`;
-  };
   const quedarse = (campo: ConflictoTurno["campo"]) =>
     setChequeo((c) => c && { ...c, conflictos: (c.conflictos ?? []).filter((x) => x.campo !== campo) });
   const cambiarPor = ({ campo, nuevo }: ConflictoTurno) => {
@@ -1739,7 +1748,9 @@ function NewShiftWizard({ empezarDeNuevo }: { empezarDeNuevo: () => void }) {
                         renglones={renglonesChequeo}
                         // La nota de lo urgente no se muestra para un día que no es ése.
                         supuestos={chequeo.supuestos.filter(
-                          (s) => !(urgenteDeOtroDia && camposDelSupuesto(s).includes("urgent"))
+                          (s) =>
+                            !s.startsWith(NOTA_DEL_DIA) &&
+                            !(urgenteDeOtroDia && camposDelSupuesto(s).includes("urgent"))
                         )}
                         confirmado={confirmado}
                         onConfirmar={setConfirmado}
