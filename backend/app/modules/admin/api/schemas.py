@@ -238,6 +238,7 @@ class AdminUserDetailResponse(BaseModel):
     # desde cuándo se puede volver a tocar.
     identity_reminded_at: datetime | None = None
     identity_remind_after: datetime | None = None
+    shared_account: bool = False
 
 
 class ImpersonateResponse(BaseModel):

@@ -160,7 +160,10 @@ class IdentityReminder:
         claims: ClaimRepository,
         notifications: NotificationRepository,
         email_sender: EmailSender,
+        *,
+        shared_emails: frozenset[str],
     ) -> None:
+        self._shared_emails = shared_emails
         self._users = users
         self._claims = claims
         self._notifications = notifications
@@ -174,6 +177,8 @@ class IdentityReminder:
             raise ReminderNotForRoleError(
                 "La verificación de identidad sólo aplica a trabajadores"
             )
+        if user.email in self._shared_emails:
+            raise ReminderNotNeededError("Es una cuenta compartida: no es de nadie")
         if not user.is_active:
             raise ReminderNotNeededError("La cuenta está suspendida: no puede entrar a la app")
         claims = await self._claims.list_for_user(user_id)

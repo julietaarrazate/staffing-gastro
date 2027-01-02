@@ -10,6 +10,7 @@ from datetime import datetime
 
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
+from app.modules.identity.application.services import SHARED_ACCOUNT_EMAILS
 from app.modules.identity.infrastructure.confirmation_followup_job import (
     run_confirmation_follow_ups,
 )
@@ -30,7 +31,7 @@ async def remind_businesses(
     session: AsyncSession, email_sender: EmailSender, now: datetime, limit: int
 ) -> None:
     reminders = BusinessReminders(
-        SqlAlchemyBusinessReminderQueue(session),
+        SqlAlchemyBusinessReminderQueue(session, excluded_emails=SHARED_ACCOUNT_EMAILS),
         SqlAlchemyUserRepository(session),
         SqlAlchemyNotificationRepository(session),
         email_sender,

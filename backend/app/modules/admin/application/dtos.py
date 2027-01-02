@@ -294,6 +294,8 @@ class AdminUserDetail:
     # última vez que verifique su identidad, y desde cuándo se puede de nuevo.
     identity_reminded_at: datetime | None = None
     identity_remind_after: datetime | None = None
+    # Invitado o de prueba del panel: no es de nadie, no se le recuerda nada.
+    shared_account: bool = False
 
 
 @dataclass

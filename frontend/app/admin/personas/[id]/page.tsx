@@ -265,10 +265,11 @@ export default function AdminPersonPage() {
     </div>
   );
   // «Recordarle» que verifique su identidad: sólo a quien trabaja, con la
-  // cuenta activa y sin identidad verificada ni un documento esperando.
+  // cuenta activa (y propia) y sin identidad verificada ni un documento esperando.
   const seLePuedeRecordar =
     u.role === "worker" &&
     u.status === "active" &&
+    !detail.shared_account &&
     !!detail.identity_status &&
     detail.identity_status !== "verificada" &&
     detail.identity_status !== "pendiente";

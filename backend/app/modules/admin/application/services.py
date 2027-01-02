@@ -65,6 +65,7 @@ from app.modules.admin.application.periods import day_bounds, period_bounds, wee
 from app.modules.application.domain.repositories import ShiftApplicationRepository
 from app.modules.company.domain.repositories import CompanyProfileRepository
 from app.modules.identity.application.services import (
+    SHARED_ACCOUNT_EMAILS,
     GUEST_ACCOUNT_EMAILS,
     IMPERSONATED_BY_CLAIM,
     IMPERSONATOR_GENERATION_CLAIM,
@@ -604,6 +605,7 @@ class AdminService:
 
         return AdminUserDetail(
             identity_status=identity_status,
+            shared_account=user.email in SHARED_ACCOUNT_EMAILS,
             identity_reminded_at=reminded_at,
             identity_remind_after=(
                 reminded_at + MANUAL_REMINDER_COOLDOWN if reminded_at else None

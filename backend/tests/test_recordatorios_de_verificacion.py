@@ -14,6 +14,7 @@ from app.core.config import settings
 from app.core.tz import ARG_TZ
 from app.main import app
 from app.modules.company.infrastructure.models import CompanyProfileModel
+from app.modules.identity.application.services import SHARED_ACCOUNT_EMAILS
 from app.modules.identity.infrastructure import confirmation_followup_job as followup_job
 from app.modules.identity.infrastructure.models import UserModel
 from app.modules.notification.api.dependencies import get_email_sender
@@ -52,9 +53,9 @@ def _sin_pasada_hecha():
     followup_job.reset_done_day()
 
 
-async def _cambiar(session_factory, email: str, **valores) -> None:
+async def _cambiar(session_factory, de: str, /, **valores) -> None:
     async with session_factory() as session:
-        await session.execute(update(UserModel).where(UserModel.email == email).values(**valores))
+        await session.execute(update(UserModel).where(UserModel.email == de).values(**valores))
         await session.commit()
 
 
@@ -369,3 +370,29 @@ async def test_la_ficha_de_un_comercio_no_trae_recordatorio(client, session_fact
     ficha = (await client.get(f"{API}/admin/users/{user.id}", headers=admin)).json()
     assert ficha["identity_reminded_at"] is None
     assert ficha["identity_remind_after"] is None
+
+
+# --- Cuentas compartidas (invitado.* y prueba.*): no son de nadie ---
+
+
+@pytest.mark.parametrize("email", sorted(SHARED_ACCOUNT_EMAILS))
+async def test_a_una_cuenta_compartida_no_se_le_recuerda(client, session_factory, mails, email):
+    rol = "worker" if "trabajador" in email else "employer"
+    admin = await make_admin(client, session_factory, "admin6@rec.example.org")
+    if rol == "employer":
+        await _comercio(client, session_factory, "molde@cons.example.org", hace_dias=10)
+    else:
+        await _persona(client, session_factory, "molde@cons.example.org")
+    # Nacen con el mail «confirmado», a un dominio que no existe.
+    await _cambiar(session_factory, "molde@cons.example.org", email=email)
+    user_id = str((await _usuario(session_factory, email)).id)
+    antes = len(mails.sent)
+
+    await _pasada(session_factory, mails, 10)
+    if rol == "worker":
+        resp = await client.post(_url(user_id), headers=admin)
+        assert resp.status_code == 409, resp.text
+    assert len(mails.sent) == antes
+    assert await _avisos(session_factory, email) == []
+    ficha = (await client.get(f"{API}/admin/users/{user_id}", headers=admin)).json()
+    assert ficha["shared_account"] is True

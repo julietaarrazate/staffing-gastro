@@ -92,7 +92,7 @@ const PERSONA = {
 
 async function ficha(
   page: Page,
-  { identidad = "no_presentada", email = "enviado", yaRecordada = false } = {}
+  { identidad = "no_presentada", email = "enviado", yaRecordada = false, compartida = false } = {}
 ) {
   let recordada = yaRecordada;
   const mandado: string[] = [];
@@ -110,6 +110,7 @@ async function ficha(
         recent_shifts: [],
         tickets: [],
         identity_status: identidad,
+        shared_account: compartida,
         ...fechas(),
       })
     )
@@ -153,3 +154,9 @@ for (const identidad of ["verificada", "pendiente"]) {
     await expect(boton(page)).toHaveCount(0);
   });
 }
+
+test("a una cuenta compartida (invitado o de prueba) no hay «Recordarle»", async ({ page }) => {
+  await ficha(page, { compartida: true });
+  await expect(page.getByRole("button", { name: "Suspender" })).toBeVisible();
+  await expect(boton(page)).toHaveCount(0);
+});

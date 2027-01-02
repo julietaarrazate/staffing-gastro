@@ -969,6 +969,8 @@ export interface AdminUserDetail {
    *  volver a tocar. */
   identity_reminded_at?: string | null;
   identity_remind_after?: string | null;
+  /** Invitado o de prueba: no es de nadie, no se le recuerda. */
+  shared_account?: boolean;
 }
 
 /** Bloque «Plan» de la ficha de un comercio. */

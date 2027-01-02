@@ -8,6 +8,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.config import settings
 from app.core.database import get_session, sessions_like
+from app.modules.identity.application.services import SHARED_ACCOUNT_EMAILS
 from app.modules.identity.infrastructure.repositories import SqlAlchemyUserRepository
 from app.modules.notification.api.dependencies import (
     get_admin_alerts,
@@ -76,4 +77,5 @@ def get_identity_reminder(
         SqlAlchemyClaimRepository(session),
         notifications,
         email_sender,
+        shared_emails=SHARED_ACCOUNT_EMAILS,
     )

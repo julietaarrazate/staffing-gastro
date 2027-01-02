@@ -23,8 +23,11 @@ from app.modules.verification.infrastructure.models import IdentityClaimModel
 
 
 class SqlAlchemyBusinessReminderQueue(BusinessReminderQueue):
-    def __init__(self, session: AsyncSession) -> None:
+    def __init__(self, session: AsyncSession, *, excluded_emails: frozenset[str]) -> None:
         self._session = session
+        # Las cuentas compartidas (invitado y de prueba): no son de nadie y su
+        # dirección no existe.
+        self._excluded_emails = excluded_emails
 
     async def list_due(self, *, now: datetime, limit: int) -> list[DueBusinessReminder]:
         verificado_o_en_revision = exists().where(
@@ -49,6 +52,7 @@ class SqlAlchemyBusinessReminderQueue(BusinessReminderQueue):
             .where(
                 UserModel.role == UserRole.EMPLOYER.value,
                 UserModel.status == UserStatus.ACTIVE.value,
+                UserModel.email.not_in(self._excluded_emails),
                 ~verificado_o_en_revision,
                 or_(primero, segundo),
             )
