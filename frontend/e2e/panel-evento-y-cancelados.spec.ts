@@ -418,3 +418,32 @@ test("abierta, la fila no recorta el aro del teclado de lo que tiene adentro", a
     expect(recortan).toEqual([]);
   }
 });
+
+test("abierta, los bordes de su encabezado y del que sigue responden al toque", async ({ page }) => {
+  await abrir(page, () => [...SIN_NADIE("2026-12-27"), ...CANCELADOS]);
+  await cabeza(page).click();
+  /** Un clic a 3 px de un borde del botón, donde el dedo lo puede tocar. */
+  const tocar = async (boton: ReturnType<typeof puesto>, borde: "abajo" | "arriba") => {
+    await boton.evaluate((el) => el.scrollIntoView({ block: "center" }));
+    const b = (await boton.boundingBox())!;
+    await page.mouse.click(b.x + b.width / 2, borde === "abajo" ? b.y + b.height - 3 : b.y + 3);
+  };
+  const filas = async (arriba: ReturnType<typeof puesto>, siguiente: ReturnType<typeof puesto>) => {
+    await arriba.click();
+    await page.waitForTimeout(400);
+    await tocar(arriba, "abajo");
+    await expect(arriba).toHaveAttribute("aria-expanded", "false");
+    await arriba.click();
+    await page.waitForTimeout(400);
+    // Lo de adentro de la de arriba termina justo donde empieza la que sigue.
+    await tocar(siguiente, "arriba");
+    await expect(siguiente).toHaveAttribute("aria-expanded", "true");
+  };
+  await filas(
+    puesto(page, "mozo").getByRole("button", { name: /Mozo\/a/ }),
+    puesto(page, "bartender").getByRole("button", { name: /Bartender/ }),
+  );
+  await cancelados(page).getByRole("button", { name: /^Cancelados/ }).click();
+  const renglon = page.getByTestId("cancelado-renglon");
+  await filas(renglon.nth(0).getByRole("button").first(), renglon.nth(1).getByRole("button").first());
+});

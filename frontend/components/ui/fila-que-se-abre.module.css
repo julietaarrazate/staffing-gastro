@@ -55,6 +55,12 @@
   overflow: hidden;
   margin: -8px;
   padding: 8px;
+  /* Esos 8 px pisan el encabezado de arriba y el que sigue: los toques pasan
+     de largo y sólo los recibe lo de adentro. */
+  pointer-events: none;
+}
+.adentro > * {
+  pointer-events: auto;
 }
 @media (prefers-reduced-motion: reduce) {
   .flecha,
