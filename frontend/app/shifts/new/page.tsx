@@ -437,7 +437,11 @@ function NewShiftWizard({ empezarDeNuevo }: { empezarDeNuevo: () => void }) {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [duplicar, token]);
 
+  // Cuántas veces se cargó algo a mano: si pasó mientras la IA pensaba, la
+  // persona sigue ocupada acá y no se la lleva a «Publicar».
+  const aMano = useRef(0);
   function tocar(campo: CampoTurno) {
+    aMano.current += 1;
     tocados.current.add(campo);
     deLaUltima.current.delete(campo);
     propio.current = true;
@@ -534,6 +538,7 @@ function NewShiftWizard({ empezarDeNuevo }: { empezarDeNuevo: () => void }) {
   function applyParsedDraft(
     parsed: ParsedShiftDraft,
     pasoAlPedir: number,
+    aManoAlPedir: number | null = null,
     reemplazar = false,
     alChequeo = false
   ) {
@@ -585,7 +590,8 @@ function NewShiftWizard({ empezarDeNuevo }: { empezarDeNuevo: () => void }) {
     trajo.forEach(([campo, , vino]) => vino && deLaUltima.current.delete(campo));
     setChequeo({ supuestos: [...(parsed.assumptions ?? []), ...heredados], aviso: parsed.aviso ?? null });
     setConfirmado(false);
-    setHoja(null);
+    // Sólo la hoja de «tus palabras»: si abrió otra mientras tanto, queda.
+    setHoja((h) => (h === "palabras" ? null : h));
 
     // Desde el asistente general (`/assistant`) se cae siempre en el chequeo
     // previo, aunque falte algo: ahí se ve qué falta y cada dato tiene su
@@ -600,7 +606,7 @@ function NewShiftWizard({ empezarDeNuevo }: { empezarDeNuevo: () => void }) {
     // renglón dice lo que falta.
     const { inicio, fin } = armarCuando(nuevo);
     const todo = v.position !== null && resolverHorario(inicio, fin).valido && Number(v.payAmount) > 0;
-    const sigueAhi = actual.step === pasoAlPedir;
+    const sigueAhi = actual.step === pasoAlPedir && (aManoAlPedir === null || aMano.current === aManoAlPedir);
     if (sigueAhi && todo && actual.step !== PASO_PUBLICAR) go(PASO_PUBLICAR, reemplazar);
 
     toast(
@@ -619,13 +625,14 @@ function NewShiftWizard({ empezarDeNuevo }: { empezarDeNuevo: () => void }) {
     setMissingFields([]);
     setParsingText(true);
     const pasoAlPedir = ultimo.current.step;
+    const aManoAlPedir = aMano.current;
     try {
       const draft = await api.post<ParsedShiftDraft>(
         "/shifts/parse-text",
         { text: describeText.trim() },
         token
       );
-      applyParsedDraft(draft, pasoAlPedir);
+      applyParsedDraft(draft, pasoAlPedir, aManoAlPedir);
       // Preguntar lo que falta en vez de dejar al comercio adivinar por qué
       // el wizard frenó donde frenó (Julieta, 2026-08-17: "si algo no se
       // dijo, que pregunte qué falta para poder completar"). El backend
@@ -698,7 +705,7 @@ function NewShiftWizard({ empezarDeNuevo }: { empezarDeNuevo: () => void }) {
       router.replace(BASE_URL, { scroll: false });
       if (!raw) return;
       try {
-        applyParsedDraft(JSON.parse(raw) as ParsedShiftDraft, 0, true, true);
+        applyParsedDraft(JSON.parse(raw) as ParsedShiftDraft, 0, null, true, true);
       } catch {
         // Draft corrupto/inesperado: no rompe el wizard, el comercio completa a mano.
       }

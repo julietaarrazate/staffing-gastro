@@ -1,6 +1,7 @@
 import { test, expect, type Page } from "@playwright/test";
 import { deContrato, fulfillContrato } from "./contrato";
-import { blockExternalHosts, injectSession, mockEmptyNotifications, skipSplash, enDias, elegirPuesto } from "./mocks";
+import { blockExternalHosts, injectSession, mockEmptyNotifications, skipSplash, enDias } from "./mocks";
+import { armarTurno, mockLocales, seguir } from "./turno-pasos";
 
 /**
  * Segundo toque, segunda parte (G2, U006–U008): un doble toque separado por
@@ -96,24 +97,19 @@ test("publicar: el segundo toque de «Continuar» no publica el turno", async ({
   });
   await page.route("**/api/v1/shifts/me", (route) => route.fulfill(json([])));
 
+  await mockLocales(page);
   await page.goto("/shifts/new");
-  await elegirPuesto(page);
-  await page.locator('input[type="datetime-local"]').first().fill(enDias(30, "20:00"));
-  await page.locator('input[type="datetime-local"]').nth(1).fill(enDias(30, "23:00"));
+  await armarTurno(page, { inicio: enDias(30, "20:00"), fin: enDias(30, "23:00") });
   await page.waitForTimeout(1200);
-  await page.getByRole("button", { name: "Continuar" }).click();
-  await page.getByPlaceholder("48.000").fill("15000");
-  await page.waitForTimeout(1200);
-  await page.getByRole("button", { name: "Continuar" }).click();
-  await page.locator("select").nth(1).selectOption("Palermo");
+  await seguir(page);
   await expect(page.getByRole("button", { name: "Publicar turno" })).toBeEnabled();
 
-  // Vuelve al paso del pago, con todo lo cargado, y toca «Continuar» dos veces.
+  // Vuelve a «El turno», con todo lo cargado, y toca «Seguir» dos veces.
   await page.waitForTimeout(1200);
   await page.getByRole("button", { name: "Atrás" }).click();
-  await expect(page.getByPlaceholder("48.000")).toBeVisible();
+  await expect(page.getByRole("button", { name: "Seguir", exact: true })).toBeVisible();
   await page.waitForTimeout(1200);
-  const { x, y } = await centro(page, page.getByRole("button", { name: "Continuar" }));
+  const { x, y } = await centro(page, page.getByRole("button", { name: "Seguir", exact: true }));
   await page.mouse.click(x, y);
   await expect(page.getByRole("button", { name: "Publicar turno" })).toBeVisible();
   await page.waitForTimeout(700);
