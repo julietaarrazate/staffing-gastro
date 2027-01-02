@@ -429,3 +429,37 @@ test("un día dicho sin hora se aplica si no había ninguno tocado", async ({ pa
   await expect(page.getByRole("dialog")).toHaveCount(0);
   await expect(page.locator(`#turno-dia button[data-fecha="${dicho}"][aria-pressed="true"]`)).toHaveCount(1);
 });
+
+for (const eleccion of ["Dejar", "Cambiar a"] as const) {
+  test(`lo urgente va con el día dicho: «${eleccion}»`, async ({ page }) => {
+    const creados = await preparar(page);
+    const hoy = enDias(0).slice(0, 10);
+    const nota = "Lo tomé como urgente porque es para hoy";
+    await page.route("**/api/v1/shifts/parse-text", (r) =>
+      r.fulfill(
+        json(sinHora({ start_at: isoEnDias(0, "23:58"), end_at: isoEnDias(1, "04:00"), dia_nombrado: hoy, urgent: true, missing: [], assumptions: [nota] }))
+      )
+    );
+    await page.goto("/shifts/new");
+    await elegirDia(page, enDias(10).slice(0, 10));
+    await contarlo(page, "un mozo hoy de 23.58 a 4");
+    const aResolver = page.getByRole("group", { name: "Día: a resolver" });
+    await expect(aResolver).toBeVisible();
+    const urgente = page.getByRole("switch", { name: "Urgente" });
+    await expect(urgente).not.toBeChecked();
+    await expect(page.getByText(nota)).toHaveCount(0);
+    await aResolver.getByRole("button", { name: new RegExp(`^${eleccion} `) }).click();
+    if (eleccion === "Dejar") {
+      await expect(urgente).not.toBeChecked();
+      await expect(page.getByText(nota)).toHaveCount(0);
+      await page.getByRole("switch", { name: "Está todo bien" }).click();
+      await page.getByRole("button", { name: "Publicar turno" }).click();
+      await page.getByRole("button", { name: "Sí, publicar" }).click();
+      await expect.poll(() => creados.length).toBe(1);
+      expect(creados[0].urgent).toBe(false);
+    } else {
+      await expect(urgente).toBeChecked();
+      await expect(page.getByTestId("pre-chequeo-supuestos")).toContainText(nota);
+    }
+  });
+}

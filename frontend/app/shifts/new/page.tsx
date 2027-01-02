@@ -614,7 +614,18 @@ function NewShiftWizard({ empezarDeNuevo }: { empezarDeNuevo: () => void }) {
     const distinto = (c: CampoTurno) =>
       conflictos.some((x) => x.campo === c) ||
       (c === "dia" && !libre("dia") && Boolean(diaDicho) && diaDicho !== actual.cuando.dia);
-    const sueltos = supuestos.filter((s) => !camposDelSupuesto(s).some(distinto));
+    // Lo urgente va con el día dicho: con el día a resolver no se aplica ni se
+    // cuenta hasta que se elija.
+    const delDia = conflictos.find((c) => c.campo === "dia");
+    if (delDia && libre("urgent") && parsed.urgent) {
+      delDia.urgente = supuestos.filter((s) => camposDelSupuesto(s).includes("urgent"));
+      v.urgent = actual.valores.urgent;
+    }
+    const sueltos = supuestos.filter(
+      (s) =>
+        !camposDelSupuesto(s).some(distinto) &&
+        !(camposDelSupuesto(s).includes("urgent") && distinto("dia"))
+    );
     const nuevo: Cuando = {
       dia: (libre("dia") && diaDicho) || actual.cuando.dia,
       entra: (libre("startAt") && de.entra) || actual.cuando.entra,
@@ -1034,10 +1045,14 @@ function NewShiftWizard({ empezarDeNuevo }: { empezarDeNuevo: () => void }) {
   };
   const quedarse = (campo: ConflictoTurno["campo"]) =>
     setChequeo((c) => c && { ...c, conflictos: (c.conflictos ?? []).filter((x) => x.campo !== campo) });
-  const cambiarPor = ({ campo, nuevo }: ConflictoTurno) => {
+  const cambiarPor = ({ campo, nuevo, urgente }: ConflictoTurno) => {
     if (campo === "position") elegirPuesto(nuevo as WorkerSkill);
     else if (campo === "payAmount") elegirPago(nuevo);
     else cambiarCuando({ ...cuando, [campo === "dia" ? "dia" : campo === "startAt" ? "entra" : "sale"]: nuevo });
+    if (urgente) {
+      setUrgent(true);
+      setChequeo((c) => c && { ...c, supuestos: [...c.supuestos, ...urgente] });
+    }
   };
   const campoDelRenglon = { puesto: "position", dia: "dia", desde: "startAt", hasta: "endAt", pago: "payAmount" } as const;
   for (const r of renglonesChequeo) {

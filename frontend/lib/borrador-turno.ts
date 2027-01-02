@@ -82,6 +82,9 @@ export interface ConflictoTurno {
   campo: "position" | "dia" | "startAt" | "endAt" | "payAmount";
   nuevo: string;
   notas: string[];
+  /** Sólo en el día: el texto además lo marcaba urgente. Va con «Cambiar»
+   *  (estas son sus notas) y se descarta con «Dejar». */
+  urgente?: string[];
 }
 
 const esTexto = (v: unknown): v is string => typeof v === "string";
