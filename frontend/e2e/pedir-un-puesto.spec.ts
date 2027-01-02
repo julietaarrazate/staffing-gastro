@@ -348,3 +348,24 @@ test("reemplazar por un duplicado que no se puede traer no borra lo que estaba a
   await page.reload();
   await expect(renglon(page, "pago")).toContainText("$33.000");
 });
+
+test("el local por defecto no cambia solo cuando los turnos llegan después", async ({ page }) => {
+  await preparar(page, { locales: [LOCAL, OTRO_LOCAL] });
+  let soltar = () => {};
+  const espera = new Promise<void>((ok) => (soltar = ok));
+  await page.route("**/api/v1/shifts/me", async (r) => {
+    await espera;
+    await r.fulfill(json([turno({ location_id: "local-2" })]));
+  });
+  const locales = page.waitForResponse("**/api/v1/companies/me/locations");
+  await page.goto("/shifts/new");
+  await locales;
+  const lugar = renglon(page, "lugar");
+  await expect(lugar).toBeAttached();
+  await page.waitForTimeout(300);
+  await expect(lugar).not.toContainText("Tu local");
+  const alto = (await lugar.boundingBox())!.height;
+  soltar();
+  await expect(lugar).toContainText("Tu local · Chacarita");
+  expect(Math.abs((await lugar.boundingBox())!.height - alto)).toBeLessThanOrEqual(2);
+});

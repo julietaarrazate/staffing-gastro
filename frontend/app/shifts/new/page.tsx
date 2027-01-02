@@ -357,21 +357,26 @@ function NewShiftWizard({ empezarDeNuevo }: { empezarDeNuevo: () => void }) {
     api
       .get<Shift[]>("/shifts/me", token)
       .then((lista) => {
-        if (!cancelled && Array.isArray(lista)) setMios(lista);
+        if (!cancelled) setMios(Array.isArray(lista) ? lista : []);
       })
       // Sin esa lista no hay «como la última vez» ni días marcados.
-      .catch(() => {});
+      .catch(() => {
+        if (!cancelled) setMios([]);
+      });
     return () => {
       cancelled = true;
     };
   }, [token]);
 
   const ultimoPublicado = mios ? ultimoPedido(mios) : null;
+  // El local por defecto sale del último turno: hasta saber cuál fue (o que no
+  // se puede saber) no se elige ninguno, para que no cambie solo.
   const local =
     locales === null
       ? null
       : (locales.find((l) => l.id === locationId) ??
-        localPorDefecto(locales, ultimoPublicado?.location_id, obligatorio));
+        (mios === null ? null : localPorDefecto(locales, ultimoPublicado?.location_id, obligatorio)));
+  const buscandoLocal = locales === null || (mios === null && !local && locales.length > 0);
 
   // Lo de la última vez entra en lo que está vacío y sin tocar. No inventa:
   // si nunca publicó, cada renglón invita.
@@ -909,7 +914,7 @@ function NewShiftWizard({ empezarDeNuevo }: { empezarDeNuevo: () => void }) {
   // Lo que falta para seguir, en el orden de la pantalla; tocar «Seguir»
   // apagado lleva ahí.
   const faltaLugar: { texto: string; ir: () => void } | null =
-    locales === null
+    buscandoLocal
       ? errorDeLocales === "sin_perfil"
         ? { texto: "Cargá tu comercio", ir: () => enfocar("turno-lugar") }
         : errorDeLocales === "fallo"
@@ -1381,7 +1386,7 @@ function NewShiftWizard({ empezarDeNuevo }: { empezarDeNuevo: () => void }) {
     </CuadroPapel>
   );
   const renglonLugar =
-    locales === null ? (
+    buscandoLocal ? (
       errorDeLocales === "sin_perfil" ? (
         <Renglon
           id="turno-lugar"
