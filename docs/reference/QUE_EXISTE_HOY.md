@@ -79,8 +79,10 @@ listados más abajo.
   turno a un colega. (Distinto de la API de WhatsApp Business, que sigue
   bloqueada por cuenta/credenciales de Julieta.)
 - **Panel del comercio agrupado por estado** (Buscando personal / En
-  marcha / Terminados / Cancelados; sin pestañas desde el 2026-11-21, con la
-  tira de días del cielo para mirar una semana o un día) con **stepper del ciclo de vida** del turno
+  marcha / Terminados; sin pestañas desde el 2026-11-21, con la
+  tira de días del cielo para mirar una semana o un día; desde el 2027-01-01
+  cada evento es una tarjeta que se abre y los cancelados van en un renglón
+  cerrado al final) con **stepper del ciclo de vida** del turno
   (`ShiftLifecycleStepper`, mapeos distintos para comercio y trabajador) y
   pantalla **"esto es lo que sigue"** al publicar un turno (timeline de los
   próximos pasos, se muestra cada vez que se publica).

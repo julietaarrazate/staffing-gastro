@@ -132,7 +132,8 @@ for (const ancho of [1440, 1920]) {
         shift("f1", "confirmado", { start_at: isoDesdeJueves(21, "20:00"), end_at: isoDesdeJueves(22, "01:00") }),
       ],
     });
-    await expect(page.getByTestId("dia-vacio-proximo")).toContainText("Tu próximo turno es");
+    // Con «Más adelante» abajo, la semana vacía es una línea (2027-01-01).
+    await expect(page.getByTestId("dia-vacio")).toContainText("Esta semana no hay turnos");
     await page.getByTestId("dia-vacio-acciones").getByRole("button", { name: "Ver el próximo turno" }).click();
     await expect(page.getByTestId("semana-tira")).toContainText("7 – 13 dic");
     await expect(page.getByTestId("dia-vacio")).toHaveCount(0);

@@ -7,14 +7,18 @@ import { blockExternalHosts, injectSession, mockEmptyNotifications } from "./moc
  * turno no tiene coordenadas (no hay mapa), la tarjeta igual lo señala.
  */
 
+// Lunes al mediodía: el turno es de hoy corra el día que corra la prueba (un
+// domingo a la noche, «dentro de una hora» ya es la semana que viene).
+const AHORA = Date.parse("2026-07-20T12:00:00-03:00");
+
 function turno(extra: Record<string, unknown>) {
   return {
     id: "shift-sin-mapa",
     company_id: "company-1",
     position: "mozo",
     quantity: 1,
-    start_at: new Date(Date.now() + 60 * 60 * 1000).toISOString(),
-    end_at: new Date(Date.now() + 4 * 60 * 60 * 1000).toISOString(),
+    start_at: new Date(AHORA + 60 * 60 * 1000).toISOString(),
+    end_at: new Date(AHORA + 4 * 60 * 60 * 1000).toISOString(),
     pay_amount: "15000",
     currency: "ARS",
     tips: false,
@@ -34,6 +38,7 @@ function turno(extra: Record<string, unknown>) {
 }
 
 async function abrirPanel(page: Page, shift: ReturnType<typeof turno>) {
+  await page.clock.setFixedTime(new Date(AHORA));
   await injectSession(page);
   await blockExternalHosts(page);
   await mockEmptyNotifications(page);
@@ -59,7 +64,7 @@ async function abrirPanel(page: Page, shift: ReturnType<typeof turno>) {
 }
 
 test("sin coordenadas y con viaje: dice que va en camino, sin mapa", async ({ page }) => {
-  await abrirPanel(page, turno({ en_route_at: new Date().toISOString(), en_route_latitude: -34.6, en_route_longitude: -58.4 }));
+  await abrirPanel(page, turno({ en_route_at: new Date(AHORA).toISOString(), en_route_latitude: -34.6, en_route_longitude: -58.4 }));
   const card = page.locator('[data-shift-id="shift-sin-mapa"]');
   await expect(card.getByTestId("en-route-note")).toContainText("Última señal: recién");
   await expect(card.getByTestId("en-route-note")).toContainText("Sin mapa");
