@@ -461,3 +461,18 @@ test("con dos lugares iguales, el diálogo de cancelar dice cuál", async ({ pag
     await expect(page.getByRole("dialog")).toHaveCount(0);
   }
 });
+
+for (const ancho of [390, 1280]) {
+  test(`${ancho}: domingo a la noche con el evento arriba, la flecha marca la semana que viene`, async ({ page }) => {
+    await page.setViewportSize({ width: ancho, height: 900 });
+    const lunes = { start_at: "2026-12-28T00:30:00-03:00", end_at: "2026-12-28T04:00:00-03:00" };
+    await abrir(page, () => [
+      delEvento("c1", "en_camino", "mozo", "2026-12-28", "Ana Soto", lunes),
+      delEvento("b1", "buscando_personal", "bartender", "2026-12-28", undefined, lunes),
+    ]);
+    await page.clock.setFixedTime(new Date("2026-12-27T23:30:00-03:00"));
+    await page.reload();
+    await expect(evento(page)).toHaveCount(1);
+    await expect(page.getByRole("button", { name: "Semana siguiente, con turnos" })).toBeVisible();
+  });
+}

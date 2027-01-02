@@ -722,6 +722,10 @@ function MyShiftsPanel() {
   // El día del más cercano de todo lo que viene (para «Ver el próximo turno»).
   const proximoDiaDespues = despues.map((s) => claveDiaArgentina(s.start_at)).sort()[0];
   const filasDespues = despues.filter((s) => !deEventoDespues.has(s.id) && !absorbidos.has(s.id));
+  // La flecha marca también lo que la tarjeta de un evento, aunque ya esté a la
+  // vista, tiene más adelante (el domingo a la noche, la semana que viene).
+  const hayDespues =
+    filasDespues.length > 0 || eventos.some((e) => [...e.claves].some((c) => c > claveFin));
   const futuros: FilaFutura[] = filasDespues.map((s) => ({
     id: s.id,
     clave: claveDiaArgentina(s.start_at),
@@ -1025,6 +1029,7 @@ function MyShiftsPanel() {
           eventosDespues={eventosDespues.map((e) => eventoDe(e, true, true))}
           cuantosEventos={eventosEnVista.length}
           cuantosDespues={eventosDespues.length}
+          hayDespues={hayDespues}
           cancelados={cancelados}
           canceladosAbiertos={canceladosAbiertos}
           onCancelados={setCanceladosAbiertos}
@@ -1088,7 +1093,7 @@ function MyShiftsPanel() {
                 }}
                 esActual={semanaOffset === 0}
                 hayAntes={hayAntes}
-                hayDespues={futuros.length > 0 || eventosDespues.length > 0}
+                hayDespues={hayDespues}
                 onVolver={() => {
                   cerrarCancelados();
                   setSemanaOffset(0);

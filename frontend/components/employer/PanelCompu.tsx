@@ -124,6 +124,8 @@ export interface PanelCompuProps {
   cuantosEventos: number;
   eventosDespues: React.ReactNode;
   cuantosDespues: number;
+  /** ¿La flecha de «Semana siguiente» lleva a algo? */
+  hayDespues: boolean;
   /** Los que van al renglón «Cancelados» (no vienen en `vistos`). */
   cancelados: Shift[];
   canceladosAbiertos: boolean;
@@ -1074,7 +1076,7 @@ export default function PanelCompu(p: PanelCompuProps) {
                     onSemana={p.onSemana}
                     esActual={p.semanaOffset === 0}
                     hayAntes={p.hayAntes}
-                    hayDespues={p.futuros.length > 0 || p.cuantosDespues > 0}
+                    hayDespues={p.hayDespues}
                     onVolver={p.onVolver}
                   />
                 </div>
